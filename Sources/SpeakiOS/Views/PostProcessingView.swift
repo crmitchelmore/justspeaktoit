@@ -262,16 +262,18 @@ public struct PostProcessingView: View {
                             alignment: .leading,
                             spacing: density.isCompact ? density.cardContentSpacing : 8
                         ) {
-                            Label("Input", systemImage: "text.alignleft")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .accessibilityHidden(true)
+                            if verticalSizeClass != .compact {
+                                Label("Input", systemImage: "text.alignleft")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
 
                             TextEditor(text: inputText)
                                 .accessibilityLabel("Input")
                                 .accessibilityIdentifier("postProcessingInput")
                                 .font(.body)
-                                .frame(minHeight: density.isCompact ? 64 : 120)
+                                .frame(minHeight: minimumEditorHeight)
                                 .padding(density.isCompact ? 4 : 8)
                                 .background(Color(.secondarySystemBackground))
                                 .clipShape(
@@ -356,6 +358,10 @@ public struct PostProcessingView: View {
             }
             .cloudSharingConsentSheet()
         }
+    }
+
+    private var minimumEditorHeight: CGFloat {
+        verticalSizeClass == .compact || density.isCompact ? 64 : 120
     }
 
     private var actionsScrollWithEditor: Bool {

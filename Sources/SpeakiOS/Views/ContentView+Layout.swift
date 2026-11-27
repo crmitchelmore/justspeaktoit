@@ -42,22 +42,23 @@ extension ContentView {
                                 .accessibilityIdentifier("recordingLossWarning")
                         }
                         if currentText.isEmpty {
-                            Text(backgroundService.isRunning
-                                 ? "Recording via Action Button…"
-                                 : "Tap Transcribe to start")
+                            Text(emptyTranscriptMessage)
                                 .font(density.isCompact ? .subheadline : .title3)
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .center)
-                                .padding(.top, density.isCompact ? 24 : 100)
+                                .padding(.top, density.pagePadding)
                         } else {
                             Text(currentText)
                                 .font(density.isCompact ? .body : .title3)
                                 .foregroundStyle(.primary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .textSelection(.enabled)
+                                .accessibilityIdentifier("activeTranscript")
                         }
                     }
+                    .frame(maxWidth: 680)
                     .padding(density.isCompact ? density.pagePadding : 16)
+                    .frame(maxWidth: .infinity)
                     .id("transcript")
                 }
                 .onChange(of: coordinator.partialText) { _, _ in
@@ -75,20 +76,14 @@ extension ContentView {
                     }
                 }
             }
-
-            Spacer(minLength: density.isCompact ? 72 : 120)
         }
     }
 
     var controlsLayer: some View {
-        VStack {
-            Spacer()
-
-            // Floating control cluster with Liquid Glass
-            floatingControls
-                .padding(.horizontal, density.isCompact ? 8 : 20)
-                .padding(.bottom, density.isCompact ? 8 : 30)
-        }
+        floatingControls
+            .padding(.horizontal, density.pagePadding)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity)
     }
 
     @ToolbarContentBuilder
@@ -126,37 +121,35 @@ extension ContentView {
             }
         }
 
-        ToolbarItem(placement: .topBarTrailing) {
-            HStack(spacing: density.isCompact ? 8 : 16) {
-                NavigationLink {
-                    HistoryView()
-                        .onAppear { markHistorySeen() }
-                } label: {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .overlay(alignment: .topTrailing) {
-                            if showHistoryBadge {
-                                Circle()
-                                    .fill(.red)
-                                    .frame(width: 8, height: 8)
-                                    .offset(x: 5, y: -4)
-                            }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            NavigationLink {
+                HistoryView()
+                    .onAppear { markHistorySeen() }
+            } label: {
+                Image(systemName: "clock.arrow.circlepath")
+                    .overlay(alignment: .topTrailing) {
+                        if showHistoryBadge {
+                            Circle()
+                                .fill(.red)
+                                .frame(width: 8, height: 8)
+                                .offset(x: 5, y: -4)
                         }
-                }
-                // A label that changes with the badge is dropped from the toolbar
-                // button, leaving it unnamed; keep the name fixed and expose the
-                // badge as the value (#1399).
-                .accessibilityLabel("History")
-                .accessibilityValue(showHistoryBadge ? "New background recording" : "")
-                .accessibilityIdentifier("historyNavLink")
-
-                NavigationLink {
-                    SettingsView()
-                } label: {
-                    Image(systemName: "gear")
-                }
-                .accessibilityLabel("Settings")
-                .accessibilityIdentifier("settingsNavLink")
+                    }
             }
+            // A label that changes with the badge is dropped from the toolbar
+            // button, leaving it unnamed; keep the name fixed and expose the
+            // badge as the value (#1399).
+            .accessibilityLabel("History")
+            .accessibilityValue(showHistoryBadge ? "New background recording" : "")
+            .accessibilityIdentifier("historyNavLink")
+
+            NavigationLink {
+                SettingsView()
+            } label: {
+                Image(systemName: "gear")
+            }
+            .accessibilityLabel("Settings")
+            .accessibilityIdentifier("settingsNavLink")
         }
     }
 
@@ -182,14 +175,23 @@ extension ContentView {
     }
 
     func chrome(_ content: some View) -> some View {
-        content
-            .overlay(alignment: .top) { recoveryProgressBanner }
+        let titleMode: NavigationBarItem.TitleDisplayMode =
+            usesInlineDensityLayout || verticalSizeClass == .compact ? .inline : .automatic
+        return content
+            .safeAreaInset(edge: .top, spacing: 0) { recoveryProgressBanner }
             .navigationTitle("Just Speak to It")
-            .navigationBarTitleDisplayMode(usesInlineDensityLayout ? .inline : .automatic)
+            .navigationBarTitleDisplayMode(titleMode)
+            .toolbar { toolbarContent }
+    }
+
+    func captureDestinations(_ content: some View) -> some View {
+        content
             .navigationDestination(item: $recoveryDestination) { destination in
                 self.startFailureRecoveryView(destination)
             }
-            .toolbar { toolbarContent }
+            .navigationDestination(item: $historyRouter.pendingHistoryID) { identifier in
+                IdentifiedHistoryView(identifier: identifier)
+            }
     }
 
     func presentations(_ content: some View) -> some View {
@@ -216,14 +218,6 @@ extension ContentView {
                     .accessibilityIdentifier("diagnosticsConsentDeclineButton")
             } message: {
                 Text(DiagnosticsConsent.explanation + " You can change this in Settings > Privacy & Diagnostics.")
-            }
-            .navigationDestination(isPresented: Binding(
-                get: { self.historyRouter.pendingHistoryID != nil },
-                set: { if !$0 { self.historyRouter.pendingHistoryID = nil } }
-            )) {
-                if let identifier = self.historyRouter.pendingHistoryID {
-                    IdentifiedHistoryView(identifier: identifier)
-                }
             }
     }
 
@@ -370,7 +364,7 @@ extension ContentView {
             // made while the app was away, asks here (issue #1805).
             .cloudSharingConsentSheet()
             .sheet(isPresented: $showingPostProcessing) {
-                PostProcessingView(initialText: currentText) { processedResult in
+                PostProcessingView(draft: $postProcessingDraft) { processedResult in
                     displayText = processedResult
                 }
             }

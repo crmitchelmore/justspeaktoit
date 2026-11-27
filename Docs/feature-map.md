@@ -99,7 +99,7 @@ The flags live in `Project.swift`; release selection is in
 | F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | iOS and Android cannot see the frontmost app. |
 | F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections also restore the stored spelling's case. |
 | F13 | Transcription language selection | Yes | Yes | Yes | Yes | Yes | | |
-| F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | |
+| F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | iOS shows recent recordings alongside the active transcript when there is room. |
 | F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Android filters by Cloud model or recognition mode. |
 | F16 | History retry and audio playback | Yes | Yes | Yes | Yes | Yes | | Android keeps recordings only when "Keep recordings in History" is on. |
 | F17 | History sync | Yes | Yes | Yes | Yes | Yes | | Desktops and Android use CloudKit Web Services. |
@@ -266,7 +266,7 @@ The flags live in `Project.swift`; release selection is in
 - **How:** Every capture, including failures and cancellations, lands in History with friendly model names; search covers raw and processed text.
 - **Refs:** `Sources/SpeakCore/History/HistoryPresentation.swift`, `Sources/SpeakDesktop/History/DesktopHistorySearch.swift`, `Sources/SpeakDesktopHost/History/DesktopHostHistory.swift`, `Sources/SpeakApp/History/HistoryManager.swift`, `android/app/src/main/java/com/justspeaktoit/android/history/History.kt`, `android/app/src/main/java/com/justspeaktoit/android/history/HistoryFilter.kt`
 - **Sunset:** none
-- **Nuances:** iOS persistence rules: [iOS History persistence](ios-history-persistence.md). Cancelled recordings: [cancelled recordings](cancelled-recordings.md).
+- **Nuances:** The iOS recorder uses a system split view to show recent recordings alongside the active transcript on wider windows. The full History screen remains available from the toolbar at every width. Full iPhone Duo display coverage requires a build with the [iOS 27.1 SDK or later](https://developer.apple.com/iphone-duo/prepare/). See the [Duo recording workspace check](manual-checks.yml) for fold and resize qualification. See [iOS History persistence](ios-history-persistence.md). Cancelled recordings: [cancelled recordings](cancelled-recordings.md).
 
 ### F15 History filters (model, errors, dates)
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes

@@ -2,7 +2,7 @@
 # and the Manual QA results workflow. See Docs/manual-qa.md for the format.
 # Strict YAML subset: 2-space indents, double-quoted strings, integers, booleans.
 version: 1
-updated: "2026-11-22"
+updated: "2026-11-27"
 sessions:
   - id: "mac"
     device: "Mac"
@@ -798,6 +798,21 @@ sessions:
       - "iOS Settings \u203a Action Button \u203a Controls: choose Transcribe Voice (Just Speak to It Alpha)."
       - "Have Notes open on a scratch note, AirPods in their case, and your Mac (same Apple ID, Handoff on) nearby."
     items:
+      - id: "iphone-duo-recording-workspace"
+        issues:
+          - 998
+        title: "Duo recording and transcript editing across displays"
+        minutes: 8
+        core: false
+        build: "An Alpha built with the iOS 27.1 SDK or later on a Duo or in Device Hub"
+        steps:
+          - "On the outer display, start dictation with Transcribe. Open the inner display while speaking, then fold and unfold again while stopping and transcribing."
+          - "On the inner display, open a recent transcript and resize or fold the display. Go back, copy the finished transcript, and verify it in a scratch note. Test sending from full History if a Mac is paired."
+          - "Open Polish, edit the input with the keyboard visible, then fold, rotate, and unfold. Repeat with a picker sheet open."
+          - "Try a partly folded pose, narrow Split View on each side, and the largest accessibility text size. Use VoiceOver to traverse the panes, toolbar, transcript, Transcribe or Stop, and sheet actions."
+          - "Repeat the in-app capture journey on an ordinary phone and an iPad, including the dictation keyboard wherever enabled."
+        expected: "The active destination, draft and editing focus survive resizing. One uninterrupted run produces one History entry and one finished transcript. VoiceOver announces recording and finishing; the controls and keyboard remain reachable and clear of the fold, camera, status area and vertical bars."
+        final_gate: false
       - id: "iphone-raw-configuration-editor"
         issues:
           - 1608

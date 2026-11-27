@@ -35,7 +35,9 @@ public struct ContentView: View {
     @State var showingPostProcessing = false
     @ObservedObject var historyRouter = DeepLinkRouter.shared
     @State var displayText = ""  // Text shown in UI (may be post-processed)
-    @Namespace var controlsNamespace
+    @State var postProcessingDraft = ""
+    @State private var compactColumn: NavigationSplitViewColumn = .detail
+    @Environment(\.verticalSizeClass) var verticalSizeClass
 
     /// The headless Action Button / Siri / Shortcuts recorder. Observed so the
     /// app can surface the most recent background session as the current view and
@@ -134,20 +136,31 @@ public struct ContentView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            sheets(observers(presentations(chrome(
-                ZStack {
-                    // Content layer - transcript display (base plane, no glass)
-                    transcriptLayer
-
-                    // Controls layer - floating glass controls
-                    controlsLayer
+        // Keep capture observers and sheet presentation on the workspace so
+        // collapsing either column cannot start a second capture or reset a draft.
+        sheets(observers(presentations(
+            NavigationSplitView(preferredCompactColumn: $compactColumn) {
+                RecentRecordingsView { identifier in
+                    markHistorySeen()
+                    historyRouter.pendingHistoryID = identifier
+                    compactColumn = .detail
                 }
-            ))))
-        }
+            } detail: {
+                NavigationStack {
+                    captureDestinations(chrome(recorder))
+                }
+            }
+            .navigationSplitViewStyle(.balanced)
+        )))
         .environment(\.appVisualDensity, settings.visualDensity)
         .environment(\.defaultMinListRowHeight, settings.visualDensity.minimumListRowHeight)
         .controlSize(density.isCompact ? .small : .regular)
+    }
+
+    private var recorder: some View {
+        transcriptLayer.safeAreaInset(edge: .bottom, spacing: 0) {
+            controlsLayer
+        }
     }
 
     // MARK: - Computed Properties
@@ -168,16 +181,20 @@ public struct ContentView: View {
         density.isCompact ? 44 : 48
     }
 
-    var primarySymbolSize: CGFloat {
-        density.isCompact ? 20 : 28
-    }
-
     var secondarySymbolSize: CGFloat {
         density.isCompact ? 16 : 20
     }
 
     var hasTextToShow: Bool {
         !currentText.isEmpty
+    }
+
+    var canActOnTranscript: Bool {
+        hasTextToShow && !isAnyRecording && coordinator.state == .idle && backgroundService.state == .idle
+    }
+
+    var isFinishingRecording: Bool {
+        coordinator.state == .stopping || backgroundService.state == .stopping
     }
 
     var isAnyRecording: Bool {
@@ -199,7 +216,7 @@ public struct ContentView: View {
         let phase: ForegroundRecordControl.Phase
         if coordinator.state == .starting {
             phase = .starting
-        } else if coordinator.state == .stopping {
+        } else if isFinishingRecording {
             phase = .stopping
         } else if isAnyRecording {
             phase = .recording
@@ -211,6 +228,14 @@ public struct ContentView: View {
             handsFreeArmed: handsFree.isArmed,
             handsFreeEnabled: settings.handsFreeDictationActive
         )
+    }
+
+    var emptyTranscriptMessage: String {
+        if isFinishingRecording { return "Finishing transcription…" }
+        if backgroundService.isRunning { return "Recording via Action Button…" }
+        if coordinator.isRunning { return "Listening…" }
+        if coordinator.state == .starting || backgroundService.state == .starting { return "Starting recording…" }
+        return "Tap Transcribe to start"
     }
 
     var currentText: String {

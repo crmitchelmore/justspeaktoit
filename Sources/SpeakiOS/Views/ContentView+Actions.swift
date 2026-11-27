@@ -168,7 +168,7 @@ extension ContentView {
         }
         // A finishing recording keeps ownership until its drain settles;
         // repeated taps neither cancel that finalisation nor start another.
-        guard coordinator.state != .stopping else { return }
+        guard !isFinishingRecording else { return }
         if handsFree.state == .recording {
             await handsFree.finishCurrentUtterance()
         } else if handsFree.isArmed {
@@ -186,11 +186,16 @@ extension ContentView {
 
             // Auto post-process if enabled
             if settings.autoPostProcess && settings.hasPostProcessingKey && !result.text.isEmpty {
-                showingPostProcessing = true
+                openPolishEditor(with: result.text)
             }
         } else {
             await startInAppRecording(pressedAt: pressedAt)
         }
+    }
+
+    func openPolishEditor(with text: String) {
+        postProcessingDraft = text
+        showingPostProcessing = true
     }
 
     func startInAppRecording(pressedAt: Date) async {

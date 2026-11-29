@@ -2522,10 +2522,10 @@ sessions:
         core: false
         build: "Windows Alpha containing WASAPI system capture for #1854"
         steps:
-          - "Select a microphone. Mute it and play a spoken phrase through the default Windows output."
-          - "Choose Record System Audio from the notification area. Pause playback for ten seconds, play a second phrase and stop. Repeat with speak listen --source system and speak stop."
+          - "Select a microphone and mute it. Prepare two spoken phrases to play through the default Windows output."
+          - "Choose Record System Audio from the notification area. Play the first phrase, stop all playback for fifteen seconds, play the second phrase, then stop recording. Repeat with speak listen --source system and speak stop."
           - "Play both recordings and inspect speak history --last 2 --json. Unmute and make a microphone-only recording."
-        expected: "Both playback recordings contain both phrases and have source system. The microphone-only recording uses the original microphone."
+        expected: "Both recordings retain the silent interval between phrases and have source system. The microphone-only recording uses the original microphone."
         final_gate: false
       - id: "windows-voice-profile-import"
         issues:

@@ -1,4 +1,5 @@
 #include "WindowsAudioCaptureInternal.hpp"
+#include "WindowsLoopbackSilence.hpp"
 
 namespace {
 std::atomic<float> latestCaptureLevel{0.0f};
@@ -166,6 +167,11 @@ void JSTICapture::run(std::promise<std::string> ready) {
         Scheduling scheduling;
         // MMCSS is an optimisation. Capture still works at normal priority
         // when the scheduler service is unavailable or disabled by policy.
+        LoopbackSilence loopbackSilence;
+        if (loopback) {
+            result = loopbackSilence.start(device.value);
+            if (FAILED(result)) { report(audioError("Starting system audio clock", result)); return; }
+        }
         result = client->Start();
         if (FAILED(result)) { report(audioError("Starting microphone", result)); return; }
         clientStarted = true;
@@ -209,20 +215,21 @@ void JSTICapture::run(std::promise<std::string> ready) {
                 if (const char *error = writer->error()) { streamFailure = error; return false; }
             }
         };
-        HANDLE events[] = {stop.value, available.value};
+        HANDLE events[] = {stop.value, available.value, loopbackSilence.event()};
         while (true) {
-            const DWORD wait = WaitForMultipleObjects(2, events, FALSE, 5000);
+            const DWORD wait = WaitForMultipleObjects(loopback ? 3 : 2, events, FALSE, 5000);
             if (wait == WAIT_OBJECT_0) break;
-            // An idle render endpoint emits no loopback packets. Probe it on a
-            // timeout so playback may resume while device-removal errors surface.
-            if (wait == WAIT_OBJECT_0 + 1 || (loopback && wait == WAIT_TIMEOUT)) {
-                if (!drain()) break;
-            }
-            else {
-                streamFailure = wait == WAIT_TIMEOUT ? "The microphone stopped producing audio for five seconds."
-                                                    : jsti::systemError("Waiting for microphone audio");
+            if (wait != WAIT_OBJECT_0 + 1 && !(loopback && wait == WAIT_OBJECT_0 + 2)) {
+                streamFailure = wait == WAIT_TIMEOUT ? "The audio endpoint stopped producing events for five seconds."
+                                                     : jsti::systemError("Waiting for capture audio");
                 break;
             }
+            // Service both clients on either event so neither can starve.
+            if (loopback) {
+                result = loopbackSilence.refill();
+                if (FAILED(result)) { streamFailure = audioError("Maintaining system audio clock", result); break; }
+            }
+            if (!drain()) break;
         }
         result = client->Stop();
         if (SUCCEEDED(result)) clientStarted = false;

@@ -133,8 +133,12 @@ jobs:
             CERT_PATH=$RUNNER_TEMP/ios-distribution.p12
             echo -n "$IOS_DISTRIBUTION_P12" | base64 --decode -o "$CERT_PATH"
             CERT_PEM_PATH=$RUNNER_TEMP/ios-distribution.pem
-            openssl pkcs12 -in "$CERT_PATH" -clcerts -nokeys \
-              -passin "pass:$IOS_DISTRIBUTION_PASSWORD" -out "$CERT_PEM_PATH"
+            # OpenSSL 3 needs its legacy provider to read older Apple PKCS#12 exports.
+            read_signing_certificate() {
+              openssl pkcs12 "$@" -in "$CERT_PATH" -clcerts -nokeys \
+                -passin env:IOS_DISTRIBUTION_PASSWORD -out "$CERT_PEM_PATH"
+            }
+            read_signing_certificate || read_signing_certificate -legacy
             IOS_DISTRIBUTION_CERT_SERIAL=$(openssl x509 -in "$CERT_PEM_PATH" -noout -serial | cut -d= -f2)
             security import "$CERT_PATH" -P "$IOS_DISTRIBUTION_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
             rm -f "$CERT_PATH" "$CERT_PEM_PATH"

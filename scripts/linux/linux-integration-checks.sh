@@ -57,11 +57,17 @@ pipewire-pulse >"$work/pipewire-pulse.log" 2>&1 & pulse=$!; pids+=("$pulse")
 for _ in $(seq 1 100); do pactl info >/dev/null 2>&1 && break; sleep 0.1; done
 pactl load-module module-null-sink sink_name=jsti_test >/dev/null
 # WirePlumber may still be publishing the new sink's policy metadata.
-for _ in $(seq 1 50); do
-    pactl set-default-sink jsti_test 2>/dev/null && break
-    sleep 0.1
-done
-test "$(pactl get-default-sink)" = jsti_test
+select_test_sink() {
+    for _ in $(seq 1 50); do
+        if pactl set-default-sink jsti_test 2>/dev/null && [ "$(pactl get-default-sink)" = jsti_test ]; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    echo "PipeWire did not select the isolated output sink" >&2
+    return 1
+}
+select_test_sink
 step "recording feedback (all profiles, dedicated warmed libpulse channel)"
 PULSE_SINK=jsti_test "$binary" --recording-feedback-self-test
 "$python" - "$work/tone.raw" <<'PY'
@@ -81,6 +87,24 @@ if ! JSTI_TEST_SOURCE=@DEFAULT_MONITOR@ "$binary" --integration-test capture; th
     tail -n 40 "$work/pipewire.log" "$work/wireplumber.log" "$work/pipewire-pulse.log" >&2 || true
     exit 1
 fi
+
+step "mixed capture (440 Hz default output and 880 Hz synthetic microphone)"
+mic_module=$(pactl load-module module-null-sink sink_name=jsti_test_microphone)
+select_test_sink
+"$python" - "$work/mic.raw" <<'TONE'
+import math, struct, sys
+with open(sys.argv[1], "wb") as out:
+    out.write(b"".join(struct.pack("<h", int(7000 * math.sin(2 * math.pi * 880 * n / 16000)))
+                       for n in range(16000 * 6)))
+TONE
+pacat --playback --device=jsti_test_microphone --format=s16le --rate=16000 --channels=1 "$work/mic.raw" &
+mic_tone=$!
+pids+=("$mic_tone")
+sleep 0.5
+JSTI_TEST_MICROPHONE=jsti_test_microphone.monitor "$binary" --integration-test mixed-capture
+wait "$mic_tone"
+unset 'pids[-1]'
+pactl unload-module "$mic_module"
 
 step "portals (fake GlobalShortcuts, RemoteDesktop, Clipboard and Background)"
 "$python" "$repo/scripts/linux/linux-fake-portal.py" "$work/portal.json" >"$work/portal.out" 2>&1 & pids+=($!)

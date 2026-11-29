@@ -167,12 +167,14 @@ final class DesktopHostAutomationTests: XCTestCase {
 
     func testSystemCapture_RecordsSourceAndPreservesMicrophoneChoice() async throws {
         let original = await controller.selectedMicrophone()
-        let started = try await controller.automationStartDictation(source: .system)
-        XCTAssertEqual(started.source, "system")
-        let stopped = try await controller.automationStopDictation()
-        XCTAssertEqual(stopped.source, "system")
-        let history = await controller.automationHistory(limit: 1)
-        XCTAssertEqual(history.first?.source, "system")
+        for source in [AudioCaptureSource.system, .both] {
+            let started = try await controller.automationStartDictation(source: source)
+            XCTAssertEqual(started.source, source.rawValue)
+            let stopped = try await controller.automationStopDictation()
+            XCTAssertEqual(stopped.source, source.rawValue)
+            let history = await controller.automationHistory(limit: 1)
+            XCTAssertEqual(history.first?.source, source.rawValue)
+        }
         let microphone = await controller.selectedMicrophone()
         XCTAssertEqual(microphone, original)
         let next = try await controller.automationStartDictation()

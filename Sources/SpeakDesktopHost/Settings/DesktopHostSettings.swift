@@ -11,6 +11,7 @@ extension DesktopHostController {
 
     func captureSource(for deviceID: String) -> AudioCaptureSource {
         let monitor = (Platform.self as? any DesktopMonitorCapturePlatform.Type)?.defaultMonitorDeviceID
+        if monitor != nil, deviceID.hasPrefix(desktopMixedInputPrefix) { return .both }
         return deviceID == monitor ? .system : .mic
     }
 

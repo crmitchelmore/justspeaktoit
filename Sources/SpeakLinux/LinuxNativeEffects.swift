@@ -103,18 +103,25 @@ struct LinuxNativeEffects: DesktopHostEffects {
 /// libpulse capture feeding the shared recording context. Keeps the context
 /// its callbacks borrow alive until destroy has joined the audio thread.
 final class LinuxNativeCapture: DesktopRecordingCapture {
-    private let capture: LinuxAudioCapture
+    private let capture: any LinuxRecordingInput
     private let context: DesktopCaptureContext
 
     init(context: DesktopCaptureContext, deviceID: String, sampleRate: Int, frameMilliseconds: Int) throws {
-        capture = try LinuxAudioCapture(
-            device: deviceID, sampleRate: sampleRate, frameMilliseconds: frameMilliseconds,
-            audio: { samples in
-                guard let base = samples.baseAddress else { return }
-                context.receive(base, count: samples.count)
-            },
-            failure: { context.fail($0) }
-        )
+        let audio: (UnsafeBufferPointer<Int16>) -> Void = { samples in
+            guard let base = samples.baseAddress else { return }
+            context.receive(base, count: samples.count)
+        }
+        if deviceID.hasPrefix(desktopMixedInputPrefix) {
+            capture = try LinuxMixedAudioCapture(
+                microphone: String(deviceID.dropFirst(desktopMixedInputPrefix.count)), sampleRate: sampleRate,
+                frameMilliseconds: frameMilliseconds, audio: audio, failure: { context.fail($0) }
+            )
+        } else {
+            capture = try LinuxAudioCapture(
+                device: deviceID, sampleRate: sampleRate, frameMilliseconds: frameMilliseconds,
+                audio: audio, failure: { context.fail($0) }
+            )
+        }
         self.context = context
     }
 

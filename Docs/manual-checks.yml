@@ -2710,10 +2710,23 @@ sessions:
         build: "Linux Alpha containing the system capture increment for #1854"
         steps:
           - "Mute the microphone and play a synthetic spoken phrase through the default output."
-          - "Select Record system audio on the dashboard, start recording, then stop after the phrase."
+          - "Select System audio on the dashboard, start recording, then stop after the phrase."
           - "With automation enabled, repeat using speak listen --source system and speak stop."
           - "Inspect speak history --last 2 --json and play each recording."
         expected: "Both entries contain the playback and report system as the source."
+        final_gate: false
+      - id: "linux-mixed-audio"
+        issues:
+          - 1854
+        title: "Record microphone and playback together"
+        minutes: 3
+        core: false
+        build: "Linux Alpha containing mixed recording for #1854"
+        steps:
+          - "Select a microphone and use headphones. Choose Microphone and system audio on the dashboard and start recording."
+          - "Speak into the microphone while playing a different phrase through the default output. Stop and play the recording."
+          - "Repeat with speak listen --source both and speak stop. Check speak history --last 2 --json, then record with the microphone alone."
+        expected: "Both mixed recordings contain both voices and report both as the source. Microphone-only recording keeps the selected microphone."
         final_gate: false
       - id: "linux-command-palette"
         issues:

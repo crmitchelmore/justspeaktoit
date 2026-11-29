@@ -8,7 +8,7 @@
 
 typedef struct DashboardPage {
     GtkButton *record;
-    GtkCheckButton *system_audio;
+    GtkDropDown *recording_source;
     GtkButton *cancel;
     GtkLabel *live_preview;
     GtkButton *dashboard_copy;

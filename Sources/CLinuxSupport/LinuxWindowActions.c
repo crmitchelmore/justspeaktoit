@@ -58,8 +58,12 @@ void refresh_actions(void) {
 
 void on_record(GtkButton *button, gpointer data) {
     (void)data;
-    gboolean system = button == dashboard_page()->record && gtk_check_button_get_active(dashboard_page()->system_audio);
-    emit(JSTI_EVENT_TOGGLE_RECORDING, system ? "@DEFAULT_MONITOR@" : selected_microphone(), selected_model_slot());
+    guint source = button == dashboard_page()->record ? gtk_drop_down_get_selected(dashboard_page()->recording_source) : 0;
+    const char *device = selected_microphone();
+    g_autofree gchar *mixed = NULL;
+    if (source == 1) device = "@DEFAULT_MONITOR@";
+    if (source == 2) device = mixed = g_strconcat("@JSTI_BOTH@", device, NULL);
+    emit(JSTI_EVENT_TOGGLE_RECORDING, device, selected_model_slot());
 }
 
 /* A command from the status notifier's menu (LinuxTray.c). */

@@ -8,12 +8,15 @@ package protocol DesktopMonitorCapturePlatform: DesktopHostAutomationPlatform {
     static var defaultMonitorDeviceID: String { get }
 }
 
+// Prefix reserved for the desktop host; the suffix retains the selected Pulse source.
+package let desktopMixedInputPrefix = "@JSTI_BOTH@"
+
 extension DesktopHostController: AutomationCaptureSourceHost where Platform: DesktopMonitorCapturePlatform {
     package func automationStartDictation(source: AudioCaptureSource) async throws -> AutomationResult {
         switch source {
         case .mic: try await automationStartDictation()
         case .system: try await startAutomationCapture(deviceID: Platform.defaultMonitorDeviceID)
-        case .both: throw AutomationError(code: .unsupportedCommand, message: "Mixed capture is unavailable.")
+        case .both: try await startAutomationCapture(deviceID: desktopMixedInputPrefix + selectedMicrophone())
         }
     }
 }

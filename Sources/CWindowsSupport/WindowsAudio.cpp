@@ -34,15 +34,21 @@ struct Scheduling {
     ~Scheduling() { if (handle) AvRevertMmThreadCharacteristics(handle); }
 };
 
-std::string audioError(const char *operation, HRESULT result) {
-    if (result == AUDCLNT_E_DEVICE_INVALIDATED || result == AUDCLNT_E_RESOURCES_INVALIDATED) {
-        return "The microphone disconnected or its configuration changed. Recording stopped; choose an available microphone and try again.";
-    }
-    return jsti::systemError(operation, static_cast<DWORD>(result));
-}
 } // namespace
 
 void JSTICapture::run(std::promise<std::string> ready) {
+    const bool loopback = deviceIdentifier == L"" JSTI_WINDOWS_SYSTEM_OUTPUT;
+    const auto audioError = [loopback](const char *operation, HRESULT result) -> std::string {
+        if (result == AUDCLNT_E_DEVICE_INVALIDATED || result == AUDCLNT_E_RESOURCES_INVALIDATED) {
+            if (loopback) {
+                return "The system output disconnected or its configuration changed. "
+                       "Choose an available default output in Windows Sound settings and start recording again.";
+            }
+            return "The microphone disconnected or its configuration changed. "
+                   "Recording stopped; choose an available microphone and try again.";
+        }
+        return jsti::systemError(operation, static_cast<DWORD>(result));
+    };
     bool announced = false;
     auto report = [&](const std::string &message) {
         if (owned) {
@@ -102,7 +108,6 @@ void JSTICapture::run(std::promise<std::string> ready) {
         HRESULT result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
             __uuidof(IMMDeviceEnumerator), reinterpret_cast<void **>(&enumerator.value));
         if (FAILED(result)) { report(audioError("Finding microphones", result)); return; }
-        const bool loopback = deviceIdentifier == L"" JSTI_WINDOWS_SYSTEM_OUTPUT;
         result = (loopback || deviceIdentifier.empty())
             ? enumerator->GetDefaultAudioEndpoint(loopback ? eRender : eCapture, loopback ? eMultimedia : eCommunications, &device.value)
             : enumerator->GetDevice(deviceIdentifier.c_str(), &device.value);

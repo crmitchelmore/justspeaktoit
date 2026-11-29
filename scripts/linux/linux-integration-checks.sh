@@ -57,11 +57,17 @@ pipewire-pulse >"$work/pipewire-pulse.log" 2>&1 & pulse=$!; pids+=("$pulse")
 for _ in $(seq 1 100); do pactl info >/dev/null 2>&1 && break; sleep 0.1; done
 pactl load-module module-null-sink sink_name=jsti_test >/dev/null
 # WirePlumber may still be publishing the new sink's policy metadata.
-for _ in $(seq 1 50); do
-    pactl set-default-sink jsti_test 2>/dev/null && break
-    sleep 0.1
-done
-test "$(pactl get-default-sink)" = jsti_test
+select_test_sink() {
+    for _ in $(seq 1 50); do
+        if pactl set-default-sink jsti_test 2>/dev/null && [ "$(pactl get-default-sink)" = jsti_test ]; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    echo "PipeWire did not select the isolated output sink" >&2
+    return 1
+}
+select_test_sink
 step "recording feedback (all profiles, dedicated warmed libpulse channel)"
 PULSE_SINK=jsti_test "$binary" --recording-feedback-self-test
 "$python" - "$work/tone.raw" <<'PY'
@@ -84,7 +90,7 @@ fi
 
 step "mixed capture (440 Hz default output and 880 Hz synthetic microphone)"
 mic_module=$(pactl load-module module-null-sink sink_name=jsti_test_microphone)
-pactl set-default-sink jsti_test
+select_test_sink
 "$python" - "$work/mic.raw" <<'TONE'
 import math, struct, sys
 with open(sys.argv[1], "wb") as out:

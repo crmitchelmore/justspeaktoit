@@ -124,7 +124,7 @@ GtkWidget *build_dashboard(GtkTextBuffer *buffer) {
         &chips, &trailing);
     const char *sources[] = {"Microphone", "System audio", "Microphone and system audio", NULL};
     GtkWidget *source = gtk_drop_down_new_from_strings(sources);
-    gtk_accessible_update_property(GTK_ACCESSIBLE(source), GTK_ACCESSIBLE_PROPERTY_LABEL, "Recording source", -1);
+    jsti_accessible_set_name(source, "Recording source");
     dashboard_page()->recording_source = GTK_DROP_DOWN(source);
     gtk_widget_set_name(source, "dashboard-record-system-audio");
     gtk_box_append(GTK_BOX(trailing), source);

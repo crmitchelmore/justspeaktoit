@@ -102,7 +102,8 @@ extension WindowsAppController {
         switch source {
         case .mic: deviceID = selectedMicrophone()
         case .system: deviceID = WindowsHostPlatform.defaultMonitorDeviceID
-        case .both: throw AutomationError(code: .unsupportedCommand, message: "Mixed capture is unavailable on Windows.")
+        case .both:
+            throw AutomationError(code: .unsupportedCommand, message: "Mixed capture is unavailable on Windows.")
         }
         guard dictationSessionID == nil, !busy else { throw AutomationError.dictationAlreadyRunning }
         let profile = captureProfile(modelIndex: selectedIndex(), executablePath: nil)

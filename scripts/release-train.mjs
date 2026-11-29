@@ -138,15 +138,16 @@ if(command === 'allocate' || command === 'prepare') {
     const tag=`${train === 'alpha'?'alpha-build':'stable-candidate'}-${allocation.ordinal}`;
     const config=json('Config/ReleasePipeline.json');
     const versions=train === 'alpha' ? config.versions : {mac:selected.includes('mac-direct') ? required('mac-version') : alpha.surfaces['mac-direct'].version,ios:required('ios-version')};
+    const toolchains = {ios: 'Xcode 27.0', mac: 'Xcode 26.2'};
     const manifest={schema:1,train,tag,source,...allocation,createdAt:new Date().toISOString(),ci:proof,
         ...(selected.includes('mac-direct') ? {desktopQualification:1} : {}),
         ...(scope === undefined ? {} : {publicationScope:scope}),
-        selectedAlpha:alpha?.tag ?? null,toolchain:'Xcode 26.2',dependenciesHash:digest(git('show',`${source}:Package.resolved`)),surfaces:{}};
+        selectedAlpha:alpha?.tag ?? null,toolchain:`macOS: ${toolchains.mac}, iOS: ${toolchains.ios}`,dependenciesHash:digest(git('show',`${source}:Package.resolved`)),surfaces:{}};
     for(const surface of frozenSurfaces(alpha)) {
         if(scope === 'ios-only' && surface !== 'ios') {
             // Retain the selected source's compatibility metadata without
             // requiring a Mac version, publication baseline or qualification.
-            manifest.surfaces[surface]={...alpha.surfaces[surface],build:surface === 'mac-direct' ? allocation.build : `${1000+Math.floor(allocation.ordinal/10000)}.${Math.floor(allocation.ordinal/100)%100}.${allocation.ordinal%100}`};
+            manifest.surfaces[surface]={...alpha.surfaces[surface],toolchain:alpha.surfaces[surface].toolchain ?? alpha.toolchain,build:surface === 'mac-direct' ? allocation.build : `${1000+Math.floor(allocation.ordinal/10000)}.${Math.floor(allocation.ordinal/100)%100}.${allocation.ordinal%100}`};
             continue;
         }
         const platform=surface === 'ios'?'ios':'mac';
@@ -155,7 +156,7 @@ if(command === 'allocate' || command === 'prepare') {
         const commits=parseCommits(git('log','--first-parent','--reverse','--format=%H%x1f%s%x1f%b%x1e',`${base}..${source}`));
         const notes=notesFor(commits,platform,`https://github.com/${repo}/compare/${base}...${source}`,train === 'alpha' ? alphaTesting(manifests,all,surface,platform,source,base) : '');
         const storeNotes=storeNotesFor({train,source,surface,notes},git);
-        manifest.surfaces[surface]={build:surface === "mac-direct" ? allocation.build : `${1000+Math.floor(allocation.ordinal/10000)}.${Math.floor(allocation.ordinal/100)%100}.${allocation.ordinal%100}`,version:versions[platform],baseline:base,notes,notesHash:digest(notes),storeNotes,storeNotesHash:digest(storeNotes),...(retiredSurfaces.includes(surface)?{retired:true}:{})};
+        manifest.surfaces[surface]={toolchain:toolchains[platform],build:surface === "mac-direct" ? allocation.build : `${1000+Math.floor(allocation.ordinal/10000)}.${Math.floor(allocation.ordinal/100)%100}.${allocation.ordinal%100}`,version:versions[platform],baseline:base,notes,notesHash:digest(notes),storeNotes,storeNotesHash:digest(storeNotes),...(retiredSurfaces.includes(surface)?{retired:true}:{})};
     }
     validateManifest(manifest);
     if(train === 'stable' && selected.includes('mac-direct')) assertStableVersionAdvance(versions.mac, all.filter(r=>!r.draft && !r.prerelease && /^mac-v\d+\.\d+\.\d+$/.test(r.tag_name)).map(r=>r.tag_name.slice(5)));

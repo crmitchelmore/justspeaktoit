@@ -21,3 +21,7 @@ paths:
   .github/workflows/**/*.{yml,yaml}:
     ignore:
       - 'unexpected key "queue" for "concurrency" section'
+  # GitHub hosts this image. actionlint 1.7.12 predates its GA runner label.
+  .github/workflows/release-ios.yml:
+    ignore:
+      - 'label "xcode-27" is unknown'

@@ -34,14 +34,14 @@ cp "$repo/Package.swift" "$work/Package.swift"
 ln -s "$repo/Resources" "$work/Resources"
 
 cd "$work"
-# Building individual targets compiles modules without linking, so the Win32
-# import libraries named in the manifest are never needed.
+# Swift Build 6.4 also links executable targets for --target. Use SwiftPM's
+# native build system here to compile the Swift modules without linking Win32.
 export SPEAK_WINDOWS_TARGET=1
 # SpeakWindowsPlatformTests is left out: it uses Windows-only automation
 # client code (`#if os(Windows)`) and does not depend on the shared host.
 for target in SpeakWindowsPlatform SpeakDesktopHost SpeakWindows SpeakDesktopHostTests; do
     if grep -q "name: \"$target\"" Package.swift; then
         echo "== type-checking $target"
-        swift build --target "$target" "$@"
+        swift build --build-system native --target "$target" "$@"
     fi
 done

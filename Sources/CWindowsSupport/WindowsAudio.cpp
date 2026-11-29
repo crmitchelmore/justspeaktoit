@@ -213,7 +213,11 @@ void JSTICapture::run(std::promise<std::string> ready) {
         while (true) {
             const DWORD wait = WaitForMultipleObjects(2, events, FALSE, 5000);
             if (wait == WAIT_OBJECT_0) break;
-            if (wait == WAIT_OBJECT_0 + 1) { if (!drain()) break; }
+            // An idle render endpoint emits no loopback packets. Probe it on a
+            // timeout so playback may resume while device-removal errors surface.
+            if (wait == WAIT_OBJECT_0 + 1 || (loopback && wait == WAIT_TIMEOUT)) {
+                if (!drain()) break;
+            }
             else {
                 streamFailure = wait == WAIT_TIMEOUT ? "The microphone stopped producing audio for five seconds."
                                                     : jsti::systemError("Waiting for microphone audio");

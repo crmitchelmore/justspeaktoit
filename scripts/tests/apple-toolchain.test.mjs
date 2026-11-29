@@ -158,7 +158,8 @@ test('release workers retain equivalent setup and protected order for old and ne
     assert.ok(steps(workflow(name)).some(step => step.uses === helper), `${name}: shared setup must be exercised`);
     assert.deepEqual(releaseSequence(name, true), releaseSequence(name, false), name);
     const sequence = releaseSequence(name, true);
-    assert.equal(sequence.filter(step => step === 'Xcode 26.2').length, 1, name);
+    const xcode = name === 'release-ios' ? 'Xcode 27.0' : 'Xcode 26.2';
+    assert.equal(sequence.filter(step => step === xcode).length, 1, name);
     assert.equal(sequence.filter(step => step === 'Tuist').length, 1, name);
     assert.match(workflow(name), /ref: \$\{\{ inputs\.manifest \}\}/);
     const generation = steps(workflow(name)).find(step => step.name === 'Generate Xcode Project');
@@ -173,7 +174,7 @@ test('release workers retain equivalent setup and protected order for old and ne
         assert.ok(!delivered.includes('Xcode 26.2') && !delivered.includes('Tuist'));
       }
     } else {
-      ordered(sequence, ['Load frozen release manifest', 'Stamp immutable app metadata', 'Xcode 26.2', 'Tuist',
+      ordered(sequence, ['Load frozen release manifest', 'Stamp immutable app metadata', xcode, 'Tuist',
         'Install App Store Connect API Key', 'Reuse an already uploaded manifest build', 'Generate Xcode Project']);
       assert.equal(generation.condition, "steps.preflight.outputs.skip_upload != 'true'");
     }

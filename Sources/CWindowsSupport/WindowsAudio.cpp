@@ -101,24 +101,25 @@ void JSTICapture::run(std::promise<std::string> ready) {
         HRESULT result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
             __uuidof(IMMDeviceEnumerator), reinterpret_cast<void **>(&enumerator.value));
         if (FAILED(result)) { report(audioError("Finding microphones", result)); return; }
-        result = deviceIdentifier.empty()
-            ? enumerator->GetDefaultAudioEndpoint(eCapture, eCommunications, &device.value)
+        const bool loopback = deviceIdentifier == L"" JSTI_WINDOWS_SYSTEM_OUTPUT;
+        result = (loopback || deviceIdentifier.empty())
+            ? enumerator->GetDefaultAudioEndpoint(loopback ? eRender : eCapture, loopback ? eMultimedia : eCommunications, &device.value)
             : enumerator->GetDevice(deviceIdentifier.c_str(), &device.value);
         if (FAILED(result)) {
-            report(deviceIdentifier.empty() ? audioError("Opening the default communications microphone", result)
+            report(loopback ? audioError("Opening the default system audio output", result) : deviceIdentifier.empty() ? audioError("Opening the default communications microphone", result)
                 : "The selected microphone is no longer available. Choose an available microphone; no fallback was used.");
             return;
         }
         DWORD deviceState = 0;
         result = device->GetState(&deviceState);
         if (FAILED(result) || !(deviceState & DEVICE_STATE_ACTIVE)) {
-            report("The selected microphone is disconnected or disabled. Choose an active microphone; no fallback was used.");
+            report(loopback ? "The default system audio output is disconnected or disabled." : "The selected microphone is disconnected or disabled. Choose an active microphone; no fallback was used.");
             return;
         }
         result = device->QueryInterface(__uuidof(IMMEndpoint), reinterpret_cast<void **>(&endpoint.value));
         EDataFlow flow = eAll;
-        if (FAILED(result) || FAILED(endpoint->GetDataFlow(&flow)) || flow != eCapture) {
-            report("The selected endpoint is not a microphone. Choose an input device; no fallback was used.");
+        if (FAILED(result) || FAILED(endpoint->GetDataFlow(&flow)) || flow != (loopback ? eRender : eCapture)) {
+            report(loopback ? "The selected system audio endpoint is not an output." : "The selected endpoint is not a microphone. Choose an input device; no fallback was used.");
             return;
         }
         result = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void **>(&client.value));
@@ -134,7 +135,7 @@ void JSTICapture::run(std::promise<std::string> ready) {
         // to the selected rate in one pass; no second 16-to-24 kHz pass, Swift
         // allocation or hand-written low-quality resampler here.
         result = client->Initialize(AUDCLNT_SHAREMODE_SHARED,
-            AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
+            (loopback ? AUDCLNT_STREAMFLAGS_LOOPBACK : 0) | AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
                 AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
             2000000, 0, &format, nullptr);
         if (FAILED(result)) {

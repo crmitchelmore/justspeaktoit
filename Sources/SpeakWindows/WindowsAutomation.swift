@@ -9,13 +9,13 @@ import CWindowsSupport
 /// controller the window drives. Option rejection, file checks and error
 /// mapping are the shared `AutomationCommandDispatcher` policy, so `speak`
 /// behaves as it does against the Mac app.
-final class WindowsAutomationHost: AutomationSpeechHost, @unchecked Sendable {
+final class WindowsAutomationHost: AutomationSpeechHost, AutomationCaptureSourceHost, @unchecked Sendable {
     private let controller: WindowsAppController
 
     init(controller: WindowsAppController) { self.controller = controller }
 
     func automationStatus() async -> AutomationResult {
-        AutomationResult(sessionActive: await controller.automationSessionActive())
+        await controller.windowsAutomationStatus()
     }
 
     func automationHistory(limit: Int) async -> [AutomationHistoryEntry] {
@@ -28,6 +28,10 @@ final class WindowsAutomationHost: AutomationSpeechHost, @unchecked Sendable {
 
     func automationStartDictation() async throws -> AutomationResult {
         try await controller.automationStartDictation()
+    }
+
+    func automationStartDictation(source: AudioCaptureSource) async throws -> AutomationResult {
+        try await controller.automationStartDictation(source: source)
     }
 
     func automationStopDictation() async throws -> AutomationResult {
@@ -44,7 +48,11 @@ final class WindowsAutomationHost: AutomationSpeechHost, @unchecked Sendable {
 }
 
 extension WindowsAppController {
-    func automationSessionActive() -> Bool { dictationSessionID != nil }
+    func windowsAutomationStatus() -> AutomationResult {
+        var result = AutomationResult(sessionActive: dictationSessionID != nil)
+        result.source = dictationSessionID.flatMap { history[$0]?.captureSource?.rawValue }
+        return result
+    }
 
     /// Newest first, from every saved record rather than the visible search.
     func automationHistory(limit: Int) -> [AutomationHistoryEntry] {
@@ -53,7 +61,7 @@ extension WindowsAppController {
             return AutomationHistoryEntry(
                 id: record.id.uuidString, text: text, createdAt: record.createdAt,
                 model: record.modelIdentifier, durationSeconds: record.recordingDuration,
-                wordCount: AutomationHistoryEntry.wordCount(of: text)
+                wordCount: AutomationHistoryEntry.wordCount(of: text), source: record.captureSource?.rawValue
             )
         }
     }
@@ -89,18 +97,24 @@ extension WindowsAppController {
 
     /// Starts the same pipeline as Record, with no captured field, and returns
     /// once capture is live.
-    func automationStartDictation() async throws -> AutomationResult {
+    func automationStartDictation(source: AudioCaptureSource = .mic) async throws -> AutomationResult {
+        let deviceID: String
+        switch source {
+        case .mic: deviceID = selectedMicrophone()
+        case .system: deviceID = WindowsHostPlatform.defaultMonitorDeviceID
+        case .both: throw AutomationError(code: .unsupportedCommand, message: "Mixed capture is unavailable on Windows.")
+        }
         guard dictationSessionID == nil, !busy else { throw AutomationError.dictationAlreadyRunning }
         let profile = captureProfile(modelIndex: selectedIndex(), executablePath: nil)
         try requireAutomationCloudSharing(cloudSharingRequests(for: profile, polish: captureLivePolish(profile)))
         await toggle(
-            target: nil, modelIndex: selectedIndex(), deviceID: selectedMicrophone(), targetExecutablePath: nil,
+            target: nil, modelIndex: selectedIndex(), deviceID: deviceID, targetExecutablePath: nil,
             textOutput: textOutputOptions()
         )
         guard await dictationSessionReady() else {
             throw AutomationError(code: .internalError, message: "Dictation could not start. See the app for details.")
         }
-        return AutomationResult(sessionActive: true)
+        return windowsAutomationStatus()
     }
 
     /// Stops the active session and returns its saved transcript.
@@ -133,9 +147,11 @@ extension WindowsAppController {
             }
             record = saved
         }
-        return AutomationResult(
+        var result = AutomationResult(
             text: record.displayText ?? "", model: record.modelIdentifier, durationSeconds: record.result?.duration
         )
+        result.source = record.captureSource?.rawValue
+        return result
     }
 }
 

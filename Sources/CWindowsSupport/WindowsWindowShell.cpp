@@ -97,6 +97,12 @@ void releaseShell() {
 // A command chosen from the notification area's menu, or its icon clicked.
 void trayCommand(HWND window, UINT command) {
     if (command == jsti::tray::toggle) { emitRecording(window); return; }
+    if (command == jsti::tray::recordSystem) {
+        if (!IsWindowEnabled(window)) return;
+        { std::lock_guard<std::mutex> lock(state.mutex); if (state.recording != 0) return; }
+        emit(window, JSTI_EVENT_TOGGLE_RECORDING, JSTI_WINDOWS_SYSTEM_OUTPUT);
+        return;
+    }
     if (command == jsti::tray::quit) { PostMessageW(window, WM_CLOSE, 0, 0); return; }
     if (command != jsti::tray::open && command != jsti::tray::settings) return;
     ShowWindow(window, IsIconic(window) ? SW_RESTORE : SW_SHOW);

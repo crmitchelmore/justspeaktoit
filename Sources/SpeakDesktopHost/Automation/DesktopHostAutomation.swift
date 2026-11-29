@@ -4,9 +4,11 @@ import SpeakDesktop
 
 package protocol DesktopHostAutomationPlatform: DesktopHostDefaultTextOutputPlatform, DesktopHostReadAloudPlatform {}
 
-package protocol DesktopMonitorCapturePlatform: DesktopHostAutomationPlatform {
+package protocol DesktopSystemOutputPlatform {
     static var defaultMonitorDeviceID: String { get }
 }
+
+package protocol DesktopMonitorCapturePlatform: DesktopHostAutomationPlatform, DesktopSystemOutputPlatform {}
 
 // Prefix reserved for the desktop host; the suffix retains the selected Pulse source.
 package let desktopMixedInputPrefix = "@JSTI_BOTH@"

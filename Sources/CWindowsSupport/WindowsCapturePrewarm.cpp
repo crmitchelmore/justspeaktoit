@@ -37,9 +37,10 @@ void prepare(JSTICapturePrewarm *prewarm, std::wstring identifier, DWORD lifetim
     bool ready = SUCCEEDED(apartment.result) && SUCCEEDED(CoCreateInstance(
         __uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
         reinterpret_cast<void **>(&enumerator.value)));
+    const bool loopback = identifier == L"" JSTI_WINDOWS_SYSTEM_OUTPUT;
     if (ready) {
-        ready = SUCCEEDED(identifier.empty()
-            ? enumerator->GetDefaultAudioEndpoint(eCapture, eCommunications, &device.value)
+        ready = SUCCEEDED((loopback || identifier.empty())
+            ? enumerator->GetDefaultAudioEndpoint(loopback ? eRender : eCapture, loopback ? eMultimedia : eCommunications, &device.value)
             : enumerator->GetDevice(identifier.c_str(), &device.value));
     }
     DWORD deviceState = 0;
@@ -47,7 +48,7 @@ void prepare(JSTICapturePrewarm *prewarm, std::wstring identifier, DWORD lifetim
     EDataFlow flow = eAll;
     if (ready) {
         ready = SUCCEEDED(device->QueryInterface(__uuidof(IMMEndpoint), reinterpret_cast<void **>(&endpoint.value)))
-            && SUCCEEDED(endpoint->GetDataFlow(&flow)) && flow == eCapture;
+            && SUCCEEDED(endpoint->GetDataFlow(&flow)) && flow == (loopback ? eRender : eCapture);
     }
     if (!ready) { prewarm->state.store(-1, std::memory_order_release); return; }
     prewarm->state.store(1, std::memory_order_release);

@@ -86,13 +86,13 @@ void JSTICapture::run(std::promise<std::string> ready) {
         auto finish = [&] {
             if (!owned) return;
             if (!announced || std::uncaught_exceptions()) {
-                report("Owned microphone initialization or capture failed.");
+                report("Owned audio capture initialization or capture failed.");
             }
             while (clientStarted) {
                 const HRESULT stopped = client->Stop();
                 if (SUCCEEDED(stopped)) { clientStarted = false; break; }
-                report(audioError("Stopping owned microphone", stopped));
-                owned->failedUntilRetry("The owned microphone has not stopped; ownership retained.");
+                report(audioError("Stopping owned audio capture", stopped));
+                owned->failedUntilRetry("The owned audio stream has not stopped; ownership retained.");
             }
             if (writer) {
                 owned->finishWriter(*writer);
@@ -104,10 +104,10 @@ void JSTICapture::run(std::promise<std::string> ready) {
         // Park BEFORE destruction of writer/COM/event resources on this same
         // producer thread. Even an early failed open retains its owner.
         ProducerScope<decltype(finish)> terminal{finish};
-        if (FAILED(apartment.result)) { report(audioError("Initializing microphone COM", apartment.result)); return; }
+        if (FAILED(apartment.result)) { report(audioError("Initializing audio capture COM", apartment.result)); return; }
         HRESULT result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
             __uuidof(IMMDeviceEnumerator), reinterpret_cast<void **>(&enumerator.value));
-        if (FAILED(result)) { report(audioError("Finding microphones", result)); return; }
+        if (FAILED(result)) { report(audioError("Finding audio devices", result)); return; }
         result = (loopback || deviceIdentifier.empty())
             ? enumerator->GetDefaultAudioEndpoint(loopback ? eRender : eCapture, loopback ? eMultimedia : eCommunications, &device.value)
             : enumerator->GetDevice(deviceIdentifier.c_str(), &device.value);
@@ -129,7 +129,7 @@ void JSTICapture::run(std::promise<std::string> ready) {
             return;
         }
         result = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void **>(&client.value));
-        if (FAILED(result)) { report(audioError("Activating microphone", result)); return; }
+        if (FAILED(result)) { report(audioError("Activating audio endpoint", result)); return; }
         WAVEFORMATEX format{};
         format.wFormatTag = WAVE_FORMAT_PCM;
         format.nChannels = 1;
@@ -145,21 +145,21 @@ void JSTICapture::run(std::promise<std::string> ready) {
                 AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
             2000000, 0, &format, nullptr);
         if (FAILED(result)) {
-            const std::string operation = "Configuring " + std::to_string(sampleRate) + " Hz PCM microphone capture";
+            const std::string operation = "Configuring " + std::to_string(sampleRate) + " Hz PCM audio capture";
             report(audioError(operation.c_str(), result));
             return;
         }
         available.value = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-        if (!available.value) { report(jsti::systemError("Creating microphone event")); return; }
+        if (!available.value) { report(jsti::systemError("Creating capture event")); return; }
         result = client->SetEventHandle(available.value);
-        if (FAILED(result)) { report(audioError("Registering microphone event", result)); return; }
+        if (FAILED(result)) { report(audioError("Registering capture event", result)); return; }
         UINT32 capacity = 0;
         result = client->GetBufferSize(&capacity);
         // An unexpected driver allocation must never cause unbounded growth.
         // The bound is ten seconds at the selected rate: 160000 or 240000 samples.
         const UINT32 maximumCapacity = sampleRate * 10;
         if (FAILED(result) || capacity == 0 || capacity > maximumCapacity) {
-            report("The microphone driver returned an invalid or excessive capture buffer."); return;
+            report("The audio driver returned an invalid or excessive capture buffer."); return;
         }
         std::vector<int16_t> packet(capacity);
         writer = std::make_unique<BufferedAudioWriter>(callback, context, this, sampleRate, frameMilliseconds);
@@ -168,7 +168,7 @@ void JSTICapture::run(std::promise<std::string> ready) {
         };
         Frames frames(sampleRate, enqueue, writer.get(), frameMilliseconds);
         result = client->GetService(__uuidof(IAudioCaptureClient), reinterpret_cast<void **>(&reader.value));
-        if (FAILED(result)) { report(audioError("Opening microphone capture stream", result)); return; }
+        if (FAILED(result)) { report(audioError("Opening audio capture stream", result)); return; }
         Scheduling scheduling;
         // MMCSS is an optimisation. Capture still works at normal priority
         // when the scheduler service is unavailable or disabled by policy.
@@ -178,7 +178,7 @@ void JSTICapture::run(std::promise<std::string> ready) {
             if (FAILED(result)) { report(audioError("Starting system audio clock", result)); return; }
         }
         result = client->Start();
-        if (FAILED(result)) { report(audioError("Starting microphone", result)); return; }
+        if (FAILED(result)) { report(audioError("Starting audio capture", result)); return; }
         clientStarted = true;
         ready.set_value({});
         announced = true;
@@ -188,29 +188,30 @@ void JSTICapture::run(std::promise<std::string> ready) {
             UINT32 next = 0;
             while (true) {
                 HRESULT hr = reader->GetNextPacketSize(&next);
-                if (FAILED(hr)) { streamFailure = audioError("Reading microphone packet size", hr); return false; }
+                if (FAILED(hr)) { streamFailure = audioError("Reading capture packet size", hr); return false; }
                 if (!next) return true;
                 BYTE *data = nullptr;
                 UINT32 count = 0;
                 DWORD flags = 0;
                 hr = reader->GetBuffer(&data, &count, &flags, nullptr, nullptr);
-                if (FAILED(hr)) { streamFailure = audioError("Reading microphone packet", hr); return false; }
+                if (FAILED(hr)) { streamFailure = audioError("Reading capture packet", hr); return false; }
                 if (!count) return true;
                 if (count > capacity) {
                     reader->ReleaseBuffer(count);
-                    streamFailure = "The microphone packet exceeded its negotiated buffer capacity.";
+                    streamFailure = "The capture packet exceeded its negotiated buffer capacity.";
                     return false;
                 }
                 const bool silence = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
                 if (!silence && !data) {
                     reader->ReleaseBuffer(count);
-                    streamFailure = "The microphone returned an empty audio packet.";
+                    streamFailure = "The audio endpoint returned an empty audio packet.";
                     return false;
                 }
                 if (!silence) std::memcpy(packet.data(), data, count * sizeof(int16_t));
                 hr = reader->ReleaseBuffer(count);
-                if (FAILED(hr)) { streamFailure = audioError("Releasing microphone packet", hr); return false; }
-                if (!firstPacket && (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)) {
+                if (FAILED(hr)) { streamFailure = audioError("Releasing capture packet", hr); return false; }
+                // Loopback drivers can flag the first packet after playback resumes.
+                if (!loopback && !firstPacket && (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY)) {
                     streamFailure = "The microphone lost audio frames. Recording stopped to avoid an incomplete transcript.";
                     return false;
                 }
@@ -238,7 +239,7 @@ void JSTICapture::run(std::promise<std::string> ready) {
         }
         result = client->Stop();
         if (SUCCEEDED(result)) clientStarted = false;
-        if (FAILED(result) && streamFailure.empty()) streamFailure = audioError("Stopping microphone", result);
+        if (FAILED(result) && streamFailure.empty()) streamFailure = audioError("Stopping audio capture", result);
         if (streamFailure.empty()) drain();
         frames.flush();
         // The producer is finished. Drain all accepted frames, including the
@@ -249,7 +250,7 @@ void JSTICapture::run(std::promise<std::string> ready) {
         SecureZeroMemory(packet.data(), packet.size() * sizeof(int16_t));
         if (!streamFailure.empty()) report(streamFailure);
     } catch (const std::exception &) {
-        report("Microphone capture failed while allocating or managing native resources.");
+        report("Audio capture failed while allocating or managing native resources.");
     }
 }
 
@@ -263,28 +264,28 @@ JSTICapture *createCapture(const char *deviceID, uint32_t sampleRate, uint32_t f
         if (!callback) { jsti::fail("No audio callback supplied.", error, errorCapacity); return nullptr; }
         if (!supportedSampleRate(sampleRate)) {
             // The numeric rate is caller configuration, never a secret.
-            jsti::fail("Unsupported microphone sample rate " + std::to_string(sampleRate) +
+            jsti::fail("Unsupported capture sample rate " + std::to_string(sampleRate) +
                        " Hz. Only 16000 Hz and 24000 Hz PCM16 mono capture are supported.", error, errorCapacity);
             return nullptr;
         }
         if (!supportedFrameMilliseconds(frameMilliseconds)) {
-            jsti::fail("Unsupported microphone frame duration " + std::to_string(frameMilliseconds) +
+            jsti::fail("Unsupported capture frame duration " + std::to_string(frameMilliseconds) +
                        " ms. Only 20 ms and 100 ms capture frames are supported.", error, errorCapacity);
             return nullptr;
         }
         std::wstring identifier;
         if (!jsti::wide(deviceID ? deviceID : "", identifier) || identifier.size() > 32767) {
-            jsti::fail("The microphone identifier is not valid UTF-8 or is too long.", error, errorCapacity);
+            jsti::fail("The audio device identifier is not valid UTF-8 or is too long.", error, errorCapacity);
             return nullptr;
         }
         auto capture = new (std::nothrow) JSTICapture(
             callback, errorCallback, context, std::move(identifier), sampleRate, frameMilliseconds);
-        if (!capture) { jsti::fail("Could not allocate microphone capture.", error, errorCapacity); return nullptr; }
+        if (!capture) { jsti::fail("Could not allocate audio capture.", error, errorCapacity); return nullptr; }
         // Success never leaves a stale message from an earlier failure behind.
         if (error && errorCapacity) error[0] = 0;
         return capture;
     } catch (const std::exception &) {
-        jsti::fail("Could not retain the selected microphone identifier.", error, errorCapacity);
+        jsti::fail("Could not retain the selected audio device identifier.", error, errorCapacity);
         return nullptr;
     }
 }
@@ -313,11 +314,11 @@ JSTICapture *jsti_capture_create_with_options(const char *deviceID, uint32_t sam
 }
 
 int jsti_capture_start(JSTICapture *capture, char *error, size_t capacity) {
-    if (!capture) return jsti::fail("No microphone capture instance.", error, capacity);
+    if (!capture) return jsti::fail("No audio capture instance.", error, capacity);
     if (capture->owned) return jsti::fail("Owned capture requires its owned control API.", error, capacity);
-    if (capture->worker.joinable()) return jsti::fail("The microphone is already started. Stop it before restarting.", error, capacity);
+    if (capture->worker.joinable()) return jsti::fail("Audio capture is already started. Stop it before restarting.", error, capacity);
     if (!capture->stop.value) capture->stop.value = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!capture->stop.value) return jsti::fail(jsti::systemError("Creating microphone stop event"), error, capacity);
+    if (!capture->stop.value) return jsti::fail(jsti::systemError("Creating capture stop event"), error, capacity);
     ResetEvent(capture->stop.value);
     { std::lock_guard<std::mutex> lock(capture->failureMutex); capture->failure.clear(); }
     try {
@@ -329,21 +330,21 @@ int jsti_capture_start(JSTICapture *capture, char *error, size_t capacity) {
         return 0;
     } catch (const std::exception &) {
         if (capture->worker.joinable()) { SetEvent(capture->stop.value); capture->worker.join(); }
-        return jsti::fail("Could not create the microphone capture thread.", error, capacity);
+        return jsti::fail("Could not create the audio capture thread.", error, capacity);
     }
 }
 
 int jsti_capture_stop(JSTICapture *capture, char *error, size_t capacity) {
-    if (!capture) return jsti::fail("No microphone capture instance.", error, capacity);
+    if (!capture) return jsti::fail("No audio capture instance.", error, capacity);
     if (capture->owned) return jsti::fail("Owned capture requires its owned control API.", error, capacity);
     if (activeCaptureCallback == capture) {
-        return jsti::fail("Microphone stop must run outside its capture and writer callbacks.", error, capacity);
+        return jsti::fail("Audio capture stop must run outside its capture and writer callbacks.", error, capacity);
     }
     if (capture->worker.joinable()) {
         if (capture->worker.get_id() == std::this_thread::get_id()) {
-            return jsti::fail("Microphone stop must run outside its audio callback.", error, capacity);
+            return jsti::fail("Audio capture stop must run outside its audio callback.", error, capacity);
         }
-        if (!SetEvent(capture->stop.value)) return jsti::fail(jsti::systemError("Signalling microphone stop"), error, capacity);
+        if (!SetEvent(capture->stop.value)) return jsti::fail(jsti::systemError("Signalling capture stop"), error, capacity);
         capture->worker.join();
     }
     std::lock_guard<std::mutex> lock(capture->failureMutex);

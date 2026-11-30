@@ -142,20 +142,7 @@ extension SystemAudioCaptureController {
     }
 
     func writeAndForwardLocked(_ samples: [Float]) {
-        guard !samples.isEmpty,
-              let canonicalFormat,
-              let buffer = AVAudioPCMBuffer(
-                  pcmFormat: canonicalFormat,
-                  frameCapacity: AVAudioFrameCount(samples.count)
-              ),
-              let channel = buffer.floatChannelData?[0] else {
-            return
-        }
-        buffer.frameLength = AVAudioFrameCount(samples.count)
-        samples.withUnsafeBufferPointer { pointer in
-            guard let base = pointer.baseAddress else { return }
-            channel.update(from: base, count: samples.count)
-        }
+        guard !samples.isEmpty, let buffer = makeCanonicalBuffer(from: samples) else { return }
 
         updateMeter(samples: samples)
 
@@ -167,6 +154,35 @@ extension SystemAudioCaptureController {
                 logger.error("Failed writing system audio buffer: \(error.localizedDescription, privacy: .public)")
             }
         }
-        liveFeed?.send(buffer)
+
+        for chunk in liveChunker.push(samples) {
+            if let chunkBuffer = makeCanonicalBuffer(from: chunk) {
+                liveFeed?.send(chunkBuffer)
+            }
+        }
+    }
+
+    func flushLiveChunkerLocked() {
+        let tail = liveChunker.flush()
+        guard !tail.isEmpty, let tailBuffer = makeCanonicalBuffer(from: tail) else { return }
+        liveFeed?.send(tailBuffer)
+    }
+
+    private func makeCanonicalBuffer(from samples: [Float]) -> AVAudioPCMBuffer? {
+        guard !samples.isEmpty,
+              let canonicalFormat,
+              let buffer = AVAudioPCMBuffer(
+                  pcmFormat: canonicalFormat,
+                  frameCapacity: AVAudioFrameCount(samples.count)
+              ),
+              let channel = buffer.floatChannelData?[0] else {
+            return nil
+        }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { pointer in
+            guard let base = pointer.baseAddress else { return }
+            channel.update(from: base, count: samples.count)
+        }
+        return buffer
     }
 }

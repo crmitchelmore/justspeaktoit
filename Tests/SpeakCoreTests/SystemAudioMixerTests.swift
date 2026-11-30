@@ -36,6 +36,31 @@ final class SystemAudioMixerTests: XCTestCase {
         XCTAssertEqual(mixer.flush(), [])
     }
 
+    // MARK: - SystemAudioChunker
+
+    func testChunker_coalescesSmallBuffersIntoFixedChunksAndFlushesTail() {
+        var chunker = SystemAudioChunker(chunkFrames: 4)
+        XCTAssertEqual(chunker.push([1, 2]), [])
+        XCTAssertEqual(chunker.push([3, 4, 5]), [[1, 2, 3, 4]])
+        XCTAssertEqual(chunker.push([6, 7, 8, 9, 10]), [[5, 6, 7, 8]])
+        XCTAssertEqual(chunker.flush(), [9, 10])
+        XCTAssertEqual(chunker.flush(), [])
+    }
+
+    func testChunker_reduces512FrameCoreAudioCallbacksWellBelowProviderQueueCap() {
+        var chunker = SystemAudioChunker()
+        var emittedChunks = 0
+        let callback = [Float](repeating: 0.1, count: 512)
+        // Simulate 5 seconds of 512-frame callbacks at 48 kHz (~469 callbacks).
+        for _ in 0..<469 {
+            emittedChunks += chunker.push(callback).count
+        }
+        let tail = chunker.flush()
+        XCTAssertEqual(emittedChunks, 58)
+        XCTAssertEqual(tail.count, 469 * 512 - 58 * 4_096)
+        XCTAssertLessThan(emittedChunks + 1, 256)
+    }
+
     // MARK: - Automation protocol & dispatch
 
     func testAutomationRequest_validatesAudioCaptureSource() throws {

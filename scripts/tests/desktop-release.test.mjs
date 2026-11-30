@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {desktopDownloads, desktopWorkflows, equivalencePathspecs, equivalentDesktopRun, latestDesktopRun, liveArtifact, projectDesktopRun, reusableDesktopRun, desktopQualificationComplete, validateDesktopReceipt, verifyDesktopDownload, workflowPushPaths} from '../desktop-release-lib.mjs';
+import {desktopDownloads, desktopWorkflows, equivalencePathspecs, equivalentDesktopRun, latestDesktopRun, liveArtifact, projectDesktopRun, latestExactDesktopRun, desktopQualificationComplete, validateDesktopReceipt, verifyDesktopDownload, workflowPushPaths} from '../desktop-release-lib.mjs';
 const manifest = {source: 'a'.repeat(40), tag: 'stable-candidate-2', build: '202610281200'};
 const run = {id: 3, head_sha: manifest.source, head_branch: manifest.tag,
     event: 'workflow_dispatch', status: 'completed', conclusion: 'success', created_at: '2026-10-28T12:00:01Z'};
@@ -28,18 +28,24 @@ test('polling rejects old runs, other tags and sources; chooses the newest dispa
     }
 });
 
-test('only completed main push evidence from the exact source/workflow/repository can be reused', () => {
+test('exact qualification uses the newest trusted main push or same-manifest dispatch', () => {
     const workflow = desktopWorkflows[0];
-    const main = {...run, event:'push', head_branch:'main', head_repository:{full_name:repo}, path:`.github/workflows/${workflow}`};
-    assert.equal(reusableDesktopRun([main], manifest, workflow, repo), main);
-    const proof = receipt(); proof.runs[workflow] = {...main, repository:repo};
-    assert.equal(validateDesktopReceipt(manifest, proof), proof);
-    for (const patch of [{event:'pull_request'}, {head_sha:'b'.repeat(40)}, {head_branch:'branch'},
-        {head_repository:{full_name:'fork/repo'}}, {path:'.github/workflows/other.yml'},
-        {conclusion:'failure'}, {status:'in_progress'}]) {
-        assert.equal(reusableDesktopRun([{...main,...patch}],manifest,workflow,repo), undefined);
+    const dispatch = {...run, head_repository: {full_name: repo}, path: `.github/workflows/${workflow}`};
+    const main = {...dispatch, id: 2, event: 'push', head_branch: 'main'};
+    const latest = runs => latestExactDesktopRun(runs, manifest, workflow, repo);
+    assert.equal(latest([main]), main);
+    assert.equal(latest([dispatch, main]), dispatch);
+    for (const patch of [{event: 'pull_request'}, {event: 'push'}, {head_sha: 'b'.repeat(40)},
+        {head_branch: 'main'}, {head_branch: 'alpha-build-3'}, {head_repository: {full_name: 'fork/repo'}},
+        {path: '.github/workflows/other.yml'}]) {
+        assert.equal(latest([{...dispatch, ...patch}]), undefined);
     }
-    assert.equal(reusableDesktopRun([main,{...main,id:4,conclusion:'failure'}],manifest,workflow,repo),undefined);
+    for (const patch of [{status: 'in_progress', conclusion: null}, {conclusion: 'failure'}]) {
+        const newer = {...dispatch, id: 4, ...patch};
+        assert.equal(latest([dispatch, newer]), newer);
+    }
+    const proof = receipt(); proof.runs[workflow] = {...main, repository: repo};
+    assert.equal(validateDesktopReceipt(manifest, proof), proof);
 });
 test('missing or mismatched desktop evidence stays eligible for Alpha recovery', () => {
     const required = {...manifest, desktopQualification:1};

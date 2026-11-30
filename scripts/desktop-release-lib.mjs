@@ -53,14 +53,12 @@ export function desktopQualificationComplete(manifest, receipt) {
     catch { return false; }
 }
 
-// Only a successful main push is reusable. PR merge refs, fork executions and
-// other workflow definitions never qualify a release. A failed newer rerun
-// supersedes older success for the same source.
-export function reusableDesktopRun(runs, manifest, workflow, repo) {
-    const newest = runs.filter(run => run.head_sha === manifest.source && run.head_branch === 'main' &&
-        run.event === 'push' && run.head_repository?.full_name === repo &&
-        run.path === `.github/workflows/${workflow}`).sort((a,b) => b.id - a.id)[0];
-    return newest?.status === 'completed' && newest.conclusion === 'success' ? newest : undefined;
+// An exact main push or this immutable tag's dispatch can supply the evidence.
+// Select before checking the result so a newer failure supersedes an old pass.
+export function latestExactDesktopRun(runs, manifest, workflow, repo) {
+    return runs.filter(run => run.head_sha === manifest.source && qualifiesSource(run, manifest) &&
+        run.head_repository?.full_name === repo && run.path === `.github/workflows/${workflow}`)
+        .sort((a, b) => b.id - a.id)[0];
 }
 
 // The `on.push.paths` list of a workflow file (the paths whose changes make it run on main).

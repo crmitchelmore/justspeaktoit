@@ -69,8 +69,10 @@ final class AppAutomationHandler: AutomationCommandHandling, AutomationSpeechHos
         )
         if let active = self.main.activeSession {
             result.source = active.captureSource.rawValue
-            let preview = self.main.livePreview
-            if !preview.isEmpty {
+            let preview = self.main.livePreview.isEmpty
+                ? self.main.transcriptionManager.liveTranscript.text
+                : self.main.livePreview
+            if !preview.isEmpty || self.main.isStreamingTranscriptionMode {
                 result.liveText = preview
             }
         }

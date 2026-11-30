@@ -38,6 +38,7 @@ final class SystemAudioCaptureController: @unchecked Sendable {
     private var audioDeviceManager: AudioInputDeviceManager?
 
     var mixer: SystemAudioMixer?
+    var liveChunker = SystemAudioChunker()
     var audioFile: AVAudioFile?
     var liveFeed: SystemAudioLiveFeed?
     var writeError: Error?
@@ -95,6 +96,7 @@ final class SystemAudioCaptureController: @unchecked Sendable {
             writerQueue.sync {
                 self.audioFile = file
                 self.mixer = mixer
+                self.liveChunker.reset()
                 self.liveFeed = liveFeed
                 self.writeError = nil
                 self.recordingID = id
@@ -102,10 +104,14 @@ final class SystemAudioCaptureController: @unchecked Sendable {
                 self.startedAt = Date()
             }
 
-            try startCoreAudioTap(mixer: mixer, canonicalFormat: canonicalFormat)
+            // Start the microphone engine BEFORE the CoreAudio tap in `.both` mode:
+            // `startAudioEngineAfterInputDeviceSettles` can take 1-3s on Bluetooth/headsets,
+            // and starting the tap first would queue hundreds of one-sided system frames
+            // before the mic or live WebSocket is ready.
             if source == .both {
                 try await startMicrophoneMix(canonicalFormat: canonicalFormat)
             }
+            try startCoreAudioTap(mixer: mixer, canonicalFormat: canonicalFormat)
 
             meterLock.lock()
             self.isCapturing = true
@@ -129,6 +135,7 @@ final class SystemAudioCaptureController: @unchecked Sendable {
             if let remaining = self.mixer?.flush(), !remaining.isEmpty {
                 self.writeAndForwardLocked(remaining)
             }
+            self.flushLiveChunkerLocked()
             self.liveFeed?.close()
             self.liveFeed = nil
             self.audioFile = nil
@@ -244,6 +251,7 @@ final class SystemAudioCaptureController: @unchecked Sendable {
     func teardown(deleteFile: Bool) async {
         stopCaptureHardware()
         let urlToDelete: URL? = writerQueue.sync {
+            self.liveChunker.reset()
             self.liveFeed?.close()
             self.liveFeed = nil
             self.audioFile = nil

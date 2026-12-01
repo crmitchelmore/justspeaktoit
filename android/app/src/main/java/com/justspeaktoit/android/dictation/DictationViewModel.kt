@@ -1377,6 +1377,7 @@ class DictationViewModel internal constructor(
     /** Shows the service while a session needs it and, between hands-free recordings, while listening. */
     private fun syncForeground(s: SessionState) {
         val phase = foregroundPhase(s) ?: ForegroundPhase.Listening.takeIf { handsFree.armed }
+        foreground.preview(foregroundPreview(s))
         if (phase == foregroundPhase) return
         foregroundPhase = phase
         if (phase == null) {

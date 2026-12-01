@@ -488,8 +488,10 @@ LRESULT CALLBACK procedure(HWND handle, UINT message, WPARAM wparam, LPARAM lpar
                 SetTimer(handle, hideTimer, static_cast<UINT>(hideDeadline - now), nullptr);
                 return 0;
             }
+            const bool retiringBackgroundWindow = !shown.recordID.empty();
             shown = Content{};
             hide();
+            if (retiringBackgroundWindow) DestroyWindow(handle);
         }
         return 0;
     case WM_DESTROY:
@@ -756,6 +758,15 @@ bool selfTest(std::string &error) {
                              indicator.top < info.rcWork.top + (info.rcWork.bottom - info.rcWork.top) / 2 &&
                              indicator.left > info.rcWork.left + (info.rcWork.right - info.rcWork.left) / 2,
                              "system-audio indicator lost its top-right placement, controls or focus safety.");
+    stage(success, L"Completed", L"", L"", 100, true, false, "9d044765-69ed-4bdf-bffc-82c7c18742cf");
+    apply();
+    hideDeadline = GetTickCount64();
+    SendMessageW(window, WM_TIMER, hideTimer, 0);
+    stage(recording, L"Recording", L"Capturing audio", L"Microphone preview");
+    apply();
+    passed = passed && check(window && (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_LAYERED) &&
+                             !GetDlgItem(window, stopID) && IsWindowVisible(window) && GetForegroundWindow() == foreground,
+                             "an expired background indicator prevented the next microphone HUD from rendering.");
     stage(hidden, L"", L"", L"");
     apply();
     passed = passed && check(!IsWindowVisible(window), "hiding the HUD left it on screen.");

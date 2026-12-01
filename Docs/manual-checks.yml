@@ -1771,6 +1771,18 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-live-notification-preview"
+        issues:
+          - 1592
+        title: "Live words in the Android recording notification"
+        minutes: 3
+        core: false
+        build: "Signed Android Alpha containing the live notification preview"
+        steps:
+          - "Allow notifications, choose a live recognition route and dictate a made-up phrase with a pause in the middle. Pull down the notification shade."
+          - "Compare the changing preview with the app as the recogniser revises words. Pause, resume, then tap Stop in the notification. Start a second session."
+        expected: "Each preview replaces the preceding one, including when words disappear. Paused and finishing states clear the text, Stop finishes dictation, and the next session starts without the previous phrase."
+        final_gate: false
       - id: "android-foreground-long-dictation"
         issues:
           - 1592

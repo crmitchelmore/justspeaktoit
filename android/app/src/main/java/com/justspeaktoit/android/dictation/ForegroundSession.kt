@@ -24,8 +24,13 @@ internal fun foregroundPhase(session: SessionState): ForegroundPhase? = when (se
 }
 
 /** Keep notification updates bounded even when the provider replaces a long partial. */
-internal fun foregroundPreview(session: SessionState): String =
-    if (session.paused) "" else (session.dictation as? DictationState.Listening)?.partial.orEmpty().takeLast(200)
+internal fun foregroundPreview(session: SessionState): String {
+    if (session.paused) return ""
+    val text = (session.dictation as? DictationState.Listening)?.partial.orEmpty()
+    if (text.length <= 200) return text
+    val start = text.length - 200
+    return text.substring(if (text[start].isLowSurrogate()) start + 1 else start)
+}
 
 /** Shows the microphone foreground service and its notification; `AndroidForegroundSession` in production. */
 internal interface ForegroundSession {

@@ -1771,6 +1771,19 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-grok-voice-input-captions"
+        issues:
+          - 1913
+          - 1210
+        title: "Check Grok Voice input-only dictation and provider usage"
+        minutes: 5
+        core: false
+        build: "Signed Android Alpha with an explicitly funded xAI Voice test budget and account usage access"
+        steps:
+          - "Select Grok Voice 3.0 and note the starting account usage. Dictate two made-up sentences in the app, then stop at the last word."
+          - "Repeat from the cloud-enabled keyboard into a blank note. Inspect History, inserted text and the provider session usage."
+        expected: "Both results contain the user’s words once. The service shows only input transcription for the runs and produces no assistant speech or text. Record any unexpected generation or charge and stop the check."
+        final_gate: false
       - id: "android-azure-live-dictation"
         issues:
           - 1913

@@ -13,7 +13,7 @@ extension CloudCatalogAndroidExport {
     static var liveTranscriptionModels: [ModelCatalog.Option] {
         let individualModels = [XAISpeechToText.liveCatalogID, MistralVoxtral3.realtimeID,
                                 MetaMuseVoiceTranscribe.liveCatalogID, GeminiTranscribeModels.liveCatalogID,
-                                AlibabaSpeechModels.funLive]
+                                AlibabaSpeechModels.funLive, XAIVoiceModels.voice3CatalogID]
         return ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id),
                   liveProviderIDs.contains(route.provider) || individualModels.contains(option.id) else {
@@ -31,6 +31,7 @@ extension CloudCatalogAndroidExport {
         let catalogId, displayName, provider, apiName: String
         let languageCodes: [String]?
         let apiVersion: String?
+        let inputTranscriptionModel: String?
         let languageHints: [String: String]?
         let sampleRate: Int
         /// The wire field for the spoken-language hint, or empty when the route takes none.
@@ -55,14 +56,16 @@ extension CloudCatalogAndroidExport {
         } else {
             api = option.id == XAISpeechToText.liveCatalogID ? XAISpeechToText.apiModelName : route.apiModelName
         }
+        let grokVoice = option.id == XAIVoiceModels.voice3CatalogID
         let fields = liveFields(for: route.provider, api: api)
         return LiveModel(
             catalogId: option.id, displayName: option.displayName, provider: route.provider.rawValue,
             apiName: api, languageCodes: languageCodes(for: option.id),
             apiVersion: liveAPIVersions[route.provider],
+            inputTranscriptionModel: grokVoice ? XAIVoiceModels.inputTranscriptionAPIName : nil,
             languageHints: hints, sampleRate: route.sampleRate,
             languageField: capabilities.supportsLanguageHint ? fields.language : "",
-            vocabularyField: fields.vocabulary,
+            vocabularyField: grokVoice ? "" : fields.vocabulary,
             postStopFinalizeBudgetMs: Int((capabilities.postStopFinalizeBudget * 1000).rounded())
         )
     }

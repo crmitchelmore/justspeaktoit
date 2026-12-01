@@ -644,6 +644,17 @@
       "vocabularyField" : "keyterms"
     },
     {
+      "apiName" : "grok-voice-3.0",
+      "catalogId" : "xai/grok-voice-3.0-streaming",
+      "displayName" : "Grok Voice 3.0 (Streaming)",
+      "inputTranscriptionModel" : "grok-transcribe",
+      "languageField" : "",
+      "postStopFinalizeBudgetMs" : 3000,
+      "provider" : "xai",
+      "sampleRate" : 24000,
+      "vocabularyField" : ""
+    },
+    {
       "apiName" : "grok-voice-transcribe-2.0",
       "catalogId" : "xai/speech-to-text-streaming",
       "displayName" : "Grok Voice Transcribe 2.0 (Streaming)",

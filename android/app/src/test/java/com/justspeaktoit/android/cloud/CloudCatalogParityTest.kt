@@ -86,7 +86,7 @@ class CloudCatalogParityTest {
                 it.getString("languageField"),
                 it.getString("vocabularyField"),
                 it.getInt("postStopFinalizeBudgetMs").toString(),
-                it.optString("apiVersion"),
+                it.optString("apiVersion"), it.optString("inputTranscriptionModel"),
             )
         }
         val actual = CloudCatalog.liveTranscriptionModels.map {
@@ -94,6 +94,7 @@ class CloudCatalogParityTest {
             listOf(
                 it.catalogId, it.displayName, it.provider.id, it.apiName, live.sampleRate.toString(),
                 live.languageField, live.vocabularyField, live.finalizeBudgetMs.toString(), live.apiVersion.orEmpty(),
+                live.inputTranscriptionModel.orEmpty(),
             )
         }
         assertTrue(actual.isNotEmpty())

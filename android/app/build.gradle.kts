@@ -206,6 +206,7 @@ abstract class GenerateCloudCatalog : DefaultTask() {
                 "            languageHints = ${hints(it["languageHints"])},\n" +
                 "            languageCodes = ${codes(it["languageCodes"])},\n" +
                 "            apiVersion = ${optLit(it["apiVersion"])},\n" +
+                "            inputTranscriptionModel = ${optLit(it["inputTranscriptionModel"])},\n" +
                 "            postStopFinalizeBudgetMs = ${it["postStopFinalizeBudgetMs"] as Int},\n" +
                 "        ),\n"
         }

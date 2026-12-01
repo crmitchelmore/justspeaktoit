@@ -47,6 +47,14 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
         XCTAssertEqual(models.first?.id, OpenAITranscriptionModels.gptTranscribeCatalogID)
     }
 
+    func testAndroidOffersEveryCurrentIOSCloudStreamingModel() {
+        let cloud = ModelCatalog.liveTranscription.filter { option in
+            guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }
+            return route.isSupportedOnIOS && route.provider != .apple && ModelRetirements.retirement(for: option.id) == nil
+        }
+        XCTAssertEqual(CloudCatalogAndroidExport.liveTranscriptionModels.map(\.id), cloud.map(\.id))
+    }
+
     func testLiveModelsAreCurrentRoutesOfAndroidLiveProviders() throws {
         let models = CloudCatalogAndroidExport.liveTranscriptionModels
         let providers: Set<LiveTranscriptionProviderID> = [
@@ -55,7 +63,7 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
         ]
         let individualModels = [XAISpeechToText.liveCatalogID, MistralVoxtral3.realtimeID,
                                 MetaMuseVoiceTranscribe.liveCatalogID, GeminiTranscribeModels.liveCatalogID,
-                                AlibabaSpeechModels.funLive]
+                                AlibabaSpeechModels.funLive, XAIVoiceModels.voice3CatalogID]
         let expected = ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }
             return (providers.contains(route.provider)

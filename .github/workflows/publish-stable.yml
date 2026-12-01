@@ -57,10 +57,18 @@ jobs:
         with:
           fetch-depth: 0
       - name: Download approved manifest
+        id: candidate
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE: ${{ inputs.candidate }}
-        run: gh release download "$CANDIDATE" --pattern release-manifest.json --dir "$RUNNER_TEMP"
+          SURFACE: ${{ matrix.surface }}
+        run: |
+          set -euo pipefail
+          gh release download "$CANDIDATE" --pattern release-manifest.json --dir "$RUNNER_TEMP"
+          jq -er --arg surface "$SURFACE" '.surfaces[$surface] | "version=\(.version)\nbuild=\(.build)"' \
+            "$RUNNER_TEMP/release-manifest.json" >> "$GITHUB_OUTPUT"
+          jq -er --arg surface "$SURFACE" '.apple.stable[$surface] | "app=\(.)"' \
+            Config/ReleasePipeline.json >> "$GITHUB_OUTPUT"
       - name: Install existing Apple API key
         env:
           KEY_DATA: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
@@ -68,13 +76,38 @@ jobs:
           umask 077
           mkdir -p "$HOME/.appstoreconnect/private_keys"
           printf '%s' "$KEY_DATA" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_S747NJ9DZY.p8"
+          echo "ASC_KEY_PATH=$HOME/.appstoreconnect/private_keys/AuthKey_S747NJ9DZY.p8" >> "$GITHUB_ENV"
+      - name: Check Apple's review slot before changing the listing
+        id: review
+        uses: crmitchelmore/app-ci/actions/app-store-review-gate@809055ca03a363d0449a65d8647e2febfc6e349d # exact candidate gate
+        with:
+          app-id: ${{ steps.candidate.outputs.app }}
+          platform: ${{ matrix.surface == 'ios' && 'IOS' || 'MAC_OS' }}
+          version: ${{ steps.candidate.outputs.version }}
+          build: ${{ steps.candidate.outputs.build }}
+          require: preflight
+        env:
+          ASC_KEY_ID: S747NJ9DZY
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       - name: Submit approved Stable Apple builds
+        if: steps.review.outputs.stage == 'editable'
         env:
           GH_TOKEN: ${{ github.token }}
           APP_STORE_CONNECT_KEY_ID: S747NJ9DZY
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
           ruby scripts/release-apple.rb submit "$RUNNER_TEMP/release-manifest.json" "${{ matrix.surface }}"
+      - name: Verify the exact submitted version and attached build
+        uses: crmitchelmore/app-ci/actions/app-store-review-gate@809055ca03a363d0449a65d8647e2febfc6e349d # exact candidate gate
+        with:
+          app-id: ${{ steps.candidate.outputs.app }}
+          platform: ${{ matrix.surface == 'ios' && 'IOS' || 'MAC_OS' }}
+          version: ${{ steps.candidate.outputs.version }}
+          build: ${{ steps.candidate.outputs.build }}
+          require: submitted
+        env:
+          ASC_KEY_ID: S747NJ9DZY
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
   # Builds the unsigned Store bundle from the candidate's qualified Windows
   # runtime bundles and submits it with the main-only microsoft-store
   # environment. Skips with a notice when the candidate has no desktop

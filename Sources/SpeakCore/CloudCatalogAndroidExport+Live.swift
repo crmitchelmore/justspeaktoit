@@ -10,7 +10,9 @@ extension CloudCatalogAndroidExport {
     static var liveTranscriptionModels: [ModelCatalog.Option] {
         ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id),
-                  liveProviderIDs.contains(route.provider) || option.id == XAISpeechToText.liveCatalogID else { return false }
+                  liveProviderIDs.contains(route.provider) || option.id == XAISpeechToText.liveCatalogID else {
+                return false
+            }
             return ModelRetirements.retirement(for: option.id) == nil
         }
     }

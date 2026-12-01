@@ -54,7 +54,8 @@ abstract class LiveSession(
     sampleRate: Int,
 ) : LiveTranscriber {
     private val maxBufferedBytes = sampleRate.toLong() * BYTES_PER_SAMPLE * BUFFER_SECONDS
-    private var apiKey: String? = null
+    protected var apiKey: String? = null
+        private set
     private var socket: LiveSocket? = null
     private var attempt = 0
     private val pending = ArrayDeque<ByteArray>()
@@ -77,6 +78,7 @@ abstract class LiveSession(
     /** Set once the provider's last control message is queued: a close after it is a normal end. */
     protected var endSignalSent = false
 
+    protected open val failOnPreReadyOverflow = false
     protected open val readyDeadlineMs: Long = 10_000
     protected open val finishDeadlineMs: Long = 8_000
 
@@ -102,6 +104,8 @@ abstract class LiveSession(
 
     /** The text a finish returns. */
     protected open fun finalTranscript(): String = transcript()
+
+    protected open fun recoveryTranscript(): String = transcript()
 
     /** Whether a failure before readiness should try another connection instead of ending. */
     protected open fun retryBeforeReady(): Boolean = false
@@ -195,12 +199,13 @@ abstract class LiveSession(
 
     protected fun fail(failure: DictationFailure) {
         if (done) return
-        val text = transcript().trim()
+        val text = recoveryTranscript().trim()
         end()
         listener.onEnd(LiveOutcome.Failed(failure, text))
     }
 
     private fun end(close: Boolean = false) {
+        apiKey = null
         done = true
         timers.forEach { it.cancel() }
         timers.clear()
@@ -208,6 +213,10 @@ abstract class LiveSession(
         socket?.let { if (close) it.close(NORMAL_CLOSURE, "") else it.cancel() }
         socket = null
         scheduler.shutdown()
+    }
+
+    protected open fun onSocketClosed(code: Int, reason: String) {
+        transportEnded(DictationFailure.Network, normalClose = code == NORMAL_CLOSURE)
     }
 
     private fun open() {
@@ -232,6 +241,10 @@ abstract class LiveSession(
             pendingBytes += frame.size
         }
         if (!ready) {
+            if (failOnPreReadyOverflow && pendingBytes > maxBufferedBytes) {
+                fail(DictationFailure.NetworkTimeout)
+                return
+            }
             while (pendingBytes > maxBufferedBytes && pending.size > 1) {
                 pendingBytes -= pending.removeFirst().size
             }
@@ -280,9 +293,7 @@ abstract class LiveSession(
 
         override fun onText(text: String) = onCurrent { onMessage(text) }
 
-        override fun onClosed(code: Int, reason: String) = onCurrent {
-            transportEnded(DictationFailure.Network, normalClose = code == NORMAL_CLOSURE)
-        }
+        override fun onClosed(code: Int, reason: String) = onCurrent { onSocketClosed(code, reason) }
 
         override fun onFailure(error: Throwable, httpStatus: Int?) = onCurrent {
             transportEnded(httpStatus?.let(CloudWire::failureForStatus) ?: DictationFailure.Network)

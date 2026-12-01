@@ -62,8 +62,13 @@
         "deepgram/flux-general-en-streaming",
         "deepgram/flux-general-multi-streaming",
         "assemblyai/universal-3-6-pro-streaming",
+        "soniox/stt-rt-v6-streaming",
+        "speechmatics/enhanced-streaming",
         "elevenlabs/scribe-v3-live-streaming",
         "elevenlabs/scribe-v2-streaming",
+        "xai/speech-to-text-streaming",
+        "revai/machine-v2-streaming",
+        "mistral/voxtral-mini-transcribe-realtime-3-0-streaming",
         "openai/gpt-live-transcribe-streaming",
         "openai/gpt-realtime-whisper-streaming"
       ],

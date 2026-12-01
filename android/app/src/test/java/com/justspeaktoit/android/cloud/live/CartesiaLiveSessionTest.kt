@@ -70,8 +70,26 @@ class CartesiaLiveSessionTest {
         connect()
         session.finish()
         socket.serverSends("""{"type":"turn.end","transcript":"Last word"}""")
-        scheduler.advanceBy(3_001)
+        scheduler.advanceBy(1_499)
+        assertNull(listener.outcome)
+        scheduler.advanceBy(1)
         assertEquals(LiveOutcome.Failed(DictationFailure.NetworkTimeout, "Last word"), listener.outcome)
+    }
+
+    @Test
+    fun responseBudgetStartsWhenAdmittedAudioAndCloseHaveDrained() {
+        connect()
+        socket.queuedBytes = 2
+        session.finish()
+        scheduler.advanceBy(750)
+        assertTrue(socket.texts.isEmpty())
+        socket.queuedBytes = 0
+        scheduler.advanceBy(50)
+        assertEquals(listOf("""{"type":"close"}"""), socket.texts)
+        scheduler.advanceBy(1_499)
+        assertNull(listener.outcome)
+        scheduler.advanceBy(1)
+        assertEquals(LiveOutcome.Failed(DictationFailure.NetworkTimeout, ""), listener.outcome)
     }
 
     @Test

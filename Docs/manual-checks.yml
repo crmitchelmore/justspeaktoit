@@ -1779,8 +1779,9 @@ sessions:
         core: false
         build: "Signed Android Alpha containing the live notification preview"
         steps:
-          - "Allow notifications, choose a live recognition route and dictate a made-up phrase with a pause in the middle. Pull down the notification shade."
-          - "Compare the changing preview with the app as the recogniser revises words. Pause, resume, then tap Stop in the notification. Start a second session."
+          - "Allow notifications, choose a live recognition route and dictate a made-up phrase with a pause in the middle."
+          - "Pull down the notification shade. Compare the changing preview with the app as the recogniser revises words."
+          - "Pause, resume, then tap Stop in the notification. Start a second session."
         expected: "Each preview replaces the preceding one, including when words disappear. Paused and finishing states clear the text, Stop finishes dictation, and the next session starts without the previous phrase."
         final_gate: false
       - id: "android-foreground-long-dictation"

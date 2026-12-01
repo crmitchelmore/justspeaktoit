@@ -9,7 +9,7 @@ typedef struct {
     GtkWidget *remove;
     GtkWidget *choose, *record, *preview, *transcribe, *add, *status;
     gchar *reference, *session;
-    gboolean ready, pending, recording;
+    gboolean ready, pending, recording, restore_record_focus;
     guint added;
     Dialog *source;
 } ProfileForm;
@@ -123,6 +123,7 @@ static void action(GtkButton *button, gpointer data) {
         g_autofree gchar *metadata = g_strjoin("\n", form->session, "consent-v1", value(form->name), value(form->language), NULL);
         profile_request(form, JSTI_PROFILE_SAVE, value(form->transcript), metadata);
     } else if (widget == form->record) {
+        form->restore_record_focus = gtk_widget_has_focus(widget);
         profile_request(form, form->recording ? JSTI_PROFILE_STOP_RECORDING : JSTI_PROFILE_RECORD, "", form->session);
     } else {
         int op = widget == form->preview ? JSTI_PROFILE_PREVIEW : widget == form->transcribe ? JSTI_PROFILE_TRANSCRIBE : JSTI_PROFILE_ADD;
@@ -183,6 +184,10 @@ static void apply_result(gpointer data) {
     if (result->phase == JSTI_PROFILE_ADDED) { form->added++; form->ready = FALSE; }
     if (result->transcript) gtk_editable_set_text(GTK_EDITABLE(form->transcript), result->transcript);
     refresh_form(NULL, form);
+    // GTK clears focus when the pending request temporarily disables Record/Stop.
+    if (form->restore_record_focus && !gtk_window_get_focus(form->window))
+        gtk_widget_grab_focus(form->record);
+    form->restore_record_focus = FALSE;
 }
 
 static void free_result(gpointer data) {

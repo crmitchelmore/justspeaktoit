@@ -1,3 +1,4 @@
+import SpeakCore
 import SpeakDesktop
 
 /// Actor-confined by the desktop host. A file can hold the native Whisper lock for minutes,
@@ -23,7 +24,9 @@ final class DesktopLocalFileAdmission {
     func beginFile() throws {
         liveUses.removeAll { !$0.active }
         guard liveUses.isEmpty else {
-            throw DesktopHostError(message: "Finish live on-device dictation before transcribing a local file.")
+            throw AutomationError(
+                code: .transcriptionFailed, message: "Finish live on-device dictation before transcribing a local file."
+            )
         }
         files += 1
     }
@@ -32,7 +35,8 @@ final class DesktopLocalFileAdmission {
 
     func requireLiveAvailable() throws {
         guard files == 0 else {
-            throw DesktopHostError(
+            throw AutomationError(
+                code: .transcriptionFailed,
                 message: "Wait for local file transcription to finish before starting live dictation."
             )
         }

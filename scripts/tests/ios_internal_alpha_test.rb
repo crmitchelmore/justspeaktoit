@@ -109,7 +109,7 @@ class IOSInternalAlphaTest < Minitest::Test
     assert_raises(RuntimeError) { check_archive(@info, 'Signature=adhoc') }
   end
 
-  def test_requires_explicit_manual_internal_group_and_existing_tester
+  def test_requires_explicit_internal_group_and_existing_tester
     gate.check_group!
     @apple.groups << group('another-internal', true, true)
     assert_raises(RuntimeError) { gate.check_group! }
@@ -122,6 +122,13 @@ class IOSInternalAlphaTest < Minitest::Test
     assert_raises(RuntimeError) { gate.check_group! }
     @apple.bundle = 'com.justspeaktoit.ios'
     assert_raises(RuntimeError) { gate }
+  end
+
+  def test_allows_automatic_distribution_only_to_the_selected_sole_tester
+    @apple.groups = [group(GROUP, true, true), group('another-internal', true), group('public', false, true)]
+    gate.check_group!
+    @apple.testers << {'id' => 'someone-else'}
+    assert_raises(RuntimeError) { gate.check_group! }
   end
 
   def test_preflight_blocks_existing_builds_and_pending_uploads

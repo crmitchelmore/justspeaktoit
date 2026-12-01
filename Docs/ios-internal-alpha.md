@@ -32,7 +32,8 @@ independently.
   Do not create a release tag or a public release record for this build.
 - Use an existing internal group on the Alpha app and the intended tester's
   existing membership. Supply both Apple resource IDs. The guard stops if
-  any internal group can receive all builds automatically. Keep IDs and
+  any other internal group can receive all builds automatically. The selected
+  group may receive builds automatically when the intended tester is its sole member. Keep IDs and
   credentials in the approved operator context.
 
 For the offline notes stamp, run this in the isolated candidate checkout before

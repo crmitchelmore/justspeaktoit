@@ -85,14 +85,17 @@ module IOSInternalAlpha
       unless chosen && chosen.dig('attributes', 'isInternalGroup') == true
         raise 'The explicit group must already be internal on the iOS Alpha app'
       end
+      testers = @client.list("/v1/betaGroups/#{@group}/betaTesters?limit=200").map { |tester| tester.fetch('id') }
+      unless testers.include?(@tester)
+        raise 'The intended tester must already belong to the explicit internal group'
+      end
       unless groups.all? do |group|
         internal = group.dig('attributes', 'isInternalGroup')
-        internal == false || (internal == true && group.dig('attributes', 'hasAccessToAllBuilds') == false)
+        automatic = group.dig('attributes', 'hasAccessToAllBuilds')
+        internal == false || (internal == true && (automatic == false ||
+          (automatic == true && group['id'] == @group && testers == [@tester])))
       end
-        raise 'An internal group has automatic distribution enabled or group evidence is incomplete'
-      end
-      unless @client.list("/v1/betaGroups/#{@group}/betaTesters?limit=200").any? { |tester| tester['id'] == @tester }
-        raise 'The intended tester must already belong to the explicit internal group'
+        raise 'Automatic distribution could reach another tester or group evidence is incomplete'
       end
     end
 
@@ -137,16 +140,23 @@ module IOSInternalAlpha
     end
   end
 
-  def self.run(action, source, run_id, archive, candidate_path, options_path, group, tester, output = nil)
-    unless %w[prepare verify].include?(action) && run_id.match?(/\A[1-9]\d*\z/) &&
-           [group, tester].all? { |id| id.match?(UUID) } && (action == 'prepare') == !output.nil?
-      raise 'Expected action, full source, CI run ID, archive, candidate JSON, signing plist, group ID, tester ID and prepare output'
-    end
+  def self.check_ci_run!(source, run_id)
+    raise 'Expected an exact CI run ID' unless run_id.match?(/\A[1-9]\d*\z/)
+
     api = "repos/#{REPOSITORY}/actions/runs/#{run_id}"
     run = JSON.parse(command('gh', 'api', api))
     attempt = Integer(run.fetch('run_attempt'))
     jobs = JSON.parse(command('gh', 'api', "#{api}/attempts/#{attempt}/jobs?per_page=100"))
     check_ci!(source, run, jobs)
+    attempt
+  end
+
+  def self.run(action, source, run_id, archive, candidate_path, options_path, group, tester, output = nil)
+    unless %w[prepare verify].include?(action) &&
+           [group, tester].all? { |id| id.match?(UUID) } && (action == 'prepare') == !output.nil?
+      raise 'Expected action, full source, CI run ID, archive, candidate JSON, signing plist, group ID, tester ID and prepare output'
+    end
+    attempt = check_ci_run!(source, run_id)
     check_sdk!(command('xcrun', '--sdk', 'iphoneos', '--show-sdk-version').strip)
     apps = Dir.glob(File.join(archive, 'Products', 'Applications', '*.app'))
     raise 'Expected one main app in an Xcode archive' unless apps.length == 1

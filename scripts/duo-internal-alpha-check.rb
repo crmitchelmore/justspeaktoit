@@ -24,17 +24,29 @@ def check_duo_internal_alpha
   address = owners.first.dig('attributes', 'username').to_s.downcase
   abort 'Apple did not return an Account Holder sign-in address' if address.empty?
 
-  owner_only = internal.select do |group|
+  owner_only = internal.map do |group|
     testers = client.list("/v1/betaGroups/#{group.fetch('id')}/betaTesters?limit=200")
-    found = testers.any? { |tester| tester.dig('attributes', 'email').to_s.downcase == address }
-    puts "Internal group has #{testers.length} tester(s); verified Account Holder member: #{found}."
-    testers.length == 1 && found
-  end
+    found = testers.find { |tester| tester.dig('attributes', 'email').to_s.downcase == address }
+    puts "Internal group has #{testers.length} tester(s); verified Account Holder member: #{!found.nil?}."
+    [group.fetch('id'), found.fetch('id')] if testers.length == 1 && found
+  end.compact
   abort 'Could not verify a unique existing owner-only internal group' unless owner_only.length == 1
 
   abort 'Another group can auto-distribute or group settings are unknown' unless internal.all? do |group|
     flag = group.dig('attributes', 'hasAccessToAllBuilds')
-    flag == false || (flag == true && group == owner_only.first)
+    flag == false || (flag == true && group['id'] == owner_only.first.first)
+  end
+  group, tester = owner_only.first
+  abort 'Apple returned an unexpected group or tester ID format' unless [group, tester].all? do |id|
+    id.match?(IOSInternalAlpha::UUID)
+  end
+  if ENV['DUO_VERSION'] && ENV['DUO_BUILD']
+    IOSInternalAlpha::AppleGate.new(client: client, app: app, bundle: expected, group: group, tester: tester,
+      version: ENV.fetch('DUO_VERSION'), build: ENV.fetch('DUO_BUILD')).check_unused!
+    puts 'Verified the internal version and build number are unused.'
+  end
+  if ARGV.first
+    File.open(ARGV.fetch(0), File::WRONLY | File::CREAT | File::EXCL, 0o600) { |file| file.puts(owner_only.first) }
   end
   puts 'Verified one existing owner-only internal group. No Apple records were written.'
 end

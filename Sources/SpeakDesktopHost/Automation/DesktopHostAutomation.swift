@@ -56,6 +56,9 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
             executablePath: nil
         )
         let model = profile.modelIdentifier
+        let localFile = DesktopHostModels.isLocal(model)
+        if localFile { try localFileAdmission.beginFile() }
+        defer { if localFile { localFileAdmission.endFile() } }
         let held = beginLocalUse(model)
         defer { endLocalUse(held) }
         do {

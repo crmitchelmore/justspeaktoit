@@ -9,12 +9,16 @@ extension DesktopHostController {
         input: DesktopHostRecordingInput? = nil, polish: DesktopHostLivePolishInput? = nil
     ) async throws -> DesktopLiveSession? {
         if DesktopHostModels.isLocalLive(model) {
+            let use = try localFileAdmission.beginLive()
+            defer { use.preparing = false }
             // On-device streaming has no provider vocabulary, keyterms or endpoint.
             guard let client = try await Platform.makeLocalLiveClient(model, language: language, host: self)
             else { return nil }
-            return DesktopLiveSession(
+            let session = DesktopLiveSession(
                 client: client, id: id, keywordLimitation: nil, livePolish: makeLivePolish(polish, id: id)
             )
+            use.session = session
+            return session
         }
         guard DesktopHostModels.isLive(model) else { return nil }
         try cloudSharing.require(DesktopHostCloudSharing.transcription(model: model))

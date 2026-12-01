@@ -131,6 +131,7 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
         didSet { retireCleanupPresentation() }
     }
     var transcriptionTask: Task<TranscriptionResult, Error>?
+    let localFileAdmission = DesktopLocalFileAdmission()
     var automationTranscriptions: [UUID: Task<TranscriptionResult, Error>] = [:]
     var automationPreferenceChanged: (@Sendable () async -> Void)?
     var voiceCommandTask: Task<String?, Error>?

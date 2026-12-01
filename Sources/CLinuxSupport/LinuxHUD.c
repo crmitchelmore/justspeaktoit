@@ -374,11 +374,14 @@ static void hud_build(void) {
     hud.stop = NULL;
     if (hud.record_id != NULL) {
         hud.stop = gtk_button_new_with_label("Stop recording");
-        gtk_widget_set_name(hud.stop, "background-recording-stop");
+        /* A GtkBuildable ID reaches AT-SPI; a widget CSS name does not. */
+        GtkBuilder *builder = gtk_builder_new();
+        gtk_builder_expose_object(builder, "background-recording-stop", G_OBJECT(hud.stop));
         gtk_widget_set_focus_on_click(hud.stop, FALSE);
         g_object_set_data_full(G_OBJECT(hud.stop), "record-id", g_strdup(hud.record_id), g_free);
         g_signal_connect(hud.stop, "clicked", G_CALLBACK(stop_background), NULL);
         gtk_box_append(GTK_BOX(hud.card), hud.stop);
+        g_object_unref(builder);
     }
     /* The card's CSS margin leaves room for its shadow inside the window. */
     hud.root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -643,6 +646,8 @@ int32_t jsti_hud_self_test(char *error, size_t capacity) {
                             "9d044765-69ed-4bdf-bffc-82c7c18742cf");
     hud_wait();
     if (problem == NULL && (hud.stop == NULL || !gtk_widget_get_visible(hud.stop) ||
+                            g_strcmp0(gtk_buildable_get_buildable_id(GTK_BUILDABLE(hud.stop)),
+                                      "background-recording-stop") != 0 ||
                             gtk_widget_get_visible(hud.live) || gtk_window_is_active(hud.window) ||
                             !gtk_widget_get_visible(hud.detail) || !gtk_widget_get_visible(hud.clock)))
         problem = "the system-audio indicator lost Stop, its source label, privacy or focus safety.";

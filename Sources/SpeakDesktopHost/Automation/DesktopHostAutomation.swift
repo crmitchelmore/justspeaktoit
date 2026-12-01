@@ -147,6 +147,7 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
         }
         let index = selectedIndex()
         let profile = captureProfile(modelIndex: index, executablePath: nil)
+        if DesktopHostModels.isLocalLive(profile.modelIdentifier) { try localFileAdmission.requireLiveAvailable() }
         try requireAutomationCloudSharing(cloudSharingRequests(for: profile, polish: captureLivePolish(profile)))
         await toggleCaptured(
             target: nil, modelIndex: index, deviceID: deviceID,

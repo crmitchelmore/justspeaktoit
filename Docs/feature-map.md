@@ -130,7 +130,7 @@ The flags live in `Project.swift`; release selection is in
 | F42 | Microphone selection | Yes | Yes | Yes | Yes | Yes | | Android: Cloud recordings only. |
 | F43 | Recording start/stop sounds | Yes | Yes | Yes | Yes | Yes | | |
 | F44 | Per-app output target (profiles) / Focus overrides | Yes | Yes | Yes | Limited | N/A | | |
-| F45 | Recording audio housekeeping | Yes | Yes | Yes | Yes | Partial | #1629 | |
+| F45 | Recording audio housekeeping | Yes | Yes | Yes | Yes | Yes | | Android keeps completed Cloud batch recordings in History on request. |
 | F46 | Send transcripts from phone to desktop | Yes | Yes | Yes | Yes | Yes | | iOS: pair in Settings › Sync & Transfer › Send to Mac, then send from History; no auto-send. Android: pair in Settings › Send to Mac, then send from History; Stable Macs only. macOS: direct build only; the Mac App Store build has no receiver. Windows and Linux: receive only, from Settings › iCloud Sync › Send from phone; Linux (native and Flatpak) needs the host's avahi-daemon. |
 | F47 | Accessible names, IDs and recording announcements | Yes | Yes | Yes | Yes | Yes | | |
 | F48 | Learned auto-corrections | Yes | Yes | Yes | Yes | Limited | | iOS learns from edits to text its keyboard inserted. Android learns only from edits made while its keyboard is in the field. |
@@ -540,11 +540,11 @@ The flags live in `Project.swift`; release selection is in
 - **Nuances:** Linux app detection depends on the Wayland compositor. See [Focus capture overrides](focus-capture-overrides.md).
 
 ### F45 Recording audio housekeeping
-- **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Partial
+- **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
-- **Gaps:** Android #1629 (deletes cloud audio after upload, so nothing is retained).
-- **How:** Keep recordings per the retention setting and delete temporary audio on finish or cancel.
-- **Refs:** `Sources/SpeakDesktopHost/Recording/DesktopHostAudioCleanup.swift`, `Sources/SpeakApp/Audio/AudioFileManager.swift`, `Sources/SpeakiOS/Services/TranscriptionRecordingService+Finalisation.swift`
+- **Gaps:** none
+- **How:** Keep recordings per the retention setting and delete temporary audio on finish or cancel. On Android, **Keep recordings in History** retains completed Cloud batch recordings for playback and retry. A separate setting controls cancelled recordings. Removing or pruning an entry deletes audio that no remaining entry uses.
+- **Refs:** `Sources/SpeakDesktopHost/Recording/DesktopHostAudioCleanup.swift`, `Sources/SpeakApp/Audio/AudioFileManager.swift`, `Sources/SpeakiOS/Services/TranscriptionRecordingService+Finalisation.swift`, `android/app/src/main/java/com/justspeaktoit/android/dictation/DictationHistory.kt`, `android/app/src/main/java/com/justspeaktoit/android/history/History.kt`
 - **Sunset:** none
 - **Nuances:** Clean up audio resources started before any failing guard (stop the engine, remove the tap).
 

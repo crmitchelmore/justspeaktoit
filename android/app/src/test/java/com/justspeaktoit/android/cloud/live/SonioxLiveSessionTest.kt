@@ -72,7 +72,7 @@ class SonioxLiveSessionTest {
     fun temporaryKeysAuthenticateOnlyTheUpgrade() {
         for (key in listOf("temp:dummy-legacy", "snx_temp_dummy-current")) {
             val attempt = LiveTranscription.create(
-                liveModel("soniox/stt-rt-v6-streaming"), null, emptyList(), RecordingListener(), ManualScheduler(), sockets,
+                liveModel("soniox/stt-rt-v6-streaming"), "en-US", emptyList(), RecordingListener(), ManualScheduler(), sockets,
             )
             attempt.connect(key)
             socket.serverOpen()
@@ -104,7 +104,7 @@ class SonioxLiveSessionTest {
             val clock = ManualScheduler()
             val events = RecordingListener()
             val attempt = LiveTranscription.create(
-                liveModel("soniox/stt-rt-v6-streaming"), null, emptyList(), events, clock, sockets,
+                liveModel("soniox/stt-rt-v6-streaming"), "en-US", emptyList(), events, clock, sockets,
             )
             attempt.connect("unit-test-key")
             socket.accepts = false

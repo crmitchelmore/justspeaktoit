@@ -16,17 +16,17 @@ extension SonioxLiveClient {
             message = .text(json)
             payload = .config
         case .audio(let data):
-            guard active.configSent else { return }
+            guard active.configWrite == .sent else { return }
             message = .binary(data)
             payload = .audio(data.count)
             active.queuedAudioBytes -= data.count
             active.queuedAudioFrames -= 1
         case .finalize:
-            guard active.configSent else { return }
+            guard active.configWrite == .sent else { return }
             message = .text(Self.finalizeJSON)
             payload = .finalize
         case .endOfStream:
-            guard active.configSent else { return }
+            guard active.configWrite == .sent else { return }
             // Soniox ends a stream only on an empty *text* frame; an empty
             // binary frame is an empty audio chunk and never yields `finished`.
             message = .text("")
@@ -58,10 +58,18 @@ extension SonioxLiveClient {
         // A spurious ENOTCONN on a send is ignored, as it always has been: the
         // receive side decides whether the socket is really gone.
         if let error, !WebSocketErrorFilter.isSpuriousDisconnect(error) {
-            fail(error, active)
+            if case .config = payload {
+                active.configWrite = .failed
+                // A post-open rejection may be queued before this write failed.
+                after(sendTimeout, active) { client, active in
+                    if active.configWrite == .failed { client.fail(SonioxStreamingError.connectionFailed, active) }
+                }
+            } else {
+                fail(mapTransportError(error), active)
+            }
             return
         }
-        if case .config = payload { active.configSent = true }
+        if case .config = payload { active.configWrite = .sent }
         pump(active)
     }
 }

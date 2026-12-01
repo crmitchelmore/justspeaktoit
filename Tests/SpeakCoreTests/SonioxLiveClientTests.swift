@@ -28,7 +28,7 @@ final class SonioxLiveClientTests: XCTestCase {
         XCTAssertEqual(awaited4, "Hello world")
 
         guard case .string(let config) = socket.messages[0] else { return XCTFail("configuration must be text") }
-        XCTAssertEqual(try json(config)["api_key"] as? String, "test-key")
+        XCTAssertNil(try json(config)["api_key"])
         guard case .data(let pcm) = socket.messages[1] else { return XCTFail("PCM must be binary") }
         XCTAssertEqual(pcm, Data([1, 2, 3]))
         guard case .string(let finalize) = socket.messages[2] else { return XCTFail("finalize must be text") }

@@ -45,7 +45,7 @@ extension SonioxLiveClient {
                     }
                     // Only `finished` proves completion. A dropped socket at
                     // any earlier phase must preserve text as a failed run.
-                    self.fail(self.mapReceiveError(error), active)
+                    self.fail(self.mapTransportError(error), active)
                 case .success(let message):
                     active.ignoredReceiveFailures.reset()
                     let text: String?
@@ -70,11 +70,12 @@ extension SonioxLiveClient {
 
     func handle(_ frame: SonioxLiveFrame, _ active: SonioxLiveRun) {
         guard isCurrent(active) else { return }
-        if let error = frame.error {
-            fail(mapServerError(error), active)
+        if let code = frame.errorCode {
+            fail(mapServerError(code: code), active)
             return
         }
 
+        if active.configWrite == .failed { fail(SonioxStreamingError.connectionFailed, active); return }
         active.accumulatedFinalText.append(frame.newFinalText)
         if !frame.newFinalText.isEmpty { active.finalVersion += 1 }
         // Interims flow only while streaming. During a finish the whole

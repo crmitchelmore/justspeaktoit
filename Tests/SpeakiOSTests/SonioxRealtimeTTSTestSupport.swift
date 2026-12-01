@@ -9,14 +9,14 @@ import XCTest
 @MainActor
 final class MockSonioxWebSocketFactory: SonioxTTSWebSocketFactory {
     private var connections: [MockSonioxWebSocketConnection]
-    private(set) var endpoints: [URL] = []
+    private(set) var requests: [URLRequest] = []
 
     init(connections: [MockSonioxWebSocketConnection]) {
         self.connections = connections
     }
 
-    func makeConnection(to endpoint: URL) -> SonioxTTSWebSocketConnection {
-        endpoints.append(endpoint)
+    func makeConnection(request: URLRequest) -> SonioxTTSWebSocketConnection {
+        requests.append(request)
         return connections.removeFirst()
     }
 }
@@ -27,6 +27,7 @@ final class MockSonioxWebSocketConnection: SonioxTTSWebSocketConnection {
     var responses: [Data] = []
     var rewriteStreamID = false
     var blocksCancelSend = false
+    var failConfigSend = false
     /// Reproduces an abrupt server close once the queued responses are consumed.
     var receiveFailure: Error?
     private var receiveContinuation: CheckedContinuation<Data, Error>?
@@ -39,6 +40,7 @@ final class MockSonioxWebSocketConnection: SonioxTTSWebSocketConnection {
     func send(_ data: Data) async throws {
         sent.append(data)
         guard !didClose else { throw CancellationError() }
+        if failConfigSend, sent.count == 1 { throw URLError(.networkConnectionLost) }
         guard blocksCancelSend,
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               object["cancel"] as? Bool == true else { return }
@@ -48,6 +50,8 @@ final class MockSonioxWebSocketConnection: SonioxTTSWebSocketConnection {
     }
 
     func receive() async throws -> Data {
+        // Stream-specific fixture responses only exist after the client has supplied its stream ID.
+        while rewriteStreamID, sent.isEmpty, !didClose { await Task.yield() }
         if !responses.isEmpty {
             return responseWithCurrentStreamID(responses.removeFirst())
         }

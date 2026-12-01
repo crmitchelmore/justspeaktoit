@@ -79,13 +79,14 @@ jobs:
           echo "ASC_KEY_PATH=$HOME/.appstoreconnect/private_keys/AuthKey_S747NJ9DZY.p8" >> "$GITHUB_ENV"
       - name: Check Apple's review slot before changing the listing
         id: review
-        uses: crmitchelmore/app-ci/actions/app-store-review-gate@809055ca03a363d0449a65d8647e2febfc6e349d # exact candidate gate
+        uses: crmitchelmore/app-ci/actions/app-store-review-gate@9cafc90f6d38ba28a4e19cd9f9c713dd3d1a343f # exact candidate gate
         with:
           app-id: ${{ steps.candidate.outputs.app }}
           platform: ${{ matrix.surface == 'ios' && 'IOS' || 'MAC_OS' }}
           version: ${{ steps.candidate.outputs.version }}
           build: ${{ steps.candidate.outputs.build }}
           require: preflight
+          recover-draft: 'true'
         env:
           ASC_KEY_ID: S747NJ9DZY
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -98,7 +99,7 @@ jobs:
         run: |
           ruby scripts/release-apple.rb submit "$RUNNER_TEMP/release-manifest.json" "${{ matrix.surface }}"
       - name: Verify the exact submitted version and attached build
-        uses: crmitchelmore/app-ci/actions/app-store-review-gate@809055ca03a363d0449a65d8647e2febfc6e349d # exact candidate gate
+        uses: crmitchelmore/app-ci/actions/app-store-review-gate@9cafc90f6d38ba28a4e19cd9f9c713dd3d1a343f # exact candidate gate
         with:
           app-id: ${{ steps.candidate.outputs.app }}
           platform: ${{ matrix.surface == 'ios' && 'IOS' || 'MAC_OS' }}

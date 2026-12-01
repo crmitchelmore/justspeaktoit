@@ -328,12 +328,15 @@ History, keys or provider accounts.
 Before promoting an owner-approved candidate, run the shared
 `apple-store-preflight` skill on the source, signed archive and listing. Keep
 device evidence and reviewer credentials private. Publish Stable then runs
-the [shared App Store review gate](https://github.com/crmitchelmore/app-ci/tree/809055ca03a363d0449a65d8647e2febfc6e349d/actions/app-store-review-gate)
+the [shared App Store review gate](https://github.com/crmitchelmore/app-ci/tree/9cafc90f6d38ba28a4e19cd9f9c713dd3d1a343f/actions/app-store-review-gate)
 before any listing write. If a prior version occupies the review slot, leave
 it in place. Once it clears, retry the approved candidate only if it is still
 the intended release. A rejected record needs the Resolution Center feedback
 and a verified correction before retrying. The post-submit gate checks the
 attached build: `WAITING_FOR_REVIEW` is a submission receipt, not approval.
+The hourly reconciler reports the attached build number even when several
+frozen candidates share the marketing version. Only the matching candidate
+can create the public-release receipt.
 
 A prior audit observed App Store version **2.23.5**, created 30 January 2026,
 in the **REJECTED** state and TestFlight **3.1.0 build 333**. At that audit,

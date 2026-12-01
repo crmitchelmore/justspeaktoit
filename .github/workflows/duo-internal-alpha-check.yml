@@ -1,0 +1,29 @@
+name: Check Duo internal Alpha prerequisites
+
+on:
+  push:
+    branches: [verify/duo-internal-alpha-20261201]
+
+permissions:
+  contents: read
+
+jobs:
+  read-apple:
+    if: github.repository == 'crmitchelmore/justspeaktoit' && github.actor == 'bravostation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read internal TestFlight availability
+        env:
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -eu
+          umask 077
+          export APP_STORE_CONNECT_KEY_PATH="$RUNNER_TEMP/internal-alpha-read.p8"
+          trap 'rm -f "$APP_STORE_CONNECT_KEY_PATH"' EXIT
+          printf '%s' "$APP_STORE_CONNECT_API_KEY" | base64 --decode > "$APP_STORE_CONNECT_KEY_PATH"
+          ruby scripts/duo-internal-alpha-check.rb

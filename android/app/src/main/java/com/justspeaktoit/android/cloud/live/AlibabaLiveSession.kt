@@ -78,18 +78,25 @@ internal class AlibabaLiveSession(
     }
 
     private fun receiveSentence(sentence: JSONObject?) {
-        val begin = sentence?.opt("begin_time") as? Number
-        val id = (sentence?.opt("sentence_id") as? Number ?: begin)?.toLong()
+        val begin = sentence?.opt("begin_time").nonnegativeInteger()
+        val id = if (sentence?.has("sentence_id") == true) sentence.opt("sentence_id").nonnegativeInteger() else begin
         val text = sentence?.opt("text") as? String
         val final = sentence?.opt("sentence_end") as? Boolean
-        if (!ready || id == null || text == null || final == null || begin == null ||
-            !begin.toDouble().isFinite() || begin.toDouble() < 0) {
+        if (!ready || id == null || text == null || final == null || begin == null) {
             fail(DictationFailure.Server)
             return
         }
         if (sentences[id]?.final == true && !final) return
         sentences[id] = Sentence(text.trim(), final)
         publish()
+    }
+
+    // Android's JSON decoder returns Int or Long for an in-range integer token.
+    // A Double can already have lost precision before we receive it.
+    private fun Any?.nonnegativeInteger(): Long? = when (this) {
+        is Int -> toLong().takeIf { it >= 0 }
+        is Long -> takeIf { it >= 0 }
+        else -> null
     }
 
     override fun transcript() = sentences.values.map { it.text }.filter(String::isNotEmpty).joinToString(" ")

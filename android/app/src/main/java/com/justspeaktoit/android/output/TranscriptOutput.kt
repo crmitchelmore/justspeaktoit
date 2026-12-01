@@ -1,10 +1,12 @@
 package com.justspeaktoit.android.output
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PersistableBundle
 
 object TranscriptOutput {
     /**
@@ -13,7 +15,13 @@ object TranscriptOutput {
      */
     fun copy(context: Context, text: String): Boolean {
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
-        clipboard.setPrimaryClip(ClipData.newPlainText("Transcript", text))
+        val clip = ClipData.newPlainText("Transcript", text)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+        clipboard.setPrimaryClip(clip)
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
     }
 

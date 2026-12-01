@@ -357,7 +357,7 @@ The flags live in `Project.swift`; release selection is in
 - **How:** Insert at the captured target with the platform's native API; when the target can't be reached safely, leave the text on the clipboard rather than typing elsewhere, then restore the clipboard only if it is still ours.
 - **Refs:** `Sources/SpeakApp/Output/SmartTextOutput.swift`, `Sources/SpeakApp/Output/AccessibilityTextOutput.swift`, `Sources/SpeakDesktopHost/Output/DesktopHostOutput.swift`, `Sources/CWindowsSupport/WindowsTextOutputInsertion.cpp`, `android/app/src/main/java/com/justspeaktoit/android/ime/DictationKeyboardService.kt`
 - **Sunset:** none
-- **Nuances:** Mac: `kAXSelectedTextAttribute` (insert at cursor) by default, `kAXValueAttribute` (replace all) as fallback; Electron/Chromium apps skip AX. Don't probe AX at recording start. iOS and Android insert only through their keyboards; Linux depends on AT-SPI and portals ([Windows text insertion](windows-text-insertion.md)).
+- **Nuances:** Mac: `kAXSelectedTextAttribute` (insert at cursor) by default, `kAXValueAttribute` (replace all) as fallback; Electron/Chromium apps skip AX. Don't probe AX at recording start. For explicit Copy, iOS sets expiry and local-only policy (#994). Android 13+ marks the transcript sensitive so the system clipboard confirmation hides its text. iOS and Android insert only through their keyboards; Linux depends on AT-SPI and portals ([Windows text insertion](windows-text-insertion.md)).
 
 ### F25 Recording HUD / live text overlay
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Partial

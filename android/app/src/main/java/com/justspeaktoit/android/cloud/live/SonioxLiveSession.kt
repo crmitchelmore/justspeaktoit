@@ -2,6 +2,7 @@ package com.justspeaktoit.android.cloud.live
 
 import com.justspeaktoit.android.cloud.BatchWire
 import com.justspeaktoit.android.cloud.CloudModel
+import com.justspeaktoit.android.cloud.CloudWire
 import com.justspeaktoit.android.dictation.DictationFailure
 import org.json.JSONArray
 import org.json.JSONException
@@ -21,11 +22,14 @@ internal class SonioxLiveSession(
     private val confirmed = StringBuilder()
     private var partial = ""
 
-    override fun request(apiKey: String) = LiveRequest("wss://stt-rt.soniox.com/transcribe-websocket", emptyMap())
+    private var configurationRejected = false
+
+    override fun request(apiKey: String) = LiveRequest(
+        "wss://stt-rt.soniox.com/transcribe-websocket", mapOf("Authorization" to "Bearer $apiKey"),
+    )
 
     override fun onSocketOpen(socket: LiveSocket) {
         val config = JSONObject()
-            .put("api_key", checkNotNull(apiKey))
             .put("model", model.apiName)
             .put("audio_format", "pcm_s16le")
             .put("sample_rate", route.sampleRate)
@@ -33,7 +37,13 @@ internal class SonioxLiveSession(
         language?.let { config.put(route.languageField, JSONArray().put(it)) }
         val terms = BatchWire.budgeted(words, maxBytes = 7_500)
         if (terms.isNotEmpty()) config.put("context", JSONObject().put("terms", JSONArray(terms)))
-        if (socket.send(config.toString())) markReady() else fail(DictationFailure.Network)
+        if (socket.send(config.toString())) {
+            markReady()
+        } else {
+            // OkHttp may already have received a refusal when it declines to enqueue this frame.
+            configurationRejected = true
+            after(5_000) { fail(DictationFailure.Network) }
+        }
     }
 
     override fun encode(pcm: ByteArray) = listOf(resampler.process(pcm))
@@ -47,8 +57,11 @@ internal class SonioxLiveSession(
             return
         }
         if (response.has("error_code")) {
-            val code = response.optInt("error_code")
-            fail(if (code == 401 || code == 403) DictationFailure.InvalidKey else DictationFailure.Server)
+            fail(CloudWire.failureForStatus(response.optInt("error_code")))
+            return
+        }
+        if (configurationRejected) {
+            fail(DictationFailure.Network)
             return
         }
         response.optJSONArray("tokens")?.let { tokens ->

@@ -28,9 +28,10 @@ class SonioxLiveSessionTest {
     fun configurationPrecedesAudioAndMarkersNeverDoubleOrFinishText() {
         open()
         val configuration = JSONObject(socket.sent.first() as String)
-        assertTrue(socket.request.headers.isEmpty())
+        assertEquals(mapOf("Authorization" to "Bearer unit-test-key"), socket.request.headers)
         assertFalse(socket.request.url.contains("unit-test-key"))
-        assertEquals("unit-test-key", configuration.getString("api_key"))
+        assertFalse(configuration.has("api_key"))
+        assertFalse(configuration.toString().contains("unit-test-key"))
         assertEquals("stt-rt-v6", configuration.getString("model"))
         assertEquals("pcm_s16le", configuration.getString("audio_format"))
         assertEquals("fr", configuration.getJSONArray("language_hints").getString(0))
@@ -65,6 +66,53 @@ class SonioxLiveSessionTest {
         session.finish()
         scheduler.advanceBy(10_000)
         assertTrue(listener.outcome is LiveOutcome.Failed)
+    }
+
+    @Test
+    fun temporaryKeysAuthenticateOnlyTheUpgrade() {
+        for (key in listOf("temp:dummy-legacy", "snx_temp_dummy-current")) {
+            val attempt = LiveTranscription.create(
+                liveModel("soniox/stt-rt-v6-streaming"), null, emptyList(), RecordingListener(), ManualScheduler(), sockets,
+            )
+            attempt.connect(key)
+            socket.serverOpen()
+            assertEquals(mapOf("Authorization" to "Bearer $key"), socket.request.headers)
+            assertEquals("wss://stt-rt.soniox.com/transcribe-websocket", socket.request.url)
+            val frame = socket.texts.single()
+            assertFalse(JSONObject(frame).has("api_key"))
+            assertFalse(frame.contains(key))
+            attempt.cancel()
+        }
+    }
+
+    @Test
+    fun refusalQueuedBehindFailedConfigurationWinsWithoutSendingAudio() {
+        session.connect("unit-test-key")
+        session.append(pcm(100))
+        socket.accepts = false
+        socket.serverOpen()
+        assertNull(listener.outcome)
+        socket.serverSends("""{"error_code":429,"error_message":"private server text","request_id":"private"}""")
+        scheduler.advanceBy(10_000)
+        assertEquals(listOf(LiveOutcome.Failed(DictationFailure.TooManyRequests, "")), listener.outcomes)
+        assertTrue(socket.sent.isEmpty())
+    }
+
+    @Test
+    fun failedConfigurationCannotTurnIntoSuccessOrWaitIndefinitely() {
+        for (frame in listOf(null, """{"finished":true}""")) {
+            val clock = ManualScheduler()
+            val events = RecordingListener()
+            val attempt = LiveTranscription.create(
+                liveModel("soniox/stt-rt-v6-streaming"), null, emptyList(), events, clock, sockets,
+            )
+            attempt.connect("unit-test-key")
+            socket.accepts = false
+            socket.serverOpen()
+            if (frame != null) socket.serverSends(frame)
+            clock.advanceBy(5_000)
+            assertEquals(listOf(LiveOutcome.Failed(DictationFailure.Network, "")), events.outcomes)
+        }
     }
 
     @Test

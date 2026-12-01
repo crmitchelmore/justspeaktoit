@@ -1771,6 +1771,20 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-gladia-live-dictation"
+        issues:
+          - 1913
+          - 1210
+        title: "Dictate with Gladia Solaria in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha and an authorized funded Gladia speech credential"
+        steps:
+          - "Select Solaria streaming and a spoken language. Dictate two short made-up phrases, then stop after the last word. Inspect History."
+          - "Choose automatic language and repeat from the cloud-enabled keyboard into a blank note."
+          - "Interrupt the network during a new utterance and inspect the recovered text."
+        expected: "The language selection reaches transcription, the app and keyboard keep the two phrases and last word, and a disconnected recording reports a failure with the words heard."
+        final_gate: false
       - id: "android-gemini-meta-live-dictation"
         issues:
           - 1913

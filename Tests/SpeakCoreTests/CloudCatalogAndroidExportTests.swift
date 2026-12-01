@@ -50,7 +50,8 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
     func testLiveModelsAreCurrentRoutesOfAndroidLiveProviders() throws {
         let models = CloudCatalogAndroidExport.liveTranscriptionModels
         let providers: Set<LiveTranscriptionProviderID> = [
-            .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .modulate, .soniox, .revai, .reson8, .speechmatics
+            .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .modulate, .soniox, .revai, .reson8,
+            .speechmatics, .gladia
         ]
         let individualModels = [XAISpeechToText.liveCatalogID, MistralVoxtral3.realtimeID,
                                 MetaMuseVoiceTranscribe.liveCatalogID, GeminiTranscribeModels.liveCatalogID]

@@ -4,7 +4,8 @@ import Foundation
 extension CloudCatalogAndroidExport {
     /// Live providers whose WebSocket protocol Android implements, in catalogue order.
     static let liveProviderIDs: Set<LiveTranscriptionProviderID> = [
-        .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .modulate, .soniox, .revai, .reson8, .speechmatics
+        .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .modulate, .soniox, .revai, .reson8,
+        .speechmatics, .gladia
     ]
 
     /// The live models Android streams, in catalogue order: every current route of an Android live
@@ -80,6 +81,7 @@ extension CloudCatalogAndroidExport {
 
     private static let fixedFields: [LiveTranscriptionProviderID: (language: String, vocabulary: String)] = [
         .assemblyai: ("", "keyterms_prompt"),
+        .gladia: ("language_config.languages", ""),
         .google: ("languageCodes", "customVocabulary"),
         .meta: ("languageBias", "keywords"),
         .reson8: ("language", ""),

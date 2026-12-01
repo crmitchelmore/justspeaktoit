@@ -58,6 +58,7 @@ abstract class LiveSession(
     protected var apiKey: String? = null
         private set
     private var socket: LiveSocket? = null
+    private var setupRequest: LiveScheduler.Cancellable? = null
     private var attempt = 0
     private val pending = ArrayDeque<ByteArray>()
     private var pendingBytes = 0L
@@ -84,6 +85,15 @@ abstract class LiveSession(
     protected open val finishDeadlineMs: Long = 8_000
 
     protected abstract fun request(apiKey: String): LiveRequest
+
+    /** Providers with an HTTPS session exchange return a cancellable request and deliver the signed socket URL. */
+    protected open fun prepareConnection(
+        request: LiveRequest,
+        callback: (Result<LiveRequest>) -> Unit,
+    ): LiveScheduler.Cancellable? {
+        callback(Result.success(request))
+        return null
+    }
 
     /** Converts recorder PCM into the provider's frames. */
     protected abstract fun encode(pcm: ByteArray): List<ByteArray>
@@ -211,6 +221,8 @@ abstract class LiveSession(
         timers.forEach { it.cancel() }
         timers.clear()
         pending.clear()
+        setupRequest?.cancel()
+        setupRequest = null
         socket?.let { if (close) it.close(NORMAL_CLOSURE, "") else it.cancel() }
         socket = null
         scheduler.shutdown()
@@ -228,13 +240,23 @@ abstract class LiveSession(
             fail(error.failure)
             return
         }
-        socket = sockets.open(request, AttemptListener(id))
+        setupRequest = prepareConnection(request) { result ->
+            scheduler.execute {
+                if (done || id != attempt) return@execute
+                result.fold(
+                    onSuccess = { socket = sockets.open(it, AttemptListener(id)) },
+                    onFailure = { fail((it as? CloudException)?.failure ?: DictationFailure.Network) },
+                )
+            }
+        }
         after(readyDeadlineMs) { if (!ready) transportEnded(DictationFailure.NetworkTimeout) }
     }
 
     /** Retire the previous identity before cancellation can deliver its callbacks. */
     private fun replaceConnection() {
         attempt += 1
+        setupRequest?.cancel()
+        setupRequest = null
         socket?.cancel()
         socket = null
         open()

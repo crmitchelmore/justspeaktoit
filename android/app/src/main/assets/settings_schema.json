@@ -62,6 +62,7 @@
         "deepgram/flux-general-en-streaming",
         "deepgram/flux-general-multi-streaming",
         "cartesia/ink-2-streaming",
+        "gladia/solaria-1-streaming",
         "google/gemini-3.5-transcribe-live",
         "modulate/velma-2-stt-streaming",
         "assemblyai/universal-3-6-pro-streaming",

@@ -65,7 +65,7 @@ public enum CloudCatalogAndroidExport {
     /// Meta's language name. Any other language is sent as automatic detection, not refused.
     static func languageHints(for catalogID: String) -> [String: String]? {
         switch catalogID {
-        case GladiaBatchClient.catalogID:
+        case GladiaBatchClient.catalogID, "gladia/solaria-1-streaming":
             return Dictionary(uniqueKeysWithValues: GladiaLiveProtocol.supportedLanguageCodes.map { ($0, $0) })
         case XAISpeechToText.batchCatalogID:
             return Dictionary(uniqueKeysWithValues: XAISpeechToText.supportedLanguageCodes.map { ($0, $0) })

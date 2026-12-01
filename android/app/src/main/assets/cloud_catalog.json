@@ -444,6 +444,16 @@
       "vocabularyField" : "keyterms"
     },
     {
+      "apiName" : "grok-voice-transcribe-2.0",
+      "catalogId" : "xai/speech-to-text-streaming",
+      "displayName" : "Grok Voice Transcribe 2.0 (Streaming)",
+      "languageField" : "language",
+      "postStopFinalizeBudgetMs" : 2000,
+      "provider" : "xai",
+      "sampleRate" : 24000,
+      "vocabularyField" : "keyterm"
+    },
+    {
       "apiName" : "gpt-live-transcribe",
       "catalogId" : "openai/gpt-live-transcribe-streaming",
       "displayName" : "OpenAI GPT Live Transcribe (Streaming)",

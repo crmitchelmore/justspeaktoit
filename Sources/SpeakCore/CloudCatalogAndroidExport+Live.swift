@@ -10,7 +10,7 @@ extension CloudCatalogAndroidExport {
     static var liveTranscriptionModels: [ModelCatalog.Option] {
         ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id),
-                  liveProviderIDs.contains(route.provider) else { return false }
+                  liveProviderIDs.contains(route.provider) || option.id == XAISpeechToText.liveCatalogID else { return false }
             return ModelRetirements.retirement(for: option.id) == nil
         }
     }
@@ -30,7 +30,7 @@ extension CloudCatalogAndroidExport {
     static func exportedLive(_ option: ModelCatalog.Option) -> LiveModel? {
         guard let route = LiveTranscriptionRouting.route(for: option.id) else { return nil }
         let capabilities = ModelCatalog.liveCapabilities(for: option.id)
-        let api = route.apiModelName
+        let api = option.id == XAISpeechToText.liveCatalogID ? XAISpeechToText.apiModelName : route.apiModelName
         let languageField: String
         let vocabularyField: String
         switch route.provider {
@@ -40,6 +40,9 @@ extension CloudCatalogAndroidExport {
         case .deepgram:
             languageField = api == "flux-general-multi" ? "language_hint" : "language"
             vocabularyField = TranscriptionKeywordPolicy.deepgramQuery(model: api, words: ["x"]).first?.name ?? ""
+        case .xai:
+            languageField = "language"
+            vocabularyField = "keyterm"
         case .elevenlabs:
             languageField = "language_code"
             vocabularyField = ElevenLabsLiveProtocol.keytermModelIDs.contains(api) ? "keyterms" : ""

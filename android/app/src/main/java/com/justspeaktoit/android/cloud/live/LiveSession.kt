@@ -103,6 +103,8 @@ abstract class LiveSession(
     /** The text a finish returns. */
     protected open fun finalTranscript(): String = transcript()
 
+    protected open fun recoveryTranscript(): String = transcript()
+
     /** Whether a failure before readiness should try another connection instead of ending. */
     protected open fun retryBeforeReady(): Boolean = false
 
@@ -195,7 +197,7 @@ abstract class LiveSession(
 
     protected fun fail(failure: DictationFailure) {
         if (done) return
-        val text = transcript().trim()
+        val text = recoveryTranscript().trim()
         end()
         listener.onEnd(LiveOutcome.Failed(failure, text))
     }

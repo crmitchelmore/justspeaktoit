@@ -54,7 +54,8 @@ abstract class LiveSession(
     sampleRate: Int,
 ) : LiveTranscriber {
     private val maxBufferedBytes = sampleRate.toLong() * BYTES_PER_SAMPLE * BUFFER_SECONDS
-    private var apiKey: String? = null
+    protected var apiKey: String? = null
+        private set
     private var socket: LiveSocket? = null
     private var attempt = 0
     private val pending = ArrayDeque<ByteArray>()
@@ -203,6 +204,7 @@ abstract class LiveSession(
     }
 
     private fun end(close: Boolean = false) {
+        apiKey = null
         done = true
         timers.forEach { it.cancel() }
         timers.clear()

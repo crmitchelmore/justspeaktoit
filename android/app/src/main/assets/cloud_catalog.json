@@ -424,6 +424,16 @@
       "vocabularyField" : "keyterms_prompt"
     },
     {
+      "apiName" : "stt-rt-v6",
+      "catalogId" : "soniox/stt-rt-v6-streaming",
+      "displayName" : "Soniox Real-time v6 (Streaming)",
+      "languageField" : "language_hints",
+      "postStopFinalizeBudgetMs" : 0,
+      "provider" : "soniox",
+      "sampleRate" : 16000,
+      "vocabularyField" : "context.terms"
+    },
+    {
       "apiName" : "scribe_v3_live",
       "catalogId" : "elevenlabs/scribe-v3-live-streaming",
       "displayName" : "ElevenLabs Scribe v3 Live (Streaming)",

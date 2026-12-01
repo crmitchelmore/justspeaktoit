@@ -1771,6 +1771,19 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-soniox-live-dictation"
+        issues:
+          - 1590
+        title: "Finish a Soniox streaming dictation in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Soniox streaming and a working Soniox key"
+        steps:
+          - "Choose the Soniox streaming model. Dictate a short made-up sentence, pause, repeat its last word and stop."
+          - "Compare the live text with the finished History entry. Check both repetitions and the last spoken word."
+          - "Enable live Cloud in the keyboard, repeat in an empty note and check the inserted text."
+        expected: "Words update during capture. Both surfaces preserve the spoken repeats and final words without inserting protocol markers."
+        final_gate: false
       - id: "android-xai-live-dictation"
         issues:
           - 1590

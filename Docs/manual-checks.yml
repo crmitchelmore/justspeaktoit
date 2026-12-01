@@ -2926,6 +2926,22 @@ sessions:
     device: "Decision"
     title: "Decisions"
     items:
+      - id: "decision-android-saved-result-alert"
+        issues:
+          - 1017
+        title: "Android notification after a background recording finishes"
+        minutes: 2
+        core: false
+        question: "Should Android offer an opt-in alert when a background dictation finishes and its transcript has been saved to History?"
+        context: "The iPhone can open a specific saved result from its generic notification. Android’s recording notification already has Stop. The Android tile opens the app to start recording, and recording can continue after the user leaves it."
+        options:
+          - id: "offer-alert"
+            label: "Offer the saved-result alert"
+            recommended: true
+            consequence: "Add a default-off setting. A generic alert opens the exact saved History entry after background completion. Keyboard insertions, failures and empty results stay quiet."
+          - id: "keep-history-only"
+            label: "Use History for finished results"
+            consequence: "Keep the existing recording controls and record the finished-result alert as an owner exclusion for Android."
       - id: "decision-play-refunds"
         issues:
           - 1806

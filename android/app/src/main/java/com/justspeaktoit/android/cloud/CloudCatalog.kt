@@ -36,6 +36,7 @@ internal data class LiveModelSpec(
     val languageField: String,
     val vocabularyField: String,
     val postStopFinalizeBudgetMs: Int,
+    val languageCodes: List<String>?,
     val apiVersion: String?,
     val languageHints: Map<String, String>?,
 )
@@ -175,6 +176,7 @@ object CloudCatalog {
             provider = CloudProvider.forId(it.providerId),
             apiName = it.apiName,
             languageField = "",
+            languageCodes = it.languageCodes,
             languageHints = it.languageHints,
             live = LiveRoute(
                 sampleRate = it.sampleRate,

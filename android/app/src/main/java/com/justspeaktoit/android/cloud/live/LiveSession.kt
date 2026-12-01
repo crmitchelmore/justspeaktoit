@@ -1,5 +1,6 @@
 package com.justspeaktoit.android.cloud.live
 
+import com.justspeaktoit.android.cloud.CloudException
 import com.justspeaktoit.android.cloud.CloudWire
 import com.justspeaktoit.android.dictation.DictationFailure
 
@@ -223,7 +224,11 @@ abstract class LiveSession(
         attempt += 1
         val id = attempt
         ready = false
-        socket = sockets.open(request(checkNotNull(apiKey)), AttemptListener(id))
+        val request = try { request(checkNotNull(apiKey)) } catch (error: CloudException) {
+            fail(error.failure)
+            return
+        }
+        socket = sockets.open(request, AttemptListener(id))
         after(readyDeadlineMs) { if (!ready) transportEnded(DictationFailure.NetworkTimeout) }
     }
 

@@ -4,7 +4,7 @@ import Foundation
 extension CloudCatalogAndroidExport {
     /// Live providers whose WebSocket protocol Android implements, in catalogue order.
     static let liveProviderIDs: Set<LiveTranscriptionProviderID> = [
-        .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .modulate, .soniox, .revai, .speechmatics
+        .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .modulate, .soniox, .revai, .reson8, .speechmatics
     ]
 
     /// The live models Android streams, in catalogue order: every current route of an Android live
@@ -22,6 +22,7 @@ extension CloudCatalogAndroidExport {
 
     struct LiveModel: Encodable {
         let catalogId, displayName, provider, apiName: String
+        let languageCodes: [String]?
         let apiVersion: String?
         let languageHints: [String: String]?
         let sampleRate: Int
@@ -50,7 +51,8 @@ extension CloudCatalogAndroidExport {
         let fields = liveFields(for: route.provider, api: api)
         return LiveModel(
             catalogId: option.id, displayName: option.displayName, provider: route.provider.rawValue,
-            apiName: api, apiVersion: route.provider == .cartesia ? CartesiaLiveClient.apiVersion : nil,
+            apiName: api, languageCodes: Reson8Model(modelID: option.id)?.languageCodes.sorted(),
+            apiVersion: route.provider == .cartesia ? CartesiaLiveClient.apiVersion : nil,
             languageHints: hints, sampleRate: route.sampleRate,
             languageField: capabilities.supportsLanguageHint ? fields.language : "",
             vocabularyField: fields.vocabulary,
@@ -69,7 +71,7 @@ extension CloudCatalogAndroidExport {
              TranscriptionKeywordPolicy.deepgramQuery(model: api, words: ["x"]).first?.name ?? "")
         case .speechmatics: ("language", "additional_vocab")
         case .cartesia, .mistral, .modulate: ("", "")
-        case .revai: ("language", "")
+        case .reson8, .revai: ("language", "")
         case .soniox: ("language_hints", "context.terms")
         case .xai: ("language", "keyterm")
         case .elevenlabs: ("language_code", ElevenLabsLiveProtocol.keytermModelIDs.contains(api) ? "keyterms" : "")

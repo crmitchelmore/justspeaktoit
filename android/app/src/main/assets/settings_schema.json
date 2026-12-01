@@ -72,7 +72,9 @@
         "revai/machine-v2-streaming",
         "mistral/voxtral-mini-transcribe-realtime-3-0-streaming",
         "openai/gpt-live-transcribe-streaming",
-        "openai/gpt-realtime-whisper-streaming"
+        "openai/gpt-realtime-whisper-streaming",
+        "reson8/rumble-2-streaming",
+        "reson8/resonant-1-streaming"
       ],
       "default" : "openai/gpt-transcribe",
       "description" : "Model used when dictating in cloud mode.",

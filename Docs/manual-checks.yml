@@ -1771,6 +1771,20 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-reson8-live-dictation"
+        issues:
+          - 1913
+          - 1210
+        title: "Dictate with both Reson8 streaming models"
+        minutes: 5
+        core: false
+        build: "Signed Android Alpha and an authorized funded Reson8 account"
+        steps:
+          - "Select Rumble-2 streaming in English, dictate two made-up sentences and stop directly after the final word. Repeat from the cloud-enabled keyboard."
+          - "Select Japanese and repeat with Rumble-2. Then try Resonant-1 with Japanese still selected."
+          - "Switch to English and repeat with Resonant-1. Compare the inserted text and model names in History."
+        expected: "Both English recordings keep their last word. Rumble-2 accepts Japanese and Resonant-1 reports the unsupported language before it sends audio."
+        final_gate: false
       - id: "android-modulate-live-dictation"
         issues:
           - 1913

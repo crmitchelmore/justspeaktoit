@@ -32,7 +32,9 @@ final class DesktopLocalFileAdmission {
 
     func requireLiveAvailable() throws {
         guard files == 0 else {
-            throw DesktopHostError(message: "Wait for local file transcription to finish before starting live dictation.")
+            throw DesktopHostError(
+                message: "Wait for local file transcription to finish before starting live dictation."
+            )
         }
     }
 

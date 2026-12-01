@@ -50,7 +50,7 @@ internal class XAISpeechLiveSession(
             "transcript.created" -> markReady()
             "transcript.partial" -> updateTranscript(message)
             "transcript.done" -> {
-                val full = message.optString("text").trim()
+                val full = (message.opt("text") as? String).orEmpty().trim()
                 if (full.isNotEmpty()) {
                     locked.clear()
                     locked.append(full)

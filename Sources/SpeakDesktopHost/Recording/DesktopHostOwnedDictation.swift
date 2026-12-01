@@ -102,7 +102,7 @@ extension DesktopHostController {
         let owner = DesktopHostOwnedDictationSession(
             request: request, file: file, capability: capability,
             onFailure: { [weak self] in Task { await self?.ownedDictationFailed(requestID: id) } },
-            onSilence: { [weak self] in Task { await self?.stopActiveRecording(recordingID: id) } }
+            onSilence: { [weak self] in Task { await self?.stopForSilence(recordingID: id) } }
         )
         // Occupy the real Host before the first async native open. This independent
         // operation owns admission until disposition, including a failed retirement.

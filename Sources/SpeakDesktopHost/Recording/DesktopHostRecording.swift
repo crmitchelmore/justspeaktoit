@@ -192,7 +192,7 @@ extension DesktopHostController {
         let id = start.id
         return DesktopCaptureContext(
             file: start.file, live: live, sampleRate: start.rate, silence: silence,
-            onSilence: { Task { await self.stopActiveRecording(recordingID: id) } },
+            onSilence: { Task { await self.stopForSilence(recordingID: id) } },
             onFailure: { message in Task { await self.captureFailed(message, recordingID: id) } }
         )
     }
@@ -235,6 +235,11 @@ extension DesktopHostController {
         )
     }
 
+    func stopForSilence(recordingID: UUID) async {
+        guard recording?.handsFree != true else { return }
+        await stopActiveRecording(recordingID: recordingID)
+    }
+
     func stopActiveRecording(recordingID: UUID) async {
         if ownedDictation?.id == recordingID {
             await stopOwnedDictation(requestID: recordingID)
@@ -244,7 +249,7 @@ extension DesktopHostController {
             guard !closed, recording?.record.id == recordingID else { return }
             try? await Task.sleep(for: .milliseconds(10))
         }
-        guard !closed, recording?.record.id == recordingID, recording?.handsFree == false else { return }
+        guard !closed, recording?.record.id == recordingID else { return }
         beginBusyOperation()
         defer { finishBusyOperation() }
         await stopAndTranscribe()

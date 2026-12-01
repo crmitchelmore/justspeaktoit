@@ -37,11 +37,11 @@ final class DesktopHostHandsFreeTests: XCTestCase {
         try await controller.saveConfiguration(configuration.entries)
     }
 
-    private func shortcut() async {
+    private func shortcut(deviceID: String = "") async {
         await controller.shortcut(.init(
             input: .press, style: .pressToToggle, recognisedAt: ProcessInfo.processInfo.systemUptime,
             target: nil, targetExecutablePath: nil, textOutput: Task { FakeTextOutput() },
-            modelIndex: index, deviceID: ""
+            modelIndex: index, deviceID: deviceID
         ))
     }
 
@@ -149,6 +149,27 @@ extension DesktopHostHandsFreeTests {
         await shortcut()
         XCTAssertEqual(capture.stopCount, 1)
         XCTAssertEqual(capture.destroyCount, 1)
+    }
+
+    func testBackgroundStopTranscribesHandsFreeUtteranceAndReleasesDetector() async throws {
+        try await configure(handsFree: true)
+        await shortcut(deviceID: FakePlatform.defaultMonitorDeviceID)
+        let capture = try XCTUnwrap(effects.capture)
+        emit(2_000, capture: capture)
+        try await wait { FakeLog.shared.huds.last?.backgroundRecordingID != nil }
+        let id = try XCTUnwrap(FakeLog.shared.huds.last?.backgroundRecordingID)
+        await controller.stopBackgroundRecording(id: UUID())
+        XCTAssertEqual(capture.stopCount, 0)
+        await controller.stopBackgroundRecording(id: id)
+        emit(2_000, frames: 4, capture: capture)
+        let state = await controller.handsFreeState()
+        XCTAssertEqual(state, .off)
+        XCTAssertEqual(capture.stopCount, 1)
+        XCTAssertEqual(capture.destroyCount, 1)
+        let history = try await records()
+        XCTAssertEqual(history.count, 1)
+        XCTAssertNotNil(history.first?.result)
+        XCTAssertNil(history.first?.failure)
     }
 
     func testDisarmDuringUtterance_KeepsAudioWithoutTranscriptionOrLateRearm() async throws {

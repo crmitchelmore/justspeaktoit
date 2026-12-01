@@ -55,6 +55,15 @@ extension DesktopHostController {
 
     package func stopBackgroundRecording(id: UUID) async {
         guard hudRecording == id, hudCaptureSource?.includesSystemAudio == true else { return }
+        if let active = recording, active.handsFree, active.record.id == id, let run = handsFreeRun {
+            do { try run.stopDetector() } catch {
+                await failHandsFree(error.localizedDescription, runID: run.id)
+                return
+            }
+            handsFreeRun = nil
+            _ = handsFreeMachine.handle(.userDisarmed)
+            await recordingFeedback?.cancelRecording(run.id)
+        }
         await stopActiveRecording(recordingID: id)
     }
 

@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 import SpeakCore
 import SpeakDesktop
-import SpeakDesktopHost
+@testable import SpeakDesktopHost
 
 // The shared on-device model workflow (downloads, readiness, recognition and
 // removal ownership) driven through a fake local platform: no network, disk

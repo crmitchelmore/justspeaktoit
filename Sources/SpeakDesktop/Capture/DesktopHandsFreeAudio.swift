@@ -1,7 +1,7 @@
 import Foundation
 import SpeakCore
 
-/// In-process sound activation, not Apple's speech classifier. Quiet PCM never
+/// In-process adaptive voice activity detection. Quiet PCM never
 /// reaches a file or provider; startup PCM is bounded and overflow disarms.
 package final class DesktopHandsFreeAudio: @unchecked Sendable {
     private enum Phase: Equatable {
@@ -10,22 +10,20 @@ package final class DesktopHandsFreeAudio: @unchecked Sendable {
     private let lock = NSLock()
     private var phase = Phase.suspended
     private var buffered = Data()
-    private var seconds = 0.0
+    private var detector = HandsFreeEnergyVoiceActivityDetector(sensitivity: HandsFreeDictationPolicy.sensitivity)
     private var tracker = HandsFreeVoiceActivityTracker()
     private var sink: (@Sendable (Data) -> Void)?
     private let sampleRate: Int
-    private let threshold: Double
     private let hold: Double
     private let onEvent: @Sendable (HandsFreeDictationMachine.Event) -> Void
     private let onFailure: @Sendable (String) -> Void
 
     package init(
-        sampleRate: Int, threshold: Double, hold: Double,
+        sampleRate: Int, hold: Double,
         onEvent: @escaping @Sendable (HandsFreeDictationMachine.Event) -> Void,
         onFailure: @escaping @Sendable (String) -> Void
     ) {
         self.sampleRate = sampleRate
-        self.threshold = threshold
         self.hold = hold
         self.onEvent = onEvent
         self.onFailure = onFailure
@@ -39,17 +37,16 @@ package final class DesktopHandsFreeAudio: @unchecked Sendable {
             phase = .listening
             buffered.removeAll(keepingCapacity: true)
             tracker.reset()
+            detector.resetSpeech()
             sink = nil
         }
     }
 
     package func receive(_ samples: UnsafePointer<Int16>, count: Int) {
-        let level = DictationSilencePolicy.normalizedLevel(UnsafeBufferPointer(start: samples, count: count))
         let data = Data(bytes: samples, count: count * MemoryLayout<Int16>.size)
         var event: HandsFreeDictationMachine.Event?
         var overflow = false
         lock.withLock {
-            seconds += Double(count) / Double(sampleRate)
             switch phase {
             case .closed, .suspended: return
             case .starting:
@@ -69,7 +66,10 @@ package final class DesktopHandsFreeAudio: @unchecked Sendable {
             case .recording:
                 sink?(data)
             }
-            event = tracker.observe(speechDetected: level >= threshold, atSeconds: seconds, silenceHoldSeconds: hold)
+            let mono = UnsafeBufferPointer(start: samples, count: count).lazy.map { Float($0) / 32_768 }
+            guard let activity = detector.process(samples: mono, sampleRate: Double(sampleRate)) else { return }
+            event = tracker.observe(speechDetected: activity.speechDetected, atSeconds: activity.seconds,
+                                    silenceHoldSeconds: hold)
             if event == .speechDetected, phase == .listening { phase = .starting }
         }
         if overflow { onFailure("Hands-free startup exceeded its bounded audio buffer. Audio capture stopped.") }

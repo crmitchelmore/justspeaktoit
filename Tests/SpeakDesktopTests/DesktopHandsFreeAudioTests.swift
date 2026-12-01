@@ -26,7 +26,7 @@ final class DesktopHandsFreeAudioTests: XCTestCase {
     func testListening_IsRAMBoundedAndFirstPhonemeIsIncluded() throws {
         let log = HandsFreeAudioLog()
         let audio = DesktopHandsFreeAudio(
-            sampleRate: 16_000, threshold: 0.05, hold: 0.5, onEvent: log.event, onFailure: log.failure
+            sampleRate: 16_000, hold: 0.5, onEvent: log.event, onFailure: log.failure
         )
         audio.resumeListening()
         for _ in 0..<100 { frame(0, to: audio) }
@@ -37,23 +37,50 @@ final class DesktopHandsFreeAudioTests: XCTestCase {
         frame(3_000, to: audio)
         try audio.attach(log.append)
         XCTAssertEqual(log.events, [.speechDetected])
-        XCTAssertEqual(log.pcm.count, 19_200)
+        XCTAssertEqual(log.pcm.count, 16_000)
+        let onset = [Int16](repeating: 2_000, count: 1_600) + [Int16](repeating: 3_000, count: 1_600)
+        XCTAssertEqual(log.pcm.suffix(6_400), onset.withUnsafeBytes { Data($0) })
         XCTAssertEqual(audio.bufferedBytes, 0)
-        for _ in 0..<8 { frame(0, to: audio) }
+        for _ in 0..<10 { frame(0, to: audio) }
         XCTAssertEqual(log.events, [.speechDetected, .silenceElapsed])
         audio.suspend()
         let received = log.pcm.count
         frame(2_000, to: audio)
         XCTAssertEqual(log.pcm.count, received)
         audio.resumeListening()
-        frame(2_000, to: audio)
+        for _ in 0..<2 { frame(2_000, to: audio) }
         XCTAssertEqual(log.events, [.speechDetected, .silenceElapsed, .speechDetected])
+    }
+
+    func testLearnedRoomNoiseAndBriefImpulseDoNotStartAnUtterance() throws {
+        let log = HandsFreeAudioLog()
+        let audio = DesktopHandsFreeAudio(sampleRate: 16_000, hold: 0.5, onEvent: log.event, onFailure: log.failure)
+        audio.resumeListening()
+        // This room noise exceeds the former fixed threshold on the logarithmic meter.
+        for _ in 0..<20 { frame(80, to: audio) }
+        frame(16_000, count: 320, to: audio)
+        for _ in 0..<5 { frame(80, to: audio) }
+        XCTAssertTrue(log.events.isEmpty)
+        XCTAssertTrue(log.pcm.isEmpty)
+        frame(600, to: audio)
+        frame(600, to: audio)
+        try audio.attach(log.append)
+        XCTAssertEqual(log.events, [.speechDetected])
+        for _ in 0..<12 { frame(80, to: audio) }
+        XCTAssertEqual(log.events, [.speechDetected, .silenceElapsed])
+        audio.suspend()
+        audio.resumeListening()
+        for _ in 0..<12 { frame(80, to: audio) }
+        XCTAssertEqual(log.events, [.speechDetected, .silenceElapsed])
+        frame(600, to: audio)
+        frame(600, to: audio)
+        XCTAssertEqual(log.events.last, .speechDetected)
     }
 
     func testStartupOverflow_FailsExplicitlyAndCannotAttachOrReplay() {
         let log = HandsFreeAudioLog()
         let audio = DesktopHandsFreeAudio(
-            sampleRate: 16_000, threshold: 0.05, hold: 0.5, onEvent: log.event, onFailure: log.failure
+            sampleRate: 16_000, hold: 0.5, onEvent: log.event, onFailure: log.failure
         )
         audio.resumeListening()
         frame(2_000, to: audio)

@@ -123,7 +123,7 @@ extension DesktopHostHandsFreeTests {
         await shortcut()
         XCTAssertEqual(capture.stopCount, 1)
         XCTAssertEqual(capture.destroyCount, 1)
-        emit(2_000, capture: capture)
+        emit(2_000, frames: 6, capture: capture)
         try await Task.sleep(for: .milliseconds(10))
         let afterDisarm = try await records()
         XCTAssertTrue(afterDisarm.isEmpty)
@@ -134,9 +134,9 @@ extension DesktopHostHandsFreeTests {
         await shortcut()
         let capture = try XCTUnwrap(effects.capture)
         for _ in 0..<2 {
-            emit(2_000, capture: capture)
+            emit(2_000, frames: 6, capture: capture)
             try await wait { await self.controller.recording != nil }
-            emit(0, frames: 8, capture: capture)
+            emit(0, frames: 12, capture: capture)
             try await wait { await self.controller.handsFreeState() == .armed }
         }
         let stored = try await records()
@@ -155,7 +155,7 @@ extension DesktopHostHandsFreeTests {
         try await configure(handsFree: true)
         await shortcut()
         let capture = try XCTUnwrap(effects.capture)
-        emit(2_000, capture: capture)
+        emit(2_000, frames: 6, capture: capture)
         try await wait { await self.controller.recording != nil }
         await shortcut()
         emit(0, frames: 10, capture: capture)
@@ -237,9 +237,9 @@ extension DesktopHostHandsFreeTests {
         effects.failTranscription = true
         await shortcut()
         let detector = try XCTUnwrap(effects.capture)
-        emit(2_000, capture: detector)
+        emit(2_000, frames: 6, capture: detector)
         try await wait { await self.controller.recording != nil }
-        emit(0, frames: 8, capture: detector)
+        emit(0, frames: 12, capture: detector)
         try await wait { await self.controller.handsFreeState() == .off }
         let stored = try await records()
         XCTAssertEqual(stored.count, 1)
@@ -253,7 +253,7 @@ extension DesktopHostHandsFreeTests {
         let detector = try XCTUnwrap(effects.capture)
         await controller.cancelTranscription()
         try await wait { await self.controller.handsFreeState() == .off }
-        emit(2_000, capture: detector)
+        emit(2_000, frames: 6, capture: detector)
         try await Task.sleep(for: .milliseconds(10))
         let stored = try await records()
         XCTAssertTrue(stored.isEmpty)
@@ -283,7 +283,7 @@ extension DesktopHostHandsFreeTests {
         try await configure(handsFree: false, silence: true)
         await manual()
         let capture = try XCTUnwrap(effects.capture)
-        emit(0, frames: 8, capture: capture)
+        emit(0, frames: 12, capture: capture)
         try await wait {
             let recording = await self.controller.recording
             let busy = await self.controller.busy
@@ -292,7 +292,7 @@ extension DesktopHostHandsFreeTests {
         XCTAssertEqual(capture.stopCount, 1)
         XCTAssertEqual(capture.destroyCount, 1)
         XCTAssertEqual(effects.transcriptions.count, 1)
-        emit(0, frames: 8, capture: capture)
+        emit(0, frames: 12, capture: capture)
         try await Task.sleep(for: .milliseconds(10))
         XCTAssertEqual(effects.transcriptions.count, 1)
     }
@@ -312,7 +312,7 @@ extension DesktopHostHandsFreeTests {
         XCTAssertTrue(report.handsFreeClosed)
         XCTAssertEqual(replacement.stopCount, 1)
         XCTAssertEqual(replacement.destroyCount, 1)
-        emit(2_000, capture: replacement)
+        emit(2_000, frames: 6, capture: replacement)
         let afterClose = try await records()
         XCTAssertTrue(afterClose.isEmpty)
     }

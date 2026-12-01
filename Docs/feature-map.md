@@ -101,7 +101,7 @@ The flags live in `Project.swift`; release selection is in
 | F13 | Transcription language selection | Yes | Yes | Yes | Yes | Yes | | |
 | F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | |
 | F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Android filters by Cloud model or recognition mode. |
-| F16 | History retry and audio playback | Yes | Yes | Yes | Yes | Yes | | Android keeps recordings only when "Keep recordings in History" is on. |
+| F16 | History retry and audio playback | Yes | Yes | Yes | Yes | Yes | | Android keeps completed batch audio when “Keep recordings in History” is on. Failed downloaded-model transcriptions retain audio for retry. Cancelled recordings use a separate setting (F45). |
 | F17 | History sync | Yes | Yes | Yes | Yes | Yes | | Desktops and Android use CloudKit Web Services. |
 | F18 | Settings search | Yes | Yes | Yes | Yes | Yes | | |
 | F19 | Command palette | Yes | N/A | Yes | Yes | N/A | | Windows and Linux also list recent History. |

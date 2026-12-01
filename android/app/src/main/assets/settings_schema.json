@@ -67,6 +67,7 @@
         "elevenlabs/scribe-v2-streaming",
         "xai/speech-to-text-streaming",
         "revai/machine-v2-streaming",
+        "mistral/voxtral-mini-transcribe-realtime-3-0-streaming",
         "openai/gpt-live-transcribe-streaming",
         "openai/gpt-realtime-whisper-streaming"
       ],

@@ -52,7 +52,7 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
         let expected = ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }
             return ([.deepgram, .assemblyai, .openai, .elevenlabs, .soniox, .revai].contains(route.provider)
-                || option.id == XAISpeechToText.liveCatalogID)
+                || [XAISpeechToText.liveCatalogID, MistralVoxtral3.realtimeID].contains(option.id))
                 && ModelRetirements.retirement(for: option.id) == nil
         }
         XCTAssertEqual(models.map(\.id), expected.map(\.id))

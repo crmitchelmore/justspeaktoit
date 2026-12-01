@@ -1771,6 +1771,19 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-voxtral-live-dictation"
+        issues:
+          - 1913
+        title: "Use Voxtral Realtime 3 in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Voxtral Realtime 3 and a Mistral key with access to the model"
+        steps:
+          - "Select Mistral Voxtral Realtime 3. Dictate a made-up sentence, pause, add a second sentence and stop."
+          - "Compare the final History entry with the provisional text and check the last word of the second sentence."
+          - "Enable live Cloud in the keyboard. Repeat in an empty note and check the final insertion."
+        expected: "Both surfaces show text as it arrives. Stop uses the final Mistral transcript and preserves the end of the recording."
+        final_gate: false
       - id: "android-revai-live-dictation"
         issues:
           - 1590

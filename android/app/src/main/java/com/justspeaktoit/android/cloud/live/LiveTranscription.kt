@@ -34,6 +34,7 @@ object LiveTranscription {
                 listener,
             )
             CloudProvider.ElevenLabs -> ElevenLabsLiveSession(model, language, words, scheduler, sockets, listener)
+            CloudProvider.Mistral -> MistralLiveSession(model, scheduler, sockets, listener)
             CloudProvider.RevAI -> RevAILiveSession(model, language, scheduler, sockets, listener)
             CloudProvider.Soniox -> SonioxLiveSession(model, language, words, scheduler, sockets, listener)
             CloudProvider.XAI -> XAISpeechLiveSession(model, language, words, scheduler, sockets, listener)

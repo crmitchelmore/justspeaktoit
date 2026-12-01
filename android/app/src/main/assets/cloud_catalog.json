@@ -486,6 +486,16 @@
       "vocabularyField" : ""
     },
     {
+      "apiName" : "voxtral-mini-transcribe-realtime-3-0",
+      "catalogId" : "mistral/voxtral-mini-transcribe-realtime-3-0-streaming",
+      "displayName" : "Mistral Voxtral Realtime 3 (Streaming, Preview)",
+      "languageField" : "",
+      "postStopFinalizeBudgetMs" : 3000,
+      "provider" : "mistral",
+      "sampleRate" : 16000,
+      "vocabularyField" : ""
+    },
+    {
       "apiName" : "gpt-live-transcribe",
       "catalogId" : "openai/gpt-live-transcribe-streaming",
       "displayName" : "OpenAI GPT Live Transcribe (Streaming)",

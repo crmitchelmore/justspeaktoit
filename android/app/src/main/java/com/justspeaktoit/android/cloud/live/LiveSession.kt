@@ -78,6 +78,7 @@ abstract class LiveSession(
     /** Set once the provider's last control message is queued: a close after it is a normal end. */
     protected var endSignalSent = false
 
+    protected open val failOnPreReadyOverflow = false
     protected open val readyDeadlineMs: Long = 10_000
     protected open val finishDeadlineMs: Long = 8_000
 
@@ -240,6 +241,10 @@ abstract class LiveSession(
             pendingBytes += frame.size
         }
         if (!ready) {
+            if (failOnPreReadyOverflow && pendingBytes > maxBufferedBytes) {
+                fail(DictationFailure.NetworkTimeout)
+                return
+            }
             while (pendingBytes > maxBufferedBytes && pending.size > 1) {
                 pendingBytes -= pending.removeFirst().size
             }

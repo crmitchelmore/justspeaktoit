@@ -10,9 +10,10 @@ extension CloudCatalogAndroidExport {
     /// The live models Android streams, in catalogue order: every current route of an Android live
     /// provider. A new route of one of these providers appears on Android without edits here.
     static var liveTranscriptionModels: [ModelCatalog.Option] {
-        ModelCatalog.liveTranscription.filter { option in
+        let individualModels = [XAISpeechToText.liveCatalogID, MistralVoxtral3.realtimeID]
+        return ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id),
-                  liveProviderIDs.contains(route.provider) || option.id == XAISpeechToText.liveCatalogID else {
+                  liveProviderIDs.contains(route.provider) || individualModels.contains(option.id) else {
                 return false
             }
             return ModelRetirements.retirement(for: option.id) == nil
@@ -54,6 +55,9 @@ extension CloudCatalogAndroidExport {
         case .deepgram:
             languageField = api == "flux-general-multi" ? "language_hint" : "language"
             vocabularyField = TranscriptionKeywordPolicy.deepgramQuery(model: api, words: ["x"]).first?.name ?? ""
+        case .mistral:
+            languageField = ""
+            vocabularyField = ""
         case .revai:
             languageField = "language"
             vocabularyField = ""

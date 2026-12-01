@@ -39,7 +39,7 @@ from loopback_mistral import MISTRAL_PATH, MistralPeer, verify_mistral_request  
 from loopback_revai import REVAI_ROUTE, RevAIPeer, verify_revai  # noqa: E402
 from loopback_wire import GUID, MAX_PAYLOAD, log  # noqa: E402,F401
 
-ECHO_ROUTES = ("/echo", "/slow", "/hold", "/abrupt", "/delay", "/fragment", "/oversize")
+ECHO_ROUTES = ("/echo", "/slow", "/hold", "/abrupt", "/delay", "/fragment", "/oversize", "/coalesced-refusal")
 
 
 class ProbeHandler(socketserver.BaseRequestHandler):
@@ -158,7 +158,11 @@ class ProbeHandler(socketserver.BaseRequestHandler):
             "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
             f"Sec-WebSocket-Accept: {accept}\r\nSec-WebSocket-Protocol: jsti-probe\r\n\r\n"
         )
-        self.request.sendall(response.encode("ascii"))
+        packet = response.encode("ascii")
+        if path == "/coalesced-refusal":
+            refusal = b'{"error_code":401}'
+            packet += bytes((0x81, len(refusal))) + refusal
+        self.request.sendall(packet)
         self.upgraded = True
         log("handshake", path=path, headerVerified=True)
         return path

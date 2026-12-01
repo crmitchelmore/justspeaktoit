@@ -43,11 +43,39 @@ final class SonioxRealtimeTTSLifecycleTests: XCTestCase {
             }
             XCTAssertEqual(failure.type, .unauthenticated)
             XCTAssertEqual(failure.statusCode, 401)
-            XCTAssertEqual(failure.requestID, "request-9")
+            XCTAssertNil(failure.requestID)
         }
 
         XCTAssertTrue(connection.didClose)
         XCTAssertFalse(client.isSpeaking)
+    }
+
+    func testConnectionRefusalWithoutStreamIDReturnsSafeProviderFailure() async throws {
+        for (failWrite, key) in [(false, "temp:dummy-legacy"), (true, "snx_temp_dummy-current")] {
+            let connection = MockSonioxWebSocketConnection()
+            connection.failConfigSend = failWrite
+            // Wait for the first send so the second iteration delivers the refusal after a failed write.
+            connection.rewriteStreamID = true
+            connection.responses = [eventData(#"""
+            {"error_code":401,"error_type":"private dummy type","error_message":"dummy data","request_id":"dummy id"}
+            """#)]
+            let factory = MockSonioxWebSocketFactory(connections: [connection])
+            let client = SonioxRealtimeTTSClient(webSocketFactory: factory, audioPlayer: MockSonioxPCMAudioPlayer())
+            do {
+                try await client.speak(
+                    text: "Dummy text", apiKey: key, voice: "Maya", language: "en",
+                    region: .europe, speed: 1
+                )
+                XCTFail("Expected the connection to be refused")
+            } catch SonioxIOSVoiceOutputError.provider(let failure) {
+                XCTAssertEqual(failure.statusCode, 401)
+                XCTAssertEqual(failure.type, .unauthenticated)
+                XCTAssertEqual(failure.message, "Soniox rejected the API key.")
+                XCTAssertNil(failure.requestID)
+            }
+            XCTAssertEqual(factory.requests.first?.allHTTPHeaderFields, ["Authorization": "Bearer \(key)"])
+            XCTAssertTrue(connection.didClose)
+        }
     }
 
     func testAudioEndOnlyFrame_completesTheStreamWithoutSamples() async throws {

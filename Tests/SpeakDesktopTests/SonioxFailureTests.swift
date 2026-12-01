@@ -13,7 +13,10 @@ extension SonioxPortableLifecycleTests {
         socket.emit(Self.tokens([(text: "Partial.", final: true)]))
         socket.emit(#"{"tokens":[],"error_code":503,"error_type":"service_unavailable","error_message":"boom"}"#)
         XCTAssertEqual(fixture.events.errors.count, 1)
-        XCTAssertEqual(fixture.events.errors.first as? SonioxStreamingError, .server(code: 503, message: "boom"))
+        XCTAssertEqual(
+            fixture.events.errors.first as? SonioxStreamingError,
+            .server(code: 503, message: "Soniox could not complete the stream.")
+        )
         XCTAssertEqual(socket.cancels, 1)
         // A late frame after the single failure is ignored.
         socket.emit(Self.tokens([(text: "Late.", final: true)]))
@@ -30,6 +33,21 @@ extension SonioxPortableLifecycleTests {
         guard case StreamingClientError.invalidAPIKey? = fixture.events.errors.first else {
             return XCTFail("A 401 error frame should map to an invalid-key message")
         }
+    }
+
+    func testRefusalAfterConfigurationWriteFailureIsReportedOnceWithoutLeakingProviderData() {
+        let fixture = SonioxLiveFixture()
+        fixture.start()
+        fixture.socket.open()
+        fixture.socket.completeSend(URLError(.networkConnectionLost))
+        XCTAssertTrue(fixture.events.errors.isEmpty)
+        fixture.socket.emit(#"{"error_code":403,"error_message":"private dummy payload"}"#)
+        guard case StreamingClientError.invalidAPIKey? = fixture.events.errors.first else {
+            return XCTFail("Expected an authentication error")
+        }
+        XCTAssertEqual(fixture.events.errors.count, 1)
+        XCTAssertFalse(fixture.events.errors[0].localizedDescription.contains("private dummy payload"))
+        XCTAssertEqual(fixture.socket.cancels, 1)
     }
 
     func testMalformedFramesAreIgnoredWithoutFailingTheRun() {

@@ -12,7 +12,7 @@ protocol SonioxTTSWebSocketConnection: AnyObject {
 
 @MainActor
 protocol SonioxTTSWebSocketFactory {
-    func makeConnection(to endpoint: URL) -> SonioxTTSWebSocketConnection
+    func makeConnection(request: URLRequest) -> SonioxTTSWebSocketConnection
 }
 
 enum SonioxRealtimeTTSClientError: LocalizedError {
@@ -65,11 +65,21 @@ private final class URLSessionSonioxTTSWebSocketConnection: SonioxTTSWebSocketCo
     func resume() { task.resume() }
 
     func send(_ data: Data) async throws {
-        try await task.send(.data(data))
+        do {
+            try await task.send(.data(data))
+        } catch {
+            throw URLError((error as? URLError)?.code ?? .networkConnectionLost)
+        }
     }
 
     func receive() async throws -> Data {
-        switch try await task.receive() {
+        let message: URLSessionWebSocketTask.Message
+        do {
+            message = try await task.receive()
+        } catch {
+            throw URLError((error as? URLError)?.code ?? .networkConnectionLost)
+        }
+        return switch message {
         case .data(let data): data
         case .string(let string): Data(string.utf8)
         @unknown default: throw SonioxIOSVoiceOutputError.invalidWebSocketMessage
@@ -85,8 +95,8 @@ private final class URLSessionSonioxTTSWebSocketConnection: SonioxTTSWebSocketCo
 struct URLSessionSonioxTTSWebSocketFactory: SonioxTTSWebSocketFactory {
     let session: URLSession
 
-    func makeConnection(to endpoint: URL) -> SonioxTTSWebSocketConnection {
-        URLSessionSonioxTTSWebSocketConnection(task: session.webSocketTask(with: endpoint))
+    func makeConnection(request: URLRequest) -> SonioxTTSWebSocketConnection {
+        URLSessionSonioxTTSWebSocketConnection(task: session.webSocketTask(with: request))
     }
 }
 #endif

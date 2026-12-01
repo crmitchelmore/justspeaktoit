@@ -20,7 +20,7 @@ final class SonioxPortableLifecycleTests: XCTestCase {
         fixture.start()
         let request = fixture.factory.requests[0]
         XCTAssertEqual(request.url?.absoluteString, "wss://stt-rt.soniox.com/transcribe-websocket")
-        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"), "The key travels in the config frame")
+        XCTAssertEqual(request.allHTTPHeaderFields, ["Authorization": "Bearer synthetic"])
         let socket = fixture.socket
         fixture.client.sendAudio(Data(repeating: 1, count: 3_200))
         XCTAssertTrue(socket.controls.isEmpty, "Nothing is sent before the handshake completes")
@@ -28,7 +28,7 @@ final class SonioxPortableLifecycleTests: XCTestCase {
         socket.open()
         XCTAssertEqual(socket.controls.count, 1, "The configuration frame is the first frame")
         let config = try XCTUnwrap(Self.object(socket.controls[0]))
-        XCTAssertEqual(config["api_key"] as? String, "synthetic")
+        XCTAssertNil(config["api_key"])
         XCTAssertEqual(config["model"] as? String, "stt-rt-v6")
         XCTAssertEqual(config["audio_format"] as? String, "pcm_s16le")
         XCTAssertEqual(config["sample_rate"] as? Int, 16_000)

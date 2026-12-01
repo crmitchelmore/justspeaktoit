@@ -175,8 +175,8 @@ public final class SonioxLiveClient: FinalizingStreamingTranscriptionClient, @un
             }
             guard sampleRate > 0 else { fail(SonioxStreamingError.invalidSampleRate(sampleRate), active); return }
             guard let config = Self.configJSON(
-                apiKey: apiKey, model: model, language: language, sampleRate: sampleRate, keywords: keywords
-            ), let request = Self.webSocketRequest() else {
+                model: model, language: language, sampleRate: sampleRate, keywords: keywords
+            ), let request = Self.webSocketRequest(apiKey: apiKey) else {
                 fail(StreamingClientError.invalidURL, active); return
             }
             active.outgoing.append(.config(config))
@@ -199,7 +199,7 @@ public final class SonioxLiveClient: FinalizingStreamingTranscriptionClient, @un
             let active = run
             if active.phase == .idle { preroll.append(audioData); return }
             guard active.phase == .connecting || active.phase == .active else { return }
-            guard !active.overflowReported else { return }
+            guard !active.overflowReported, active.configWrite != .failed else { return }
             guard admitAudio(audioData, into: active) else {
                 active.overflowReported = true
                 fail(StreamingClientError.transportStalled(provider: "Soniox"), active)
@@ -226,7 +226,7 @@ public final class SonioxLiveClient: FinalizingStreamingTranscriptionClient, @un
         )
     }
 
-    public var isConnected: Bool { synchronized { isCurrent(run) && run.didOpen && run.configSent } }
+    public var isConnected: Bool { synchronized { isCurrent(run) && run.didOpen && run.configWrite == .sent } }
 
     /// Offline parse seam used by contract-style tests: folds a provider frame
     /// into the current run without a socket, exactly as the receive path does.
@@ -274,6 +274,7 @@ public final class SonioxLiveClient: FinalizingStreamingTranscriptionClient, @un
     /// and later calls until the next `start()`, with the same transcript.
     func settleFinish(_ active: SonioxLiveRun) {
         guard isCurrent(active), active.phase == .finishing else { return }
+        if active.configWrite == .failed { fail(SonioxStreamingError.connectionFailed, active); return }
         if active.deliverWhileFinishing, let whole = active.transcript {
             active.onTranscript?(whole, true)
         }
@@ -320,14 +321,14 @@ public final class SonioxLiveClient: FinalizingStreamingTranscriptionClient, @un
 
     /// 401/403 error frames are an invalid key; everything else is a typed
     /// server error. Nothing here logs the key, transcript or audio.
-    func mapServerError(_ error: (code: Int, message: String)) -> Error {
-        if error.code == 401 || error.code == 403 {
+    func mapServerError(code: Int) -> Error {
+        if code == 401 || code == 403 {
             return StreamingClientError.invalidAPIKey(provider: "Soniox")
         }
-        return SonioxStreamingError.server(code: error.code, message: error.message)
+        return SonioxStreamingError.server(code: code, message: SonioxWebSocket.failureMessage(code: code))
     }
 
-    func mapReceiveError(_ error: Error) -> Error {
+    func mapTransportError(_ error: Error) -> Error {
         let nsError = error as NSError
         let description = nsError.localizedDescription.lowercased()
         if nsError.code == 401 || nsError.code == 403
@@ -335,7 +336,8 @@ public final class SonioxLiveClient: FinalizingStreamingTranscriptionClient, @un
             || description.contains("unauthorized") || description.contains("forbidden") {
             return StreamingClientError.invalidAPIKey(provider: "Soniox")
         }
-        return error
+        if let urlError = error as? URLError { return URLError(urlError.code) }
+        return URLError(.networkConnectionLost)
     }
 
     func log(_ event: String) {

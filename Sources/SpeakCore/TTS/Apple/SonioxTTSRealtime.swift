@@ -2,7 +2,6 @@ import Foundation
 
 /// Canonical start message for one Soniox real-time TTS stream.
 public struct SonioxTTSRealtimeConfiguration: Encodable, Equatable, Sendable {
-    private let apiKey: String
     public let streamID: String
     public let model: String
     public let language: String
@@ -12,7 +11,6 @@ public struct SonioxTTSRealtimeConfiguration: Encodable, Equatable, Sendable {
     public let speed: Double
 
     public init(
-        apiKey: String,
         streamID: String,
         model: SonioxTTSModel = SonioxTTSCatalog.defaultModel,
         language: String,
@@ -20,7 +18,6 @@ public struct SonioxTTSRealtimeConfiguration: Encodable, Equatable, Sendable {
         sampleRate: Int = 24_000,
         speed: Double = 1.0
     ) {
-        self.apiKey = apiKey
         self.streamID = streamID
         self.model = model.rawValue
         self.language = SonioxTTSCatalog.requiredLanguageCode(language)
@@ -30,9 +27,24 @@ public struct SonioxTTSRealtimeConfiguration: Encodable, Equatable, Sendable {
         self.speed = min(max(speed, SonioxTTSAPI.speedRange.lowerBound), SonioxTTSAPI.speedRange.upperBound)
     }
 
+    @available(*, deprecated, message: "Authenticate the WebSocket request before sending this configuration.")
+    public init(
+        apiKey _: String,
+        streamID: String,
+        model: SonioxTTSModel = SonioxTTSCatalog.defaultModel,
+        language: String,
+        voice: String,
+        sampleRate: Int = 24_000,
+        speed: Double = 1.0
+    ) {
+        self.init(
+            streamID: streamID, model: model, language: language, voice: voice,
+            sampleRate: sampleRate, speed: speed
+        )
+    }
+
     enum CodingKeys: String, CodingKey {
         case model, language, voice, speed
-        case apiKey = "api_key"
         case streamID = "stream_id"
         case audioFormat = "audio_format"
         case sampleRate = "sample_rate"
@@ -115,12 +127,34 @@ extension SonioxTTSRealtimeEvent: Decodable {
         case audioEnd = "audio_end"
         case errorCode = "error_code"
         case errorType = "error_type"
-        case errorMessage = "error_message"
-        case requestID = "request_id"
+    }
+
+    private static func failureType(_ raw: String?, code: Int?) -> SonioxTTSFailureType {
+        let type = SonioxTTSFailureType(rawValue: raw)
+        guard case .unknown = type else { return type }
+        switch code {
+        case 400: return .invalidRequest
+        case 401, 403: return .unauthenticated
+        case 429: return .rateLimited
+        default: return .unknown("unknown")
+        }
     }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        let code = try values.decodeIfPresent(Int.self, forKey: .errorCode)
+        let errorType = try values.decodeIfPresent(String.self, forKey: .errorType)
+        if code != nil || errorType != nil {
+            let failure = SonioxTTSFailure(
+                statusCode: code ?? 0, type: Self.failureType(errorType, code: code),
+                message: SonioxWebSocket.failureMessage(code: code ?? 0), requestID: nil
+            )
+            guard let streamID = try values.decodeIfPresent(String.self, forKey: .streamID) else {
+                throw SonioxTTSAPIError.apiFailure(failure)
+            }
+            self = .failure(streamID: streamID, failure: failure)
+            return
+        }
         let streamID = try values.decode(String.self, forKey: .streamID)
         if try values.decodeIfPresent(Bool.self, forKey: .terminated) == true {
             self = .terminated(streamID: streamID)
@@ -142,19 +176,6 @@ extension SonioxTTSRealtimeEvent: Decodable {
         // Keep the handshake, and give the player an empty final chunk.
         if isAudioEnd {
             self = .audio(streamID: streamID, data: Data(), isFinal: true)
-            return
-        }
-        if let errorType = try values.decodeIfPresent(String.self, forKey: .errorType) {
-            self = .failure(
-                streamID: streamID,
-                failure: SonioxTTSFailure(
-                    statusCode: try values.decodeIfPresent(Int.self, forKey: .errorCode) ?? 0,
-                    type: SonioxTTSFailureType(rawValue: errorType),
-                    message: try values.decodeIfPresent(String.self, forKey: .errorMessage)
-                        ?? "Unknown Soniox error",
-                    requestID: try values.decodeIfPresent(String.self, forKey: .requestID)
-                )
-            )
             return
         }
         throw DecodingError.dataCorruptedError(

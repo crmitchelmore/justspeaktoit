@@ -17,6 +17,14 @@ final class NIOStreamingConnectionProbeTests: XCTestCase {
     override func setUpWithError() throws { probe = try LoopbackProbe() }
     override func tearDown() { probe.stop() }
 
+    func testReceivesRefusalInTheSamePacketAsTheUpgrade() async throws {
+        let socket = probe.socket(path: "coalesced-refusal")
+        defer { socket.cancel() }
+        try await opened(socket)
+        let refusal = try await received(socket)
+        XCTAssertEqual(refusal, .text(#"{"error_code":401}"#))
+    }
+
     func testHandshakePCMServerPingAndPeerClose() async throws {
         let socket = probe.socket(path: "echo")
         defer { socket.cancel() }

@@ -28,14 +28,15 @@ final class SonioxRealtimeTTSClientTests: XCTestCase {
             speed: 1.2
         )
 
-        XCTAssertEqual(factory.endpoints, [SonioxTTSRegion.europe.webSocketEndpoint])
+        XCTAssertEqual(factory.requests.compactMap(\.url), [SonioxTTSRegion.europe.webSocketEndpoint])
+        XCTAssertEqual(factory.requests.first?.allHTTPHeaderFields, ["Authorization": "Bearer credential"])
         XCTAssertTrue(connection.didResume)
         XCTAssertTrue(connection.didClose)
         XCTAssertGreaterThan(connection.sent.count, 2)
         let messages = try connection.sent.map(jsonObject)
         let streamIDs = Set(messages.compactMap { $0["stream_id"] as? String })
         XCTAssertEqual(streamIDs.count, 1)
-        XCTAssertEqual(messages.first?["api_key"] as? String, "credential")
+        XCTAssertTrue(messages.allSatisfy { $0["api_key"] == nil })
         XCTAssertEqual(messages.first?["audio_format"] as? String, "pcm_s16le")
         XCTAssertEqual(messages.last?["text_end"] as? Bool, true)
         XCTAssertEqual(messages.dropFirst().compactMap { $0["text"] as? String }.joined(), text)
@@ -156,7 +157,7 @@ final class SonioxRealtimeTTSClientTests: XCTestCase {
             speed: 1
         )
 
-        XCTAssertTrue(factory.endpoints.isEmpty)
+        XCTAssertTrue(factory.requests.isEmpty)
     }
 
     func testPCMFrameAccumulator_buffersPartialSamplesAndRejectsTruncatedFinalFrame() throws {
@@ -211,7 +212,7 @@ final class SonioxRealtimeTTSClientTests: XCTestCase {
             // Expected.
         }
         try await secondTask.value
-        XCTAssertEqual(factory.endpoints.last, SonioxTTSRegion.japan.webSocketEndpoint)
+        XCTAssertEqual(factory.requests.last?.url, SonioxTTSRegion.japan.webSocketEndpoint)
         XCTAssertEqual(audio.enqueued.map(\.streamID), [secondID])
     }
 

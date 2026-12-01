@@ -813,6 +813,21 @@ sessions:
       - "iOS Settings \u203a Action Button \u203a Controls: choose Transcribe Voice (Just Speak to It Alpha)."
       - "Have Notes open on a scratch note, AirPods in their case, and your Mac (same Apple ID, Handoff on) nearby."
     items:
+      - id: "iphone-soniox-stream-authentication"
+        issues:
+          - 1931
+        title: "Dictate and read aloud with Soniox"
+        minutes: 3
+        core: false
+        build: "The first iPhone Alpha with Soniox WebSocket header authentication"
+        prerequisites:
+          - "A Soniox key already configured for streaming transcription and speech."
+        steps:
+          - "Select Soniox Real-time v6, dictate a made-up sentence, and stop."
+          - "Select a Soniox read-aloud voice and read the transcript."
+          - "Stop playback and read the transcript again."
+        expected: "The transcript contains the sentence, and the selected voice reads it on both attempts."
+        final_gate: true
       - id: "iphone-raw-configuration-editor"
         issues:
           - 1608

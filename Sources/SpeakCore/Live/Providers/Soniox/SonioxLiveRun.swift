@@ -27,7 +27,8 @@ final class SonioxLiveRun: @unchecked Sendable {
     var didOpen = false
     /// The configuration frame has been handed to the transport, so audio may
     /// follow it.
-    var configSent = false
+    enum ConfigWrite { case pending, sent, failed }
+    var configWrite = ConfigWrite.pending
     /// End-of-stream was handed to the transport, including an in-flight send.
     var endOfStreamSent = false
     var deliverWhileFinishing = false

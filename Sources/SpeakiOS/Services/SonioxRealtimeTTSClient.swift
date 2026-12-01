@@ -74,7 +74,8 @@ final class SonioxRealtimeTTSClient: ObservableObject {
         guard !chunks.isEmpty else { return }
         let generation = UUID()
         let streamID = "speech-\(generation.uuidString.lowercased())"
-        let connection = webSocketFactory.makeConnection(to: region.webSocketEndpoint)
+        let request = SonioxWebSocket.request(to: region.webSocketEndpoint, apiKey: apiKey)
+        let connection = webSocketFactory.makeConnection(request: request)
         activeStream = ActiveStream(generation: generation, streamID: streamID, connection: connection)
         firstAudioLatencySeconds = nil
         var lifecycle = SonioxTTSRealtimeLifecycle()
@@ -86,29 +87,38 @@ final class SonioxRealtimeTTSClient: ObservableObject {
         do {
             try audioPlayer.prepare(streamID: streamID)
             connection.resume()
-            try await connection.send(JSONEncoder().encode(SonioxTTSRealtimeConfiguration(
-                apiKey: apiKey,
-                streamID: streamID,
-                language: language,
-                voice: voice,
-                speed: speed
-            )))
-            for (index, chunk) in chunks.enumerated() {
-                try ensureCurrent(generation)
-                let isFinal = index == chunks.index(before: chunks.endIndex)
-                try await connection.send(JSONEncoder().encode(SonioxTTSRealtimeText(
-                    text: chunk,
-                    textEnd: isFinal,
-                    streamID: streamID
-                )))
-                if isFinal { lifecycle.recordTextEnd() }
+            var writeFailure: Error?
+            let writer = Task { @MainActor in
+                do {
+                    try self.ensureCurrent(generation)
+                    try await connection.send(JSONEncoder().encode(SonioxTTSRealtimeConfiguration(
+                        streamID: streamID, language: language, voice: voice, speed: speed
+                    )))
+                    for (index, chunk) in chunks.enumerated() {
+                        try self.ensureCurrent(generation)
+                        let isFinal = index == chunks.index(before: chunks.endIndex)
+                        if isFinal { lifecycle.recordTextEnd() }
+                        try await connection.send(JSONEncoder().encode(SonioxTTSRealtimeText(
+                            text: chunk, textEnd: isFinal, streamID: streamID
+                        )))
+                    }
+                } catch {
+                    guard self.isCurrent(generation) else { return }
+                    writeFailure = error
+                }
             }
+            defer { writer.cancel() }
 
             while true {
-                let event = try JSONDecoder().decode(
-                    SonioxTTSRealtimeEvent.self,
-                    from: try await connection.receive(timeout: receiveTimeout)
-                )
+                let data: Data
+                do {
+                    data = try await connection.receive(timeout: receiveTimeout)
+                } catch SonioxRealtimeTTSClientError.streamTimedOut {
+                    throw SonioxRealtimeTTSClientError.streamTimedOut
+                } catch {
+                    throw writeFailure ?? error
+                }
+                let event = try JSONDecoder().decode(SonioxTTSRealtimeEvent.self, from: data)
                 guard event.streamID == streamID else { continue }
                 guard isCurrent(generation) else {
                     if case .terminated = event {
@@ -116,6 +126,10 @@ final class SonioxRealtimeTTSClient: ObservableObject {
                         throw CancellationError()
                     }
                     continue
+                }
+                if let writeFailure {
+                    if case .failure(_, let failure) = event { throw SonioxIOSVoiceOutputError.provider(failure) }
+                    throw writeFailure
                 }
                 try lifecycle.record(event)
 
@@ -130,12 +144,10 @@ final class SonioxRealtimeTTSClient: ObservableObject {
                     }
                 case .failure(_, let failure):
                     providerFailure = failure
-                    if let requestID = failure.requestID {
-                        logger.error("Soniox TTS failed; request_id=\(requestID, privacy: .public)")
-                    }
                 case .terminated:
                     if let providerFailure { throw SonioxIOSVoiceOutputError.provider(providerFailure) }
                     await audioPlayer.waitUntilDrained(streamID: streamID)
+                    try ensureCurrent(generation)
                     finish(generation: generation, streamID: streamID, connection: connection)
                     return
                 }
@@ -146,9 +158,9 @@ final class SonioxRealtimeTTSClient: ObservableObject {
                 throw CancellationError()
             }
             finish(generation: generation, streamID: streamID, connection: connection)
-            // Soniox frequently closes the socket after a failure message and
-            // sends no terminated message. Report the classified failure, which
-            // holds the failure type and the request ID, and not the socket error.
+            if case SonioxTTSAPIError.apiFailure(let failure) = error {
+                throw SonioxIOSVoiceOutputError.provider(failure)
+            }
             if let providerFailure { throw SonioxIOSVoiceOutputError.provider(providerFailure) }
             throw error
         }

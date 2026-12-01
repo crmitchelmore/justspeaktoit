@@ -20,27 +20,23 @@ extension SonioxLiveClient {
     /// Manual finalization: every pending token is confirmed and `<fin>` follows.
     static let finalizeJSON = #"{"type":"finalize"}"#
 
-    /// `wss://stt-rt.soniox.com/transcribe-websocket`. The API key travels in
-    /// the first configuration frame, never in the URL, so the request carries
-    /// no credential header.
-    static func webSocketRequest() -> URLRequest? {
+    static func webSocketRequest(apiKey: String) -> URLRequest? {
         var components = URLComponents()
         components.scheme = "wss"
         components.host = webSocketHost
         components.path = webSocketPath
         guard let url = components.url else { return nil }
-        return URLRequest(url: url)
+        return SonioxWebSocket.request(to: url, apiKey: apiKey)
     }
 
     /// The first client frame. Raw PCM streams need `audio_format`,
     /// `sample_rate` and `num_channels`; `language_hints` is optional and, when
-    /// present, carries the ISO-639-1 code the provider expects. The API key is
-    /// part of this frame and must never be logged.
+    /// present, carries the ISO-639-1 code the provider expects.
     static func configJSON(
-        apiKey: String, model: String, language: String?, sampleRate: Int, keywords: [String] = []
+        model: String, language: String?, sampleRate: Int, keywords: [String] = []
     ) -> String? {
         let payload = configPayload(
-            apiKey: apiKey, model: model, language: language, sampleRate: sampleRate, keywords: keywords
+            model: model, language: language, sampleRate: sampleRate, keywords: keywords
         )
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) else {
             return nil
@@ -51,10 +47,9 @@ extension SonioxLiveClient {
     /// Broken out from `configJSON` so tests can assert the exact configuration
     /// fields (model, sample rate, language hint) without decoding JSON.
     static func configPayload(
-        apiKey: String, model: String, language: String?, sampleRate: Int, keywords: [String] = []
+        model: String, language: String?, sampleRate: Int, keywords: [String] = []
     ) -> [String: Any] {
         var payload: [String: Any] = [
-            "api_key": apiKey,
             "model": model,
             "audio_format": "pcm_s16le",
             "sample_rate": sampleRate,
@@ -101,19 +96,10 @@ struct SonioxLiveFrame: Equatable, Sendable {
     /// The end-of-stream response; the server closes the socket after it.
     var finished = false
     /// A provider error frame carried an `error_code`.
-    var error: (code: Int, message: String)?
-
-    static func == (lhs: SonioxLiveFrame, rhs: SonioxLiveFrame) -> Bool {
-        lhs.newFinalText == rhs.newFinalText && lhs.nonFinalText == rhs.nonFinalText
-            && lhs.finalized == rhs.finalized && lhs.finished == rhs.finished
-            && lhs.error?.code == rhs.error?.code && lhs.error?.message == rhs.error?.message
-    }
+    let errorCode: Int?
 
     init(_ response: SonioxLiveResponse) {
-        if let code = response.errorCode {
-            let message = response.errorMessage ?? response.errorType ?? "Soniox error \(code)"
-            error = (code, message)
-        }
+        errorCode = response.errorCode
         for token in response.tokens ?? [] {
             switch token.text {
             case SonioxLiveFrame.finalizeMarker, SonioxLiveFrame.endpointMarker:
@@ -142,15 +128,11 @@ struct SonioxLiveResponse: Decodable {
     let tokens: [SonioxLiveToken]?
     let finished: Bool?
     let errorCode: Int?
-    let errorType: String?
-    let errorMessage: String?
 
     private enum CodingKeys: String, CodingKey {
         case tokens
         case finished
         case errorCode = "error_code"
-        case errorType = "error_type"
-        case errorMessage = "error_message"
     }
 }
 

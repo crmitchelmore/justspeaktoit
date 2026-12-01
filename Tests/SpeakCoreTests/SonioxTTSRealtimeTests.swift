@@ -6,7 +6,6 @@ import XCTest
 final class SonioxTTSRealtimeTests: XCTestCase {
     func testConfiguration_encodesAuthenticationRegionIndependentContractAndBoundedSpeed() throws {
         let config = SonioxTTSRealtimeConfiguration(
-            apiKey: "credential",
             streamID: "stream-42",
             language: "EN-gb",
             voice: "Maya",
@@ -16,7 +15,7 @@ final class SonioxTTSRealtimeTests: XCTestCase {
             JSONSerialization.jsonObject(with: JSONEncoder().encode(config)) as? [String: Any]
         )
 
-        XCTAssertEqual(object["api_key"] as? String, "credential")
+        XCTAssertNil(object["api_key"])
         XCTAssertEqual(object["stream_id"] as? String, "stream-42")
         XCTAssertEqual(object["model"] as? String, "tts-rt-v2")
         XCTAssertEqual(object["language"] as? String, "en")
@@ -100,8 +99,8 @@ final class SonioxTTSRealtimeTests: XCTestCase {
                 failure: SonioxTTSFailure(
                     statusCode: 429,
                     type: .rateLimited,
-                    message: "Retry",
-                    requestID: "request-7"
+                    message: "Soniox reached a streaming limit. Try again later.",
+                    requestID: nil
                 )
             )
         )

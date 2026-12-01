@@ -128,7 +128,10 @@ public final class NIOStreamingConnection: StreamingWebSocketConnection, @unchec
                     upgraders: [upgrader],
                     completionHandler: { context in context.pipeline.removeHandler(initial, promise: nil) }
                 )
-                return channel.pipeline.addHTTPClientHandlers(withClientUpgrade: upgrade).flatMap {
+                // The first WebSocket frame may arrive alongside the HTTP 101.
+                return channel.pipeline.addHTTPClientHandlers(
+                    leftOverBytesStrategy: .forwardBytes, withClientUpgrade: upgrade
+                ).flatMap {
                     channel.pipeline.addHandler(initial)
                 }
             }

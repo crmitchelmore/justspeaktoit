@@ -1,0 +1,213 @@
+name: Deliver Duo to internal TestFlight Alpha
+
+on:
+  push:
+    branches: [verify/duo-internal-alpha-20261201]
+    paths: [.github/workflows/duo-internal-alpha.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: duo-internal-alpha-e318169e
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  DUO_SOURCE: e318169edb8e3116ae884afcd6876f560ec46a07
+  DUO_CI_RUN: "46681827160"
+  DUO_VERSION: "3.4.900"
+  DUO_BUILD: "1"
+  APP_STORE_CONNECT_KEY_ID: S747NJ9DZY
+
+jobs:
+  exact-ci:
+    if: >-
+      github.repository == 'crmitchelmore/justspeaktoit' &&
+      github.ref == 'refs/heads/verify/duo-internal-alpha-20261201' &&
+      github.actor == 'bravostation' && github.triggering_actor == 'bravostation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify full CI for the exact candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$DUO_CI_RUN"
+          test "$(gh api "$api" --jq '.head_sha')" = "$DUO_SOURCE"
+          while [ "$(gh api "$api" --jq '.status')" != completed ]; do
+            sleep 45
+          done
+          ruby -r ./scripts/ios-internal-alpha -e '
+            attempt = IOSInternalAlpha.check_ci_run!(ENV.fetch("DUO_SOURCE"), ENV.fetch("DUO_CI_RUN"))
+            puts "Exact full CI passed in attempt #{attempt}."
+          '
+
+  internal-testflight:
+    needs: exact-ci
+    runs-on: xcode-27
+    timeout-minutes: 115
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TUIST_RELEASE_TRAIN: alpha
+      TUIST_RELEASE_SOURCE: e318169edb8e3116ae884afcd6876f560ec46a07
+      RELEASE_TRAIN: alpha
+      TUIST_IOS_KEYBOARD: "1"
+      TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"
+      TUIST_IOS_SHARED_CLOUD_CONTAINER: "1"
+    steps:
+      - name: Verify GitHub-hosted toolchain
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          xcodebuild -version
+          test "$(xcrun --sdk iphoneos --show-sdk-version)" = 27.2
+          umask 077
+          state="$(mktemp -d "$RUNNER_TEMP/duo-alpha.XXXXXX")"
+          echo "DUO_STATE=$state" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.DUO_SOURCE }}
+          path: candidate
+          persist-credentials: false
+      - name: Verify candidate checkout and install pinned Tuist
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git -C candidate rev-parse HEAD)" = "$DUO_SOURCE"
+          test "$TUIST_RELEASE_SOURCE" = "$DUO_SOURCE"
+          test -z "$(git -C candidate status --porcelain)"
+          scripts/install-tuist.sh >/dev/null
+      - name: Verify intended internal tester and unused version
+        env:
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          umask 077
+          export APP_STORE_CONNECT_KEY_PATH="$DUO_STATE/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+          printf '%s' "$APP_STORE_CONNECT_API_KEY" | base64 --decode > "$APP_STORE_CONNECT_KEY_PATH"
+          unset APP_STORE_CONNECT_API_KEY
+          ruby scripts/duo-internal-alpha-check.rb "$DUO_STATE/audience"
+          ruby -r ./scripts/ios-internal-alpha -e '
+            app = JSON.parse(File.read("Config/ReleasePipeline.json")).fetch("apple").fetch("alpha").fetch("ios")
+            bundle = JSON.parse(File.read("Sources/SpeakCore/Resources/ReleaseTrains.json")).fetch("alpha").fetch("iosBundleIdentifier")
+            group, tester = File.readlines(File.join(ENV.fetch("DUO_STATE"), "audience"), chomp: true)
+            IOSInternalAlpha::AppleGate.new(client: AppleRelease::Client.new, app: app, bundle: bundle,
+              group: group, tester: tester, version: ENV.fetch("DUO_VERSION"), build: ENV.fetch("DUO_BUILD")).check_unused!
+          '
+      - name: Install existing iOS distribution certificate and provisioning profiles
+        working-directory: candidate
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          IOS_DISTRIBUTION_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_PASSWORD }}
+          IOS_APPSTORE_PROFILE: ${{ secrets.ALPHA_IOS_APPSTORE_PROFILE }}
+          IOS_WIDGET_APPSTORE_PROFILE: ${{ secrets.ALPHA_IOS_WIDGET_APPSTORE_PROFILE }}
+          IOS_KEYBOARD_APPSTORE_PROFILE: ${{ secrets.ALPHA_IOS_KEYBOARD_APPSTORE_PROFILE }}
+        run: |
+          umask 077
+          certificate="$DUO_STATE/ios-distribution.p12"
+          pem="$DUO_STATE/ios-distribution.pem"
+          keychain="$DUO_STATE/signing.keychain-db"
+          trap 'rm -f "$certificate" "$pem"' EXIT
+          printf '%s' "$IOS_DISTRIBUTION_P12" | base64 --decode > "$certificate"
+          unset IOS_DISTRIBUTION_P12
+          read_certificate() {
+            openssl pkcs12 "$@" -in "$certificate" -clcerts -nokeys -passin env:IOS_DISTRIBUTION_PASSWORD -out "$pem"
+          }
+          read_certificate || read_certificate -legacy
+          serial="$(openssl x509 -in "$pem" -noout -serial)"
+          export IOS_CERT_SERIAL="${serial#serial=}"
+          password="$(openssl rand -base64 32)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security list-keychain -d user -s "$keychain"
+          security import "$certificate" -P "$IOS_DISTRIBUTION_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          unset IOS_DISTRIBUTION_PASSWORD
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security find-identity -v -p codesigning "$keychain" | grep 'Apple Distribution'
+          export APP_STORE_CONNECT_KEY_PATH="$DUO_STATE/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+          ruby ../scripts/duo-internal-alpha-signing.rb "$DUO_STATE"
+          unset IOS_APPSTORE_PROFILE IOS_WIDGET_APPSTORE_PROFILE IOS_KEYBOARD_APPSTORE_PROFILE
+          python3 ../scripts/duo-internal-alpha-signing.py "$DUO_STATE" install
+      - name: Generate and archive the Duo candidate
+        working-directory: candidate
+        run: |
+          unset APP_STORE_CONNECT_ISSUER_ID
+          mv "$DUO_STATE/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8" "$DUO_STATE/key-held-for-upload"
+          python3 scripts/verify-train-profiles.py ios "$DUO_STATE"
+          node ../scripts/duo-internal-alpha-stamp.mjs "$DUO_SOURCE" "$DUO_VERSION" "$DUO_BUILD" "$DUO_STATE/candidate.json"
+          cat > Sources/SpeakiOS/Services/BuildInfo.swift <<EOF
+          import Foundation
+          public enum BuildInfo {
+              public static let gitCommitSHA = "$DUO_SOURCE"
+              public static let gitCommitShort = "${DUO_SOURCE:0:7}"
+          }
+          EOF
+          tuist generate --no-open
+          workspace="Just Speak to It.xcworkspace"
+          mkdir -p "$workspace/xcshareddata/swiftpm"
+          cp Package.resolved "$workspace/xcshareddata/swiftpm/Package.resolved"
+          python3 ../scripts/duo-internal-alpha-signing.py "$DUO_STATE" patch
+          xcodebuild archive -quiet -onlyUsePackageVersionsFromResolvedFile \
+            -workspace "$workspace" -scheme SpeakiOS -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$DUO_STATE/DerivedData" -archivePath "$DUO_STATE/SpeakiOS.xcarchive" \
+            MARKETING_VERSION="$DUO_VERSION" CURRENT_PROJECT_VERSION="$DUO_BUILD"
+          app="$(find "$DUO_STATE/SpeakiOS.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)"
+          test -n "$app"
+          python3 scripts/verify-release-train-archive.py "$app" "$DUO_STATE/candidate.json" ios
+          test -d "$app/PlugIns/JustSpeakToItWidgetExtension.appex"
+          keyboard="$app/PlugIns/JustSpeakKeyboard.appex"
+          python3 scripts/verify-keyboard-purpose-strings.py "$keyboard/Info.plist"
+          strings "$keyboard/$(plutil -extract CFBundleExecutable raw "$keyboard/Info.plist")" > "$DUO_STATE/keyboard-strings"
+          if grep -Fq 'keyboard.justspeaktoit.invalid' "$DUO_STATE/keyboard-strings"; then
+            echo 'Unexpected keyboard capture experiment in this source.'
+            exit 1
+          fi
+      - name: Validate signed archive and upload restricted to internal testers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          export APP_STORE_CONNECT_KEY_PATH="$DUO_STATE/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+          mv "$DUO_STATE/key-held-for-upload" "$APP_STORE_CONNECT_KEY_PATH"
+          { read -r group; read -r tester; } < "$DUO_STATE/audience"
+          archive="$DUO_STATE/SpeakiOS.xcarchive"
+          options="$DUO_STATE/internal-export.plist"
+          ruby scripts/ios-internal-alpha.rb prepare "$DUO_SOURCE" "$DUO_CI_RUN" "$archive" \
+            "$DUO_STATE/candidate.json" "$DUO_STATE/signing.plist" "$group" "$tester" "$options"
+          test "$(plutil -extract testFlightInternalTestingOnly raw "$options")" = true
+          xcodebuild -exportArchive -archivePath "$archive" -exportPath "$DUO_STATE/export" -exportOptionsPlist "$options" \
+            -authenticationKeyPath "$APP_STORE_CONNECT_KEY_PATH" -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" \
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+          echo "Apple accepted upload for Just Speak to It Alpha $DUO_VERSION ($DUO_BUILD), source $DUO_SOURCE." >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify the processed build is active for the sole internal tester
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          export APP_STORE_CONNECT_KEY_PATH="$DUO_STATE/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+          { read -r group; read -r tester; } < "$DUO_STATE/audience"
+          for attempt in {1..45}; do
+            if ruby scripts/ios-internal-alpha.rb verify "$DUO_SOURCE" "$DUO_CI_RUN" "$DUO_STATE/SpeakiOS.xcarchive" \
+                "$DUO_STATE/candidate.json" "$DUO_STATE/signing.plist" "$group" "$tester" > "$DUO_STATE/receipt.json"; then
+              jq 'del(.internalGroupID)' "$DUO_STATE/receipt.json" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$attempt" -lt 45 ]; then sleep 30; fi
+          done
+          echo 'Apple has yet to confirm internal availability. Recheck the same upload before any retry.'
+          exit 1
+      - name: Clean ephemeral signing state
+        if: always() && env.DUO_STATE != ''
+        run: |
+          if [ -f "$DUO_STATE/signing.keychain-db" ]; then security delete-keychain "$DUO_STATE/signing.keychain-db"; fi
+          rm -rf -- "$DUO_STATE"

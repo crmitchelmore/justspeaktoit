@@ -32,7 +32,7 @@ internal class MetaMuseLiveSession(
     override fun onSocketOpen(socket: LiveSocket) {
         val setup = JSONObject().put("authorization", JSONObject().put("accessToken", apiKey?.trim()))
             .put("audioEncoding", "PCM_${route.sampleRate / 1000}KHZ").put("model", model.apiName)
-            .put("mode", "ENDPOINTING").put("partialMode", "CUMULATIVE").put("emitAudioProgress", false)
+            .put("mode", "PUSH_TO_TALK").put("partialMode", "CUMULATIVE").put("emitAudioProgress", false)
         BatchWire.languageHint(model, language)?.let { setup.put(route.languageField, JSONArray(listOf(it))) }
         if (keywords.isNotEmpty()) setup.put(route.vocabularyField, JSONArray(keywords))
         if (!socket.send(setup.toString())) fail(DictationFailure.Network)

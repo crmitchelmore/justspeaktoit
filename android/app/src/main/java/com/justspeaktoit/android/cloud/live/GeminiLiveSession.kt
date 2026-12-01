@@ -23,6 +23,7 @@ internal class GeminiLiveSession(
     private val vocabulary = words.asSequence().map(String::trim).filter(String::isNotEmpty).take(1_000).toList()
     private val segments = mutableListOf<String>()
     private var draft = ""
+    private var activityStarted = false
     private var reconnects = 0
     override val failOnPreReadyOverflow = true
     override val finishDeadlineMs = 4_000L // GeminiLiveClient.finishBudgetSeconds
@@ -38,7 +39,7 @@ internal class GeminiLiveSession(
         val setup = JSONObject().put("model", "models/${model.apiName}")
             .put("generationConfig", JSONObject().put("responseModalities", JSONArray(listOf("TEXT"))))
             .put("inputAudioTranscription", input)
-            .put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject().put("disabled", false)))
+            .put("realtimeInputConfig", JSONObject().put("automaticActivityDetection", JSONObject().put("disabled", true)))
         if (!socket.send(JSONObject().put("setup", setup).toString())) fail(DictationFailure.Network)
     }
 
@@ -49,6 +50,11 @@ internal class GeminiLiveSession(
     }
 
     override fun sendAudio(socket: LiveSocket, frame: ByteArray): Boolean {
+        // A recording is one client-delimited turn. Only Stop can end it.
+        if (!activityStarted) {
+            if (!socket.send("""{"realtimeInput":{"activityStart":{}}}""")) return false
+            activityStarted = true
+        }
         val audio = JSONObject().put("mimeType", "audio/pcm;rate=${route.sampleRate}")
             .put("data", Base64.getEncoder().encodeToString(frame))
         return socket.send(JSONObject().put("realtimeInput", JSONObject().put("audio", audio)).toString())
@@ -67,7 +73,7 @@ internal class GeminiLiveSession(
         }
         if (event.optJSONObject("setupComplete") != null) markReady()
         if (event.optJSONObject("goAway") != null) {
-            if (reconnects >= 3) fail(DictationFailure.Network) else {
+            if (activityStarted || reconnects >= 3) fail(DictationFailure.Network) else {
                 reconnects++
                 reconnectAfterGoAway()
             }
@@ -85,7 +91,7 @@ internal class GeminiLiveSession(
             draft = interim
             publish()
         }
-        if (endSignalSent && (final.isNotEmpty() || content.optBoolean("turnComplete"))) complete()
+        if (endSignalSent && content.optJSONObject("inputTranscription") != null) complete()
     }
 
     override fun transcript() = (segments + draft).filter(String::isNotEmpty).joinToString(" ")
@@ -93,7 +99,7 @@ internal class GeminiLiveSession(
     override fun isSettled() = false
 
     override fun startFinish(socket: LiveSocket) = afterDrained {
-        endSignalSent = socket.send("""{"realtimeInput":{"audioStreamEnd":true}}""")
+        endSignalSent = socket.send("""{"realtimeInput":{"activityEnd":{}}}""")
         if (!endSignalSent) fail(DictationFailure.Network)
     }
 }

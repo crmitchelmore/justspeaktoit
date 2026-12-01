@@ -25,6 +25,7 @@ class GeminiLiveSessionTest {
         session.append(byteArrayOf(1, 2))
         socket.serverOpen()
         val setup = JSONObject(socket.texts.single()).getJSONObject("setup")
+        assertTrue(setup.getJSONObject("realtimeInputConfig").getJSONObject("automaticActivityDetection").getBoolean("disabled"))
         val input = setup.getJSONObject("inputAudioTranscription")
         assertEquals("models/gemini-3.5-transcribe-live", setup.getString("model"))
         assertEquals("VERBATIM", input.getString("mode"))
@@ -32,6 +33,7 @@ class GeminiLiveSessionTest {
         assertEquals("Briar", input.getJSONArray("customVocabulary").getString(0))
         assertFalse(setup.has("outputAudioTranscription"))
         socket.serverSends("""{"setupComplete":{}}""")
+        assertTrue(JSONObject(socket.texts[1]).getJSONObject("realtimeInput").has("activityStart"))
         val audio = JSONObject(socket.texts.last()).getJSONObject("realtimeInput").getJSONObject("audio")
         assertEquals("AQI=", audio.getString("data"))
         assertEquals("audio/pcm;rate=16000", audio.getString("mimeType"))
@@ -41,7 +43,7 @@ class GeminiLiveSessionTest {
         socket.serverSends("""{"serverContent":{"outputTranscription":{"text":"assistant"}}}""")
         assertNull(listener.outcome)
         session.finish()
-        assertTrue(JSONObject(socket.texts.last()).getJSONObject("realtimeInput").getBoolean("audioStreamEnd"))
+        assertTrue(JSONObject(socket.texts.last()).getJSONObject("realtimeInput").has("activityEnd"))
         socket.serverSends("""{"serverContent":{"inputTranscription":{"text":"Wait."}}}""")
         assertEquals(listOf("w", "wait", "Wait.", "Wait. Wait."), listener.partials)
         assertEquals(LiveOutcome.Completed("Wait. Wait."), listener.outcome)
@@ -60,20 +62,22 @@ class GeminiLiveSessionTest {
         old.serverCloses()
         old.serverSends("""{"serverContent":{"inputTranscription":{"text":"stale"}}}""")
         next.ready()
-        assertEquals(2, next.texts.size)
+        assertEquals(3, next.texts.size)
         session.finish()
         next.serverSends("""{"serverContent":{"turnComplete":true}}""")
-        assertEquals(LiveOutcome.Completed("First"), listener.outcome)
+        assertNull(listener.outcome)
+        next.serverSends("""{"serverContent":{"inputTranscription":{"text":"Second"}}}""")
+        assertEquals(LiveOutcome.Completed("First Second"), listener.outcome)
     }
 
     @Test
-    fun goAwayWithPendingWritesFailsAndKeepsHeardText() {
+    fun goAwayAfterPcmLeftDeviceFailsAndKeepsHeardText() {
         session.connect("key")
         val socket = sockets.last
         socket.ready()
         socket.serverSends("""{"serverContent":{"interimInputTranscription":{"text":"Heard"}}}""")
         session.append(pcm(20))
-        socket.queuedBytes = 42
+        assertEquals(0L, socket.queuedBytes)
         socket.serverSends("""{"goAway":{}}""")
         assertEquals(1, sockets.opened.size)
         assertEquals(LiveOutcome.Failed(DictationFailure.Network, "Heard"), listener.outcome)

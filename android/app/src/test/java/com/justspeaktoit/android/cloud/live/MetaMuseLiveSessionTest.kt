@@ -24,7 +24,7 @@ class MetaMuseLiveSessionTest {
         assertEquals("PCM_24KHZ", setup.getString("audioEncoding"))
         assertEquals("German", setup.getJSONArray("languageBias").getString(0))
         assertEquals(1, setup.getJSONArray("keywords").length())
-        assertEquals("ENDPOINTING", setup.getString("mode"))
+        assertEquals("PUSH_TO_TALK", setup.getString("mode"))
         assertTrue(socket.binaries.isEmpty())
         socket.serverSends("""{"sessionId":"ack"}""")
         assertTrue(socket.binaries.single().size in 4796..4800)

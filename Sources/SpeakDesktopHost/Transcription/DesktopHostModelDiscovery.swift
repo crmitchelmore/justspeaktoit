@@ -48,6 +48,18 @@ extension DesktopHostController {
         return catalog
     }
 
+    /// File transcription uses the active batch choice, or the batch slot for the active live source.
+    func batchModelForAudioFile() -> String {
+        let active = settings.model
+        if DesktopHostModels.isLocalLive(active) {
+            return settings.localModel ?? DesktopLocalStreaming.batchModelID(forLiveModelID: active) ?? active
+        }
+        if DesktopHostModels.isLive(active) {
+            return settings.batchModel ?? ModelCatalog.defaultBatchTranscriptionModel
+        }
+        return active
+    }
+
     /// Initial labels come from disk only; startup never waits for discovery.
     package func configureModelCatalog() throws {
         try Platform.publishModels(status: modelCatalogStatus(modelCatalog.snapshot), refreshing: false)

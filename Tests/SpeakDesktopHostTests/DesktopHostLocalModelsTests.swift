@@ -250,6 +250,25 @@ final class DesktopHostLocalModelsTests: XCTestCase {
 }
 
 extension DesktopHostLocalModelsTests {
+    func testFileCommandKeepsOnDeviceAudioLocalWithARememberedRemoteBatchModel() async throws {
+        try await download(tiny)
+        DesktopHostModels.configure(
+            streamingQualified: true, local: DesktopLocalTranscription.options(host: .linux),
+            localLive: DesktopLocalStreaming.options(host: .linux)
+        )
+        let remote = try XCTUnwrap(DesktopTranscription.batchModels.first).id
+        let file = try wave((0..<16_000).map { Int16(($0 % 40) * 400 - 8_000) })
+        for model in [remote, DesktopLocalStreaming.liveModelID(for: tiny), tiny.catalogueID] {
+            let slot = try XCTUnwrap(DesktopHostModels.all.firstIndex { $0.id == model })
+            let selected = await controller.selectModel(slot)
+            XCTAssertTrue(selected)
+            if model == remote { continue }
+            let result = try await controller.automationTranscribeFile(at: file)
+            XCTAssertEqual(result.model, tiny.catalogueID)
+            XCTAssertEqual(result.text, "Local words from Whisper Tiny.")
+        }
+    }
+
     func testLinuxBatchAndLiveChoicesSurviveRestartInFourSeparateSlots() async throws {
         DesktopHostModels.configure(
             streamingQualified: true, local: DesktopLocalTranscription.options(host: .linux),

@@ -52,8 +52,7 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
             throw AutomationError(code: .transcriptionFailed, message: "Automation transcription is busy.")
         }
         let profile = resolveSelectedProfile(
-            defaultModel: settings.batchModel ?? (DesktopHostModels.isLive(settings.model)
-                ? ModelCatalog.defaultBatchTranscriptionModel : settings.model),
+            defaultModel: batchModelForAudioFile(),
             executablePath: nil
         )
         let model = profile.modelIdentifier
@@ -80,7 +79,7 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
     ) throws -> DesktopHostTranscriptionRequest {
         let model = profile.modelIdentifier
         guard DesktopHostModels.isLocal(model) || DesktopHostModels.provider(for: model) != nil,
-              !DesktopHostModels.isLive(model) else {
+              !DesktopHostModels.isLive(model), !DesktopHostModels.isLocalLive(model) else {
             throw DesktopTranscriptionError.unsupportedModel
         }
         if let limitation = profile.blockingLimitation { throw DesktopHostError(message: limitation.message) }

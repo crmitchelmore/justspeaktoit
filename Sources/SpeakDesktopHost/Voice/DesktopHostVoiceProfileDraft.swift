@@ -140,7 +140,7 @@ extension DesktopHostController where Platform: DesktopNativeWindowPlatform {
 
     private func transcribeNativeProfileReference(_ draft: DesktopHostVoiceProfileDraft) async throws {
         guard let clip = draft.current else { throw DesktopHostError(message: "Choose a reference clip first.") }
-        guard DesktopHostModels.isLocal(batchTranscriptionModelForVoiceProfile()) else {
+        guard DesktopHostModels.isLocal(batchModelForAudioFile()) else {
             throw DesktopHostError(message: "Select a local transcription model or enter the transcript by hand.")
         }
         let words = try await transcribeVoiceProfileClip(clip.pcmBuffer)

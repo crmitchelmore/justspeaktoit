@@ -180,7 +180,7 @@ enum WindowsHostPlatform: DesktopNativeWindowPlatform, DesktopHostLocalModelPlat
 
 /// Default text output only; this does not opt Windows into automation
 /// consent/import/revocation behavior (see DesktopHostAutomationPlatform).
-extension WindowsHostPlatform: DesktopHostDefaultTextOutputPlatform, DesktopSystemOutputPlatform {
+extension WindowsHostPlatform: DesktopHostDefaultTextOutputPlatform, DesktopMixedInputPlatform {
     static let defaultMonitorDeviceID = JSTI_WINDOWS_SYSTEM_OUTPUT
     static var defaultTextOutput: WindowsTextOutputOptions { .init() }
 }

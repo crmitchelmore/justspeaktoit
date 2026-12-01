@@ -93,7 +93,10 @@ HMENU buildMenu(int recording, const std::wstring &summary) {
     if (!summary.empty()) AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, summary.c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, toggle, action);
-    if (recording == 0) AppendMenuW(menu, MF_STRING, recordSystem, L"Record System Audio");
+    if (recording == 0) {
+        AppendMenuW(menu, MF_STRING, recordSystem, L"Record System Audio");
+        AppendMenuW(menu, MF_STRING, recordMixed, L"Record Microphone and System Audio");
+    }
     AppendMenuW(menu, MF_STRING, open, L"Open Just Speak to It");
     AppendMenuW(menu, MF_STRING, settings, L"Settings…");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -184,9 +187,9 @@ bool selfTest(std::string &failure) {
         {0, L"Start Recording"}, {1, L"Stop Recording"}, {2, L"Cancel Transcription"}};
     for (const auto &[recording, action] : expected) {
         HMENU menu = buildMenu(recording, L"5 sessions · 01m 40s · $0.01");
-        const bool ok = menu && GetMenuItemCount(menu) == (recording == 0 ? 9 : 8) && label(menu, 3) == action &&
-                        GetMenuItemID(menu, 3) == toggle && GetMenuItemID(menu, recording == 0 ? 8 : 7) == quit &&
-                        (recording != 0 || GetMenuItemID(menu, 4) == recordSystem) &&
+        const bool ok = menu && GetMenuItemCount(menu) == (recording == 0 ? 10 : 8) && label(menu, 3) == action &&
+                        GetMenuItemID(menu, 3) == toggle && GetMenuItemID(menu, recording == 0 ? 9 : 7) == quit &&
+                        (recording != 0 || (GetMenuItemID(menu, 4) == recordSystem && GetMenuItemID(menu, 5) == recordMixed)) &&
                         (GetMenuState(menu, 0, MF_BYPOSITION) & MF_GRAYED) &&
                         label(menu, 1) == L"5 sessions · 01m 40s · $0.01" &&
                         GetMenuDefaultItem(menu, FALSE, 0) == open;
@@ -197,7 +200,7 @@ bool selfTest(std::string &failure) {
         }
     }
     HMENU bare = buildMenu(0, L"");
-    const bool summaryHidden = bare && GetMenuItemCount(bare) == 8;
+    const bool summaryHidden = bare && GetMenuItemCount(bare) == 9;
     if (bare) DestroyMenu(bare);
     if (!summaryHidden) failure = "Notification area: an empty summary still shows a line.";
     return summaryHidden;

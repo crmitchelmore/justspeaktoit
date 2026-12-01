@@ -2543,6 +2543,19 @@ sessions:
           - "Play both recordings and inspect speak history --last 2 --json. Unmute and make a microphone-only recording."
         expected: "Both recordings retain the silent interval between phrases and have source system. The microphone-only recording uses the original microphone."
         final_gate: false
+      - id: "windows-mixed-audio"
+        issues:
+          - 1854
+        title: "Record the microphone and Windows playback together"
+        minutes: 3
+        core: false
+        build: "Windows Alpha containing mixed WASAPI capture for #1854"
+        steps:
+          - "Select a microphone and wear headphones. Choose Record Microphone and System Audio from the notification area."
+          - "Speak one phrase into the microphone and play a different phrase through the default output. Stop and repeat using speak listen --source both and speak stop."
+          - "Play both History recordings, inspect speak history --last 2 --json, then record once with the microphone alone."
+        expected: "Both phrases are audible in each mixed recording, both entries have source both, and microphone-only recording still uses the original microphone."
+        final_gate: false
       - id: "windows-voice-profile-import"
         issues:
           - 1821

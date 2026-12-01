@@ -230,6 +230,25 @@ public final class iOSLiveTranscriber: ObservableObject { ... }
 - If platform behaviour differs deliberately, document the capability rule next
   to the shared catalogue rather than encoding a second platform-owned list.
 
+### Shared HTTP Clients
+
+- A request whose response body comes from a provider, proxy or other remote
+  peer must bound both size and total time with
+  `BoundedHTTPExchange.perform(_:session:limit:deadline:)`
+  (`Sources/SpeakCore/Support/BoundedHTTPExchange.swift`): pass an explicit byte
+  `limit` and a whole-exchange `Duration`, and map `.responseTooLarge` and
+  `.timedOut` to user-facing failures.
+- Do not copy plain `session.data(for:)` from older clients: `timeoutInterval`
+  is an idle timeout, not a total one, and the body is unbounded. Requests that
+  discard the body (`let (_, response)`) are exempt.
+
+### iOS History
+
+- Features that read or conditionally rewrite History rows follow
+  [Docs/ios-history-persistence.md](Docs/ios-history-persistence.md):
+  `iOSHistoryManager.items` is a lagging UI snapshot, so put any write condition
+  in a worker operation.
+
 ## Apple documentation (Sosumi)
 
 Apple Developer documentation needs JavaScript, so agents can't read
@@ -567,6 +586,11 @@ curl -s -X PUT -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" -H "Content-Type: a
 - New secrets belong in an environment with a `main`-only deployment branch policy (as `sentry`, `windows-signing` and `microsoft-store` do), read only by the job that needs them. The Apple signing, notarisation, App Store and Sparkle secrets used by the release workflows are still repository secrets pending migration; do not add more.
 - `issue_comment` / `pull_request_review_comment` / `workflow_run` jobs that hold secrets must gate on `author_association` or `head_repository.full_name == github.repository` before running.
 - Pin third-party actions to a full commit SHA with a version comment, and pin every action in a job that holds an environment secret; self-hosted runners are only for `main` pushes and schedules (routed automatically and re-checked by each runner's admission hook) and owner-approved same-repo PR head SHAs; they never run secret-bearing, release or publication jobs. See [Docs/native-runner-pool.md](Docs/native-runner-pool.md).
+
+### Workflow run steps
+- GitHub runs `run:` steps as `bash --noprofile --norc -eo pipefail {0}`, so `set -uo pipefail` does not turn errexit off: a failing command stops the step.
+- To record a failing command's status and continue, use `status=0; cmd || status=$?` (as `.github/workflows/ci-macos-debug.yml` does) or scope `set +e` to that one command. Never turn errexit off for a whole loop or step.
+- Keep the collection commands that follow (moving artefacts, writing results) fatal, and exit non-zero at the end when a captured status failed.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:ca08a54f -->
 ## Beads Issue Tracker

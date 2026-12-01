@@ -231,7 +231,7 @@ sessions:
           - "For each streaming model (Reson8, Alibaba Fun-ASR realtime, AssemblyAI Universal-3.6 Pro, Azure Speech, Azure MAI), dictate \u201cnew provider live\u201d and stop."
           - "For Pulse, choose a non-English language and try once."
           - "Open History."
-        expected: "Every route transcribes the phrase once, streaming routes show words while you speak (Azure MAI Transcribe (Turn-based) shows each turn when you pause), and History names the model with its cost. Pulse refuses the non-English run before sending audio. Note any route that is unavailable to your account."
+        expected: "Every route transcribes the phrase once, streaming routes show words while you speak (Azure MAI Transcribe (Turn-based) shows each turn when you pause), and History names the model with its cost. Pulse refuses the non-English run before sending audio. If any route is unavailable to your account or fails, mark Fail and name it in the note."
         final_gate: true
       - id: "reson8-rumble-2"
         issues:

@@ -65,6 +65,12 @@ results issue it has already processed.
   estimate.
 - Set `final_gate: true` only when passing it, together with the other final
   gates for the same issues, leaves nothing else to do before closing them.
+- Pass and Skip carry no note: the page (`landing-page/qa/qa.js`) hides the
+  note field for them and drops any note when it builds the submission. A
+  `final_gate: true` check must therefore never ask the owner to skip part of
+  its coverage, record an unavailable route or put a measurement in the note.
+  Say "If <part> is unavailable or fails, mark Fail and name it in the note",
+  split skippable parts into separate checks, or make the check non-final.
 - Decisions need 2–4 options, exactly one of them `recommended: true`, and a
   one-line consequence for each option.
 - After a submission closes an issue, remove that issue's checks. Keep IDs

@@ -55,19 +55,23 @@ jobs:
           RUNNER_INDEX: ${{ matrix.runner }}
         run: |
           # GitHub runs steps with bash -e; a failing iteration must still be
-          # recorded and must not skip the iterations that follow it.
-          set +e -uo pipefail
+          # recorded and must not skip the iterations that follow it, so only
+          # the test command's status is captured. Moving and recording the
+          # iteration's artefacts stays fatal.
+          set -uo pipefail
           root=.artifacts/core-journey-fixture-ui
           failed=0
           for iteration in $(seq 1 "$ITERATIONS"); do
             started=$(date +%s)
-            python3 scripts/core-journey/run-core-journey-stages.py ui --phase test
-            code=$?
+            code=0
+            python3 scripts/core-journey/run-core-journey-stages.py ui --phase test || code=$?
             seconds=$(( $(date +%s) - started ))
             out="$root/iterations/$iteration"
             mkdir -p "$out"
             for item in runtime coverage.json CoreJourneyFixture.xcresult test-error.json; do
-              [ -e "$root/$item" ] && mv "$root/$item" "$out/"
+              if [ -e "$root/$item" ]; then
+                mv "$root/$item" "$out/"
+              fi
             done
             python3 - "$out" "$iteration" "$code" "$seconds" <<'PY'
           import json, os, sys

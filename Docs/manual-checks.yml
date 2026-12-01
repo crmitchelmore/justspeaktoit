@@ -2778,7 +2778,7 @@ sessions:
         core: false
         build: "Linux build with #1915, a working microphone and a configured transcription model"
         steps:
-          - "Enable hands-free dictation, set a one-second silence hold and arm with the shortcut. Use clipboard-only output on Wayland."
+          - "Enable hands-free dictation, set a one-second silence hold and arm with the shortcut. Choose clipboard-only output on both X11 and Wayland so delivery can be confirmed."
           - "In a room with steady background noise, tap a key once. Check the app stays listening and History stays unchanged."
           - "Dictate a short phrase beginning with a quiet word. Pause until it finishes, then repeat with a different phrase."
         expected: "Clicks do not start a recording. Each sustained phrase starts once, includes its first word, ends after the pause and returns to listening. Disarming releases the microphone."

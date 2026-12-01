@@ -52,6 +52,24 @@ final class DesktopHandsFreeAudioTests: XCTestCase {
         XCTAssertEqual(log.events, [.speechDetected, .silenceElapsed, .speechDetected])
     }
 
+    func testFreshArmRejectsClickAndCapturesShortOpeningWord() throws {
+        for clickFirst in [false, true] {
+            let log = HandsFreeAudioLog()
+            let audio = DesktopHandsFreeAudio(sampleRate: 16_000, hold: 0.5, onEvent: log.event, onFailure: log.failure)
+            audio.resumeListening()
+            if clickFirst {
+                frame(16_000, count: 320, to: audio)
+                frame(0, count: 320, to: audio)
+                XCTAssertTrue(log.events.isEmpty)
+            }
+            for _ in 0..<3 { frame(2_000, to: audio) }
+            try audio.attach(log.append)
+            XCTAssertEqual(log.events, [.speechDetected])
+            let word = [Int16](repeating: 2_000, count: 4_800)
+            XCTAssertEqual(log.pcm.suffix(9_600), word.withUnsafeBytes { Data($0) })
+        }
+    }
+
     func testLearnedRoomNoiseAndBriefImpulseDoNotStartAnUtterance() throws {
         let log = HandsFreeAudioLog()
         let audio = DesktopHandsFreeAudio(sampleRate: 16_000, hold: 0.5, onEvent: log.event, onFailure: log.failure)

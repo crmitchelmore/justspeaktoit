@@ -62,6 +62,7 @@
         "deepgram/flux-general-en-streaming",
         "deepgram/flux-general-multi-streaming",
         "cartesia/ink-2-streaming",
+        "modulate/velma-2-stt-streaming",
         "assemblyai/universal-3-6-pro-streaming",
         "soniox/stt-rt-v6-streaming",
         "speechmatics/enhanced-streaming",

@@ -4,7 +4,7 @@ import Foundation
 extension CloudCatalogAndroidExport {
     /// Live providers whose WebSocket protocol Android implements, in catalogue order.
     static let liveProviderIDs: Set<LiveTranscriptionProviderID> = [
-        .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .soniox, .revai, .speechmatics
+        .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .modulate, .soniox, .revai, .speechmatics
     ]
 
     /// The live models Android streams, in catalogue order: every current route of an Android live
@@ -68,7 +68,7 @@ extension CloudCatalogAndroidExport {
             (api == "flux-general-multi" ? "language_hint" : "language",
              TranscriptionKeywordPolicy.deepgramQuery(model: api, words: ["x"]).first?.name ?? "")
         case .speechmatics: ("language", "additional_vocab")
-        case .cartesia, .mistral: ("", "")
+        case .cartesia, .mistral, .modulate: ("", "")
         case .revai: ("language", "")
         case .soniox: ("language_hints", "context.terms")
         case .xai: ("language", "keyterm")

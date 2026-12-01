@@ -50,7 +50,7 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
     func testLiveModelsAreCurrentRoutesOfAndroidLiveProviders() throws {
         let models = CloudCatalogAndroidExport.liveTranscriptionModels
         let providers: Set<LiveTranscriptionProviderID> = [
-            .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .soniox, .revai, .speechmatics
+            .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .modulate, .soniox, .revai, .speechmatics
         ]
         let expected = ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }

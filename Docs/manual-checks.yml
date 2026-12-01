@@ -1771,6 +1771,19 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-modulate-live-dictation"
+        issues:
+          - 1913
+        title: "Dictate with Modulate Velma-2 in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Velma-2 streaming and a working Modulate key"
+        steps:
+          - "Select Modulate Velma-2 streaming. Speak two short sentences with a pause, then stop after the final word."
+          - "Check each utterance and the model name in History. Repeat from the cloud-enabled keyboard into a blank note."
+          - "Start again, disconnect the network after the first utterance appears, and inspect the failed recording."
+        expected: "Each utterance appears once. Successful dictation keeps the last word in History and the note. Interrupted dictation keeps the received utterance for recovery."
+        final_gate: false
       - id: "android-cartesia-live-dictation"
         issues:
           - 1913

@@ -46,6 +46,8 @@ final class TextToSpeechManager: ObservableObject {
   /// Refuses, and asks for, read aloud through a provider the user has not
   /// allowed (issue #1805). Set by WireUp.
   var requireCloudSharingConsent: CloudSharingConsentCheck?
+  /// Supplies bound `My voices` entries from `VoiceProfileManager`.
+  var myVoicesProvider: (@MainActor () -> [TTSVoice])?
   private var playbackTask: Task<Void, Never>?
   private var synthesisID = UUID()
   private let openRouterOutput = OpenRouterSpeechOutput()
@@ -237,6 +239,7 @@ final class TextToSpeechManager: ObservableObject {
   }
 
   func hasAPIKey(for provider: TTSProvider) async -> Bool {
+    if provider == .voiceStudio { return appSettings.voiceStudioEnabled }
     guard provider.requiresAPIKey else { return true }
 
     if let key = try? await secureStorage.secret(identifier: provider.apiKeyIdentifier),
@@ -288,7 +291,7 @@ final class TextToSpeechManager: ObservableObject {
 
 extension TextToSpeechManager {
   private func requireReadAloudConsent(for provider: TTSProvider) throws {
-    guard provider != .system else { return }
+    guard provider != .system && provider != .voiceStudio else { return }
     try requireCloudSharingConsent?([
       CloudSharingRequest(
         provider: CloudSharingProviderCatalogue.resolve(id: provider.rawValue, fallbackName: provider.displayName),
@@ -300,7 +303,9 @@ extension TextToSpeechManager {
   private func performSynthesis(
     text: String, voice: String?, useSSML: Bool?, requestID: UUID, purpose: SynthesisPurpose
   ) async throws -> TTSResult {
-    let effectiveVoice = migrateAndValidateVoiceID(voice ?? appSettings.defaultTTSVoice)
+    let requestedVoice = voice ?? appSettings.defaultTTSVoice
+    try ensureProfileVoiceExecutable(requestedVoice)
+    let effectiveVoice = migrateAndValidateVoiceID(requestedVoice)
     let provider = TTSProvider.from(voiceID: effectiveVoice)
     guard let client = clients[provider] else { throw TTSError.providerNotAvailable(provider) }
     try requireReadAloudConsent(for: provider)
@@ -419,6 +424,17 @@ extension TextToSpeechManager {
       }
       guard !Task.isCancelled, let self, self.audioPlayer === player else { return }
       self.isPlaying = self.audioPlayer?.isPlaying ?? false
+    }
+  }
+
+  private func ensureProfileVoiceExecutable(_ voiceID: String) throws {
+    let matchedMyVoice = myVoicesProvider?().first(where: { $0.id == voiceID })
+    let isKnownProvider = TTSProvider.knownVoiceIDPrefixes.contains(where: { voiceID.hasPrefix($0) })
+    if !isKnownProvider,
+       VoiceProfilePickerCatalog.isProfileVoiceIdentifier(voiceID) || matchedMyVoice != nil {
+      throw TTSError.synthesisFailure(
+        VoiceProfilePickerCatalog.unavailableMessage(for: matchedMyVoice?.name)
+      )
     }
   }
 
@@ -635,6 +651,7 @@ extension TextToSpeechManager {
   func synthesizeForAutomation(
     text: String, voice: String, model: String?, overrides: AutomationSpeechSettings, format: AudioFormat
   ) async throws -> TTSResult {
+    try ensureProfileVoiceExecutable(voice)
     guard TTSProvider.knownVoiceIDPrefixes.contains(where: { voice.hasPrefix($0) }) else {
       throw TTSError.invalidVoice(voice)
     }

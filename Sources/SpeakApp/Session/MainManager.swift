@@ -238,8 +238,13 @@ final class MainManager: ObservableObject {
     gestureRouter.register(on: capture.hotKeys)
 
     // Escape has to arrive from whichever app is being dictated into, but only while there
-    // is a recording to cancel — outside that window Speak reads no system-wide key presses.
-    capture.hotKeys.trackRecordingState($state.map { $0 == .recording })
+    // is a foreground microphone recording to cancel — background system/call audio captures
+    // must not be cancelled when the user presses Escape in another app.
+    capture.hotKeys.trackRecordingState(
+      $state.map { [weak self] state in
+        state == .recording && self?.activeSession?.captureSource.includesSystemAudio != true
+      }
+    )
 
     #if DEBUG
     capture.hotKeys.startMonitoring(requestPermission: !CoreJourneyLaunchProfile.isRequested)
@@ -275,9 +280,11 @@ extension MainManager: SessionStartHost {
     // Start live text insertion if enabled. The experimental streaming mode
     // patches partials into allowlisted apps via ranged AX replacement; other
     // apps (or with the setting off) keep today's behaviour.
+    // Skip live text insertion for system audio captures so meeting/media
+    // transcripts never type into whichever window happens to be focused.
     let useRangedStreaming = streamingInsertionEligible
       && StreamingInsertionAllowlist.allows(session.outputTarget)
-    if liveInsertionEnabled || useRangedStreaming {
+    if !session.captureSource.includesSystemAudio, liveInsertionEnabled || useRangedStreaming {
       text.liveTextInserter.begin(
         target: session.outputTarget,
         strategy: useRangedStreaming ? .rangedStreaming : .fullValue
@@ -314,6 +321,7 @@ extension MainManager: SessionStartHost {
   @discardableResult
   func startSession(
     trigger: SessionTriggerSource,
+    captureSource: AudioCaptureSource = .mic,
     preRollBuffers: [AVAudioPCMBuffer] = [],
     triggerTiming: SessionTriggerTiming = .nonHotKey(),
     primedInput: PrimedLiveInputReservation? = nil
@@ -321,6 +329,7 @@ extension MainManager: SessionStartHost {
     await startPipeline.start(
       SessionStartPipeline.Request(
         trigger: trigger,
+        captureSource: captureSource,
         preRollBuffers: preRollBuffers,
         triggerTiming: triggerTiming,
         primedInput: primedInput

@@ -8,6 +8,9 @@
 extern "C" {
 #endif
 
+/* Explicit per-session source: capture the default multimedia render endpoint. */
+#define JSTI_WINDOWS_SYSTEM_OUTPUT "@JSTI_SYSTEM_OUTPUT@"
+
 typedef struct JSTICapture JSTICapture;
 /* Active capture endpoints only; the default marker means eCommunications.
  * Callbacks run synchronously after enumeration succeeds; strings are borrowed

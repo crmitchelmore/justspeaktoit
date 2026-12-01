@@ -73,7 +73,7 @@ final class NativeSpeechRecognitionTaskLifecycle {
   }
 }
 
-final class NativeOSXLiveTranscriber: NSObject, LiveTranscriptionController {
+final class NativeOSXLiveTranscriber: NSObject, LiveTranscriptionController, ExternalAudioFeedAccepting {
   weak var delegate: LiveTranscriptionSessionDelegate?
   private(set) var isRunning: Bool = false
 
@@ -82,8 +82,9 @@ final class NativeOSXLiveTranscriber: NSObject, LiveTranscriptionController {
   private let audioDeviceManager: AudioInputDeviceManager
   private var speechRecognizer: SFSpeechRecognizer?
   private var audioEngine = AVAudioEngine()
+  private var externalAudioFeed: SystemAudioLiveFeed?
   private let recognitionTaskLifecycle = NativeSpeechRecognitionTaskLifecycle()
-  private var request: SFSpeechAudioBufferRecognitionRequest?
+  private let requestBox = NativeSpeechRequestBox<SFSpeechAudioBufferRecognitionRequest>()
   private var currentLocaleIdentifier: String?
   private var currentModel: String?
   private var latestResult: NativeSpeechRecognitionResult?
@@ -111,64 +112,37 @@ final class NativeOSXLiveTranscriber: NSObject, LiveTranscriptionController {
     currentModel = model
   }
 
+  func setExternalAudioFeed(_ feed: SystemAudioLiveFeed?) {
+    externalAudioFeed = feed
+  }
+
   func start() async throws {
     guard await ensurePermissions() else {
       throw TranscriptionManagerError.permissionsMissing
     }
-
-    let sessionContext = await audioDeviceManager.beginUsingPreferredInput()
-
+    let sessionContext: AudioInputDeviceManager.SessionContext? = externalAudioFeed == nil
+      ? await audioDeviceManager.beginUsingPreferredInput()
+      : nil
     let localeIdentifier = currentLocaleIdentifier ?? appSettings.resolvedPreferredLocaleIdentifier
 
-    // Checked before claiming an engine: the claimed engine can be the key-down
-    // primer's running one, and an unavailable recognizer would strand it open.
     guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: localeIdentifier)) else {
-      await audioDeviceManager.endUsingPreferredInput(session: sessionContext)
+      if let sessionContext { await audioDeviceManager.endUsingPreferredInput(session: sessionContext) }
       throw TranscriptionManagerError.recognizerUnavailable
     }
     speechRecognizer = recognizer
-
-    // Bind a fresh engine to the now-selected default input device. Reusing a
-    // long-lived engine across device changes leaves it pointing at a stale HAL
-    // device and `start()` then fails with kAudioHardwareBadDeviceError.
-    audioEngine = LiveInputEngines.shared.makeEngine()
-
-    request = makeRecognitionRequest(for: recognizer)
-
-    let inputNode = audioEngine.inputNode
-    inputNode.removeTap(onBus: 0)
-    let format = inputNode.outputFormat(forBus: 0)
-    guard audioInputFormatIsUsable(format) else {
-      // The claimed engine may already be running (the key-down primer's).
-      audioEngine.stop()
-      await audioDeviceManager.endUsingPreferredInput(session: sessionContext)
-      throw TranscriptionManagerError.noUsableAudioInput
-    }
-    do {
-      try inputNode.installTapSafely(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-        self?.request?.append(buffer)
-      }
-      try await startAudioEngineAfterInputDeviceSettles(audioEngine)
-    } catch {
-      audioEngine.stop()
-      audioEngine.inputNode.removeTap(onBus: 0)
-      await audioDeviceManager.endUsingPreferredInput(session: sessionContext)
-      throw error
-    }
+    requestBox.request = makeRecognitionRequest(for: recognizer)
+    try await attachAudioInput(sessionContext: sessionContext)
 
     latestResult = nil
     hasFinished = false
     committedText = ""
     lastFormattedString = ""
-    guard request != nil else {
-      audioEngine.stop()
-      audioEngine.inputNode.removeTap(onBus: 0)
-      await audioDeviceManager.endUsingPreferredInput(session: sessionContext)
+    guard requestBox.request != nil else {
+      stopAudioEngineIfOwned()
+      if let sessionContext { await audioDeviceManager.endUsingPreferredInput(session: sessionContext) }
       throw TranscriptionManagerError.recognizerUnavailable
     }
     await MainActor.run {
-      // Publish session state before starting recognition so final/error
-      // callbacks (all main-actor ordered) observe a fully started session.
       self.activeInputSession = sessionContext
       self.isRunning = true
       self.startRecognitionTask(with: recognizer)
@@ -179,14 +153,18 @@ final class NativeOSXLiveTranscriber: NSObject, LiveTranscriptionController {
     guard isRunning else { return }
     // Retire the run before teardown: cancel() can still deliver queued events.
     let finishingRequest = await MainActor.run { () -> SFSpeechAudioBufferRecognitionRequest? in
-      let pending = self.request
-      self.request = nil
+      let pending = self.requestBox.take()
       self.recognitionTaskLifecycle.retire()
       return pending
     }
     finishingRequest?.endAudio()
-    audioEngine.stop()
-    audioEngine.inputNode.removeTap(onBus: 0)
+    if let feed = externalAudioFeed {
+      feed.close()
+      externalAudioFeed = nil
+    } else {
+      audioEngine.stop()
+      audioEngine.inputNode.removeTap(onBus: 0)
+    }
     isRunning = false
 
     // Always ensure the delegate is called so the continuation in
@@ -269,7 +247,7 @@ final class NativeOSXLiveTranscriber: NSObject, LiveTranscriptionController {
   /// rather than clearing it.
   @MainActor
   private func startRecognitionTask(with recognizer: SFSpeechRecognizer) {
-    guard let activeRequest = request else { return }
+    guard let activeRequest = requestBox.request else { return }
     recognitionTaskLifecycle.start(
       factory: { callback in
         recognizer.recognitionTask(with: activeRequest) { result, error in
@@ -342,14 +320,50 @@ final class NativeOSXLiveTranscriber: NSObject, LiveTranscriptionController {
     // so anything the cancelled task still delivers fails the identity check in
     // `NativeSpeechRecognitionTaskLifecycle` and is discarded. The replacement
     // request below feeds the next task, which mints its own token.
-    request = makeRecognitionRequest(for: recognizer)
+    requestBox.request = makeRecognitionRequest(for: recognizer)
     latestResult = nil
     lastFormattedString = ""
 
     startRecognitionTask(with: recognizer)
   }
+}
 
-  private func makeRecognitionRequest(for recognizer: SFSpeechRecognizer) -> SFSpeechAudioBufferRecognitionRequest {
+private extension NativeOSXLiveTranscriber {
+  func attachAudioInput(sessionContext: AudioInputDeviceManager.SessionContext?) async throws {
+    if let externalAudioFeed {
+      let box = requestBox
+      externalAudioFeed.attach { [weak box] buffer in box?.append(buffer) }
+      return
+    }
+    audioEngine = LiveInputEngines.shared.makeEngine()
+    let inputNode = audioEngine.inputNode
+    inputNode.removeTap(onBus: 0)
+    let format = inputNode.outputFormat(forBus: 0)
+    guard audioInputFormatIsUsable(format) else {
+      audioEngine.stop()
+      if let sessionContext { await audioDeviceManager.endUsingPreferredInput(session: sessionContext) }
+      throw TranscriptionManagerError.noUsableAudioInput
+    }
+    do {
+      let box = requestBox
+      try inputNode.installTapSafely(onBus: 0, bufferSize: 1024, format: format) { [weak box] buffer, _ in
+        box?.append(buffer)
+      }
+      try await startAudioEngineAfterInputDeviceSettles(audioEngine)
+    } catch {
+      stopAudioEngineIfOwned()
+      if let sessionContext { await audioDeviceManager.endUsingPreferredInput(session: sessionContext) }
+      throw error
+    }
+  }
+
+  func stopAudioEngineIfOwned() {
+    guard externalAudioFeed == nil else { return }
+    audioEngine.stop()
+    audioEngine.inputNode.removeTap(onBus: 0)
+  }
+
+  func makeRecognitionRequest(for recognizer: SFSpeechRecognizer) -> SFSpeechAudioBufferRecognitionRequest {
     let request = SFSpeechAudioBufferRecognitionRequest()
     request.shouldReportPartialResults = true
     request.taskHint = .dictation
@@ -359,25 +373,13 @@ final class NativeOSXLiveTranscriber: NSObject, LiveTranscriptionController {
     return request
   }
 
-  private func ensurePermissions() async -> Bool {
-    let microphone = await permissionsManager.ensureGranted(.microphone)
+  func ensurePermissions() async -> Bool {
+    if externalAudioFeed?.source.includesMicrophone != false {
+      let microphone = await permissionsManager.ensureGranted(.microphone)
+      guard microphone.isGranted else { return false }
+    }
     let speech = await permissionsManager.ensureGranted(.speechRecognition)
-    return microphone.isGranted && speech.isGranted
-  }
-}
-
-final class UnsupportedLocalLiveTranscriber: LiveTranscriptionController {
-  weak var delegate: LiveTranscriptionSessionDelegate?
-  private(set) var isRunning: Bool = false
-
-  func configure(language: String?, model: String) {}
-
-  func start() async throws {
-    throw TranscriptionManagerError.localLiveStreamingUnsupported
-  }
-
-  func stop() async {
-    isRunning = false
+    return speech.isGranted
   }
 }
 

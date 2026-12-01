@@ -2,7 +2,7 @@
 # and the Manual QA results workflow. See Docs/manual-qa.md for the format.
 # Strict YAML subset: 2-space indents, double-quoted strings, integers, booleans.
 version: 1
-updated: "2026-11-19"
+updated: "2026-11-22"
 sessions:
   - id: "mac"
     device: "Mac"
@@ -12,6 +12,20 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
+      - id: "mac-system-audio-capture"
+        issues:
+          - 1854
+        title: "System audio capture: record system and mic + system audio via menu bar and speak CLI"
+        minutes: 4
+        core: false
+        build: "Just Speak to It for Mac (macOS 14.2+), an Alpha build with system audio capture"
+        steps:
+          - "Play spoken audio in a browser or meeting app (for example a short podcast clip)."
+          - "From the menu bar choose Record System Audio, let 10 seconds play, then click Stop Recording and check History."
+          - "With Settings \u203a General \u203a Automation on, run `speak listen --source both --json`, speak a sentence while the audio plays, check `speak status --json` shows `source: \"both\"` and `liveText`, then run `speak stop --json`."
+          - "Inspect the latest entry in `speak history --last 2 --json`."
+        expected: "macOS prompts for System Audio Recording Only permission (not full Screen Recording). Both the system-only and mic+system captures transcribe cleanly, save playable audio in History, tag `source` as `system` or `both` in JSON replies, and do not paste into the focused editor when started via `speak listen --source system|both`."
+        final_gate: false
       - id: "mac-model-chooser-empty-results"
         issues:
           - 1581
@@ -759,6 +773,36 @@ sessions:
           - "With VoiceOver on, move through the sheet."
         expected: "Before anything is recorded the sheet names each provider, lists what it gets (audio, transcript text) and links its privacy policy. Not now records and sends nothing. After Allow, dictation works and the sheet never shows again for that provider. Withdraw removes it from the Privacy list and the next start asks again; Use on-device instead switches to Apple Speech without recording consent. VoiceOver reads the title, each provider and every button by name."
         final_gate: true
+      - id: "mac-voice-profile-creation"
+        issues:
+          - 1821
+        title: "Voice profiles: record, trim from History, import, consent and delete"
+        minutes: 6
+        core: false
+        build: "Just Speak to It for Mac, the first Alpha build that includes #1821"
+        steps:
+          - "Open Settings \u203a Voice Output \u203a My Voices and click Create Voice Profile\u2026."
+          - "With Record Script selected, read the prompted ~15 s sentences, observe the live level and clipping meter, and verify Save Profile stays disabled until the consent checkbox is checked."
+          - "Switch to From History, pick a recording with audio, play the VAD-trimmed clip preview, click Add Trimmed Clip, test Auto-fill Transcript and edit the transcript text on the staged clip card, then check consent and save."
+          - "Export a full Data & Migration backup archive and inspect its contents; confirm PrivateVoiceProfiles and the clip WAV are absent."
+          - "Turn on VoiceOver and verify recording start/stop announcements, level meter updates and Escape dismissal on sheets, then delete the test profile."
+        expected: "Saving is blocked without consent and failing clips show clear rejection reasons. Trimmed History clips play accurately, transcripts are editable, exported archives exclude voice profiles, VoiceOver announces recording states and deletion removes the profile cleanly."
+        final_gate: false
+      - id: "mac-local-voice-studio"
+        issues:
+          - 1823
+        title: "Local voice studio: Voicebox, VoiceStudio and GPT-SoVITS Read Aloud"
+        minutes: 5
+        core: false
+        build: "Just Speak to It for Mac, the first Alpha build with #1823 local voice studio"
+        steps:
+          - "Open Settings, Voice Output, Local Voice Studio, turn it on, choose Voicebox, keep the loopback default URL, and choose Test Connection with Voicebox stopped, then start Voicebox and test again."
+          - "Choose Refresh Voices, pick a Voicebox voice in Default Voice, read text aloud and generate an export clip, then stop Voicebox and read aloud again."
+          - "Enter a non-loopback http:// URL and a remote https:// URL without a saved key, then save a Keychain API key."
+          - "Switch to GPT-SoVITS, enter a reference audio clip path and prompt text, choose Test Connection, then read aloud."
+          - "With VoiceOver on, move through the Local Voice Studio card and search Settings for \"voicebox\"."
+        expected: "Test Connection shows an explicit not-running error when stopped and reports studio version and profile count when running. Discovered voices appear in the picker; speaking works without a cloud-sharing prompt, and stopping the server shows a clear error without falling back to system or cloud voices. Non-loopback http:// and unauthenticated remote https:// are refused; saved keys live in Keychain only. VoiceOver reads every field and button; Settings search opens Local Voice Studio."
+        final_gate: false
   - id: "iphone"
     device: "iPhone"
     title: "iPhone"
@@ -2486,6 +2530,34 @@ sessions:
       - "A Windows 11 PC with the Just Speak to It Alpha for Windows installed and Narrator available, and at least two recordings in History."
       - "Use made-up sentences only. Keep a second computer or phone handy to export settings from."
     items:
+      - id: "windows-system-playback"
+        issues:
+          - 1854
+        title: "Record system playback through WASAPI"
+        minutes: 3
+        core: false
+        build: "Windows Alpha containing WASAPI system capture for #1854"
+        steps:
+          - "Select a microphone and mute it. Prepare two spoken phrases to play through the default Windows output."
+          - "Choose Record System Audio from the notification area. Play the first phrase, stop all playback for fifteen seconds, play the second phrase, then stop recording. Repeat with speak listen --source system and speak stop."
+          - "Play both recordings and inspect speak history --last 2 --json. Unmute and make a microphone-only recording."
+        expected: "Both recordings retain the silent interval between phrases and have source system. The microphone-only recording uses the original microphone."
+        final_gate: false
+      - id: "windows-voice-profile-import"
+        issues:
+          - 1821
+        title: "Create a private voice profile from synthetic audio"
+        minutes: 2
+        core: false
+        build: "First Windows Alpha containing the native voice profile editor"
+        steps:
+          - "Open Voice Output, choose Create voice profile and select a local synthetic speech fixture."
+          - "Enter a name, language and transcript. Verify Save stays disabled until you check the consent box."
+          - "Play the prepared clip. Add it, select a second synthetic fixture and save. Verify that both transcripts stay editable before their clips are added."
+          - "Reopen Create voice profile in Voice Output. Select the saved profile, cancel deletion, then confirm deletion. Repeat file selection with a silent WAV."
+          - "With a screen reader enabled, verify the guided-script and Stop controls have names. Use synthetic microphone input only for the recording check."
+        expected: "Preview plays the staged clip. Save requires consent. Cancel preserves the profile, confirmed deletion removes it, and silent audio produces a visible quality rejection."
+        final_gate: false
       - id: "windows-command-palette"
         issues:
           - 1619
@@ -2623,6 +2695,19 @@ sessions:
           - "Search Settings for withdraw consent and choose the result."
         expected: "Before anything is recorded the question names each provider, what it gets and its privacy policy, and Narrator reads each by name. Not now and Escape record and send nothing. After Allow, dictation works and the question never shows again for that provider. Withdraw removes it from the list, announces the change and the next start asks again. The search result opens About."
         final_gate: true
+      - id: "windows-local-voice-studio"
+        issues:
+          - 1823
+        title: "Windows: Local voice studio (Voicebox, VoiceStudio, GPT-SoVITS)"
+        minutes: 4
+        core: false
+        build: "Just Speak to It for Windows, the first Alpha build with #1823 local voice studio"
+        steps:
+          - "Open Settings, search for \"voicebox\", enable Local Voice Studio on a loopback URL, and store an optional API key in Windows Credential Manager if testing remote HTTPS."
+          - "Run Test Connection with the local studio stopped, then with Voicebox or VoiceStudio running, and speak a Read Aloud clip and export WAV."
+          - "Attempt saving a non-loopback http:// URL and confirm refusal; inspect settings.json to verify no studio API key is stored in plaintext."
+        expected: "Connection probes report version and voice counts; Read Aloud and WAV export synthesize via the local studio with no cloud consent dialog; stopped studios fail explicitly with zero fallback; cleartext remote http:// is refused and Credential Manager holds any API key."
+        final_gate: false
   - id: "linux"
     device: "Linux"
     title: "Linux"
@@ -2630,6 +2715,48 @@ sessions:
       - "A Linux desktop (GNOME on Wayland or X11) with the Just Speak to It Alpha for Linux installed and Orca available, and at least two recordings in History."
       - "Use made-up sentences only. Keep a second computer or phone handy to export settings from."
     items:
+      - id: "linux-voice-profile-import"
+        issues:
+          - 1821
+        title: "Create a private voice profile from synthetic audio"
+        minutes: 2
+        core: false
+        build: "First Linux Alpha containing the native voice profile editor"
+        steps:
+          - "Open Voice Output, choose Create voice profile and select a local synthetic speech fixture."
+          - "Enter a name, language and transcript. Verify Save stays disabled until you check the consent box."
+          - "Play the prepared clip. Add it, select a second synthetic fixture and save. Verify that both transcripts stay editable before their clips are added."
+          - "Reopen Create voice profile in Voice Output. Select the saved profile, cancel deletion, then confirm deletion. Repeat file selection with a silent WAV."
+          - "With a screen reader enabled, verify the guided-script and Stop controls have names. Use synthetic microphone input only for the recording check."
+        expected: "Preview plays the staged clip. Save requires consent. Cancel preserves the profile, confirmed deletion removes it, and silent audio produces a visible quality rejection."
+        final_gate: false
+      - id: "linux-system-audio"
+        issues:
+          - 1854
+        title: "Record desktop playback from the dashboard and CLI"
+        minutes: 3
+        core: false
+        build: "Linux Alpha containing the system capture increment for #1854"
+        steps:
+          - "Mute the microphone and play a synthetic spoken phrase through the default output."
+          - "Select System audio on the dashboard, start recording, then stop after the phrase."
+          - "With automation enabled, repeat using speak listen --source system and speak stop."
+          - "Inspect speak history --last 2 --json and play each recording."
+        expected: "Both entries contain the playback and report system as the source."
+        final_gate: false
+      - id: "linux-mixed-audio"
+        issues:
+          - 1854
+        title: "Record microphone and playback together"
+        minutes: 3
+        core: false
+        build: "Linux Alpha containing mixed recording for #1854"
+        steps:
+          - "Select a microphone and use headphones. Choose Microphone and system audio on the dashboard and start recording."
+          - "Speak into the microphone while playing a different phrase through the default output. Stop and play the recording."
+          - "Repeat with speak listen --source both and speak stop. Check speak history --last 2 --json, then record with the microphone alone."
+        expected: "Both mixed recordings contain both voices and report both as the source. Microphone-only recording keeps the selected microphone."
+        final_gate: false
       - id: "linux-command-palette"
         issues:
           - 1619
@@ -2782,6 +2909,19 @@ sessions:
           - "Search Settings for withdraw consent and choose the result."
         expected: "Before anything is recorded the question names each provider, what it gets and its privacy policy, and Orca reads each by name. Not now and Escape record and send nothing. After Allow, dictation works and the question never shows again for that provider. Withdraw removes it from the list, announces the change and the next start asks again. The search result opens About."
         final_gate: true
+      - id: "linux-local-voice-studio"
+        issues:
+          - 1823
+        title: "Linux: Local voice studio (Voicebox, VoiceStudio, GPT-SoVITS)"
+        minutes: 4
+        core: false
+        build: "Just Speak to It for Linux, the first Alpha build with #1823 local voice studio"
+        steps:
+          - "Open Settings, search for \"voicestudio\", enable Local Voice Studio, and probe a loopback Voicebox, VoiceStudio, or GPT-SoVITS server."
+          - "Run Read Aloud and speak list-voices / speak say with the studio enabled, then stop the server and retry."
+          - "Try configuring a non-loopback http:// URL and inspect settings.json for any plaintext API key."
+        expected: "Settings search finds Local Voice Studio; automation and Read Aloud use studio voices with no cloud consent prompt; stopped servers fail explicitly without fallback; cleartext non-loopback http:// is blocked and secrets never appear in settings.json."
+        final_gate: false
   - id: "decisions"
     device: "Decision"
     title: "Decisions"

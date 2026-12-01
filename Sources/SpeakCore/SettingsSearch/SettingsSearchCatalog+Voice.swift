@@ -34,6 +34,27 @@ extension SettingsSearchCatalog {
             settingKeys: ["ttsFavoriteVoices"], platforms: .macOS
         ),
         SettingsSearchEntry(
+            id: "voiceOutput.voiceProfiles", title: "My Voices", section: .voiceOutput,
+            systemImage: "person.wave.2.fill",
+            summary: "Create and manage private voice profiles for Read Aloud on this Mac.",
+            keywords: [
+                "voice profile", "voice profiles", "my voices", "voice creation", "voice clone",
+                "reference voice", "reference clip", "consent", "record voice", "custom voice"
+            ],
+            platforms: .macOS
+        ),
+        SettingsSearchEntry(
+            id: "voiceOutput.voiceStudio", title: "Local Voice Studio", section: .voiceOutput,
+            systemImage: "waveform.and.mic",
+            summary: "Connect Voicebox, VoiceStudio or GPT-SoVITS as a Read Aloud voice source.",
+            keywords: [
+                "voicebox", "voicestudio", "gpt-sovits", "local tts", "self-hosted", "voice cloning",
+                "reference audio", "test connection", "studio api key"
+            ],
+            settingKeys: VoiceStudioPreference.allSettingKeys,
+            platforms: .macOS
+        ),
+        SettingsSearchEntry(
             id: "pronunciation.dictionary", title: "Pronunciation Dictionary", section: .pronunciation,
             systemImage: "text.book.closed",
             summary: "Teach voice output how to say words; entries also become keyterms.",

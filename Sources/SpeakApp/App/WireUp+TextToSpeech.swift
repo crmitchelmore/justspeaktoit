@@ -22,6 +22,7 @@ extension WireUp {
       .mistral: MistralTTSClient(secureStorage: secureStorage),
       .speechmatics: SpeechmaticsTTSClient(secureStorage: secureStorage),
       .xai: XAITTSClient(secureStorage: secureStorage),
+      .voiceStudio: VoiceStudioTTSClient(appSettings: settings, secureStorage: secureStorage),
       .system: SystemTTSClient()
     ]
     return TextToSpeechManager(
@@ -31,5 +32,21 @@ extension WireUp {
       pronunciationManager: pronunciation,
       defaults: defaults
     )
+  }
+
+  static func buildVoiceProfileManager(
+    fileManager: FileManager,
+    tts: TextToSpeechManager,
+    transcription: TranscriptionManager
+  ) -> VoiceProfileManager {
+    let voiceProfiles = VoiceProfileManager(fileManager: fileManager)
+    tts.myVoicesProvider = { [weak voiceProfiles] in voiceProfiles?.myTTSVoices ?? [] }
+    voiceProfiles.transcribeFile = { [weak transcription] url in
+      guard let transcription else {
+        throw VoiceProfileStoreError.storageFailure("Transcription is not available right now.")
+      }
+      return try await transcription.transcribeFile(at: url).text
+    }
+    return voiceProfiles
   }
 }

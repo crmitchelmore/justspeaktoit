@@ -8,11 +8,11 @@ Every guarded job uses one expression (`scripts/tests/self-hosted-routing.test.m
 
 | Source | Route |
 | --- | --- |
-| `push` or `schedule` on `refs/heads/main` of this repository | Self-hosted pool automatically. No manual SHA. |
+| Owner-triggered `push` (`crmitchelmore` or `bravostation` for both `actor` and `triggering_actor`) on `refs/heads/main` of this repository | Self-hosted pool automatically. No manual SHA. |
 | Same-repository `pull_request` whose head equals `JSTI_NATIVE_APPROVED_SHA` | Self-hosted pool (per-SHA owner review). |
-| Any other PR, forks, `workflow_dispatch`, `workflow_run`, `workflow_call` from those, tags and other branches | Hosted fallback. |
+| Any other PR, forks, `schedule`, bot-triggered runs/reruns (`github-actions[bot]`, `dependabot[bot]`), `workflow_dispatch`, `workflow_run`, `workflow_call` from those, tags and other branches | Hosted fallback. |
 
-Merged `main` commits have already passed review and the required gates, which is what AGENTS.md permits ("main pushes and approved same-repo SHAs"). Dispatch stays hosted because any writer, including an agent session, can start it with arbitrary inputs.
+Merged `main` commits have already passed review and the required gates, which is what AGENTS.md permits ("main pushes and approved same-repo SHAs"). Owner-triggered `push` runs route automatically; `schedule` and bot-triggered runs/reruns (such as Dependabot merges or `auto-revert.yml` flake retries) stay on hosted runners because the retained host admission hook permits only owner actors (`crmitchelmore` and `bravostation`). Dispatch stays hosted because any writer, including an agent session, can start it with arbitrary inputs.
 
 Controls (repository variables, or `scripts/runner-admission/pool.sh`):
 
@@ -73,13 +73,13 @@ Agent sessions push and comment as the owner, so the trust root has to be a huma
 
 Build cache keys and restore prefixes, including the lint tooling cache, include `runner.arch`, a stable host identity (runner name for self-hosted machines, `hosted` for GitHub-hosted machines), and `github.workspace`. This keeps Intel/ARM object files separate and prevents absolute-path build state from crossing checkout locations.
 
-UI automation does not use the native pool. `Core Journey Fixture UI` and iOS simulator execution stay on hosted ARM because the registered Macs lack unattended UI automation setup. Portable iOS test products also stay hosted: the producer exports both simulator architectures with source/Xcode/SDK provenance, and the consumer verifies that exact provenance before the unchanged unit/UI selections run. Native Macs may have different Xcode versions and must not exchange those products.
+UI automation does not use the native pool. `Core Journey Fixture UI` and iOS simulator execution stay on hosted ARM because the registered Macs lack unattended UI automation setup. The iOS test product builder and simulator use the same hosted runner label. CI builds the simulator slice for that host and verifies its architecture, source revision, Xcode and SDK before running the unit and UI suites. Native Macs may have different Xcode versions and must not exchange those products.
 
 For an unapproved source, every native-eligible job falls back to hosted ARM (`macos-latest`). Hosted macOS concurrency is a per-account cap shared by Intel and ARM images, so the former Intel split (#1347) added no capacity and ran each job more slowly. Native iOS keyboard/watch compilation requires matching installed SDKs and preinstalled Tuist. The toolchain action verifies native Tuist without installing Homebrew; hosted setup retains its Homebrew mechanism. Ubuntu lanes use the separate Linux pool described below.
 
 ## Self-hosted Linux pool (Omarchy)
 
-The same routing (a `main` push or schedule, or `JSTI_NATIVE_APPROVED_SHA` matching a same-repository PR head) routes these Linux jobs to `vars.JSTI_LINUX_RUNNER_LABELS`, default `["self-hosted","Linux","X64","omarchy-local"]`, and otherwise to their original hosted image: Paid Access Worker; Dependabot policy checks; desktop icon invariants; Linux desktop (GTK 4); and the pinned whisper.cpp runtime build. Fork PRs, `workflow_dispatch` and other events always stay hosted. Setting `JSTI_LINUX_RUNNER_LABELS` to a hosted label such as `["ubuntu-24.04"]` returns every Linux job to hosted runners without touching the Mac pool.
+The same routing (an owner-triggered `main` push, or `JSTI_NATIVE_APPROVED_SHA` matching a same-repository PR head) routes these Linux jobs to `vars.JSTI_LINUX_RUNNER_LABELS`, default `["self-hosted","Linux","X64","omarchy-local"]`, and otherwise to their original hosted image: Paid Access Worker; Dependabot policy checks; desktop icon invariants; Linux desktop (GTK 4); and the pinned whisper.cpp runtime build. Fork PRs, `schedule`, bot-triggered runs/reruns, `workflow_dispatch` and other events always stay hosted. Setting `JSTI_LINUX_RUNNER_LABELS` to a hosted label such as `["ubuntu-24.04"]` returns every Linux job to hosted runners without touching the Mac pool.
 
 The GTK and whisper runtime jobs run in their pinned Ubuntu containers, so the runner needs Docker access but no distribution packages. Those containers run as root against the runner's persistent `/__w` bind mount; each records the host owner first and restores it in a final `always()` step so later host jobs can clean the checkout. Host-level jobs need `git`, `python3` and outbound network; Node is installed by `actions/setup-node`.
 

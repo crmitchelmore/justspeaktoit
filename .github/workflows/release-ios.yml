@@ -24,7 +24,7 @@ env:
 
 jobs:
   build-and-upload:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 90
     outputs:
       sentry-release: ${{ steps.sentry.outputs.release }}
@@ -87,14 +87,14 @@ jobs:
         if: hashFiles('.github/actions/setup-apple-toolchain/action.yml') != ''
         uses: ./.github/actions/setup-apple-toolchain
         with:
-          xcode-version: "26.2"
+          xcode-version: "27.0"
           install-tuist: "true"
 
       - name: Setup Xcode
         if: hashFiles('.github/actions/setup-apple-toolchain/action.yml') == ''
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
         with:
-          xcode-version: "26.2"
+          xcode-version: "27.0"
 
       - name: Install Tuist
         if: hashFiles('.github/actions/setup-apple-toolchain/action.yml') == ''
@@ -135,8 +135,12 @@ jobs:
             CERT_PATH=$RUNNER_TEMP/ios-distribution.p12
             echo -n "$IOS_DISTRIBUTION_P12" | base64 --decode -o "$CERT_PATH"
             CERT_PEM_PATH=$RUNNER_TEMP/ios-distribution.pem
-            openssl pkcs12 -in "$CERT_PATH" -clcerts -nokeys \
-              -passin "pass:$IOS_DISTRIBUTION_PASSWORD" -out "$CERT_PEM_PATH"
+            # OpenSSL 3 needs its legacy provider to read older Apple PKCS#12 exports.
+            read_signing_certificate() {
+              openssl pkcs12 "$@" -in "$CERT_PATH" -clcerts -nokeys \
+                -passin env:IOS_DISTRIBUTION_PASSWORD -out "$CERT_PEM_PATH"
+            }
+            read_signing_certificate || read_signing_certificate -legacy
             IOS_DISTRIBUTION_CERT_SERIAL=$(openssl x509 -in "$CERT_PEM_PATH" -noout -serial | cut -d= -f2)
             security import "$CERT_PATH" -P "$IOS_DISTRIBUTION_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
             rm -f "$CERT_PATH" "$CERT_PEM_PATH"
@@ -412,6 +416,12 @@ jobs:
             -archivePath build/SpeakiOS.xcarchive \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+
+      - name: Check App Store SDK in archive
+        if: steps.preflight.outputs.skip_upload != 'true'
+        uses: crmitchelmore/app-ci/actions/verify-ios-sdk@3da5d9486fb3acf80cd4562af246116392fb01b1 # v1.0.0
+        with:
+          archive: build/SpeakiOS.xcarchive
 
       # The Sentry token never enters this job, which holds the signing and App
       # Store secrets: the dSYMs go to the `sentry-upload` job below, which alone

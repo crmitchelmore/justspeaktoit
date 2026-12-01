@@ -1,4 +1,5 @@
 #include "WindowsAudioCaptureInternal.hpp"
+#include "WindowsLoopbackSilence.hpp"
 
 namespace {
 std::atomic<float> latestCaptureLevel{0.0f};
@@ -33,15 +34,21 @@ struct Scheduling {
     ~Scheduling() { if (handle) AvRevertMmThreadCharacteristics(handle); }
 };
 
-std::string audioError(const char *operation, HRESULT result) {
-    if (result == AUDCLNT_E_DEVICE_INVALIDATED || result == AUDCLNT_E_RESOURCES_INVALIDATED) {
-        return "The microphone disconnected or its configuration changed. Recording stopped; choose an available microphone and try again.";
-    }
-    return jsti::systemError(operation, static_cast<DWORD>(result));
-}
 } // namespace
 
 void JSTICapture::run(std::promise<std::string> ready) {
+    const bool loopback = deviceIdentifier == L"" JSTI_WINDOWS_SYSTEM_OUTPUT;
+    const auto audioError = [loopback](const char *operation, HRESULT result) -> std::string {
+        if (result == AUDCLNT_E_DEVICE_INVALIDATED || result == AUDCLNT_E_RESOURCES_INVALIDATED) {
+            if (loopback) {
+                return "The system output disconnected or its configuration changed. "
+                       "Choose an available default output in Windows Sound settings and start recording again.";
+            }
+            return "The microphone disconnected or its configuration changed. "
+                   "Recording stopped; choose an available microphone and try again.";
+        }
+        return jsti::systemError(operation, static_cast<DWORD>(result));
+    };
     bool announced = false;
     auto report = [&](const std::string &message) {
         if (owned) {
@@ -101,24 +108,24 @@ void JSTICapture::run(std::promise<std::string> ready) {
         HRESULT result = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
             __uuidof(IMMDeviceEnumerator), reinterpret_cast<void **>(&enumerator.value));
         if (FAILED(result)) { report(audioError("Finding microphones", result)); return; }
-        result = deviceIdentifier.empty()
-            ? enumerator->GetDefaultAudioEndpoint(eCapture, eCommunications, &device.value)
+        result = (loopback || deviceIdentifier.empty())
+            ? enumerator->GetDefaultAudioEndpoint(loopback ? eRender : eCapture, loopback ? eMultimedia : eCommunications, &device.value)
             : enumerator->GetDevice(deviceIdentifier.c_str(), &device.value);
         if (FAILED(result)) {
-            report(deviceIdentifier.empty() ? audioError("Opening the default communications microphone", result)
+            report(loopback ? audioError("Opening the default system audio output", result) : deviceIdentifier.empty() ? audioError("Opening the default communications microphone", result)
                 : "The selected microphone is no longer available. Choose an available microphone; no fallback was used.");
             return;
         }
         DWORD deviceState = 0;
         result = device->GetState(&deviceState);
         if (FAILED(result) || !(deviceState & DEVICE_STATE_ACTIVE)) {
-            report("The selected microphone is disconnected or disabled. Choose an active microphone; no fallback was used.");
+            report(loopback ? "The default system audio output is disconnected or disabled." : "The selected microphone is disconnected or disabled. Choose an active microphone; no fallback was used.");
             return;
         }
         result = device->QueryInterface(__uuidof(IMMEndpoint), reinterpret_cast<void **>(&endpoint.value));
         EDataFlow flow = eAll;
-        if (FAILED(result) || FAILED(endpoint->GetDataFlow(&flow)) || flow != eCapture) {
-            report("The selected endpoint is not a microphone. Choose an input device; no fallback was used.");
+        if (FAILED(result) || FAILED(endpoint->GetDataFlow(&flow)) || flow != (loopback ? eRender : eCapture)) {
+            report(loopback ? "The selected system audio endpoint is not an output." : "The selected endpoint is not a microphone. Choose an input device; no fallback was used.");
             return;
         }
         result = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void **>(&client.value));
@@ -134,7 +141,7 @@ void JSTICapture::run(std::promise<std::string> ready) {
         // to the selected rate in one pass; no second 16-to-24 kHz pass, Swift
         // allocation or hand-written low-quality resampler here.
         result = client->Initialize(AUDCLNT_SHAREMODE_SHARED,
-            AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
+            (loopback ? AUDCLNT_STREAMFLAGS_LOOPBACK : 0) | AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
                 AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
             2000000, 0, &format, nullptr);
         if (FAILED(result)) {
@@ -165,6 +172,11 @@ void JSTICapture::run(std::promise<std::string> ready) {
         Scheduling scheduling;
         // MMCSS is an optimisation. Capture still works at normal priority
         // when the scheduler service is unavailable or disabled by policy.
+        LoopbackSilence loopbackSilence;
+        if (loopback) {
+            result = loopbackSilence.start(device.value);
+            if (FAILED(result)) { report(audioError("Starting system audio clock", result)); return; }
+        }
         result = client->Start();
         if (FAILED(result)) { report(audioError("Starting microphone", result)); return; }
         clientStarted = true;
@@ -208,16 +220,21 @@ void JSTICapture::run(std::promise<std::string> ready) {
                 if (const char *error = writer->error()) { streamFailure = error; return false; }
             }
         };
-        HANDLE events[] = {stop.value, available.value};
+        HANDLE events[] = {stop.value, available.value, loopbackSilence.event()};
         while (true) {
-            const DWORD wait = WaitForMultipleObjects(2, events, FALSE, 5000);
+            const DWORD wait = WaitForMultipleObjects(loopback ? 3 : 2, events, FALSE, 5000);
             if (wait == WAIT_OBJECT_0) break;
-            if (wait == WAIT_OBJECT_0 + 1) { if (!drain()) break; }
-            else {
-                streamFailure = wait == WAIT_TIMEOUT ? "The microphone stopped producing audio for five seconds."
-                                                    : jsti::systemError("Waiting for microphone audio");
+            if (wait != WAIT_OBJECT_0 + 1 && !(loopback && wait == WAIT_OBJECT_0 + 2)) {
+                streamFailure = wait == WAIT_TIMEOUT ? "The audio endpoint stopped producing events for five seconds."
+                                                     : jsti::systemError("Waiting for capture audio");
                 break;
             }
+            // Service both clients on either event so neither can starve.
+            if (loopback) {
+                result = loopbackSilence.refill();
+                if (FAILED(result)) { streamFailure = audioError("Maintaining system audio clock", result); break; }
+            }
+            if (!drain()) break;
         }
         result = client->Stop();
         if (SUCCEEDED(result)) clientStarted = false;

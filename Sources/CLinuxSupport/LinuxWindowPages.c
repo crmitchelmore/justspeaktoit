@@ -122,6 +122,12 @@ GtkWidget *build_dashboard(GtkTextBuffer *buffer) {
         NULL, "Ready when you are",
         "Turn a thought into text. Record, review, and use it anywhere.",
         &chips, &trailing);
+    const char *sources[] = {"Microphone", "System audio", "Microphone and system audio", NULL};
+    GtkWidget *source = gtk_drop_down_new_from_strings(sources);
+    jsti_accessible_set_name(source, "Recording source");
+    dashboard_page()->recording_source = GTK_DROP_DOWN(source);
+    gtk_widget_set_name(source, "dashboard-record-system-audio");
+    gtk_box_append(GTK_BOX(trailing), source);
     dashboard_page()->record = GTK_BUTTON(gtk_button_new_with_label("Start Recording"));
     gtk_widget_add_css_class(GTK_WIDGET(dashboard_page()->record), "jsti-record-hero");
     g_signal_connect(dashboard_page()->record, "clicked", G_CALLBACK(on_record), NULL);
@@ -205,6 +211,7 @@ void dashboard_refresh_actions(gint32 state, gboolean copyable) {
     gtk_widget_set_sensitive(GTK_WIDGET(dashboard_page()->dashboard_copy), copyable);
     gtk_widget_set_sensitive(GTK_WIDGET(dashboard_page()->cancel), state == JSTI_STATE_WORKING);
     gtk_widget_set_visible(GTK_WIDGET(dashboard_page()->cancel), state == JSTI_STATE_WORKING);
+    gtk_widget_set_sensitive(GTK_WIDGET(dashboard_page()->recording_source), !recording && state != JSTI_STATE_WORKING);
     gtk_widget_set_sensitive(GTK_WIDGET(dashboard_page()->record), state != JSTI_STATE_WORKING);
     gtk_button_set_label(dashboard_page()->record, recording ? "Stop Recording"
                                     : state == JSTI_STATE_WORKING ? "Working…" : "Start Recording");

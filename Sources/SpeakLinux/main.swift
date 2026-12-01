@@ -75,7 +75,11 @@ func runWindow(controller: LinuxAppController, holder: LinuxEventContext) throws
         try await LinuxWindow.configureConfiguration(holder)
         LinuxWindow.postProcessing(await controller.postProcessingOptions())
         _ = jsti_window_set_azure_resource(await controller.azureResourceEndpoint())
-        LinuxWindow.voiceOutput(await controller.voiceOutputSettings())
+        LinuxWindow.voiceOutput(
+            await controller.voiceOutputSettings(),
+            accountInventory: await controller.selectedVoiceAccountInventory,
+            voiceProfiles: await controller.listVoiceProfiles()
+        )
         LinuxWindow.voiceSources(context: holder.callbackContext)
         _ = jsti_window_set_appearance(Int32(await controller.appearance().rawValue))
         await controller.configureLocalModels()
@@ -217,11 +221,12 @@ case "atspi-selection":
 case "x11-profiles":
     do { try LinuxProfileIntegrationCheck.run() } catch { fail(error) }
     exit(0)
-case "keyring", "capture", "portal", "x11-hotkey", "x11-hotkey-locks":
+case "keyring", "capture", "mixed-capture", "portal", "x11-hotkey", "x11-hotkey-locks":
     do {
         switch integrationCheck {
         case "keyring": try LinuxIntegrationChecks.keyring()
         case "capture": try LinuxIntegrationChecks.capture()
+        case "mixed-capture": try LinuxIntegrationChecks.mixedCapture()
         case "x11-hotkey": try LinuxIntegrationChecks.x11Hotkey()
         case "x11-hotkey-locks": try LinuxIntegrationChecks.x11Hotkey(lockStates: true)
         default: try LinuxIntegrationChecks.portal()

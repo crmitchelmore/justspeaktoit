@@ -51,7 +51,7 @@ internal object OkHttpGladiaSetup : GladiaLiveSetup {
                 val result = runCatching {
                     response.use {
                         if (!it.isSuccessful) throw CloudException(CloudWire.failureForStatus(it.code), "Gladia session refused")
-                        val source = it.body?.source() ?: throw CloudException(DictationFailure.Server, "Empty session response")
+                        val source = it.body.source()
                         if (source.request(65_537)) throw CloudException(DictationFailure.Server, "Invalid session response size")
                         GladiaLiveSetup.socketRequest(source.readUtf8())
                     }

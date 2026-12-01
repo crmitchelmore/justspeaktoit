@@ -6,7 +6,7 @@ import Foundation
 /// `DesktopNativeWindowPlatform`. Strings are borrowed for each call only.
 package struct DesktopNativeWindowCalls: Sendable {
     package typealias CString = UnsafePointer<CChar>?
-    /// phase, headline, subheadline, live text, display milliseconds, compact, expanded, optional background recording UUID.
+    /// Phase, text fields, display milliseconds, layout flags and an optional background recording UUID.
     package typealias HUDLayout = @Sendable (Int32, CString, CString, CString, Int32, Int32, Int32, CString) -> Int32
     /// Raw configuration window: editor text (nil keeps it), status, issues, announcement, failed.
     package typealias RawConfiguration = @Sendable (CString, CString, CString, CString, Int32) -> Int32

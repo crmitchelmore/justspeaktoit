@@ -84,8 +84,6 @@ private func recordingWindowEvent(
 ) -> Bool {
     let controller = holder.controller
     switch event {
-    case .stopBackgroundRecording:
-        if let id = UUID(uuidString: value) { Task { await controller.stopBackgroundRecording(id: id) } }
     case .toggleRecording:
         // Capture synchronously before an actor hop or another app gains focus.
         // No external field focused is not an error here: the transcript is
@@ -182,6 +180,8 @@ private func historyWindowEvent(_ event: DesktopNativeWindowEvent, value: String
 private func actionWindowEvent(_ event: DesktopNativeWindowEvent, value: String, holder: WindowsEventContext) -> Bool {
     let controller = holder.controller
     switch event {
+    case .stopBackgroundRecording:
+        if let id = UUID(uuidString: value) { Task { await controller.stopBackgroundRecording(id: id) } }
     case .quickVoice:
         guard let slot = Int(value) else { return true }
         holder.enqueueSettings { await controller.selectQuickVoice(slot) }

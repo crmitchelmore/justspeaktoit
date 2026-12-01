@@ -1780,7 +1780,8 @@ sessions:
         core: false
         build: "Signed Android Alpha with an explicitly funded xAI Voice test budget and account usage access"
         steps:
-          - "Select Grok Voice 3.0 and note the starting account usage. Dictate two made-up sentences in the app, then stop at the last word."
+          - "Select Grok Voice 3.0 and note the starting account usage."
+          - "Dictate two made-up sentences in the app, then stop at the last word."
           - "Repeat from the cloud-enabled keyboard into a blank note. Inspect History, inserted text and the provider session usage."
         expected: "Both results contain the user’s words once. The service shows only input transcription for the runs and produces no assistant speech or text. Record any unexpected generation or charge and stop the check."
         final_gate: false

@@ -32,6 +32,7 @@ class ModulateLiveSessionTest {
             assertTrue(socket.request.url.contains("$flag=false"))
         }
         assertTrue(socket.request.url.contains("api_key=a%2Bb"))
+        assertEquals("LiveRequest(wss://platform.modulate.ai/api/velma-2-stt-streaming)", socket.request.toString())
         val first = socket.binaries.single()
         val wave = ByteBuffer.wrap(first).order(ByteOrder.LITTLE_ENDIAN)
         assertEquals("RIFF", String(first, 0, 4, Charsets.US_ASCII))

@@ -53,7 +53,7 @@ class ExecutorLiveScheduler : LiveScheduler {
 
 data class LiveRequest(val url: String, val headers: Map<String, String>) {
     /** Credentials stay out of logs and test failure messages. */
-    override fun toString(): String = "LiveRequest(${url.replace(Regex("token=[^&]*"), "token=***")})"
+    override fun toString(): String = "LiveRequest(${url.substringBefore('?')})"
 }
 
 /** The sending half of a WebSocket. Sends are queued in order; false means the socket is gone or full. */

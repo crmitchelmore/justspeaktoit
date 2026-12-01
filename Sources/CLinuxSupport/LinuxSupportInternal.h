@@ -196,6 +196,8 @@ void jsti_hud_show_presentation(int phase, const char *headline, const char *sub
                                 int display_milliseconds, gboolean compact);
 void jsti_hud_show_layout(int phase, const char *headline, const char *subheadline, const char *live,
                           int display_milliseconds, gboolean compact, gboolean expanded);
+void jsti_hud_show_recording(int phase, const char *headline, const char *subheadline, const char *live,
+                          int display_milliseconds, gboolean compact, gboolean expanded, const char *record_id);
 gboolean jsti_hud_overlay_supported(void);
 /* Redraws after a light or dark change; destroys the HUD with the window. */
 void jsti_hud_destroy(void);

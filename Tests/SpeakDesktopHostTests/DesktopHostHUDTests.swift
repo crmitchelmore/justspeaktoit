@@ -34,9 +34,9 @@ final class DesktopHostHUDTests: XCTestCase {
         await controller.markReadyForSelfTest()
     }
 
-    private func toggle(target: String? = "editor") async {
+    private func toggle(target: String? = "editor", deviceID: String = "") async {
         await controller.toggle(
-            target: target, modelIndex: batchIndex, deviceID: "", targetExecutablePath: nil,
+            target: target, modelIndex: batchIndex, deviceID: deviceID, targetExecutablePath: nil,
             textOutput: FakeTextOutput()
         )
     }
@@ -47,6 +47,36 @@ final class DesktopHostHUDTests: XCTestCase {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTFail("Timed out waiting for \(description)")
+    }
+
+    func testBackgroundStopTargetsOnlyTheDisplayedSystemOrMixedRecording() async throws {
+        try await start(SyntheticEffects())
+        var previous = UUID()
+        for (device, source) in [(FakePlatform.defaultMonitorDeviceID, AudioCaptureSource.system),
+                                 (desktopMixedInputPrefix, .both)] {
+            await toggle(deviceID: device)
+            let indicator = try XCTUnwrap(FakeLog.shared.huds.last)
+            let id = try XCTUnwrap(indicator.backgroundRecordingID)
+            XCTAssertEqual(indicator.headline, source.displayName)
+            XCTAssertTrue(indicator.compact)
+            XCTAssertFalse(indicator.expanded)
+            XCTAssertNil(indicator.liveText)
+            await controller.stopBackgroundRecording(id: previous)
+            let active = await controller.automationStatus()
+            XCTAssertEqual(active.sessionActive, true)
+            await controller.stopBackgroundRecording(id: id)
+            try await waitFor("the background capture result") {
+                FakeLog.shared.huds.last?.phase.isTerminal == true
+            }
+            XCTAssertEqual(FakeLog.shared.huds.last?.backgroundRecordingID, id)
+            XCTAssertNil(FakeLog.shared.huds.last?.subheadline)
+            previous = id
+        }
+        await toggle()
+        XCTAssertNil(FakeLog.shared.huds.last?.backgroundRecordingID)
+        await controller.stopBackgroundRecording(id: previous)
+        let active = await controller.automationStatus()
+        XCTAssertEqual(active.sessionActive, true)
     }
 
     func testADictationWalksThePhasesAndTheOutputFinishesIt() async throws {

@@ -108,6 +108,8 @@ private func linuxSessionEvent(
 ) -> Bool {
     let controller = holder.controller
     switch event {
+    case .stopBackgroundRecording:
+        if let id = UUID(uuidString: value) { Task { await controller.stopBackgroundRecording(id: id) } }
     case .toggleRecording:
         // Record in this window: its own window is focused, so there is no
         // field to paste into. The transcript is saved and offered for Copy.

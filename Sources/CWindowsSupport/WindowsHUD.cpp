@@ -1,5 +1,6 @@
 #include "WindowsHUD.hpp"
 #include "WindowsWindowChrome.hpp"
+#include "WindowsWindowInternal.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -27,10 +28,11 @@ struct Content {
     int displayMilliseconds = 0;
     bool compact = false;
     bool expanded = false;
+    std::string recordID;
     bool operator==(const Content &other) const {
         return phase == other.phase && headline == other.headline && subheadline == other.subheadline &&
                live == other.live && displayMilliseconds == other.displayMilliseconds && compact == other.compact &&
-               expanded == other.expanded;
+               expanded == other.expanded && recordID == other.recordID;
     }
 };
 
@@ -389,6 +391,48 @@ UINT monitorDPI(HMONITOR monitor) {
     return SUCCEEDED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &x, &y)) && x ? x : 96;
 }
 
+// Real child controls expose the label, clock and Stop action to UI Automation.
+constexpr int sourceID = 4511, clockID = 4512, stopID = 4513;
+
+// The stock button takes focus on mouse down, even in a WS_EX_NOACTIVATE top-level window.
+// Keep its native accessible Invoke action and capture a pointer press without changing the insertion target.
+LRESULT CALLBACK backgroundStopInput(HWND button, UINT message, WPARAM wparam, LPARAM lparam,
+                                     UINT_PTR subclass, DWORD_PTR data) {
+    if (message == WM_LBUTTONDOWN) {
+        SetCapture(button);
+        SendMessageW(button, BM_SETSTATE, TRUE, 0);
+        return 0;
+    }
+    if (message == WM_LBUTTONUP && GetCapture() == button) {
+        POINT point{static_cast<short>(LOWORD(lparam)), static_cast<short>(HIWORD(lparam))};
+        RECT bounds{};
+        GetClientRect(button, &bounds);
+        ReleaseCapture();
+        if (PtInRect(&bounds, point)) SendMessageW(GetParent(button), WM_COMMAND, MAKEWPARAM(stopID, BN_CLICKED),
+                                                  reinterpret_cast<LPARAM>(button));
+        return 0;
+    }
+    if (message == WM_CAPTURECHANGED) SendMessageW(button, BM_SETSTATE, FALSE, 0);
+    if (message == WM_NCDESTROY) RemoveWindowSubclass(button, backgroundStopInput, subclass);
+    (void)data;
+    return DefSubclassProc(button, message, wparam, lparam);
+}
+
+void drawBackground(const RECT &work, UINT dpi) {
+    const auto px = [dpi](int value) { return MulDiv(value, static_cast<int>(dpi), 96); };
+    const bool canStop = shown.phase == recording;
+    const int width = px(canStop ? 300 : 216), height = px(40);
+    SetWindowPos(window, HWND_TOPMOST, work.right - width - px(12), work.top + px(12), width, height,
+                 SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    SetDlgItemTextW(window, sourceID, shown.headline.c_str());
+    const std::wstring elapsed = terminal(shown.phase) ? L"" : clockText(GetTickCount64() - phaseStarted, true);
+    SetDlgItemTextW(window, clockID, elapsed.c_str());
+    MoveWindow(GetDlgItem(window, sourceID), px(10), px(9), px(139), px(24), TRUE);
+    MoveWindow(GetDlgItem(window, clockID), px(150), px(9), px(55), px(24), TRUE);
+    MoveWindow(GetDlgItem(window, stopID), px(208), px(4), px(88), px(32), TRUE);
+    ShowWindow(GetDlgItem(window, stopID), canStop ? SW_SHOWNOACTIVATE : SW_HIDE);
+}
+
 void render() {
     if (!window) return;
     // The screen the user is working on: the foreground window's monitor.
@@ -396,6 +440,10 @@ void render() {
     MONITORINFO info{};
     info.cbSize = sizeof(info);
     if (!GetMonitorInfoW(monitor, &info)) return;
+    if (!shown.recordID.empty()) {
+        drawBackground(info.rcWork, monitorDPI(monitor));
+        return;
+    }
     const Layout layout = layoutFor(shown, monitorDPI(monitor));
     Surface surface(layout.width, layout.height);
     if (!surface.valid()) return;
@@ -424,7 +472,14 @@ void hide() {
 LRESULT CALLBACK procedure(HWND handle, UINT message, WPARAM wparam, LPARAM lparam) {
     switch (message) {
     case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
-    case WM_NCHITTEST: return HTTRANSPARENT;
+    case WM_NCHITTEST:
+        return shown.recordID.empty() ? HTTRANSPARENT : DefWindowProcW(handle, message, wparam, lparam);
+    case WM_COMMAND:
+        if (LOWORD(wparam) == stopID && HIWORD(wparam) == BN_CLICKED && shown.phase == recording &&
+            !shown.recordID.empty() && handle == window) {
+            jsti_window::emit(jsti_window::state.window, JSTI_EVENT_STOP_BACKGROUND_RECORDING, shown.recordID.c_str());
+        }
+        return 0;
     case WM_TIMER:
         if (wparam == tickTimer) render();
         if (wparam == hideTimer && terminal(shown.phase) && hideDeadline != 0) {
@@ -455,13 +510,30 @@ bool ensureWindow() {
         type.lpfnWndProc = procedure;
         type.hInstance = instance;
         type.lpszClassName = className;
+        type.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
         type.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         registered = RegisterClassW(&type) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
         if (!registered) return false;
     }
     // Never activated and click-through: insertion keeps the user's field.
-    window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
+    DWORD style = WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+    if (shown.recordID.empty()) style |= WS_EX_LAYERED | WS_EX_TRANSPARENT;
+    window = CreateWindowExW(style,
                              className, L"Just Speak to It", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
+    if (window && !shown.recordID.empty()) {
+        for (int id : {sourceID, clockID, stopID}) {
+            const bool button = id == stopID;
+            HWND child = CreateWindowW(button ? L"BUTTON" : L"STATIC", button ? L"Stop recording" : L"",
+                WS_VISIBLE | WS_CHILD | (button ? BS_PUSHBUTTON : SS_LEFT), 0, 0, 0, 0, window,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance, nullptr);
+            if (!child) { DestroyWindow(window); return false; }
+            if (button && !SetWindowSubclass(child, backgroundStopInput, 1, 0)) {
+                DestroyWindow(window);
+                return false;
+            }
+            SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), FALSE);
+        }
+    }
     jsti::accessibility::attach(window);
     return window != nullptr;
 }
@@ -469,14 +541,14 @@ bool ensureWindow() {
 } // namespace
 
 bool stage(int phase, std::wstring headline, std::wstring subheadline, std::wstring live, int displayMilliseconds,
-            bool compact, bool expanded) {
+            bool compact, bool expanded, std::string recordID) {
     if (phase < hidden || phase >= phaseCount || headline.size() > 256 || subheadline.size() > 1024 ||
         live.size() > 2048 || displayMilliseconds < 0 || displayMilliseconds > 60000) {
         return false;
     }
     std::lock_guard<std::mutex> lock(stagedLock);
     staged = Content{phase, std::move(headline), std::move(subheadline), std::move(live), displayMilliseconds,
-        compact, expanded && !compact};
+        compact, expanded && !compact, std::move(recordID)};
     return true;
 }
 
@@ -488,7 +560,9 @@ void apply() {
     }
     if (next == shown && !terminal(next.phase) &&
         (next.phase == hidden || (window && IsWindowVisible(window)))) return;
-    const bool newPhase = next.phase != shown.phase;
+    const bool newRecord = next.recordID != shown.recordID;
+    if (newRecord && window) DestroyWindow(window);
+    const bool newPhase = next.phase != shown.phase || newRecord;
     shown = std::move(next);
     if (newPhase) phaseStarted = GetTickCount64();
     if (shown.phase == hidden) { hide(); return; }
@@ -501,7 +575,7 @@ void apply() {
         hideDeadline = GetTickCount64() + duration;
         SetTimer(window, hideTimer, duration, nullptr);
     } else {
-        SetTimer(window, tickTimer, tickMilliseconds, nullptr);
+        SetTimer(window, tickTimer, shown.recordID.empty() ? tickMilliseconds : 500, nullptr);
     }
     // The window's name is the current phase; screen readers announce each new phase.
     const std::wstring name = shown.subheadline.empty() ? shown.headline : shown.headline + L". " + shown.subheadline;
@@ -671,6 +745,17 @@ bool selfTest(std::string &error) {
     SendMessageW(window, WM_TIMER, hideTimer, 0);
     passed = passed && check(IsWindowVisible(window) && shown.phase == recording && hideDeadline == 0,
                              "an old error timer hid an active recording.");
+    stage(recording, L"System Audio", L"", L"private words", 0, true, false, "9d044765-69ed-4bdf-bffc-82c7c18742cf");
+    apply();
+    RECT indicator{};
+    GetWindowRect(window, &indicator);
+    MONITORINFO info{sizeof(MONITORINFO)};
+    GetMonitorInfoW(MonitorFromWindow(foreground, MONITOR_DEFAULTTOPRIMARY), &info);
+    passed = passed && check(GetForegroundWindow() == foreground && IsWindowVisible(GetDlgItem(window, stopID)) &&
+                             GetDlgItem(window, sourceID) && GetDlgItem(window, clockID) &&
+                             indicator.top < info.rcWork.top + (info.rcWork.bottom - info.rcWork.top) / 2 &&
+                             indicator.left > info.rcWork.left + (info.rcWork.right - info.rcWork.left) / 2,
+                             "system-audio indicator lost its top-right placement, controls or focus safety.");
     stage(hidden, L"", L"", L"");
     apply();
     passed = passed && check(!IsWindowVisible(window), "hiding the HUD left it on screen.");

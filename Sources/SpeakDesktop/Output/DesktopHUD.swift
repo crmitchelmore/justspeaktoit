@@ -28,6 +28,8 @@ public struct DesktopHUDState: Equatable, Sendable {
     public var shortenErrorDisplay: Bool
     public var compact = SpeechDefaults.compactHUD
     public var expanded = false
+    /// Identifies a compact system-audio indicator and its conditional Stop action.
+    public var backgroundRecordingID: UUID?
 
     /// How long a finished dictation stays up, as on the Mac.
     public static let successDisplayDuration: TimeInterval = SpeechDefaults.successHUDDuration

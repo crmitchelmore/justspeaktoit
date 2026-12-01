@@ -55,6 +55,7 @@ package enum DesktopNativeWindowEvent: Int32, CaseIterable, Sendable {
     case systemResourcesReleaseAll = 171
     case rawConfiguration = 180          // index: DesktopRawConfigurationAction; text: JSON or path
     case cloudConsentResponse = 190      // text: prompt UUID; index: 1 allows
+    case stopBackgroundRecording = 192 // text: recording UUID shown by the indicator
     case cloudSharingWithdraw = 191      // text: provider ID
 
     /// Issue report preview actions that carry a preview ticket.

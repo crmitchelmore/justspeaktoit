@@ -24,6 +24,8 @@ extension DesktopHostController {
 
     func beginHUD(_ recordID: UUID, _ state: DesktopHUDState) {
         guard !closed else { return }
+        hudCaptureSource = recording?.record.id == recordID ? recording?.record.captureSource : nil
+        if ownedDictation?.id == recordID { hudCaptureSource = ownedDictation?.request.record.captureSource }
         hudRecording = recordID
         hudExpanded = false
         Platform.hud(hudPresentation(state))
@@ -36,8 +38,9 @@ extension DesktopHostController {
 
     func finishHUD(_ recordID: UUID, _ state: DesktopHUDState) {
         guard !closed, hudRecording == recordID else { return }
-        hudRecording = nil
         Platform.hud(hudPresentation(state))
+        hudRecording = nil
+        hudCaptureSource = nil
     }
 
     /// A dictation that could not start has no record; it replaces whatever
@@ -45,8 +48,14 @@ extension DesktopHostController {
     func failHUDStart(_ message: String) {
         guard !closed else { return }
         hudRecording = nil
+        hudCaptureSource = nil
         hudExpanded = false
         Platform.hud(hudPresentation(.failure(message, headline: "Recording could not start")))
+    }
+
+    package func stopBackgroundRecording(id: UUID) async {
+        guard hudRecording == id, hudCaptureSource?.includesSystemAudio == true else { return }
+        await stopActiveRecording(recordingID: id)
     }
 
     private func hudPresentation(_ state: DesktopHUDState) -> DesktopHUDState {
@@ -54,6 +63,15 @@ extension DesktopHostController {
         guard configuration?.enabled("showHUD") != false else { return .hidden }
         var presentation = state
         presentation.shortenErrorDisplay = configuration?.enabled("shortenErrorDisplay") ?? SpeechDefaults.shortErrors
+        if let source = hudCaptureSource, source.includesSystemAudio, let id = hudRecording {
+            presentation.backgroundRecordingID = id
+            presentation.compact = true
+            presentation.expanded = false
+            presentation.liveText = nil
+            presentation.subheadline = nil
+            if state.phase == .recording { presentation.headline = source.displayName }
+            return presentation
+        }
         presentation.compact = configuration?.enabled("showCompactHUD") ?? SpeechDefaults.compactHUD
         if configuration?.enabled("showLiveTranscriptInHUD") == false { presentation.liveText = "" }
         let policy = configuration?.hudExpansion ?? HUDExpansionPreference.defaultValue

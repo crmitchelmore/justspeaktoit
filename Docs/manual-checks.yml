@@ -2738,7 +2738,7 @@ sessions:
         core: false
         build: "First Linux Alpha containing the native voice profile editor"
         steps:
-          - "Open Voice Output, choose Create voice profile and select a local synthetic speech fixture."
+          - "Open Voice Output → Text and export → Create voice profile. Choose a synthetic speech fixture. At 200% display scaling or with a short window, scroll down to consent and Save."
           - "Enter a name, language and transcript. Verify Save stays disabled until you check the consent box."
           - "Play the prepared clip. Add it, select a second synthetic fixture and save. Verify that both transcripts stay editable before their clips are added."
           - "Reopen Create voice profile in Voice Output. Select the saved profile, cancel deletion, then confirm deletion. Repeat file selection with a silent WAV."

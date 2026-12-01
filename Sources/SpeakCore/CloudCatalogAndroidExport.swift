@@ -69,7 +69,7 @@ public enum CloudCatalogAndroidExport {
             return Dictionary(uniqueKeysWithValues: GladiaLiveProtocol.supportedLanguageCodes.map { ($0, $0) })
         case XAISpeechToText.batchCatalogID:
             return Dictionary(uniqueKeysWithValues: XAISpeechToText.supportedLanguageCodes.map { ($0, $0) })
-        case MetaMuseVoiceTranscribe.batchCatalogID:
+        case MetaMuseVoiceTranscribe.batchCatalogID, MetaMuseVoiceTranscribe.liveCatalogID:
             return MetaMuseVoiceTranscribe.languageBiasNames
         default:
             return nil

@@ -109,7 +109,7 @@ abstract class LiveSession(
     protected open fun recoveryTranscript(): String = transcript()
 
     /** Whether a failure before readiness should try another connection instead of ending. */
-    protected open fun retryBeforeReady(): Boolean = false
+    protected open fun retryBeforeReady(failure: DictationFailure, closeCode: Int?): Boolean = false
 
     /** Whether the provider has returned everything a finish waits for, so the session may complete. */
     protected open fun isSettled(): Boolean = true
@@ -217,7 +217,7 @@ abstract class LiveSession(
     }
 
     protected open fun onSocketClosed(code: Int, reason: String) {
-        transportEnded(DictationFailure.Network, normalClose = code == NORMAL_CLOSURE)
+        transportEnded(DictationFailure.Network, normalClose = code == NORMAL_CLOSURE, closeCode = code)
     }
 
     private fun open() {
@@ -230,6 +230,18 @@ abstract class LiveSession(
         }
         socket = sockets.open(request, AttemptListener(id))
         after(readyDeadlineMs) { if (!ready) transportEnded(DictationFailure.NetworkTimeout) }
+    }
+
+    /** Retire the previous identity before cancellation can deliver its callbacks. */
+    private fun replaceConnection() {
+        attempt += 1
+        socket?.cancel()
+        socket = null
+        open()
+    }
+
+    protected fun reconnectAfterGoAway() {
+        if (finishRequested || !drained()) fail(DictationFailure.Network) else replaceConnection()
     }
 
     private fun beginFinish() {
@@ -278,14 +290,13 @@ abstract class LiveSession(
      * after the end signal, with nothing left unsent and nothing awaited, completes the session; any
      * other end keeps the text so far as unfinished.
      */
-    protected fun transportEnded(failure: DictationFailure, normalClose: Boolean = false) {
+    protected fun transportEnded(failure: DictationFailure, normalClose: Boolean = false, closeCode: Int? = null) {
         if (endSignalSent) {
             if (normalClose && drained() && isSettled()) complete() else fail(failure)
             return
         }
-        if (!ready && !finishRequested && retryBeforeReady()) {
-            socket?.cancel()
-            open()
+        if (!ready && !finishRequested && retryBeforeReady(failure, closeCode)) {
+            replaceConnection()
             return
         }
         fail(failure)

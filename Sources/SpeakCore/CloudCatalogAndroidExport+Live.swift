@@ -10,7 +10,8 @@ extension CloudCatalogAndroidExport {
     /// The live models Android streams, in catalogue order: every current route of an Android live
     /// provider. A new route of one of these providers appears on Android without edits here.
     static var liveTranscriptionModels: [ModelCatalog.Option] {
-        let individualModels = [XAISpeechToText.liveCatalogID, MistralVoxtral3.realtimeID]
+        let individualModels = [XAISpeechToText.liveCatalogID, MistralVoxtral3.realtimeID,
+                                MetaMuseVoiceTranscribe.liveCatalogID, GeminiTranscribeModels.liveCatalogID]
         return ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id),
                   liveProviderIDs.contains(route.provider) || individualModels.contains(option.id) else {
@@ -39,7 +40,7 @@ extension CloudCatalogAndroidExport {
         guard let route = LiveTranscriptionRouting.route(for: option.id) else { return nil }
         let capabilities = ModelCatalog.liveCapabilities(for: option.id)
         let api: String
-        var hints: [String: String]?
+        var hints = languageHints(for: option.id)
         if route.provider == .revai {
             api = RevAIStreaming.transcriber
             var codes = Dictionary(uniqueKeysWithValues: RevAIStreaming.supportedLanguageCodes.map { ($0, $0) })
@@ -51,7 +52,7 @@ extension CloudCatalogAndroidExport {
         let fields = liveFields(for: route.provider, api: api)
         return LiveModel(
             catalogId: option.id, displayName: option.displayName, provider: route.provider.rawValue,
-            apiName: api, languageCodes: Reson8Model(modelID: option.id)?.languageCodes.sorted(),
+            apiName: api, languageCodes: languageCodes(for: option.id),
             apiVersion: route.provider == .cartesia ? CartesiaLiveClient.apiVersion : nil,
             languageHints: hints, sampleRate: route.sampleRate,
             languageField: capabilities.supportsLanguageHint ? fields.language : "",
@@ -62,20 +63,29 @@ extension CloudCatalogAndroidExport {
 
     private static func liveFields(for provider: LiveTranscriptionProviderID, api: String)
         -> (language: String, vocabulary: String) {
+        if let fields = fixedFields[provider] { return fields }
         switch provider {
         case .openai:
-            (OpenAITranscriptionModels.usesLanguageHintsArray(api) ? "languages" : "language",
-             OpenAITranscriptionModels.supportsRealtimePrompt(api) ? "prompt" : "")
+            return (OpenAITranscriptionModels.usesLanguageHintsArray(api) ? "languages" : "language",
+                    OpenAITranscriptionModels.supportsRealtimePrompt(api) ? "prompt" : "")
         case .deepgram:
-            (api == "flux-general-multi" ? "language_hint" : "language",
-             TranscriptionKeywordPolicy.deepgramQuery(model: api, words: ["x"]).first?.name ?? "")
-        case .speechmatics: ("language", "additional_vocab")
-        case .cartesia, .mistral, .modulate: ("", "")
-        case .reson8, .revai: ("language", "")
-        case .soniox: ("language_hints", "context.terms")
-        case .xai: ("language", "keyterm")
-        case .elevenlabs: ("language_code", ElevenLabsLiveProtocol.keytermModelIDs.contains(api) ? "keyterms" : "")
-        default: ("", "keyterms_prompt")
+            return (api == "flux-general-multi" ? "language_hint" : "language",
+                    TranscriptionKeywordPolicy.deepgramQuery(model: api, words: ["x"]).first?.name ?? "")
+        case .elevenlabs:
+            return ("language_code", ElevenLabsLiveProtocol.keytermModelIDs.contains(api) ? "keyterms" : "")
+        default:
+            return ("", "")
         }
     }
+
+    private static let fixedFields: [LiveTranscriptionProviderID: (language: String, vocabulary: String)] = [
+        .assemblyai: ("", "keyterms_prompt"),
+        .google: ("languageCodes", "customVocabulary"),
+        .meta: ("languageBias", "keywords"),
+        .reson8: ("language", ""),
+        .revai: ("language", ""),
+        .soniox: ("language_hints", "context.terms"),
+        .speechmatics: ("language", "additional_vocab"),
+        .xai: ("language", "keyterm")
+    ]
 }

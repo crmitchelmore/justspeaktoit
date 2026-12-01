@@ -1771,6 +1771,20 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-gemini-meta-live-dictation"
+        issues:
+          - 1913
+          - 1210
+        title: "Dictate with Gemini and Meta Muse in the app and keyboard"
+        minutes: 6
+        core: false
+        build: "Signed Android Alpha and authorized funded Google and Meta speech credentials"
+        steps:
+          - "Select Gemini 3.5 Transcribe Live, choose a spoken language and add a personal vocabulary word. Dictate two made-up sentences, pausing between them, then stop directly after the last word."
+          - "Repeat with Meta Muse Voice streaming, then repeat each model from the cloud-enabled keyboard into an empty note."
+          - "On each model, interrupt connectivity after the first sentence. Inspect the recovery text and History model."
+        expected: "The selected model shows interim words, keeps both sentences once, and inserts only the user's speech. An interrupted connection preserves the words heard and reports a failure."
+        final_gate: false
       - id: "android-reson8-live-dictation"
         issues:
           - 1913

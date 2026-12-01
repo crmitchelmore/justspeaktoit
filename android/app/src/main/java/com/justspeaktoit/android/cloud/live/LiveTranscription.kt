@@ -8,7 +8,7 @@ import java.util.Locale
 /** Creates a live session for a streaming [CloudModel]; each provider keeps its own protocol. */
 object LiveTranscription {
     /**
-     * [languageTag] is the session's BCP 47 language; providers take its primary language subtag.
+     * [languageTag] is the session's BCP 47 language; providers receive the language form their protocol accepts.
      * [words] are personal vocabulary, sent the way each provider accepts it.
      */
     fun create(
@@ -35,6 +35,8 @@ object LiveTranscription {
                 listener,
             )
             CloudProvider.ElevenLabs -> ElevenLabsLiveSession(model, language, words, scheduler, sockets, listener)
+            CloudProvider.Google -> GeminiLiveSession(model, languageTag, words, scheduler, sockets, listener)
+            CloudProvider.Meta -> MetaMuseLiveSession(model, language, words, scheduler, sockets, listener)
             CloudProvider.Mistral -> MistralLiveSession(model, scheduler, sockets, listener)
             CloudProvider.Modulate -> ModulateLiveSession(model, scheduler, sockets, listener)
             CloudProvider.Reson8 -> Reson8LiveSession(model, language, scheduler, sockets, listener)

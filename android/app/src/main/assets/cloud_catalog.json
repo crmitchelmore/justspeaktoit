@@ -425,6 +425,16 @@
       "vocabularyField" : ""
     },
     {
+      "apiName" : "gemini-3.5-transcribe-live",
+      "catalogId" : "google/gemini-3.5-transcribe-live",
+      "displayName" : "Gemini 3.5 Transcribe Live",
+      "languageField" : "languageCodes",
+      "postStopFinalizeBudgetMs" : 2000,
+      "provider" : "google",
+      "sampleRate" : 16000,
+      "vocabularyField" : "customVocabulary"
+    },
+    {
       "apiName" : "velma-2-stt",
       "catalogId" : "modulate/velma-2-stt-streaming",
       "displayName" : "Modulate Velma-2 (Streaming)",
@@ -453,6 +463,44 @@
       "provider" : "soniox",
       "sampleRate" : 16000,
       "vocabularyField" : "context.terms"
+    },
+    {
+      "apiName" : "muse-voice-transcribe-1.0",
+      "catalogId" : "meta/muse-voice-transcribe-1.0-streaming",
+      "displayName" : "Meta Muse Voice Transcribe (Streaming)",
+      "languageField" : "languageBias",
+      "languageHints" : {
+        "ar" : "Arabic",
+        "bn" : "Bengali",
+        "de" : "German",
+        "en" : "English",
+        "es" : "Spanish",
+        "fil" : "Tagalog",
+        "fr" : "French",
+        "he" : "Hebrew",
+        "hi" : "Hindi",
+        "id" : "Indonesian",
+        "it" : "Italian",
+        "ja" : "Japanese",
+        "kn" : "Kannada",
+        "ko" : "Korean",
+        "mr" : "Marathi",
+        "ms" : "Malay",
+        "nl" : "Dutch",
+        "pl" : "Polish",
+        "pt" : "Portuguese",
+        "ta" : "Tamil",
+        "te" : "Telugu",
+        "th" : "Thai",
+        "tl" : "Tagalog",
+        "tr" : "Turkish",
+        "vi" : "Vietnamese",
+        "zh" : "Mandarin Chinese"
+      },
+      "postStopFinalizeBudgetMs" : 0,
+      "provider" : "meta",
+      "sampleRate" : 24000,
+      "vocabularyField" : "keywords"
     },
     {
       "apiName" : "enhanced",

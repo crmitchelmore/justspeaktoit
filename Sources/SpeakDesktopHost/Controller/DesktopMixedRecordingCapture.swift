@@ -51,9 +51,9 @@ package final class DesktopMixedRecordingCapture: DesktopRecordingCapture {
     package func stop() throws {
         let microphoneResult = Result { try microphone.stop() }
         let systemResult = Result { try system.stop() }
+        Self.deliver(mixer.flush(), to: output)
         try microphoneResult.get()
         try systemResult.get()
-        Self.deliver(mixer.flush(), to: output)
     }
 
     package func destroy() {

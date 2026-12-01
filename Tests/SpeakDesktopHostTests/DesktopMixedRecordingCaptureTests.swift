@@ -8,6 +8,7 @@ final class DesktopMixedRecordingCaptureTests: XCTestCase {
         var stopped = false
         var destroyed = false
         var failsStart = false
+        var failsStop = false
 
         func start() throws {
             if failsStart { throw CocoaError(.fileReadUnknown) }
@@ -19,7 +20,10 @@ final class DesktopMixedRecordingCaptureTests: XCTestCase {
             }
         }
 
-        func stop() throws { stopped = true }
+        func stop() throws {
+            stopped = true
+            if failsStop { throw CocoaError(.fileReadUnknown) }
+        }
         func destroy() { destroyed = true }
     }
 
@@ -39,6 +43,23 @@ final class DesktopMixedRecordingCaptureTests: XCTestCase {
         capture.destroy()
         XCTAssertEqual(output.values, [32767, -32768, 15, 9])
         XCTAssertTrue(mic.stopped && system.stopped && mic.destroyed && system.destroyed)
+    }
+
+    func testEndpointStopFailure_DrainsAudioForHistoryRecovery() throws {
+        let output = Samples()
+        let mic = Input()
+        let system = Input()
+        system.failsStop = true
+        let capture = try DesktopMixedRecordingCapture(
+            output: DesktopCaptureContext(onPCM: { output.append($0, count: $1) }, onFailure: { XCTFail($0) }),
+            sampleRate: 16_000, microphone: { mic.context = $0; return mic }, system: { _ in system }
+        )
+        defer { capture.destroy() }
+        try capture.start()
+        mic.send([11, 12])
+        XCTAssertThrowsError(try capture.stop())
+        XCTAssertTrue(mic.stopped && system.stopped)
+        XCTAssertEqual(output.values, [11, 12])
     }
 
     func testSystemStartupFailure_StopsMicrophone() throws {

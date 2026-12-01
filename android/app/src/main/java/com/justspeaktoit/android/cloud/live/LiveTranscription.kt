@@ -23,6 +23,7 @@ object LiveTranscription {
         val language = Locale.forLanguageTag(languageTag).language
             .takeIf { it.isNotEmpty() && route.languageField.isNotEmpty() }
         return when (model.provider) {
+            CloudProvider.Cartesia -> CartesiaLiveSession(model, scheduler, sockets, listener)
             CloudProvider.Deepgram -> DeepgramLiveSession(model, language, words, scheduler, sockets, listener)
             CloudProvider.AssemblyAI -> AssemblyAILiveSession(model, words, scheduler, sockets, listener)
             CloudProvider.OpenAI -> OpenAIRealtimeLiveSession(

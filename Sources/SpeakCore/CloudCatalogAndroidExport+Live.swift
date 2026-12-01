@@ -4,7 +4,7 @@ import Foundation
 extension CloudCatalogAndroidExport {
     /// Live providers whose WebSocket protocol Android implements, in catalogue order.
     static let liveProviderIDs: Set<LiveTranscriptionProviderID> = [
-        .deepgram, .assemblyai, .openai, .elevenlabs, .soniox, .revai, .speechmatics
+        .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .soniox, .revai, .speechmatics
     ]
 
     /// The live models Android streams, in catalogue order: every current route of an Android live
@@ -22,6 +22,7 @@ extension CloudCatalogAndroidExport {
 
     struct LiveModel: Encodable {
         let catalogId, displayName, provider, apiName: String
+        let apiVersion: String?
         let languageHints: [String: String]?
         let sampleRate: Int
         /// The wire field for the spoken-language hint, or empty when the route takes none.
@@ -49,7 +50,8 @@ extension CloudCatalogAndroidExport {
         let fields = liveFields(for: route.provider, api: api)
         return LiveModel(
             catalogId: option.id, displayName: option.displayName, provider: route.provider.rawValue,
-            apiName: api, languageHints: hints, sampleRate: route.sampleRate,
+            apiName: api, apiVersion: route.provider == .cartesia ? CartesiaLiveClient.apiVersion : nil,
+            languageHints: hints, sampleRate: route.sampleRate,
             languageField: capabilities.supportsLanguageHint ? fields.language : "",
             vocabularyField: fields.vocabulary,
             postStopFinalizeBudgetMs: Int((capabilities.postStopFinalizeBudget * 1000).rounded())
@@ -66,7 +68,7 @@ extension CloudCatalogAndroidExport {
             (api == "flux-general-multi" ? "language_hint" : "language",
              TranscriptionKeywordPolicy.deepgramQuery(model: api, words: ["x"]).first?.name ?? "")
         case .speechmatics: ("language", "additional_vocab")
-        case .mistral: ("", "")
+        case .cartesia, .mistral: ("", "")
         case .revai: ("language", "")
         case .soniox: ("language_hints", "context.terms")
         case .xai: ("language", "keyterm")

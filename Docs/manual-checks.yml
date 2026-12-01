@@ -1771,6 +1771,19 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-cartesia-live-dictation"
+        issues:
+          - 1913
+        title: "Use Cartesia Ink-2 in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Cartesia streaming and a working Cartesia key"
+        steps:
+          - "Select Cartesia Ink-2 streaming. In the app, dictate the same short sentence twice with a pause between."
+          - "Stop immediately after a third, different sentence. Compare the live text and History entry."
+          - "Enable cloud dictation in the keyboard, repeat in a blank note and check the inserted text."
+        expected: "Each phrase appears once per utterance. Stop keeps the trailing words and History names Cartesia Ink-2."
+        final_gate: false
       - id: "android-speechmatics-live-dictation"
         issues:
           - 1913

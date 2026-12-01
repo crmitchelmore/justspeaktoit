@@ -36,6 +36,7 @@ internal data class LiveModelSpec(
     val languageField: String,
     val vocabularyField: String,
     val postStopFinalizeBudgetMs: Int,
+    val apiVersion: String?,
     val languageHints: Map<String, String>?,
 )
 
@@ -121,6 +122,7 @@ data class LiveRoute(
     val vocabularyField: String,
     /** How long a stop waits for the provider's last formatted text after the end-of-audio signal. */
     val finalizeBudgetMs: Long,
+    val apiVersion: String? = null,
 )
 
 /** A cleanup route: a native provider's own API, OpenRouter, or Gemini Nano on the phone. */
@@ -179,6 +181,7 @@ object CloudCatalog {
                 languageField = it.languageField,
                 vocabularyField = it.vocabularyField,
                 finalizeBudgetMs = it.postStopFinalizeBudgetMs.toLong(),
+                apiVersion = it.apiVersion,
             ),
         )
     }

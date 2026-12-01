@@ -414,6 +414,17 @@
       "vocabularyField" : "keyterm"
     },
     {
+      "apiName" : "ink-2",
+      "apiVersion" : "2026-03-01",
+      "catalogId" : "cartesia/ink-2-streaming",
+      "displayName" : "Cartesia Ink-2 (Streaming)",
+      "languageField" : "",
+      "postStopFinalizeBudgetMs" : 1500,
+      "provider" : "cartesia",
+      "sampleRate" : 16000,
+      "vocabularyField" : ""
+    },
+    {
       "apiName" : "universal-3-6-pro",
       "catalogId" : "assemblyai/universal-3-6-pro-streaming",
       "displayName" : "AssemblyAI Universal-3.6 Pro (Streaming)",

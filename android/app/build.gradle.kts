@@ -204,6 +204,7 @@ abstract class GenerateCloudCatalog : DefaultTask() {
                 "            languageField = ${lit(it["languageField"])},\n" +
                 "            vocabularyField = ${lit(it["vocabularyField"])},\n" +
                 "            languageHints = ${hints(it["languageHints"])},\n" +
+                "            apiVersion = ${optLit(it["apiVersion"])},\n" +
                 "            postStopFinalizeBudgetMs = ${it["postStopFinalizeBudgetMs"] as Int},\n" +
                 "        ),\n"
         }

@@ -82,6 +82,35 @@ final class ModelRetirementTests: XCTestCase {
         }
     }
 
+    func testAllOptions_followRetirementDateWithinOneProcess() {
+        for retirement in transcription {
+            let day = retirement.shutdownDate
+            let before = ModelCatalog.allOptions(at: day.addingTimeInterval(-1)).first { $0.id == retirement.id }
+            XCTAssertTrue(before?.description?.contains(retirement.notice) == true, retirement.id)
+            XCTAssertFalse(ModelCatalog.allOptions(at: day).contains { $0.id == retirement.id }, retirement.id)
+            XCTAssertTrue(
+                ModelCatalog.allOptions(at: day.addingTimeInterval(-1)).contains { $0.id == retirement.id },
+                "an earlier read must not freeze the filter: \(retirement.id)"
+            )
+        }
+    }
+
+    /// History and diagnostics name a persisted identifier, so a built-in model
+    /// keeps its friendly name and built-in classification after its shutdown.
+    func testPersistedRetiredIdentifiers_stillResolveAfterShutdown() throws {
+        for retirement in transcription {
+            let after = retirement.shutdownDate.addingTimeInterval(86_400)
+            XCTAssertFalse(ModelCatalog.allOptions(at: after).contains { $0.id == retirement.id }, retirement.id)
+            let scheduled = try XCTUnwrap(ModelCatalog.scheduledOptions.first { $0.id == retirement.id })
+            XCTAssertEqual(ModelCatalog.friendlyName(for: retirement.id), scheduled.displayName)
+            XCTAssertEqual(
+                RequestDiagnosticContext.ModelSelection.project(retirement.id).classification, .builtIn,
+                retirement.id
+            )
+            XCTAssertEqual(RequestDiagnosticContext.ModelSelection.project(retirement.id).identifier, retirement.id)
+        }
+    }
+
     func testRetiringCleanupModels_areRemovedAndMoveImmediately() {
         // Superseded cleanup models leave the catalogue at once (CleanupModelRemovals),
         // so none waits for its shutdown day.

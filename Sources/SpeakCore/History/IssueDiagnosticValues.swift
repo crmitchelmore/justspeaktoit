@@ -6,13 +6,14 @@ public extension RequestDiagnosticContext {
     }
 
     /// Exact catalogue membership, never a friendly-name or custom-ID fallback.
+    /// Reads the unfiltered schedule so a retired built-in model stays built-in.
     struct ModelSelection: Codable, Equatable, Sendable {
         public let classification: ModelClassification
         public let identifier: String?
 
         public static func project(_ identifier: String?) -> Self {
             guard let identifier else { return Self(classification: .unavailable, identifier: nil) }
-            guard let option = ModelCatalog.allOptions.first(where: { $0.id.utf8.elementsEqual(identifier.utf8) }),
+            guard let option = ModelCatalog.scheduledOptions.first(where: { $0.id.utf8.elementsEqual(identifier.utf8) }),
                   option.id != ModelCatalog.customOptionID, option.id.utf8.count <= 160 else {
                 return Self(classification: .customOrUnknown, identifier: nil)
             }

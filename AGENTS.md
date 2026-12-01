@@ -229,6 +229,20 @@ public final class iOSLiveTranscriber: ObservableObject { ... }
   appears on every supported platform and retired identifiers migrate safely.
 - If platform behaviour differs deliberately, document the capability rule next
   to the shared catalogue rather than encoding a second platform-owned list.
+- Provider shutdowns live once in `ModelRetirements` (SpeakCore) and are dated,
+  so evaluate them at use, never at launch: expose catalogue lists as computed
+  properties over `ModelRetirements.current(_:at:)`, not `static let`. Resolve a
+  saved selection at request time with `ModelRetirements.successor(for:mode:at:)`
+  then `ModelRetirements.ensureAvailable(_:at:)`. When adding a retirement, add
+  that guard to every request path that can send the model (batch, live and
+  speech; Mac, iOS and shared desktop), because guards are per client. Routing
+  tables that must return `ModelRetiredError` for a shut-down model read the
+  unfiltered schedule (`ModelCatalog.scheduledBatchTranscription`, as
+  `OpenRouterInlineAudioTranscriptionClient.batchCatalogIDs` does). Code that
+  names or classifies a persisted identifier (History, diagnostics) reads
+  `ModelCatalog.scheduledOptions` and must not treat absence from the filtered
+  catalogue as unknown. The currently guarded paths are listed in
+  [Docs/speech-model-upgrades-2026-11.md](Docs/speech-model-upgrades-2026-11.md).
 
 ## Apple documentation (Sosumi)
 

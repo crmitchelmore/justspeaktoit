@@ -104,6 +104,20 @@ class GladiaLiveSessionTest {
     }
 
     @Test
+    fun activeSetupMayTakeLongerThanTheStopReadinessAllowance() {
+        val session = session()
+        session.connect("key")
+        scheduler.advanceBy(2_500)
+        assertNull(listener.outcome)
+        session.append(pcm(20))
+        val socket = connected()
+        assertEquals(1, socket.binaries.size)
+        session.finish()
+        socket.serverSends("""{"type":"end_session"}""")
+        assertEquals(LiveOutcome.Completed(""), listener.outcome)
+    }
+
+    @Test
     fun refusedBootstrapPublishesTypedFailureAndDoesNotSendAudio() {
         val session = session()
         session.connect("wrong")

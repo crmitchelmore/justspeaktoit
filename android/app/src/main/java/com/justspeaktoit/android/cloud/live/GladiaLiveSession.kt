@@ -21,8 +21,8 @@ internal class GladiaLiveSession(
     private val finals = mutableListOf<String>()
     private var draft = ""
     override val failOnPreReadyOverflow = true
-    override val readyDeadlineMs = 2_000L
-    override val finishDeadlineMs = readyDeadlineMs + 1_500L + route.finalizeBudgetMs
+    // Stop may inherit up to two seconds of setup, within the normal ten-second connection deadline.
+    override val finishDeadlineMs = 2_000L + 1_500L + route.finalizeBudgetMs
 
     override fun request(apiKey: String) =
         LiveRequest("https://api.gladia.io/v2/live", mapOf("x-gladia-key" to apiKey.trim()), allowRedirects = false)

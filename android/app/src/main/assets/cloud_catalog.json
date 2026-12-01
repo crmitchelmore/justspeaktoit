@@ -434,6 +434,16 @@
       "vocabularyField" : "context.terms"
     },
     {
+      "apiName" : "enhanced",
+      "catalogId" : "speechmatics/enhanced-streaming",
+      "displayName" : "Speechmatics Enhanced (Streaming)",
+      "languageField" : "language",
+      "postStopFinalizeBudgetMs" : 2000,
+      "provider" : "speechmatics",
+      "sampleRate" : 16000,
+      "vocabularyField" : "additional_vocab"
+    },
+    {
       "apiName" : "scribe_v3_live",
       "catalogId" : "elevenlabs/scribe-v3-live-streaming",
       "displayName" : "ElevenLabs Scribe v3 Live (Streaming)",

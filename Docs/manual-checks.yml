@@ -1771,6 +1771,19 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-speechmatics-live-dictation"
+        issues:
+          - 1913
+        title: "Use Speechmatics Enhanced in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Speechmatics streaming and a working Speechmatics EU key"
+        steps:
+          - "Select Speechmatics Enhanced streaming and choose a dictation language you speak."
+          - "Dictate two made-up sentences. Stop just after the last word and compare the text during capture with the finished History entry."
+          - "Enable live Cloud in the keyboard and repeat in a blank note. Check the last word and punctuation."
+        expected: "Speechmatics returns the chosen language, preserves the final short audio fragment and inserts the finished transcript."
+        final_gate: false
       - id: "android-voxtral-live-dictation"
         issues:
           - 1913

@@ -424,6 +424,26 @@
       "vocabularyField" : "keyterms_prompt"
     },
     {
+      "apiName" : "stt-rt-v6",
+      "catalogId" : "soniox/stt-rt-v6-streaming",
+      "displayName" : "Soniox Real-time v6 (Streaming)",
+      "languageField" : "language_hints",
+      "postStopFinalizeBudgetMs" : 0,
+      "provider" : "soniox",
+      "sampleRate" : 16000,
+      "vocabularyField" : "context.terms"
+    },
+    {
+      "apiName" : "enhanced",
+      "catalogId" : "speechmatics/enhanced-streaming",
+      "displayName" : "Speechmatics Enhanced (Streaming)",
+      "languageField" : "language",
+      "postStopFinalizeBudgetMs" : 2000,
+      "provider" : "speechmatics",
+      "sampleRate" : 16000,
+      "vocabularyField" : "additional_vocab"
+    },
+    {
       "apiName" : "scribe_v3_live",
       "catalogId" : "elevenlabs/scribe-v3-live-streaming",
       "displayName" : "ElevenLabs Scribe v3 Live (Streaming)",
@@ -442,6 +462,48 @@
       "provider" : "elevenlabs",
       "sampleRate" : 16000,
       "vocabularyField" : "keyterms"
+    },
+    {
+      "apiName" : "grok-voice-transcribe-2.0",
+      "catalogId" : "xai/speech-to-text-streaming",
+      "displayName" : "Grok Voice Transcribe 2.0 (Streaming)",
+      "languageField" : "language",
+      "postStopFinalizeBudgetMs" : 2000,
+      "provider" : "xai",
+      "sampleRate" : 24000,
+      "vocabularyField" : "keyterm"
+    },
+    {
+      "apiName" : "machine_v2",
+      "catalogId" : "revai/machine-v2-streaming",
+      "displayName" : "Rev.ai Reverb (Streaming)",
+      "languageField" : "language",
+      "languageHints" : {
+        "cmn" : "cmn",
+        "de" : "de",
+        "en" : "en",
+        "es" : "es",
+        "fr" : "fr",
+        "it" : "it",
+        "ja" : "ja",
+        "ko" : "ko",
+        "pt" : "pt",
+        "zh" : "cmn"
+      },
+      "postStopFinalizeBudgetMs" : 2000,
+      "provider" : "revai",
+      "sampleRate" : 16000,
+      "vocabularyField" : ""
+    },
+    {
+      "apiName" : "voxtral-mini-transcribe-realtime-3-0",
+      "catalogId" : "mistral/voxtral-mini-transcribe-realtime-3-0-streaming",
+      "displayName" : "Mistral Voxtral Realtime 3 (Streaming, Preview)",
+      "languageField" : "",
+      "postStopFinalizeBudgetMs" : 3000,
+      "provider" : "mistral",
+      "sampleRate" : 16000,
+      "vocabularyField" : ""
     },
     {
       "apiName" : "gpt-live-transcribe",

@@ -1779,9 +1779,10 @@ sessions:
         core: false
         build: "Signed Android Alpha containing the live notification preview"
         steps:
-          - "Allow notifications, choose a live recognition route and dictate a made-up phrase with a pause in the middle."
+          - "Allow notifications, select Cloud and Deepgram Nova-3 (Streaming), then dictate a made-up phrase."
           - "Pull down the notification shade. Compare the changing preview with the app as the recogniser revises words."
-          - "Pause, resume, then tap Stop in the notification. Start a second session."
+          - "Start a voice note or Google Assistant for a few seconds to interrupt audio focus. Check the paused notification, then close the interruption and speak again after dictation resumes automatically."
+          - "Tap Stop in the notification. Start a second session and inspect its preview."
         expected: "Each preview replaces the preceding one, including when words disappear. Paused and finishing states clear the text, Stop finishes dictation, and the next session starts without the previous phrase."
         final_gate: false
       - id: "android-foreground-long-dictation"

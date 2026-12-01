@@ -13,7 +13,8 @@ public extension RequestDiagnosticContext {
 
         public static func project(_ identifier: String?) -> Self {
             guard let identifier else { return Self(classification: .unavailable, identifier: nil) }
-            guard let option = ModelCatalog.scheduledOptions.first(where: { $0.id.utf8.elementsEqual(identifier.utf8) }),
+            let builtIn = ModelCatalog.scheduledOptions
+            guard let option = builtIn.first(where: { $0.id.utf8.elementsEqual(identifier.utf8) }),
                   option.id != ModelCatalog.customOptionID, option.id.utf8.count <= 160 else {
                 return Self(classification: .customOrUnknown, identifier: nil)
             }

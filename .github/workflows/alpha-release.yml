@@ -179,20 +179,40 @@ jobs:
         run: |
           gh release download "$TAG" --repo "$REPO" --pattern release-manifest.json --dir "$RUNNER_TEMP"
           echo "sha=$(jq -er .source "$RUNNER_TEMP/release-manifest.json")" >> "$GITHUB_OUTPUT"
+      - name: Check published APK against the live Alpha pointer
+        id: published
+        run: |
+          pointer="$RUNNER_TEMP/live-android-pointer.json"
+          if gh release download alpha-latest --repo "$REPO" --pattern android-pointer.json --output "$pointer"; then
+            digest=$(jq -er --arg tag "$TAG" --arg apk "$APK" '
+              select(.schemaVersion == 1 and .tag == $tag and .asset == $apk and
+                     (.versionCode | type == "number") and .versionCode > 0) |
+              .sha256 | select(test("^[0-9a-f]{64}$"))' "$pointer") || exit 0
+            assets=$(gh release view "$TAG" --repo "$REPO" --json assets)
+            if jq -e --arg apk "$APK" --arg digest "sha256:$digest" '
+              any(.assets[]; .name == $apk and .size > 0 and .digest == $digest)' <<<"$assets" >/dev/null; then
+              echo "reuse=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::Verified the published $TAG APK against its live pointer; reusing it."
+            fi
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.published.outputs.reuse != 'true'
         with:
           ref: ${{ steps.source.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.published.outputs.reuse != 'true'
         with:
           distribution: temurin
           java-version: "17"
       # No shared cache in a job that holds the signing key.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        if: steps.published.outputs.reuse != 'true'
         with:
           validate-wrappers: true
           cache-disabled: true
       - name: Build signed release APK
+        if: steps.published.outputs.reuse != 'true'
         working-directory: android
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
@@ -228,6 +248,7 @@ jobs:
           cp "$apk" "$RUNNER_TEMP/$APK"
           echo "$JSTI_ANDROID_VERSION_CODE" > "$RUNNER_TEMP/version-code"
       - name: Attach APK and advance the Android pointer
+        if: steps.published.outputs.reuse != 'true'
         run: |
           [ -f "$RUNNER_TEMP/$APK" ] || exit 0
           gh release upload "$TAG" "$RUNNER_TEMP/$APK" --repo "$REPO" --clobber
@@ -236,7 +257,7 @@ jobs:
           if gh release download alpha-latest --repo "$REPO" --pattern android-pointer.json --dir "$RUNNER_TEMP/current" 2>/dev/null; then
             current=$(jq -r '.tag // ""' "$RUNNER_TEMP/current/android-pointer.json" | sed -n 's/^alpha-build-\([0-9]*\)$/\1/p')
           fi
-          if [ "${TAG#alpha-build-}" -le "${current:-0}" ]; then
+          if [ "${TAG#alpha-build-}" -lt "${current:-0}" ]; then
             echo "::notice::android-pointer.json already names alpha-build-$current; leaving it."
             exit 0
           fi

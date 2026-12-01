@@ -10,10 +10,9 @@ def check_duo_internal_alpha
 
   groups = client.list("/v1/apps/#{app}/betaGroups?limit=200")
   internal = groups.select { |group| group.dig('attributes', 'isInternalGroup') == true }
-  auto = internal.count { |group| group.dig('attributes', 'hasAccessToAllBuilds') != false }
-  puts "Apple reports #{internal.length} existing internal group(s); #{auto} can auto-distribute or lack explicit settings."
+  flags = internal.map { |group| group.dig('attributes', 'hasAccessToAllBuilds') }
+  puts "Apple reports #{internal.length} internal group(s), #{flags.count(true)} automatic and #{flags.count(nil)} unknown."
   abort 'No eligible existing group; no access changes were made' if internal.empty?
-  abort 'Internal-only upload blocked by automatic distribution or incomplete group settings' if auto.positive?
 
   users = client.list('/v1/users?filter%5Broles%5D=ACCOUNT_HOLDER&limit=50')
   owners = users.select do |item|
@@ -27,10 +26,16 @@ def check_duo_internal_alpha
 
   owner_only = internal.select do |group|
     testers = client.list("/v1/betaGroups/#{group.fetch('id')}/betaTesters?limit=200")
-    testers.length == 1 && testers.first.dig('attributes', 'email').to_s.downcase == address
+    found = testers.any? { |tester| tester.dig('attributes', 'email').to_s.downcase == address }
+    puts "Internal group has #{testers.length} tester(s); verified Account Holder member: #{found}."
+    testers.length == 1 && found
   end
   abort 'Could not verify a unique existing owner-only internal group' unless owner_only.length == 1
 
+  abort 'Another group can auto-distribute or group settings are unknown' unless internal.all? do |group|
+    flag = group.dig('attributes', 'hasAccessToAllBuilds')
+    flag == false || (flag == true && group == owner_only.first)
+  end
   puts 'Verified one existing owner-only internal group. No Apple records were written.'
 end
 

@@ -1725,6 +1725,18 @@ sessions:
           - "Repeat the first dictation and edit in a password field."
         expected: "After the first edit, Learned corrections shows the wrong word → the right one, seen once, with Add and Dismiss. After the second, it leaves the suggestions and appears in Personal corrections, and the third dictation is spelt correctly. A dismissed suggestion does not come back. Nothing is learned from the password field."
         final_gate: false
+      - id: "android-transcript-copy-preview"
+        issues:
+          - 994
+        title: "Hide copied transcript text in Android’s clipboard preview"
+        minutes: 2
+        core: false
+        build: "Signed Android Alpha with sensitive transcript copy, on Android 13 or later"
+        steps:
+          - "Open a made-up transcript, tap Copy, and inspect the system clipboard confirmation."
+          - "Paste into an empty note and compare with the transcript."
+        expected: "The confirmation conceals the words, and Paste inserts the exact transcript."
+        final_gate: false
       - id: "android-history-playback"
         issues:
           - 1629

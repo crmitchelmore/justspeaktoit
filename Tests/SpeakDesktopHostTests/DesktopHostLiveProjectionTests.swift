@@ -13,13 +13,7 @@ final class DesktopHostLiveProjectionTests: XCTestCase {
         let effects = HostLiveProjectionEffects()
         let controller = try DesktopHostController<FakePlatform>.consented(directory: directory, effects: effects)
         await controller.markReadyForSelfTest()
-        let modelIndex = try XCTUnwrap(DesktopHostModels.all.firstIndex {
-            $0.id == AssemblyAIModels.universal36ProStreamingID
-        })
-        let credential = try XCTUnwrap(DesktopHostModels.provider(
-            for: AssemblyAIModels.universal36ProStreamingID
-        )).apiKeyIdentifier
-        FakeLog.shared.setKey("synthetic", name: credential)
+        let modelIndex = try configureAssemblyAI()
         do {
             await controller.toggle(
                 target: "editor", modelIndex: modelIndex, deviceID: "", targetExecutablePath: nil,
@@ -57,6 +51,17 @@ final class DesktopHostLiveProjectionTests: XCTestCase {
         }
         await controller.close()
         try FileManager.default.removeItem(at: directory)
+    }
+
+    private func configureAssemblyAI() throws -> Int {
+        let modelIndex = try XCTUnwrap(DesktopHostModels.all.firstIndex {
+            $0.id == AssemblyAIModels.universal36ProStreamingID
+        })
+        let credential = try XCTUnwrap(DesktopHostModels.provider(
+            for: AssemblyAIModels.universal36ProStreamingID
+        )).apiKeyIdentifier
+        FakeLog.shared.setKey("synthetic", name: credential)
+        return modelIndex
     }
 
     private func waitFor(_ condition: () -> Bool) async throws {

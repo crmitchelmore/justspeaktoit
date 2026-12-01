@@ -50,17 +50,18 @@ extension DesktopHostController {
             var polishFailure: String?
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
-                let (snapshot, preview, failure) = session.displayPreview()
+                let preview = session.displayPreview()
+                let snapshot = preview.snapshot
                 guard !closed, recording?.record.id == snapshot.id || ownedDictation?.id == snapshot.id else { return }
                 if let error = snapshot.error {
                     await captureFailed(error, recordingID: snapshot.id)
                     return
                 }
-                guard revision != snapshot.revision || displayed != preview
-                    || polishFailure != failure else { continue }
+                guard revision != snapshot.revision || displayed != preview.text
+                    || polishFailure != preview.failure else { continue }
                 revision = snapshot.revision
-                displayed = preview
-                polishFailure = failure
+                displayed = preview.text
+                polishFailure = preview.failure
                 publishLivePreview(session)
             }
         }
@@ -68,10 +69,11 @@ extension DesktopHostController {
 
     /// Also permits deterministic presentation tests without driving a wall-clock poll.
     func publishLivePreview(_ session: DesktopLiveSession) {
-        let (snapshot, preview, failure) = session.displayPreview()
+        let preview = session.displayPreview()
+        let snapshot = preview.snapshot
         guard !closed, snapshot.phase == .recording || snapshot.phase == .finishing,
               recording?.record.id == snapshot.id || ownedDictation?.id == snapshot.id else { return }
-        transcript = preview
+        transcript = preview.text
         let buffering = recordingTail?.recordID == snapshot.id
         let hint = Platform.finishHint(
             hotKeySettings(), for: recording?.trigger ?? ownedDictation?.request.trigger ?? .other
@@ -79,11 +81,11 @@ extension DesktopHostController {
         var status = buffering ? recordingBufferStatus : "Live transcription… " + hint
             + (recording.map { profileContext($0.record) }
                 ?? ownedDictation.map { profileContext($0.request.record) } ?? "")
-        if let failure { status += " Auto-Clean: \(failure)" }
-        update(status, transcript: preview, state: buffering ? 2 : 1)
+        if let failure = preview.failure { status += " Auto-Clean: \(failure)" }
+        update(status, transcript: preview.text, state: buffering ? 2 : 1)
         hud(snapshot.id, .recording(
             profile: recording?.profile.profileName ?? ownedDictation?.request.profile.profileName,
-            liveText: preview
+            liveText: preview.text
         ))
     }
 
@@ -155,11 +157,17 @@ extension DesktopHostController {
 }
 
 extension DesktopLiveSession {
+    struct DisplayPreview {
+        let snapshot: Snapshot
+        let text: String
+        let failure: String?
+    }
+
     /// A retracted draft stays empty. A polish result applies only to the source text it processed.
-    func displayPreview() -> (snapshot: Snapshot, text: String, failure: String?) {
+    func displayPreview() -> DisplayPreview {
         let raw = snapshot()
         let polished = livePolish?.snapshot()
         let text = polished?.succeeded == true && polished?.input == raw.text ? polished?.text ?? raw.text : raw.text
-        return (raw, text, polished?.failure)
+        return DisplayPreview(snapshot: raw, text: text, failure: polished?.failure)
     }
 }

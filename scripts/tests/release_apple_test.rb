@@ -148,6 +148,26 @@ class ReleaseAppleTest < Minitest::Test
     assert_equal({submitted:true},submission[:body][:data][:attributes])
     assert_equal 'WAITING_FOR_REVIEW',client.reviews.first['attributes']['state']
   end
+  def test_observation_attributes_review_and_publication_only_to_the_attached_build
+    client=StableClient.new
+    state='WAITING_FOR_REVIEW'
+    number='1000.0.2'
+    client.define_singleton_method(:list) do |path|
+      next [{'id'=>'v','attributes'=>{'platform'=>'IOS','versionString'=>'3.2.0','appVersionState'=>state}}] if path.include?('/appStoreVersions')
+      super(path)
+    end
+    client.define_singleton_method(:get) do |path|
+      next {'data'=>{'id'=>'apple-build','attributes'=>{'version'=>number}}} if path == '/v1/appStoreVersions/v/build'
+      super(path)
+    end
+    candidate=delivery(client,train:'stable',klass:ApprovedDelivery)
+    assert_match(/not attached; Apple reports 3.2.0 \(1000.0.2\): WAITING_FOR_REVIEW/, capture_io { candidate.observe_publication }.first)
+    state='READY_FOR_DISTRIBUTION'
+    assert_match(/not attached/, capture_io { candidate.observe_publication }.first)
+    number='1000.0.1'
+    state='IN_REVIEW'
+    assert_match(/Stable 3.2.0 \(1000.0.1\): IN_REVIEW/, capture_io { candidate.observe_publication }.first)
+  end
   def test_ios_only_candidate_rejects_mac_surface_before_apple_access
     client=FakeClient.new
     error=assert_raises(RuntimeError) { delivery(client,train:'stable',surface:'mac-store',scope:'ios-only') }

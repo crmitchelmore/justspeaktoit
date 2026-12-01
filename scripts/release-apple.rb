@@ -318,10 +318,23 @@ module AppleRelease
         entry.dig('attributes','platform') == platform && entry.dig('attributes','versionString') == @item['version']
       end
       return unless version
-      state = version.dig('attributes','appStoreState')
-      puts "#{@surface} Stable #{@item['version']}: #{state}"
-      return unless %w[READY_FOR_SALE READY_FOR_DISTRIBUTION].include?(state)
+      state = version.dig('attributes','appVersionState') || version.dig('attributes','appStoreState')
+      public_version = %w[READY_FOR_SALE READY_FOR_DISTRIBUTION].include?(state)
+      unless public_version || %w[WAITING_FOR_REVIEW IN_REVIEW ACCEPTED PENDING_APPLE_RELEASE PENDING_DEVELOPER_RELEASE
+                                  PROCESSING_FOR_DISTRIBUTION PROCESSING_FOR_APP_STORE REJECTED METADATA_REJECTED].include?(state)
+        puts "#{@surface} Store version #{@item['version']}: #{state}; no candidate receipt"
+        return
+      end
       attached = @client.get("/v1/appStoreVersions/#{version['id']}/build").fetch('data')
+      number = attached&.dig('attributes', 'version')
+      raise "Cannot verify build attached to #{@item['version']} (#{state})" unless attached&.fetch('id', nil) && number
+      if number != @item.fetch('build')
+        puts "#{@surface} #{@manifest.fetch('tag')}: build #{@item['build']} not attached; " \
+          "Apple reports #{@item['version']} (#{number}): #{state}"
+        return
+      end
+      puts "#{@surface} Stable #{@item['version']} (#{number}): #{state}"
+      return unless public_version
       expected = build
       raise 'Public version does not match candidate build' unless attached['id'] == expected&.fetch('id')
       tag = "published-#{@surface}-v#{@item['version']}-b#{@item['build']}"

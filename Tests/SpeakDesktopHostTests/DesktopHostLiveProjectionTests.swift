@@ -25,12 +25,18 @@ final class DesktopHostLiveProjectionTests: XCTestCase {
                 target: "editor", modelIndex: modelIndex, deviceID: "", targetExecutablePath: nil,
                 textOutput: FakeTextOutput()
             )
+            let initial = await controller.automationStatus()
+            XCTAssertEqual(initial.liveText, "")
             effects.client.emit("Draft words")
+            let draft = await controller.automationStatus()
+            XCTAssertEqual(draft.liveText, "Draft words")
             try await waitFor {
                 FakeLog.shared.transcripts.last == "Draft words"
                     && FakeLog.shared.huds.last?.liveText == "Draft words"
             }
             effects.client.emit("")
+            let retraction = await controller.automationStatus()
+            XCTAssertEqual(retraction.liveText, "")
             try await waitFor {
                 FakeLog.shared.transcripts.last == ""
                     && FakeLog.shared.huds.last?.phase == .recording
@@ -38,6 +44,8 @@ final class DesktopHostLiveProjectionTests: XCTestCase {
             }
             XCTAssertTrue(effects.outputs.isEmpty, "Live preview never takes final insertion ownership")
             await controller.close()
+            let idle = await controller.automationStatus()
+            XCTAssertNil(idle.liveText)
             let updates = FakeLog.shared.transcripts
             effects.client.emit("Retired callback")
             try await Task.sleep(for: .milliseconds(150))

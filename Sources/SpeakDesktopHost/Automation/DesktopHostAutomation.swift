@@ -29,6 +29,9 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
     package func automationStatus() -> AutomationResult {
         var result = AutomationResult(sessionActive: dictationSessionID != nil)
         result.source = dictationSessionID.flatMap { history[$0]?.captureSource?.rawValue }
+        if let active = recording?.live ?? ownedDictation?.request.live, active.id == dictationSessionID {
+            result.liveText = active.displayPreview().text
+        }
         return result
     }
 

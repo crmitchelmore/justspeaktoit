@@ -5,7 +5,7 @@ extension CloudCatalogAndroidExport {
     /// Live providers whose WebSocket protocol Android implements, in catalogue order.
     static let liveProviderIDs: Set<LiveTranscriptionProviderID> = [
         .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .modulate, .soniox, .revai, .reson8,
-        .speechmatics, .gladia
+        .speechmatics, .gladia, .azure
     ]
 
     /// The live models Android streams, in catalogue order: every current route of an Android live
@@ -22,6 +22,10 @@ extension CloudCatalogAndroidExport {
             return ModelRetirements.retirement(for: option.id) == nil
         }
     }
+
+    private static let liveAPIVersions: [LiveTranscriptionProviderID: String] = [
+        .cartesia: CartesiaLiveClient.apiVersion, .azure: AzureVoiceLiveProtocol.apiVersion
+    ]
 
     struct LiveModel: Encodable {
         let catalogId, displayName, provider, apiName: String
@@ -55,7 +59,7 @@ extension CloudCatalogAndroidExport {
         return LiveModel(
             catalogId: option.id, displayName: option.displayName, provider: route.provider.rawValue,
             apiName: api, languageCodes: languageCodes(for: option.id),
-            apiVersion: route.provider == .cartesia ? CartesiaLiveClient.apiVersion : nil,
+            apiVersion: liveAPIVersions[route.provider],
             languageHints: hints, sampleRate: route.sampleRate,
             languageField: capabilities.supportsLanguageHint ? fields.language : "",
             vocabularyField: fields.vocabulary,

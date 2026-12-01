@@ -18,12 +18,14 @@ object LiveTranscription {
         listener: LiveTranscriptListener,
         scheduler: LiveScheduler = ExecutorLiveScheduler(),
         sockets: LiveSocketFactory = OkHttpLiveSocketFactory(),
+        azureEndpoint: () -> String = { "" },
     ): LiveTranscriber {
         val route = requireNotNull(model.live) { "${model.catalogId} is not a live model" }
         val language = Locale.forLanguageTag(languageTag).language
             .takeIf { it.isNotEmpty() && route.languageField.isNotEmpty() }
         return when (model.provider) {
             CloudProvider.Alibaba -> AlibabaLiveSession(model, scheduler, sockets, listener)
+            CloudProvider.Azure -> AzureLiveSession(model, azureEndpoint, scheduler, sockets, listener)
             CloudProvider.Cartesia -> CartesiaLiveSession(model, scheduler, sockets, listener)
             CloudProvider.Deepgram -> DeepgramLiveSession(model, language, words, scheduler, sockets, listener)
             CloudProvider.AssemblyAI -> AssemblyAILiveSession(model, words, scheduler, sockets, listener)

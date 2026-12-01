@@ -1,5 +1,6 @@
 package com.justspeaktoit.android.dictation
 
+import com.justspeaktoit.android.cloud.AzureSpeechCredential
 import com.justspeaktoit.android.cloud.CleanupModel
 import com.justspeaktoit.android.cloud.CloudException
 import com.justspeaktoit.android.cloud.CloudModel
@@ -79,6 +80,15 @@ internal class SessionRequests(
         null to DictationFailure.KeyUnavailable
     } catch (e: ProviderException) {
         null to DictationFailure.KeyUnavailable
+    }
+
+    /** Resolved on the Azure client's scheduler, before any network request. */
+    fun azureLiveEndpoint(): String = try {
+        secrets.read(AzureSpeechCredential.ENDPOINT_SECRET).orEmpty()
+    } catch (e: GeneralSecurityException) {
+        throw CloudException(DictationFailure.KeyUnavailable, "Azure resource settings are unavailable.")
+    } catch (e: ProviderException) {
+        throw CloudException(DictationFailure.KeyUnavailable, "Azure resource settings are unavailable.")
     }
 
     /** A live session ended with [failure]; a rejected key is reported like an upload's. */

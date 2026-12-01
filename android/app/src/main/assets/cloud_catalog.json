@@ -706,6 +706,39 @@
       "vocabularyField" : ""
     },
     {
+      "apiName" : "mai-transcribe-2-streaming",
+      "apiVersion" : "2026-04-10",
+      "catalogId" : "azure/mai-transcribe-2-streaming",
+      "displayName" : "Azure MAI-Transcribe-2-Streaming (Preview)",
+      "languageField" : "",
+      "postStopFinalizeBudgetMs" : 5000,
+      "provider" : "azure",
+      "sampleRate" : 24000,
+      "vocabularyField" : ""
+    },
+    {
+      "apiName" : "azure-speech",
+      "apiVersion" : "2026-04-10",
+      "catalogId" : "azure/azure-speech-streaming",
+      "displayName" : "Azure Speech (Voice Live)",
+      "languageField" : "",
+      "postStopFinalizeBudgetMs" : 5000,
+      "provider" : "azure",
+      "sampleRate" : 24000,
+      "vocabularyField" : ""
+    },
+    {
+      "apiName" : "mai-transcribe",
+      "apiVersion" : "2026-04-10",
+      "catalogId" : "azure/mai-transcribe-streaming",
+      "displayName" : "Azure MAI Transcribe (Turn-based, Preview)",
+      "languageField" : "",
+      "postStopFinalizeBudgetMs" : 5000,
+      "provider" : "azure",
+      "sampleRate" : 24000,
+      "vocabularyField" : ""
+    },
+    {
       "apiName" : "fun-asr-realtime",
       "catalogId" : "alibaba/fun-asr-realtime-streaming",
       "displayName" : "Alibaba Fun-ASR (Streaming)",

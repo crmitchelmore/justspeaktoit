@@ -1771,6 +1771,21 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-azure-live-dictation"
+        issues:
+          - 1913
+          - 1210
+        title: "Dictate with Azure Voice Live and the dedicated MAI deployment"
+        minutes: 7
+        core: false
+        build: "Signed Android Alpha and an authorized Azure resource with the required deployments"
+        steps:
+          - "Save the resource key, region and HTTPS resource endpoint. Choose Azure Speech Voice Live, speak two sentences with a pause, and stop directly after the last word."
+          - "Repeat with the turn-based MAI preview and from the cloud-enabled keyboard. Check the inserted text and model in History."
+          - "Select MAI-Transcribe-2-Streaming and dictate one continuous phrase. Check for updates during speech and the final after Stop."
+          - "Remove the resource endpoint and start once more. Check the error before restoring the setting."
+        expected: "All available deployments return only the dictated input, each last word appears once, and removing the required endpoint prevents a connection. Record a deployment rejection under its actual model."
+        final_gate: false
       - id: "android-alibaba-live-dictation"
         issues:
           - 1913

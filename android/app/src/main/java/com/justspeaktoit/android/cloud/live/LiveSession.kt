@@ -83,6 +83,7 @@ abstract class LiveSession(
     protected open val failOnPreReadyOverflow = false
     protected open val readyDeadlineMs: Long = 10_000
     protected open val finishDeadlineMs: Long = 8_000
+    protected open val finishReadyDeadlineMs: Long? = null
 
     protected abstract fun request(apiKey: String): LiveRequest
 
@@ -149,7 +150,9 @@ abstract class LiveSession(
         afterSession(finishDeadlineMs) {
             if (endSignalSent && drained() && isSettled()) complete() else fail(DictationFailure.NetworkTimeout)
         }
-        if (ready) beginFinish()
+        if (ready) beginFinish() else finishReadyDeadlineMs?.let { allowance ->
+            afterSession(allowance) { if (!ready) fail(DictationFailure.NetworkTimeout) }
+        }
     }
 
     override fun cancel() = scheduler.execute {

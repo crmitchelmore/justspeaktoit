@@ -320,7 +320,12 @@ test('iOS workloads are partitioned without extending budgets or dropping tests'
   const body = jobBodies['build-ios'];
   // 30 minutes for the gated run plus the bounded 5-minute quarantine step.
   assert.match(body, /^\s+timeout-minutes: 35$/m);
-  assert.ok(body.indexOf('Create owned iOS Simulator') < body.indexOf('- name: Prepare iOS Simulator'));
+  const preparation = [
+    'Create owned iOS Simulator', 'xcrun simctl boot "$SIMULATOR_ID"',
+    'Download exact-source test products', 'Verify and restore iOS test products',
+    '- name: Prepare iOS Simulator', '- name: Test iOS App and Action Button Settings',
+  ].map(step => body.indexOf(step));
+  assert.ok(preparation.every((offset, index) => offset >= 0 && (!index || offset > preparation[index - 1])));
   assert.match(body, /python3 scripts\/ios\/prepare-ios-ci\.py "\$SIMULATOR_ID"/);
   assert.match(simulatorPreparation, /python3 scripts\/ios\/owned-ios-ci-simulator\.py create/);
   assert.match(simulatorPreparation, /--receipt "\$RUNNER_TEMP\/owned-ios-simulator\.json" --github-env "\$GITHUB_ENV"/);

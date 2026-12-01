@@ -2736,7 +2736,7 @@ sessions:
         title: "Create a private voice profile from synthetic audio"
         minutes: 2
         core: false
-        build: "First Linux Alpha containing the native voice profile editor"
+        build: "First Linux Alpha containing the scrollable voice profile editor from #1933"
         steps:
           - "Open Voice Output → Text and export → Create voice profile. Choose a synthetic speech fixture. At 200% display scaling or with a short window, scroll down to consent and Save."
           - "Enter a name, language and transcript. Verify Save stays disabled until you check the consent box."

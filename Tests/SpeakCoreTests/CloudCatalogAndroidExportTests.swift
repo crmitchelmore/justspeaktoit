@@ -47,14 +47,6 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
         XCTAssertEqual(models.first?.id, OpenAITranscriptionModels.gptTranscribeCatalogID)
     }
 
-    func testAndroidOffersEveryCurrentIOSCloudStreamingModel() {
-        let cloud = ModelCatalog.liveTranscription.filter { option in
-            guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }
-            return route.isSupportedOnIOS && route.provider != .apple && ModelRetirements.retirement(for: option.id) == nil
-        }
-        XCTAssertEqual(CloudCatalogAndroidExport.liveTranscriptionModels.map(\.id), cloud.map(\.id))
-    }
-
     func testLiveModelsAreCurrentRoutesOfAndroidLiveProviders() throws {
         let models = CloudCatalogAndroidExport.liveTranscriptionModels
         let providers: Set<LiveTranscriptionProviderID> = [
@@ -279,5 +271,16 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
             let expected = OpenAITranscriptionModels.supportsBatchPrompt(apiName)
             XCTAssertEqual(model["supportsPrompt"] as? Bool, expected, apiName)
         }
+    }
+}
+
+extension CloudCatalogAndroidExportTests {
+    func testAndroidOffersEveryCurrentIOSCloudStreamingModel() {
+        let cloud = ModelCatalog.liveTranscription.filter { option in
+            guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }
+            return route.isSupportedOnIOS && route.provider != .apple
+                && ModelRetirements.retirement(for: option.id) == nil
+        }
+        XCTAssertEqual(CloudCatalogAndroidExport.liveTranscriptionModels.map(\.id), cloud.map(\.id))
     }
 }

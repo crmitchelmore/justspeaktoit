@@ -2738,9 +2738,10 @@ sessions:
         steps:
           - "With the recording HUD enabled, start system-only capture on X11 and focus a blank editor while a made-up sentence plays."
           - "Check the top-right indicator using a screen reader. Activate Stop recording, then type in the editor."
-          - "Repeat with microphone plus playback when offered. Start ordinary microphone dictation and check its usual HUD."
-          - "On Wayland, use Stop in the dashboard and verify that capture leaves the editor focused."
-        expected: "The indicator identifies the source and elapsed time and keeps meeting words private. Stop ends the displayed capture, the editor keeps focus and History contains the recording. Ordinary microphone dictation follows its own HUD settings."
+          - "Repeat with Microphone and system audio. Then choose Microphone, start recording, check its usual HUD and stop."
+          - "In a Wayland session, open Dashboard. Choose System audio under Recording source and press Start Recording. Focus the editor while the sentence plays."
+          - "Return to Dashboard, press Stop Recording and open History to check the new system-audio recording."
+        expected: "On X11 the indicator identifies the source and elapsed time. Its Stop ends that recording and leaves the editor focused. On Wayland capture leaves the editor focused without a floating indicator. Dashboard Stop saves the recording in History."
         final_gate: false
       - id: "linux-voice-profile-import"
         issues:

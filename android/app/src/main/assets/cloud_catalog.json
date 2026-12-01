@@ -706,6 +706,16 @@
       "vocabularyField" : ""
     },
     {
+      "apiName" : "fun-asr-realtime",
+      "catalogId" : "alibaba/fun-asr-realtime-streaming",
+      "displayName" : "Alibaba Fun-ASR (Streaming)",
+      "languageField" : "",
+      "postStopFinalizeBudgetMs" : 5000,
+      "provider" : "alibaba",
+      "sampleRate" : 16000,
+      "vocabularyField" : ""
+    },
+    {
       "apiName" : "rumble-2",
       "catalogId" : "reson8/rumble-2-streaming",
       "displayName" : "Reson8 Rumble-2 (Streaming)",

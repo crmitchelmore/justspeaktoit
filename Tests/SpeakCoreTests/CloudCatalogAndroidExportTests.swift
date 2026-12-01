@@ -54,7 +54,8 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
             .speechmatics, .gladia
         ]
         let individualModels = [XAISpeechToText.liveCatalogID, MistralVoxtral3.realtimeID,
-                                MetaMuseVoiceTranscribe.liveCatalogID, GeminiTranscribeModels.liveCatalogID]
+                                MetaMuseVoiceTranscribe.liveCatalogID, GeminiTranscribeModels.liveCatalogID,
+                                AlibabaSpeechModels.funLive]
         let expected = ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }
             return (providers.contains(route.provider)

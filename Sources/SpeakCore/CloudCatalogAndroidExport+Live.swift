@@ -12,7 +12,8 @@ extension CloudCatalogAndroidExport {
     /// provider. A new route of one of these providers appears on Android without edits here.
     static var liveTranscriptionModels: [ModelCatalog.Option] {
         let individualModels = [XAISpeechToText.liveCatalogID, MistralVoxtral3.realtimeID,
-                                MetaMuseVoiceTranscribe.liveCatalogID, GeminiTranscribeModels.liveCatalogID]
+                                MetaMuseVoiceTranscribe.liveCatalogID, GeminiTranscribeModels.liveCatalogID,
+                                AlibabaSpeechModels.funLive]
         return ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id),
                   liveProviderIDs.contains(route.provider) || individualModels.contains(option.id) else {

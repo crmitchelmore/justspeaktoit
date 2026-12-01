@@ -1771,6 +1771,20 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-alibaba-live-dictation"
+        issues:
+          - 1913
+          - 1210
+        title: "Dictate in an authorized Alibaba workspace"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha and an authorized funded Beijing or Singapore workspace"
+        steps:
+          - "Save the region, workspace and key for the same account. Choose Fun-ASR realtime and dictate two distinct sentences with a pause."
+          - "Stop after the last word, check the model and text in History, then repeat from the cloud-enabled keyboard."
+          - "With an unsupported region selected, start one more recording and inspect the error."
+        expected: "The app and keyboard keep both sentences once. An unsupported region refuses the session and never falls back to a different workspace."
+        final_gate: false
       - id: "android-gladia-live-dictation"
         issues:
           - 1913

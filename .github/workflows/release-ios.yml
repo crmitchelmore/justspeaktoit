@@ -649,7 +649,7 @@ jobs:
   sentry-upload:
     needs: build-and-upload
     if: needs.build-and-upload.outputs.dsym-artifact != '' && github.ref == 'refs/heads/main'
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     continue-on-error: true
     environment: sentry
@@ -664,6 +664,14 @@ jobs:
           ref: ${{ inputs.manifest }}
           persist-credentials: false
 
+      # Apple's hosted runners record this absolute checkout path in DWARF.
+      # Point it at the same tagged source so --include-sources works on Linux.
+      - name: Map the Apple checkout path for source context
+        run: |
+          repo="${GITHUB_REPOSITORY#*/}"
+          sudo mkdir -p "/Users/runner/work/$repo"
+          sudo ln -s "$GITHUB_WORKSPACE" "/Users/runner/work/$repo/$repo"
+
       - name: Download dSYMs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -677,7 +685,7 @@ jobs:
           SENTRY_PROJECT: ios
           SENTRY_URL: https://de.sentry.io/
           SENTRY_CLI_VERSION: 3.8.0
-          SENTRY_CLI_SHA256: 2c26914636c47ab9bf9e710484ad7b44d371cbec8bd29cafb36b3cf877bf4285
+          SENTRY_CLI_SHA256: 13f8cb34ae01a6a272d7d7c22e277a105286615b4020de900ea95a8de47cdbb6
           RELEASE: ${{ needs.build-and-upload.outputs.sentry-release }}
         run: |
           if [ -z "$SENTRY_AUTH_TOKEN" ]; then
@@ -686,8 +694,8 @@ jobs:
           fi
           CLI="$RUNNER_TEMP/sentry-cli"
           curl -fsSL --retry 3 -o "$CLI" \
-            "https://github.com/getsentry/sentry-cli/releases/download/${SENTRY_CLI_VERSION}/sentry-cli-Darwin-universal"
-          echo "${SENTRY_CLI_SHA256}  $CLI" | shasum -a 256 -c -
+            "https://github.com/getsentry/sentry-cli/releases/download/${SENTRY_CLI_VERSION}/sentry-cli-Linux-x86_64"
+          echo "${SENTRY_CLI_SHA256}  $CLI" | sha256sum -c -
           chmod +x "$CLI"
 
           status=0

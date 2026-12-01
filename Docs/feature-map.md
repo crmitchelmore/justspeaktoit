@@ -88,7 +88,7 @@ The flags live in `Project.swift`; release selection is in
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | F01 | Global record hotkey (hold, toggle, double-tap) | Yes | N/A | Yes | Limited | N/A | | Linux depends on the Wayland portal. |
 | F02 | Custom action shortcuts | Yes | N/A | Yes | Yes | N/A | | |
-| F03 | Live streaming cloud transcription | Yes | Yes | Yes | Yes | Partial | #1590 | Android streams Deepgram, AssemblyAI, OpenAI Realtime, ElevenLabs, Soniox and dedicated xAI speech-to-text. |
+| F03 | Live streaming cloud transcription | Yes | Yes | Yes | Yes | Partial | #1590 | Android streams Deepgram, AssemblyAI, OpenAI Realtime, ElevenLabs, Rev AI, Soniox and dedicated xAI speech-to-text. |
 | F04 | Batch cloud provider catalogue | Yes | Yes | Yes | Yes | Yes | | |
 | F05 | Downloaded local transcription models | Yes | Partial | Yes | Yes | Partial | #1650 | iOS: WhisperKit Core ML batch transcription only; no live, sherpa-onnx or Phonon models. Android: whisper.cpp batch; the keyboard offers only Tiny and Base, with a shorter recording limit. |
 | F06 | Platform on-device recogniser | Yes | Yes | N/A | N/A | Yes | | |
@@ -164,7 +164,7 @@ The flags live in `Project.swift`; release selection is in
 ### F03 Live streaming cloud transcription
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Partial
 - **Excluded:** none
-- **Gaps:** Android #1590 (streams Deepgram, AssemblyAI, OpenAI Realtime, ElevenLabs Scribe realtime (#1667), Soniox and dedicated xAI speech-to-text; other live routes are not yet offered).
+- **Gaps:** Android #1590 (streams Deepgram, AssemblyAI, OpenAI Realtime, ElevenLabs Scribe realtime (#1667), Rev AI, Soniox and dedicated xAI speech-to-text; other live routes are not yet offered).
 - **How:** Shared provider clients in `SpeakCore/Live` own protocol, readiness, framing and finish sequencing; platform adapters only feed PCM and render text. Interim text replaces the current turn; only finals commit. Change the shared client, not an adapter.
 - **Refs:** `Sources/SpeakCore/Live/Providers`, `Sources/SpeakCore/LiveModelCapabilities.swift`, `Sources/SpeakApp/Live/SharedClientLiveController.swift`, `Sources/SpeakDesktop`, `android/app/src/main/java/com/justspeaktoit/android/cloud/live`
 - **Sunset:** OpenAI GPT-4o streaming models shut down 2027-02-26 and Mistral Voxtral Realtime 2027-04-30 (`ModelRetirements`). Saved AssemblyAI Universal-3.5 Pro streaming IDs migrate to Universal-3.6 Pro (`AssemblyAIModels.legacyUniversal3StreamingIDs` in `Sources/SpeakCore/Transcription/Providers/AssemblyAIModels.swift`).

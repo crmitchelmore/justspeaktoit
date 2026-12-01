@@ -36,6 +36,7 @@ internal data class LiveModelSpec(
     val languageField: String,
     val vocabularyField: String,
     val postStopFinalizeBudgetMs: Int,
+    val languageHints: Map<String, String>?,
 )
 
 /** A language row of `assets/cloud_catalog.json` (SpeakCore's `TranscriptionLanguageCatalog`). */
@@ -172,6 +173,7 @@ object CloudCatalog {
             provider = CloudProvider.forId(it.providerId),
             apiName = it.apiName,
             languageField = "",
+            languageHints = it.languageHints,
             live = LiveRoute(
                 sampleRate = it.sampleRate,
                 languageField = it.languageField,

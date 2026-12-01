@@ -214,6 +214,10 @@ abstract class LiveSession(
         scheduler.shutdown()
     }
 
+    protected open fun onSocketClosed(code: Int, reason: String) {
+        transportEnded(DictationFailure.Network, normalClose = code == NORMAL_CLOSURE)
+    }
+
     private fun open() {
         attempt += 1
         val id = attempt
@@ -284,9 +288,7 @@ abstract class LiveSession(
 
         override fun onText(text: String) = onCurrent { onMessage(text) }
 
-        override fun onClosed(code: Int, reason: String) = onCurrent {
-            transportEnded(DictationFailure.Network, normalClose = code == NORMAL_CLOSURE)
-        }
+        override fun onClosed(code: Int, reason: String) = onCurrent { onSocketClosed(code, reason) }
 
         override fun onFailure(error: Throwable, httpStatus: Int?) = onCurrent {
             transportEnded(httpStatus?.let(CloudWire::failureForStatus) ?: DictationFailure.Network)

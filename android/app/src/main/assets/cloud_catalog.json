@@ -464,6 +464,28 @@
       "vocabularyField" : "keyterm"
     },
     {
+      "apiName" : "machine_v2",
+      "catalogId" : "revai/machine-v2-streaming",
+      "displayName" : "Rev.ai Reverb (Streaming)",
+      "languageField" : "language",
+      "languageHints" : {
+        "cmn" : "cmn",
+        "de" : "de",
+        "en" : "en",
+        "es" : "es",
+        "fr" : "fr",
+        "it" : "it",
+        "ja" : "ja",
+        "ko" : "ko",
+        "pt" : "pt",
+        "zh" : "cmn"
+      },
+      "postStopFinalizeBudgetMs" : 2000,
+      "provider" : "revai",
+      "sampleRate" : 16000,
+      "vocabularyField" : ""
+    },
+    {
       "apiName" : "gpt-live-transcribe",
       "catalogId" : "openai/gpt-live-transcribe-streaming",
       "displayName" : "OpenAI GPT Live Transcribe (Streaming)",

@@ -1771,6 +1771,19 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-revai-live-dictation"
+        issues:
+          - 1590
+        title: "Finish a Rev AI streaming dictation in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Rev AI streaming and a working Rev AI key"
+        steps:
+          - "Choose Rev AI Reverb streaming. Dictate a made-up phrase, pause, repeat it and stop."
+          - "Compare the changing text with the finished History entry. Check that both phrases and the final word appear."
+          - "Enable live Cloud in the keyboard, repeat in a blank note and check the inserted text."
+        expected: "The app and keyboard display live words and preserve both spoken phrases when Rev AI finishes."
+        final_gate: false
       - id: "android-soniox-live-dictation"
         issues:
           - 1590

@@ -46,43 +46,32 @@ extension CloudCatalogAndroidExport {
         } else {
             api = option.id == XAISpeechToText.liveCatalogID ? XAISpeechToText.apiModelName : route.apiModelName
         }
-        let languageField: String
-        let vocabularyField: String
-        switch route.provider {
-        case .openai:
-            languageField = OpenAITranscriptionModels.usesLanguageHintsArray(api) ? "languages" : "language"
-            vocabularyField = OpenAITranscriptionModels.supportsRealtimePrompt(api) ? "prompt" : ""
-        case .deepgram:
-            languageField = api == "flux-general-multi" ? "language_hint" : "language"
-            vocabularyField = TranscriptionKeywordPolicy.deepgramQuery(model: api, words: ["x"]).first?.name ?? ""
-        case .speechmatics:
-            languageField = "language"
-            vocabularyField = "additional_vocab"
-        case .mistral:
-            languageField = ""
-            vocabularyField = ""
-        case .revai:
-            languageField = "language"
-            vocabularyField = ""
-        case .soniox:
-            languageField = "language_hints"
-            vocabularyField = "context.terms"
-        case .xai:
-            languageField = "language"
-            vocabularyField = "keyterm"
-        case .elevenlabs:
-            languageField = "language_code"
-            vocabularyField = ElevenLabsLiveProtocol.keytermModelIDs.contains(api) ? "keyterms" : ""
-        default:
-            languageField = ""
-            vocabularyField = "keyterms_prompt"
-        }
+        let fields = liveFields(for: route.provider, api: api)
         return LiveModel(
             catalogId: option.id, displayName: option.displayName, provider: route.provider.rawValue,
             apiName: api, languageHints: hints, sampleRate: route.sampleRate,
-            languageField: capabilities.supportsLanguageHint ? languageField : "",
-            vocabularyField: vocabularyField,
+            languageField: capabilities.supportsLanguageHint ? fields.language : "",
+            vocabularyField: fields.vocabulary,
             postStopFinalizeBudgetMs: Int((capabilities.postStopFinalizeBudget * 1000).rounded())
         )
+    }
+
+    private static func liveFields(for provider: LiveTranscriptionProviderID, api: String)
+        -> (language: String, vocabulary: String) {
+        switch provider {
+        case .openai:
+            (OpenAITranscriptionModels.usesLanguageHintsArray(api) ? "languages" : "language",
+             OpenAITranscriptionModels.supportsRealtimePrompt(api) ? "prompt" : "")
+        case .deepgram:
+            (api == "flux-general-multi" ? "language_hint" : "language",
+             TranscriptionKeywordPolicy.deepgramQuery(model: api, words: ["x"]).first?.name ?? "")
+        case .speechmatics: ("language", "additional_vocab")
+        case .mistral: ("", "")
+        case .revai: ("language", "")
+        case .soniox: ("language_hints", "context.terms")
+        case .xai: ("language", "keyterm")
+        case .elevenlabs: ("language_code", ElevenLabsLiveProtocol.keytermModelIDs.contains(api) ? "keyterms" : "")
+        default: ("", "keyterms_prompt")
+        }
     }
 }

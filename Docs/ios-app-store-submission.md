@@ -326,7 +326,10 @@ History, keys or provider accounts.
 ## Historical App Store Connect observations
 
 Before promoting an owner-approved candidate, run the shared
-`apple-store-preflight` skill on the source, signed archive and listing. Keep
+[`apple-store-preflight` skill](https://github.com/crmitchelmore/skills/tree/main/skills/apple-store-preflight)
+on the source, signed archive and listing. Release operators with access to
+that private repository can install it from its root with
+`python3 install.py --skill apple-store-preflight`. Keep
 device evidence and reviewer credentials private. Publish Stable then runs
 the [shared App Store review gate](https://github.com/crmitchelmore/app-ci/tree/9cafc90f6d38ba28a4e19cd9f9c713dd3d1a343f/actions/app-store-review-gate)
 before any listing write. If a prior version occupies the review slot, leave

@@ -1,0 +1,1 @@
+error: Error Domain=NSCocoaErrorDomain Code=512 "(null)"UserInfo={NSFilePath=D:\a\justspeaktoit\justspeaktoit\.build\x86_64-unknown-windows-msvc\release\SpeakAutomationKit.build\output-file-map.json, NSURL=file:///D:/a/justspeaktoit/justspeaktoit/.build/x86_64-unknown-windows-msvc/release/SpeakAutomationKit.build/output-file-map.json, NSUnderlyingError=Win32Error(code: 50)}

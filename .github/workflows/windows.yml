@@ -111,7 +111,7 @@ jobs:
         run: |
           swift --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/ci/windows/build-native.py
+          python scripts/ci/windows/replay-alpha198-build.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Record native build output map

@@ -43,10 +43,14 @@ def main():
         result = native.main()
     if result:
         return result
-    target = scratch.resolve(strict=True)
-    if first_call or target.drive.lower() == scratch.drive.lower() or not target.is_relative_to(Path(tempfile.gettempdir()).resolve()):
-        raise RuntimeError("Recovery did not move the build to the expected alternate drive")
-    print(f"REPLAY VERIFIED: real SwiftPM build through {scratch} -> {target}", flush=True)
+    assignments = Path(os.environ["GITHUB_ENV"]).read_text(encoding="utf-8").splitlines()
+    target = Path(next(line.removeprefix("SWIFTPM_BUILD_DIR=") for line in assignments
+                       if line.startswith("SWIFTPM_BUILD_DIR="))).resolve(strict=True)
+    if (first_call or target.drive.lower() == scratch.drive.lower()
+            or not target.is_relative_to(Path(tempfile.gettempdir()).resolve())
+            or scratch.resolve(strict=True) != scratch):
+        raise RuntimeError("Expected a real workspace directory and a separate SwiftPM build on the alternate drive")
+    print(f"REPLAY VERIFIED: workspace {scratch}, SwiftPM build {target}", flush=True)
     return 0
 
 

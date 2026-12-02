@@ -60,27 +60,23 @@ def main():
     for drive in (workspace.drive, temp.drive):
         subprocess.run(["fsutil", "fsinfo", "volumeinfo", drive])
 
-    # Exercise SwiftPM's real atomic map writer on the other drive before redirecting .build.
-    with tempfile.TemporaryDirectory(prefix="jsti-plan-", dir=temp) as probe:
-        result = subprocess.run([*BUILD, "--scratch-path", probe, "--print-manifest-job-graph"],
-                                stdout=subprocess.DEVNULL)
-        if result.returncode or not valid_output_map(Path(probe) / expected.relative_to(scratch)):
-            print("Alternate SwiftPM scratch did not produce the expected output file map.", flush=True)
-            return result.returncode or proc.returncode
-
-    # Preserve the partial build from this invocation. A junction also covers tools and
-    # native tests that open <working directory>/.build directly.
+    # Keep the workspace .build real: private capture fixtures reject reparse points.
+    # SwiftPM 6.2.3 honors SWIFTPM_BUILD_DIR for build, test and --show-bin-path.
+    github_env = os.environ.get("GITHUB_ENV")
+    if not github_env:
+        return proc.returncode
     alternate = Path(tempfile.mkdtemp(prefix="jsti-swiftpm-", dir=temp))
-    saved = Path(tempfile.mkdtemp(prefix="jsti-failed-build-", dir=workspace))
-    scratch.rename(saved / ".build")
-    subprocess.run(["pwsh", "-NoProfile", "-Command",
-                    "$ErrorActionPreference = 'Stop'; "
-                    "New-Item -ItemType Junction -Path .build -Target $env:JSTI_BUILD_TARGET | Out-Null"],
-                   env={**os.environ, "JSTI_BUILD_TARGET": str(alternate)}, check=True)
-    print(f"Retrying native build with {scratch} pointing to {alternate}.", flush=True)
-    if not scratch.samefile(alternate):
-        raise RuntimeError("SwiftPM scratch junction did not resolve to the verified volume")
-    return subprocess.run(BUILD).returncode
+    routed_env = {**os.environ, "SWIFTPM_BUILD_DIR": str(alternate)}
+    plan = subprocess.run([*BUILD, "--print-manifest-job-graph"], env=routed_env, stdout=subprocess.DEVNULL)
+    if plan.returncode or not valid_output_map(alternate / expected.relative_to(scratch)):
+        print("Alternate SwiftPM scratch did not produce a populated output file map.", flush=True)
+        return plan.returncode or proc.returncode
+    print(f"Retrying native build with SWIFTPM_BUILD_DIR={alternate}", flush=True)
+    result = subprocess.run(BUILD, env=routed_env)
+    if result.returncode == 0:
+        with open(github_env, "a", encoding="utf-8") as output:
+            print(f"SWIFTPM_BUILD_DIR={alternate}", file=output)
+    return result.returncode
 
 
 if __name__ == "__main__":

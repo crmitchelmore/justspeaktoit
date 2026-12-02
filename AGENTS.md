@@ -23,7 +23,7 @@ gh release list --repo crmitchelmore/justspeaktoit | grep "mac-v" | head -1
 
 | Tag Format | Example | Created by |
 |------------|---------|------------|
-| `alpha-build-N` | `alpha-build-106` | `.github/workflows/alpha-release.yml` (Alpha manifest after a green main CI) |
+| `alpha-build-N` | `alpha-build-106` | `.github/workflows/alpha-release.yml` (immutable Alpha manifest reused by the fast and green phases) |
 | `stable-candidate-N` | `stable-candidate-3` | `.github/workflows/prepare-stable.yml` (frozen Stable candidate manifest) |
 | `mac-v*` | `mac-v3.2.0` | `.github/workflows/publish-stable.yml` (published Stable direct macOS release) |
 | `v*` | `v0.9.0` | None (legacy) |
@@ -34,9 +34,13 @@ manifest tag; a tag push does not trigger them.
 ### Alpha and Stable Release Process
 
 See [Docs/alpha-stable-release-trains.md](Docs/alpha-stable-release-trains.md).
-Commit types and tag pushes never trigger a release. Every successful main CI creates an
-isolated Alpha build through `alpha-release.yml` (enabled in
-`Config/ReleasePipeline.json`). Alpha tags are `alpha-build-N` and are
+Stable serves a small, non-commercial circle of regular users. Ship small increments. Run the focused checks for the affected platform and smoke-test the changed flow on the candidate. Identify the last working Stable version and how to restore or withdraw the affected distribution before publishing.
+
+Chris uses internal Alpha for personal review. Start and distribute eligible internal builds through the usual pipeline after the relevant checks pass. Chris's hands-on review belongs before Stable. The direct Mac prerelease and the external TestFlight group are discoverable surfaces. Verify the intended audience in the delivery receipt before describing a build as internal.
+
+Commit types and tag pushes do not trigger a release. With Alpha enabled in
+`Config/ReleasePipeline.json`, a main push starts the fast direct Mac phase.
+Successful main CI qualifies the same source for the remaining Alpha deliveries. Alpha tags are `alpha-build-N` and are
 never GitHub Latest. Website downloads, Homebrew and existing updates stay Stable.
 
 The owner selects a tested Alpha source through `prepare-stable.yml`, reviews
@@ -354,7 +358,7 @@ Use `--plan` to see the selection, `--fetch` to refresh `origin/main` and
 ### Working with Release Trains
 
 Conventional commits and platform scopes still generate user-facing notes.
-Main merges go to Alpha after successful CI; they do not publish Stable.
+A main push starts direct Mac Alpha. The green CI phase qualifies the other Alpha deliveries. Stable requires separate promotion.
 Keep candidate source, versions and note hashes frozen while Alpha continues.
 Use the manifest and actual GitHub/App Store Connect publication receipts as
 version/baseline authority. `VERSION` is a build hint only.

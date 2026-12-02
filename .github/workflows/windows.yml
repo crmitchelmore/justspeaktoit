@@ -81,6 +81,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $false
+          python -B scripts/tests/test_windows_native_build.py -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $parents = @((Get-Location).Path, [IO.Path]::GetTempPath())
           foreach ($parent in $parents) {
             $drive = [IO.Path]::GetPathRoot($parent).Substring(0,1)

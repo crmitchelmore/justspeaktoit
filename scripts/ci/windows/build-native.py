@@ -1,7 +1,9 @@
 """Build SpeakWindows. On the known SwiftPM write error, try a clean job-local volume."""
 
+import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import sys
@@ -9,6 +11,29 @@ import tempfile
 
 
 BUILD = ["swift", "build", "--configuration", "release", "--product", "SpeakWindows", "--jobs", "4"]
+
+
+def is_output_map_error(line, expected):
+    if not line.startswith(b"error: Error Domain=NSCocoaErrorDomain Code=512 "):
+        return False
+    fields = line.partition(b"UserInfo={")[2].rstrip()
+    if not fields.endswith(b"}"):
+        return False
+    # NSError can list its fields in either order. Match whole fields, including their names.
+    entries = re.split(rb",\s+(?=[A-Za-z_][A-Za-z_0-9]*=)", fields[:-1])
+    return (b"NSUnderlyingError=Win32Error(code: 50)" in entries
+            and b"NSFilePath=" + os.fsencode(expected) in entries)
+
+
+def valid_output_map(path):
+    try:
+        with path.open("rb") as source:
+            mapping = json.load(source)
+    except (OSError, ValueError):
+        return False
+    return (isinstance(mapping, dict) and bool(mapping)
+            and all(isinstance(outputs, dict) for outputs in mapping.values())
+            and any(name and outputs for name, outputs in mapping.items()))
 
 
 def main():
@@ -21,8 +46,7 @@ def main():
         for line in proc.stdout:
             sys.stdout.buffer.write(line)
             sys.stdout.buffer.flush()
-            if (b"error: Error Domain=NSCocoaErrorDomain Code=512" in line
-                    and b"Win32Error(code: 50)" in line and os.fsencode(expected) in line):
+            if is_output_map_error(line, expected):
                 output_map_error = True
     if proc.returncode == 0 or not (fresh and output_map_error and sys.platform == "win32"):
         return proc.returncode
@@ -40,7 +64,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="jsti-plan-", dir=temp) as probe:
         result = subprocess.run([*BUILD, "--scratch-path", probe, "--print-manifest-job-graph"],
                                 stdout=subprocess.DEVNULL)
-        if result.returncode or not (Path(probe) / expected.relative_to(scratch)).is_file():
+        if result.returncode or not valid_output_map(Path(probe) / expected.relative_to(scratch)):
             print("Alternate SwiftPM scratch did not produce the expected output file map.", flush=True)
             return result.returncode or proc.returncode
 

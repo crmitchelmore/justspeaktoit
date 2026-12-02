@@ -22,6 +22,7 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           DUO_VERSION: "3.4.900"
           DUO_BUILD: "2"
+          DUO_READBACK: "1"
         run: |
           set -eu
           umask 077

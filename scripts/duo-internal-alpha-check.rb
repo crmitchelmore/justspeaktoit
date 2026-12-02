@@ -40,6 +40,9 @@ def check_duo_internal_alpha
   abort 'Apple returned an unexpected group or tester ID format' unless [group, tester].all? do |id|
     id.match?(IOSInternalAlpha::UUID)
   end
+  if ENV['DUO_READBACK'] == '1'
+    return read_duo_internal_build(client, app, groups, group)
+  end
   if ENV['DUO_VERSION'] && ENV['DUO_BUILD']
     IOSInternalAlpha::AppleGate.new(client: client, app: app, bundle: expected, group: group, tester: tester,
       version: ENV.fetch('DUO_VERSION'), build: ENV.fetch('DUO_BUILD')).check_unused!
@@ -49,6 +52,32 @@ def check_duo_internal_alpha
     File.open(ARGV.fetch(0), File::WRONLY | File::CREAT | File::EXCL, 0o600) { |file| file.puts(owner_only.first) }
   end
   puts 'Verified one existing owner-only internal group. No Apple records were written.'
+end
+
+def read_duo_internal_build(client, app, groups, chosen)
+  version, build = ENV.values_at('DUO_VERSION', 'DUO_BUILD')
+  query = URI.encode_www_form('filter[app]' => app, 'filter[version]' => build,
+    'filter[preReleaseVersion.version]' => version, 'limit' => 20)
+  matches = client.list("/v1/builds?#{query}")
+  abort "Expected one existing build, Apple reports #{matches.length}" unless matches.length == 1
+
+  item = matches.first
+  id = item.fetch('id')
+  attrs = item.fetch('attributes')
+  puts JSON.generate(appleBuildID: id, version: version, build: build,
+    processingState: attrs['processingState'], buildAudienceType: attrs['buildAudienceType'], expired: attrs['expired'])
+  abort 'Apple must report a valid, internal-only and unexpired build' unless
+    attrs.values_at('processingState', 'buildAudienceType', 'expired') == ['VALID', 'INTERNAL_ONLY', false]
+
+  detail = client.get("/v1/builds/#{id}/buildBetaDetail").dig('data', 'attributes')
+  puts JSON.generate(internalBuildState: detail.fetch('internalBuildState'))
+  assigned = groups.select do |candidate|
+    client.list("/v1/betaGroups/#{candidate.fetch('id')}/builds?limit=200").any? { |entry| entry['id'] == id }
+  end
+  puts JSON.generate(assignedGroupCount: assigned.length, assignedToIntendedGroup: assigned.any? { |g| g['id'] == chosen })
+  abort 'The existing build is not assigned solely to the intended group' unless assigned.map { |g| g['id'] } == [chosen]
+  abort 'Apple has yet to start internal testing' unless detail.fetch('internalBuildState') == 'IN_BETA_TESTING'
+  puts 'Verified this existing build is active for the sole internal tester.'
 end
 
 begin

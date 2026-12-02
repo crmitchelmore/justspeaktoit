@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: duo-internal-alpha-e318169e
+  group: duo-internal-alpha
   cancel-in-progress: false
 
 permissions:
@@ -15,10 +15,10 @@ permissions:
   actions: read
 
 env:
-  DUO_SOURCE: e318169edb8e3116ae884afcd6876f560ec46a07
-  DUO_CI_RUN: "46681827160"
+  DUO_SOURCE: 27ebd4e2e1bdb99541660ef6db4cd9c56e03bb22
+  DUO_CI_RUN: "46830570377"
   DUO_VERSION: "3.4.900"
-  DUO_BUILD: "1"
+  DUO_BUILD: "2"
   APP_STORE_CONNECT_KEY_ID: S747NJ9DZY
 
 jobs:
@@ -54,10 +54,11 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TUIST_RELEASE_TRAIN: alpha
-      TUIST_RELEASE_SOURCE: e318169edb8e3116ae884afcd6876f560ec46a07
+      TUIST_RELEASE_SOURCE: 27ebd4e2e1bdb99541660ef6db4cd9c56e03bb22
       RELEASE_TRAIN: alpha
       TUIST_IOS_KEYBOARD: "1"
       TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"
+      TUIST_IOS_KEYBOARD_WEB_CAPTURE: "1"
       TUIST_IOS_SHARED_CLOUD_CONTAINER: "1"
     steps:
       - name: Verify GitHub-hosted toolchain
@@ -75,6 +76,7 @@ jobs:
         with:
           ref: ${{ env.DUO_SOURCE }}
           path: candidate
+          fetch-depth: 30
           persist-credentials: false
       - name: Verify candidate checkout and install pinned Tuist
         env:
@@ -83,6 +85,10 @@ jobs:
           test "$(git -C candidate rev-parse HEAD)" = "$DUO_SOURCE"
           test "$TUIST_RELEASE_SOURCE" = "$DUO_SOURCE"
           test -z "$(git -C candidate status --porcelain)"
+          git -C candidate merge-base --is-ancestor 5079ee5ab457dcde58c449e3c8466faf59dedec3 HEAD
+          git -C candidate diff --exit-code 5079ee5ab457dcde58c449e3c8466faf59dedec3 HEAD -- \
+            Sources/SpeakCore/Live/Providers/Soniox Sources/SpeakiOS/Services/SonioxRealtimeTTSClient.swift \
+            Sources/SpeakiOS/Services/SonioxTTSWebSocket.swift
           scripts/install-tuist.sh >/dev/null
       - name: Verify intended internal tester and unused version
         env:
@@ -168,10 +174,7 @@ jobs:
           keyboard="$app/PlugIns/JustSpeakKeyboard.appex"
           python3 scripts/verify-keyboard-purpose-strings.py "$keyboard/Info.plist"
           strings "$keyboard/$(plutil -extract CFBundleExecutable raw "$keyboard/Info.plist")" > "$DUO_STATE/keyboard-strings"
-          if grep -Fq 'keyboard.justspeaktoit.invalid' "$DUO_STATE/keyboard-strings"; then
-            echo 'Unexpected keyboard capture experiment in this source.'
-            exit 1
-          fi
+          grep -Fq 'keyboard.justspeaktoit.invalid' "$DUO_STATE/keyboard-strings"
       - name: Validate signed archive and upload restricted to internal testers
         env:
           GH_TOKEN: ${{ github.token }}

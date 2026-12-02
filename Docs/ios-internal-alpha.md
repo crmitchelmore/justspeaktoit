@@ -1,7 +1,8 @@
 # Internal TestFlight Alpha for iPhone Duo
 
 This is a separate, manual path for candidate
-`e318169edb8e3116ae884afcd6876f560ec46a07`. Keep the candidate checkout at
+`27ebd4e2e1bdb99541660ef6db4cd9c56e03bb22`, which combines the two reviewed
+Duo changes with the Soniox authentication fix `5079ee5a`. Keep the candidate checkout at
 that commit and the guard in its separate worktree. The existing Public Alpha
 controller and the App Store pipeline continue to use their own manifests.
 

@@ -9,7 +9,11 @@ const { buildCatalogue, catalogueEntry, mergeEntries } = await import(
 );
 const entry = catalogueEntry({
   platform: 'ios', train: 'alpha', version, build, tag: 'internal-duo',
-  markdown: '## Please test\n\nRecord, transcribe and edit a transcript while folding and unfolding iPhone Duo. Check that one recording is saved, edits survive, the keyboard remains usable, and copy and share work.\n',
+  markdown: [
+    '## Please test',
+    'Record, transcribe and edit a transcript while folding and unfolding iPhone Duo. Check that one recording is saved, edits survive, the keyboard remains usable, and copy and share work.',
+    'With a configured Soniox key, dictate a sentence using Soniox Real-time v6, then read it aloud twice using a Soniox voice.',
+  ].join('\n\n'),
 });
 const path = 'Sources/SpeakCore/Resources/ReleaseNotes.json';
 const existing = JSON.parse(readFileSync(path, 'utf8')).entries;

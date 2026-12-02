@@ -99,8 +99,13 @@ extension DesktopDictationProfileStore {
                 result.append(matcher)
                 continue
             }
-            if let index = remaining.firstIndex(where: {
-                equal($0["kind"], matcher["kind"]) && equal($0["value"], matcher["value"])
+            if let index = remaining.firstIndex(where: { candidate in
+                guard candidate["kind"] as? String == kind else { return false }
+                if kind == DictationProfileMatcher.Kind.linuxExecutablePath.rawValue,
+                   let savedPath = matcher["value"] as? String, let editedPath = candidate["value"] as? String {
+                    return savedPath.utf8.elementsEqual(editedPath.utf8)
+                }
+                return equal(candidate["value"], matcher["value"])
             }) {
                 result.append(matcher)
                 remaining.remove(at: index)

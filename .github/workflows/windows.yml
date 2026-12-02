@@ -77,13 +77,48 @@ jobs:
           path: local-models
           key: local-models-${{ hashFiles('Sources/SpeakCore/WhisperCppModels.swift') }}
 
+      - name: Record Windows volumes and probe SwiftPM map creation
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $parents = @((Get-Location).Path, [IO.Path]::GetTempPath())
+          foreach ($parent in $parents) {
+            $drive = [IO.Path]::GetPathRoot($parent).Substring(0,1)
+            Get-Volume -DriveLetter $drive -ErrorAction Stop |
+              Format-Table DriveLetter, FileSystem, SizeRemaining | Out-Host
+            $scratch = Join-Path $parent ('map-probe-' + [guid]::NewGuid().ToString('N'))
+            try {
+              swift build --configuration release --product SpeakWindows --jobs 4 --scratch-path $scratch --print-manifest-job-graph > $null
+              $planExit = $LASTEXITCODE
+              $map = Join-Path $scratch 'x86_64-unknown-windows-msvc/release/SpeakAutomationKit.build/output-file-map.json'
+              if (Test-Path -LiteralPath $map) {
+                $entries = (Get-Content -Raw -LiteralPath $map | ConvertFrom-Json -AsHashtable).Count
+                Write-Host "SwiftPM probe root=$parent exit=$planExit entries=$entries sha256=$((Get-FileHash -LiteralPath $map).Hash)"
+              } else {
+                Write-Host "SwiftPM probe root=$parent exit=$planExit map=absent"
+              }
+            } finally {
+              if (Test-Path -LiteralPath $scratch) { Remove-Item -Recurse -Force -LiteralPath $scratch }
+            }
+          }
+          # The original build carries the pass/fail result; both volume observations are diagnostic.
+          exit 0
+
       - name: Build native Windows executable
         id: native-build
         run: |
           swift --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          swift build --configuration release --product SpeakWindows --jobs 4
+          python scripts/ci/windows/build-native.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Record native build output map
+        run: |
+          $map = '.build/x86_64-unknown-windows-msvc/release/SpeakAutomationKit.build/output-file-map.json'
+          $entries = (Get-Content -Raw -LiteralPath $map | ConvertFrom-Json -AsHashtable).Count
+          if ($entries -lt 2) { throw 'Expected a populated SwiftPM output map' }
+          Write-Host "Native output map entries=$entries sha256=$((Get-FileHash -LiteralPath $map).Hash)"
+          Get-Item -Force .build | Format-List FullName, LinkType, Target
 
       - name: Test shared core, desktop workflow and native adapters
         id: native-tests

@@ -1,5 +1,7 @@
 // The jsti_window_* C ABI that stages host updates for the UI thread.
 #include "WindowsWindowInternal.hpp"
+
+#include <string_view>
 #include "WindowsWindowDashboardPage.hpp"
 
 // Shortcut events from WindowsHotKey.cpp, on the UI thread. A press-to-toggle
@@ -155,13 +157,20 @@ int jsti_window_set_hud(int phase, const char *headline, const char *subheadline
 
 int jsti_window_set_hud_layout(int phase, const char *headline, const char *subheadline, const char *live_text,
                                int display_milliseconds, int compact, int expanded) {
+    return jsti_window_set_recording_hud(phase, headline, subheadline, live_text, display_milliseconds,
+                                         compact, expanded, nullptr);
+}
+
+int jsti_window_set_recording_hud(int phase, const char *headline, const char *subheadline, const char *live_text,
+                                  int display_milliseconds, int compact, int expanded, const char *record_id) {
     try {
+        if (record_id && std::string_view(record_id).size() != 36) return -1;
         if ((compact != 0 && compact != 1) || (expanded != 0 && expanded != 1)) return -1;
         std::wstring title, detail, live;
         if (!jsti::wide(headline ? headline : "", title) || !jsti::wide(subheadline ? subheadline : "", detail) ||
             !jsti::wide(live_text ? live_text : "", live) ||
             !jsti::hud::stage(phase, std::move(title), std::move(detail), std::move(live),
-                              display_milliseconds, compact != 0, expanded != 0)) {
+                              display_milliseconds, compact != 0, expanded != 0, record_id ? record_id : "")) {
             return -1;
         }
         std::lock_guard<std::mutex> lock(state.mutex);

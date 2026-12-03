@@ -364,6 +364,7 @@ The flags live in `Project.swift`; release selection is in
 - **Excluded:** none
 - **Gaps:** Android #1592: verify partial text, retractions and Stop in the notification shade on a handset.
 - **How:** Show recording state, level and live text while capturing, and dismiss with the session. iOS uses a Live Activity; Android an ongoing microphone foreground-service notification.
+- Windows and X11 show system and mixed capture in a compact top-right indicator with the source, elapsed time and a Stop button bound to that recording. Live words stay in the app. On Wayland, the dashboard and automation provide recording status and Stop.
 - **Refs:** `Sources/SpeakApp/HUD/HUDManager.swift`, `Sources/SpeakDesktopHost/Output/DesktopHostHUD.swift`, `Sources/CWindowsSupport/WindowsHUD.cpp`, `Sources/CLinuxSupport/LinuxHUD.c`
 - **Sunset:** none
 - **Nuances:** Providers that retract text need an authoritative transcript snapshot or the Mac drops empty interim callbacks (`Sources/SpeakApp/Live/SharedClientLiveController.swift`).

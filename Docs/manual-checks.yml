@@ -2750,6 +2750,19 @@ sessions:
       - "A Windows 11 PC with the Just Speak to It Alpha for Windows installed and Narrator available, and at least two recordings in History."
       - "Use made-up sentences only. Keep a second computer or phone handy to export settings from."
     items:
+      - id: "windows-background-recording-indicator"
+        issues:
+          - 1923
+        title: "Stop system-audio capture while an editor has focus"
+        minutes: 3
+        core: false
+        build: "Windows Alpha containing #1923, with a playback device and a microphone"
+        steps:
+          - "With the recording HUD enabled, start system-only capture and focus a blank editor while a made-up sentence plays."
+          - "Check the top-right indicator using a screen reader. Activate Stop recording, then type in the editor."
+          - "Repeat with microphone plus playback when offered. Start ordinary microphone dictation and check its usual HUD."
+        expected: "The indicator identifies the source and elapsed time and keeps meeting words private. Stop ends the displayed capture, the editor keeps focus and History contains the recording. Ordinary microphone dictation follows its own HUD settings."
+        final_gate: false
       - id: "windows-system-playback"
         issues:
           - 1854
@@ -2962,6 +2975,21 @@ sessions:
       - "A Linux desktop (GNOME on Wayland or X11) with the Just Speak to It Alpha for Linux installed and Orca available, and at least two recordings in History."
       - "Use made-up sentences only. Keep a second computer or phone handy to export settings from."
     items:
+      - id: "linux-background-recording-indicator"
+        issues:
+          - 1923
+        title: "Stop system-audio capture while an editor has focus"
+        minutes: 3
+        core: false
+        build: "Linux Alpha containing #1923, with a playback device and a microphone"
+        steps:
+          - "With the recording HUD enabled, start system-only capture on X11 and focus a blank editor while a made-up sentence plays."
+          - "Check the top-right indicator using a screen reader. Activate Stop recording, then type in the editor."
+          - "Repeat with Microphone and system audio. Then choose Microphone, start recording, check its usual HUD and stop."
+          - "In a Wayland session, open Dashboard. Choose System audio under Recording source and press Start Recording. Focus the editor while the sentence plays."
+          - "Return to Dashboard, press Stop Recording and open History to check the new system-audio recording."
+        expected: "On X11 the indicator identifies the source and elapsed time. Its Stop ends that recording and leaves the editor focused. On Wayland capture leaves the editor focused without a floating indicator. Dashboard Stop saves the recording in History."
+        final_gate: false
       - id: "linux-voice-profile-import"
         issues:
           - 1821

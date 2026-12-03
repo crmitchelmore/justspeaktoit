@@ -26,6 +26,9 @@ int32_t jsti_window_set_hud(int32_t phase, const char *headline, const char *sub
                             int32_t display_milliseconds, int32_t compact);
 int32_t jsti_window_set_hud_layout(int32_t phase, const char *headline, const char *subheadline, const char *live_text,
                                    int32_t display_milliseconds, int32_t compact, int32_t expanded);
+/* A recording UUID selects the system-audio indicator. A null ID uses the ordinary HUD. */
+int32_t jsti_window_set_recording_hud(int32_t phase, const char *headline, const char *subheadline, const char *live_text,
+                                   int32_t display_milliseconds, int32_t compact, int32_t expanded, const char *record_id);
 /* Shows a JSTI_PAGE_* page, as choosing it in the sidebar does. */
 int32_t jsti_window_show_page(int32_t page);
 /* Window-local bindings from SpeakCore; strings are copied before return.

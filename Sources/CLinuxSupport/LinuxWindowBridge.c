@@ -7,7 +7,7 @@ typedef struct HUD {
     gint32 display_milliseconds;
     gboolean compact;
     gboolean expanded;
-    gchar *headline, *subheadline, *live;
+    gchar *headline, *subheadline, *live, *record_id;
 } HUD;
 
 static void hud_free(gpointer pointer) {
@@ -15,13 +15,14 @@ static void hud_free(gpointer pointer) {
     g_free(state->headline);
     g_free(state->subheadline);
     g_free(state->live);
+    g_free(state->record_id);
     g_free(state);
 }
 
 static void hud_apply(gpointer pointer) {
     HUD *state = pointer;
-    jsti_hud_show_layout(state->phase, state->headline, state->subheadline, state->live,
-                          state->display_milliseconds, state->compact, state->expanded);
+    jsti_hud_show_recording(state->phase, state->headline, state->subheadline, state->live,
+                          state->display_milliseconds, state->compact, state->expanded, state->record_id);
 }
 
 int32_t jsti_window_set_hud(int32_t phase, const char *headline, const char *subheadline, const char *live_text,
@@ -31,6 +32,14 @@ int32_t jsti_window_set_hud(int32_t phase, const char *headline, const char *sub
 
 int32_t jsti_window_set_hud_layout(int32_t phase, const char *headline, const char *subheadline, const char *live_text,
                                    int32_t display_milliseconds, int32_t compact, int32_t expanded) {
+    return jsti_window_set_recording_hud(phase, headline, subheadline, live_text, display_milliseconds,
+                                         compact, expanded, NULL);
+}
+
+int32_t jsti_window_set_recording_hud(int32_t phase, const char *headline, const char *subheadline, const char *live_text,
+                                      int32_t display_milliseconds, int32_t compact, int32_t expanded,
+                                      const char *record_id) {
+    if (record_id != NULL && !g_uuid_string_is_valid(record_id)) return -1;
     if (phase < 0 || phase > 6 || display_milliseconds < 0 || display_milliseconds > 60000 ||
         (compact != 0 && compact != 1) || (expanded != 0 && expanded != 1)) return -1;
     const char *texts[] = { headline, subheadline, live_text };
@@ -39,6 +48,7 @@ int32_t jsti_window_set_hud_layout(int32_t phase, const char *headline, const ch
     }
     HUD *state = g_new0(HUD, 1);
     state->phase = phase;
+    state->record_id = g_strdup(record_id);
     state->display_milliseconds = display_milliseconds;
     state->compact = compact != 0;
     state->expanded = expanded != 0 && compact == 0;

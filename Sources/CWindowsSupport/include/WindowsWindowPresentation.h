@@ -75,6 +75,9 @@ int jsti_window_set_hud(int phase, const char *headline, const char *subheadline
                         int display_milliseconds, int compact);
 int jsti_window_set_hud_layout(int phase, const char *headline, const char *subheadline, const char *live_text,
                                int display_milliseconds, int compact, int expanded);
+/* A recording UUID selects the system-audio indicator. A null ID uses the ordinary HUD. */
+int jsti_window_set_recording_hud(int phase, const char *headline, const char *subheadline, const char *live_text,
+                               int display_milliseconds, int compact, int expanded, const char *record_id);
 /* Shows every page, then the dashboard and History in dark mode, then the
  * dashboard while recording, saving each as `directory`\NN-name.bmp once
  * drawn, then closes the window. Thread safe. */

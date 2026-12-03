@@ -96,7 +96,7 @@ The flags live in `Project.swift`; release selection is in
 | F08 | Local LLM cleanup | Yes | Partial | Yes | Yes | Partial | #1650 | iOS: downloaded llama.cpp models compiled into the app, CPU only; device measurements pending. Android: Gemini Nano on phones whose AICore offers it, and downloaded llama.cpp models in the app and profiles; the keyboard runs only short cleanups that fit its 10-second bound. |
 | F09 | Custom cleanup prompt | Yes | Yes | Yes | Yes | Yes | | |
 | F10 | Browse OpenRouter models picker | Yes | Yes | Yes | Yes | Yes | | Batch and cleanup pickers only; streaming pickers have none because OpenRouter can't stream. Windows and Linux also keep OpenRouter routes in the picker. |
-| F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | iOS and Android cannot see the frontmost app. |
+| F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | Linux uses exact executable paths on X11 and manual selection on Wayland. iOS and Android cannot see the frontmost app. |
 | F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections also restore the stored spelling's case. |
 | F13 | Transcription language selection | Yes | Yes | Yes | Yes | Yes | | |
 | F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | |
@@ -240,7 +240,7 @@ The flags live in `Project.swift`; release selection is in
 - **How:** A profile matches the frontmost app and overrides model, prompt, vocabulary and output for that session; validate with the shared rules.
 - **Refs:** `Sources/SpeakCore/Recording/DictationProfileValidation.swift`, `Sources/SpeakDesktop/Profiles/DesktopDictationProfileStore.swift`, `Sources/SpeakDesktopHost/Settings/DesktopHostProfiles.swift`, `Sources/SpeakApp/Session/SessionProfileApplier.swift`, `Sources/SpeakCore/Desktop/LinuxProfileMatching.swift`, `Sources/SpeakCore/Recording/DictationProfile.swift`, `android/app/src/main/java/com/justspeaktoit/android/settings/DictationProfiles.kt`
 - **Sunset:** none
-- **Nuances:** iOS can't see the frontmost app, so profiles apply through keyboard handoff and Focus filters (F44). Android can't either; the user picks the active profile in the app or the keyboard's profile key. Linux app matching depends on what the compositor exposes.
+- **Nuances:** iOS can't see the frontmost app, so profiles apply through keyboard handoff and Focus filters (F44). Android can't either; the user picks the active profile in the app or the keyboard's profile key. Linux matches available X11 executable paths byte for byte, including different Unicode spellings. Wayland uses manual selection.
 
 ### F12 Vocabulary, corrections, pronunciation
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes

@@ -62,8 +62,9 @@ def run(binary, environment=None):
                            XDG_CONFIG_HOME=str(root / 'config'))
         try:
             targets = []
-            for index in range(2):
-                executable = root / f'Profile-{index}'
+            names = ['Profile-Caf\u00e9', 'Profile-Cafe\u0301']
+            for index, name in enumerate(names):
+                executable = root / name
                 shutil.copy2(zenity, executable)
                 title = f'JSTI owned profile {root.name} {index}'
                 process = subprocess.Popen([str(executable), '--entry', '--title', title, '--text', 'Owned fixture'],

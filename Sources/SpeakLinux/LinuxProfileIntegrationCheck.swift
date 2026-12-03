@@ -29,7 +29,7 @@ enum LinuxProfileIntegrationCheck {
         let targets = fixture.targets
         try LinuxIntegrationChecks.require(
             targets[0].window != targets[1].window && targets[0].processID != targets[1].processID
-                && targets[0].executable != targets[1].executable
+                && !targets[0].executable.utf8.elementsEqual(targets[1].executable.utf8)
                 && targets.allSatisfy {
                     $0.window > 0 && $0.processID > 0
                         && DictationProfileMatcher.isFullLinuxExecutablePath($0.executable)
@@ -49,13 +49,14 @@ enum LinuxProfileIntegrationCheck {
                     "the earlier target did not become stale and recover with actual focus"
                 )
                 try LinuxIntegrationChecks.require(
-                    first.executablePath == targets[0].executable, "switching changed the captured identity"
+                    first.executablePath?.utf8.elementsEqual(targets[0].executable.utf8) == true,
+                    "switching changed the captured identity"
                 )
             }
             try Data().write(to: signals.appendingPathComponent("ack-\(phase)"), options: .withoutOverwriting)
             print("X11 profiles phase \(phase): actual window/PID/executable, exact matching and order passed.")
         }
-        print("X11 profiles: A-B-A identities, foreign matcher exclusion, case sensitivity, "
+        print("X11 profiles: A-B-A byte-distinct Unicode identities, foreign matcher exclusion, case sensitivity, "
             + "priority and stale target passed.")
     }
 
@@ -64,7 +65,8 @@ enum LinuxProfileIntegrationCheck {
         while ContinuousClock.now < deadline {
             if let target = try LinuxX11.captureTargetChecked(), target.kind == .x11Window(expected.window) {
                 try LinuxIntegrationChecks.require(
-                    target.processID == expected.processID && target.executablePath == expected.executable
+                    target.processID == expected.processID
+                        && target.executablePath?.utf8.elementsEqual(expected.executable.utf8) == true
                         && target.processIdentity != nil, "the actual /proc identity did not match the owned window"
                 )
                 return target

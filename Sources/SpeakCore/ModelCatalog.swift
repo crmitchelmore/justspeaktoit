@@ -8,11 +8,15 @@ public struct ModelCatalog: Sendable { // swiftlint:disable:this type_body_lengt
 
     public static let customOptionID = "__model_custom__"
 
+    // A scoped date lets callers exercise the same catalogue reads across a shutdown.
+    @TaskLocal static var evaluationDate: Date?
+    private static var now: Date { evaluationDate ?? Date() }
+
     /// Announced shutdowns are labelled and shut-down entries hidden by
     /// `ModelRetirements` on each read, so a process running across a shutdown
     /// stops offering the model; the normalisers move saved selections.
-    public static var liveTranscription: [Option] { liveTranscription(at: Date()) }
-    public static var batchTranscription: [Option] { ModelRetirements.current(scheduledBatchTranscription) }
+    public static var liveTranscription: [Option] { liveTranscription(at: now) }
+    public static var batchTranscription: [Option] { ModelRetirements.current(scheduledBatchTranscription, at: now) }
 
     public static func liveTranscription(at date: Date) -> [Option] {
         ModelRetirements.current(scheduledLiveTranscription, at: date)
@@ -527,7 +531,7 @@ public struct ModelCatalog: Sendable { // swiftlint:disable:this type_body_lengt
     // native provider routes, then OpenRouter routes.
     // Pricing is based on OpenRouter's /api/v1/models at time of writing.
     // Announced shutdowns are labelled and shut-down entries hidden on each read.
-    public static var postProcessing: [Option] { ModelRetirements.current(scheduledPostProcessing) }
+    public static var postProcessing: [Option] { ModelRetirements.current(scheduledPostProcessing, at: now) }
 
     private static let scheduledPostProcessing: [Option] = applePostProcessingOptions + [
         Option(
@@ -789,7 +793,7 @@ public struct ModelCatalog: Sendable { // swiftlint:disable:this type_body_lengt
 
     /// Every offered entry, filtered by `ModelRetirements` on each read like the
     /// category lists, so a process running across a shutdown stops offering it.
-    public static var allOptions: [Option] { allOptions(at: Date()) }
+    public static var allOptions: [Option] { allOptions(at: now) }
 
     public static func allOptions(at date: Date) -> [Option] {
         ModelRetirements.current(scheduledOptions, at: date)
@@ -805,10 +809,11 @@ public struct ModelCatalog: Sendable { // swiftlint:disable:this type_body_lengt
     // O(1) lookup cache over the unfiltered schedule, keyed on lowercased model ID
     // (first entry wins for cross-category duplicates). The schedule never changes,
     // so caching it freezes nothing, and retired models keep their friendly names.
-    private static let scheduledOptionsByID: [String: Option] = Dictionary(
-        scheduledOptions.map { ($0.id.lowercased(), $0) },
-        uniquingKeysWith: { first, _ in first }
-    )
+    private static let scheduledOptionsByID = makeScheduledOptionsByID()
+
+    static func makeScheduledOptionsByID() -> [String: Option] {
+        Dictionary(scheduledOptions.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+    }
 
     // existing owned catalogue-matching surface; no behavior change.
     // swiftlint:disable:next function_body_length

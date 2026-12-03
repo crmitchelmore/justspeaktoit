@@ -9,8 +9,10 @@ final class ModelRetirementTests: XCTestCase {
     private let cleanup = ModelRetirements.all.filter { $0.mode == .postProcessing }
     private let beforeAll = ModelRetirement.utcDate("2026-11-01")!
 
-    private func catalogue(for mode: ModelRetirement.Mode) -> [ModelCatalog.Option] {
-        mode == .live ? ModelCatalog.liveTranscription : ModelCatalog.batchTranscription
+    private func catalogue(for mode: ModelRetirement.Mode, at date: Date) -> [ModelCatalog.Option] {
+        ModelCatalog.$evaluationDate.withValue(date) {
+            mode == .live ? ModelCatalog.liveTranscription : ModelCatalog.batchTranscription
+        }
     }
 
     private func normalized(_ id: String, mode: ModelRetirement.Mode, at date: Date) -> String {
@@ -21,7 +23,7 @@ final class ModelRetirementTests: XCTestCase {
 
     func testScheduledModels_stayKeptAndLabelledBeforeShutdown() {
         for retirement in transcription {
-            let option = catalogue(for: retirement.mode).first { $0.id == retirement.id }
+            let option = catalogue(for: retirement.mode, at: beforeAll).first { $0.id == retirement.id }
             XCTAssertNotNil(option, retirement.id)
             XCTAssertTrue(option?.description?.contains(retirement.notice) == true, retirement.id)
             XCTAssertEqual(normalized(retirement.id, mode: retirement.mode, at: beforeAll), retirement.id)
@@ -35,7 +37,7 @@ final class ModelRetirementTests: XCTestCase {
     func testShutDownModels_areHiddenAndMoveOnlyToAVerifiedEquivalent() {
         for retirement in transcription {
             let day = retirement.shutdownDate
-            let current = Set(ModelRetirements.current(catalogue(for: retirement.mode), at: day).map(\.id))
+            let current = Set(catalogue(for: retirement.mode, at: day).map(\.id))
             XCTAssertFalse(current.contains(retirement.id), retirement.id)
             guard let successor = retirement.successorID else { continue }
             XCTAssertTrue(current.contains(successor), retirement.id)
@@ -70,7 +72,7 @@ final class ModelRetirementTests: XCTestCase {
             let day = retirement.shutdownDate
             XCTAssertNil(retirement.successorID, id)
             if let recommended = retirement.recommendedID {
-                XCTAssertTrue(catalogue(for: retirement.mode).contains { $0.id == recommended },
+                XCTAssertTrue(catalogue(for: retirement.mode, at: day).contains { $0.id == recommended },
                               "recommendation must be a real catalogue entry: \(id)")
             }
             XCTAssertEqual(normalized(id, mode: retirement.mode, at: day), id)
@@ -100,14 +102,17 @@ final class ModelRetirementTests: XCTestCase {
     func testPersistedRetiredIdentifiers_stillResolveAfterShutdown() throws {
         for retirement in transcription {
             let after = retirement.shutdownDate.addingTimeInterval(86_400)
-            XCTAssertFalse(ModelCatalog.allOptions(at: after).contains { $0.id == retirement.id }, retirement.id)
-            let scheduled = try XCTUnwrap(ModelCatalog.scheduledOptions.first { $0.id == retirement.id })
-            XCTAssertEqual(ModelCatalog.friendlyName(for: retirement.id), scheduled.displayName)
-            XCTAssertEqual(
-                RequestDiagnosticContext.ModelSelection.project(retirement.id).classification, .builtIn,
-                retirement.id
-            )
-            XCTAssertEqual(RequestDiagnosticContext.ModelSelection.project(retirement.id).identifier, retirement.id)
+            try ModelCatalog.$evaluationDate.withValue(after) {
+                XCTAssertFalse(ModelCatalog.allOptions.contains { $0.id == retirement.id }, retirement.id)
+                let scheduled = try XCTUnwrap(ModelCatalog.scheduledOptions.first { $0.id == retirement.id })
+                // Exercise first access after shutdown even if another test already warmed the shared cache.
+                let coldIndex = ModelCatalog.makeScheduledOptionsByID()
+                XCTAssertEqual(coldIndex[retirement.id.lowercased()]?.displayName, scheduled.displayName)
+                XCTAssertEqual(ModelCatalog.friendlyName(for: retirement.id), scheduled.displayName)
+                let selection = RequestDiagnosticContext.ModelSelection.project(retirement.id)
+                XCTAssertEqual(selection.classification, .builtIn, retirement.id)
+                XCTAssertEqual(selection.identifier, retirement.id)
+            }
         }
     }
 

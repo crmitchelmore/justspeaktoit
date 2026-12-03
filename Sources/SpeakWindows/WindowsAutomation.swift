@@ -108,7 +108,10 @@ extension WindowsAppController {
         guard await dictationSessionReady() else {
             throw AutomationError(code: .internalError, message: "Dictation could not start. See the app for details.")
         }
-        return automationStatus()
+        var result = automationStatus()
+        // The start reply acknowledges capture. Poll status for the live preview.
+        result.liveText = nil
+        return result
     }
 
     /// Stops the active session and returns its saved transcript.

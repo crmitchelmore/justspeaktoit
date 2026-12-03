@@ -121,13 +121,6 @@ final class KeyboardViewController: UIInputViewController {
         updatePreferredHeight()
     }
 
-    override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
-        super.viewWillTransition(to: size, with: coordinator)
-        coordinator.animate { [weak self] _ in
-            self?.updatePreferredHeight()
-        }
-    }
-
     /// Whether the field the proxy currently addresses collects a secret.
     ///
     /// `isSecureTextEntry` is an optional trait: hosts that never set it, and
@@ -165,17 +158,14 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updatePreferredHeight() {
-        let isLandscape = view.window?.windowScene?.interfaceOrientation.isLandscape
-            ?? (traitCollection.verticalSizeClass == .compact)
-        let isPad = traitCollection.userInterfaceIdiom == .pad
-        var height: CGFloat
-        if isLandscape {
-            height = isPad ? 160 : 145
-        } else {
-            height = isPad ? 185 : 170
+        let shortWindow = traitCollection.verticalSizeClass == .compact
+        let wideWindow = traitCollection.horizontalSizeClass == .regular
+        var height: CGFloat = shortWindow ? 145 : 170
+        if wideWindow {
+            height += 15
         }
         if traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
-            height += isPad ? 70 : 55
+            height += wideWindow ? 70 : 55
         }
 
         if let heightConstraint {

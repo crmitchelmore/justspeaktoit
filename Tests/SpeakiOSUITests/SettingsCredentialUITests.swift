@@ -46,8 +46,6 @@ final class SettingsCredentialUITests: XCTestCase {
         try launch(app, region: "ap-southeast-1")
         try openAlibaba(app)
         XCTAssertTrue(app.staticTexts["Set"].waitForExistence(timeout: 15), "Startup must load the saved row")
-        // The list opens at the top and the lazy Form builds the clear button
-        // only once it scrolls near it, below the region sections.
         let clear = app.buttons["Clear Stored Key"]
         try reveal(clear, in: app)
         clear.tap()
@@ -62,6 +60,22 @@ final class SettingsCredentialUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Unset"].waitForExistence(timeout: 15), "Alibaba must show Unset after removal")
     }
 
+    func testAPIKeySearchResumesTypingAfterAppSwitch() throws {
+        let app = XCUIApplication()
+        addTeardownBlock { if app.state != .notRunning { app.terminate() } }
+        try launch(app, region: "ap-southeast-1")
+        try openManageKeys(app)
+        let search = app.textFields["apiKeysSearchField"]
+        XCTAssertTrue(app.tap(search, until: app.keyboards.firstMatch))
+        search.typeText("Ali")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.tap(search, until: app.keyboards.firstMatch))
+        search.typeText("baba")
+        XCTAssertEqual(search.value as? String, "Alibaba")
+        try revealAlibabaResult(app)
+    }
+
     private func launch(_ app: XCUIApplication, region: String) throws {
         app.launchArguments = [
             "-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-diagnosticsConsent", "declined",
@@ -72,7 +86,7 @@ final class SettingsCredentialUITests: XCTestCase {
         try app.skipFirstRunForUITest(ready: app.buttons["settingsNavLink"])
     }
 
-    private func openAlibaba(_ app: XCUIApplication) throws {
+    private func openManageKeys(_ app: XCUIApplication) throws {
         app.buttons["settingsNavLink"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.tap(
@@ -80,22 +94,31 @@ final class SettingsCredentialUITests: XCTestCase {
             until: app.navigationBars["Providers & API Keys"]
         ))
         XCTAssertTrue(app.tap(app.buttons["Manage Keys"], until: app.navigationBars["API Keys"]))
-        let search = app.searchFields.firstMatch
-        if !search.isHittable { app.swipeDown() }
+    }
+
+    private func openAlibaba(_ app: XCUIApplication) throws {
+        try openManageKeys(app)
+        let search = app.textFields["apiKeysSearchField"]
         XCTAssertTrue(search.waitForExistence(timeout: 15))
         search.tap()
         search.typeText("Alibaba")
+        XCTAssertEqual(search.value as? String, "Alibaba")
+        try revealAlibabaResult(app)
+        try reveal(app.secureTextFields["API Key"], in: app)
+    }
+
+    private func revealAlibabaResult(_ app: XCUIApplication) throws {
         if app.keyboards.buttons["Search"].exists {
             app.keyboards.buttons["Search"].tap()
-            // Finish the search keyboard handoff before tapping the secure field.
-            try wait { !app.keyboards.firstMatch.exists }
         }
-        XCTAssertTrue(app.staticTexts["Alibaba Model Studio"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.secureTextFields["API Key"].waitForExistence(timeout: 15))
+        try wait { !app.keyboards.firstMatch.exists }
+        // The lazy Form only exposes this header after scrolling past the provider configuration sections.
+        try reveal(app.staticTexts["Alibaba Model Studio"], in: app)
     }
 
     private func save(_ app: XCUIApplication, value: String, success: Bool) throws {
         let field = app.secureTextFields["API Key"]
+        try reveal(field, in: app)
         try wait { field.exists && field.isEnabled }
         // The field moves while the search keyboard's dismissal re-lays out the
         // list; a tap sent then never focused it (run 42863220743). Tap it once
@@ -105,7 +128,6 @@ final class SettingsCredentialUITests: XCTestCase {
             throw SettingsTimeout()
         }
         field.typeText(value)
-        XCTAssertEqual(app.searchFields.firstMatch.value as? String, "Alibaba")
         let save = app.buttons["apiKeysSaveButton"]
         XCTAssertTrue(save.waitForExistence(timeout: 15))
         try wait { save.isHittable && save.isEnabled }
@@ -115,7 +137,10 @@ final class SettingsCredentialUITests: XCTestCase {
         let message = success ? "Alibaba key, region and workspace saved" : "Set the Alibaba region"
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", message)).firstMatch.exists)
         alert.buttons["OK"].tap()
-        if success { XCTAssertTrue(app.buttons["Clear Stored Key"].waitForExistence(timeout: 15)) }
+        if success { try reveal(app.buttons["Clear Stored Key"], in: app) }
+        let search = app.textFields["apiKeysSearchField"]
+        for _ in 0..<8 where !search.isHittable(within: app.windowFrame) { app.swipeDown() }
+        XCTAssertEqual(search.value as? String, "Alibaba")
     }
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) throws {

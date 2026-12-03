@@ -1,154 +1,113 @@
 #if os(iOS)
 import SpeakCore
 import SwiftUI
-import UIKit
 
 extension ContentView {
-    // MARK: - Floating Controls with Glass Effect
-
-    /// Icon and visible title, so the action is named on screen on iPhone and
-    /// iPad alike rather than relying on an icon-only button.
-    var recordButtonLabel: some View {
-        let control = recordControl
-        return HStack(spacing: density.isCompact ? 6 : 8) {
-            Image(systemName: control.symbolName)
-                .font(.system(size: primarySymbolSize))
-            Text(control.title)
-                .font(density.isCompact ? .subheadline.weight(.semibold) : .headline)
-                .lineLimit(1)
-                .fixedSize()
-        }
-        .padding(.horizontal, density.isCompact ? 12 : 20)
-        .frame(minWidth: primaryControlSize, minHeight: primaryControlSize)
+    var floatingControls: some View {
+        styledCaptureControls
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: canActOnTranscript)
     }
 
     @ViewBuilder
-    var floatingControls: some View {
+    private var styledCaptureControls: some View {
         #if compiler(>=6.1) && canImport(SwiftUI, _version: 7.0)
         if #available(iOS 26.0, *) {
-            floatingControlsGlass
+            GlassEffectContainer(spacing: 8) {
+                captureControls {
+                    recordButton
+                        .buttonStyle(.glassProminent)
+                        .tint(isAnyRecording ? .red : .brandAccent)
+                } transcriptActions: {
+                    polishButton.buttonStyle(.glass)
+                    copyButton.buttonStyle(.glass).tint(.brandAccentWarm)
+                }
+            }
         } else {
-            floatingControlsFallback
+            fallbackCaptureControls
         }
         #else
-        floatingControlsFallback
+        fallbackCaptureControls
         #endif
     }
 
-    #if compiler(>=6.1) && canImport(SwiftUI, _version: 7.0)
-    @available(iOS 26.0, *)
-    @ViewBuilder
-    var floatingControlsGlass: some View {
-        GlassEffectContainer(spacing: density.isCompact ? 8 : 16) {
-            HStack(spacing: density.isCompact ? 8 : 16) {
-                // Primary action - Start/Stop
-                Button {
-                    Task {
-                        await toggleRecording()
-                    }
-                } label: {
-                    recordButtonLabel
-                }
-                .buttonStyle(.glassProminent)
-                .tint(isAnyRecording ? .red : .brandAccent)
-                .clipShape(Capsule())
-                .accessibilityLabel(recordControl.accessibilityLabel)
-                .accessibilityInputLabels(recordControl.inputLabels)
-                .accessibilityIdentifier("recordToggleButton")
-
-                // Secondary actions (only visible when there's text and not recording)
-                if hasTextToShow && !isAnyRecording {
-                    // Polish/Post-process button
-                    Button {
-                        showingPostProcessing = true
-                    } label: {
-                        Image(systemName: "wand.and.stars")
-                            .font(.system(size: secondarySymbolSize))
-                            .frame(width: secondaryControlSize, height: secondaryControlSize)
-                    }
-                    .buttonStyle(.glass)
-                    .tint(.purple)
-                    .clipShape(Circle())
-                    .accessibilityLabel("Polish transcript")
-                    .accessibilityIdentifier("polishTranscriptButton")
-                    .transition(.scale.combined(with: .opacity))
-
-                    // Copy button
-                    Button {
-                        copyToClipboard()
-                    } label: {
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: secondarySymbolSize))
-                            .frame(width: secondaryControlSize, height: secondaryControlSize)
-                    }
-                    .buttonStyle(.glass)
-                    .tint(.brandAccentWarm)
-                    .clipShape(Circle())
-                    .accessibilityLabel(copied ? "Copied to clipboard" : "Copy transcript")
-                    .accessibilityIdentifier("copyTranscriptButton")
-                    .transition(.scale.combined(with: .opacity))
-                }
-            }
+    private var fallbackCaptureControls: some View {
+        captureControls {
+            recordButton
+                .buttonStyle(.borderedProminent)
+                .tint(isAnyRecording ? .red : .accentColor)
+        } transcriptActions: {
+            polishButton.buttonStyle(.bordered)
+            copyButton.buttonStyle(.bordered)
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: hasTextToShow)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: coordinator.isRunning)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: backgroundService.isRunning)
     }
-    #endif
 
-    @ViewBuilder
-    var floatingControlsFallback: some View {
-        HStack(spacing: density.isCompact ? 8 : 16) {
-            // Primary action - Start/Stop
-            Button {
-                Task {
-                    await toggleRecording()
-                }
-            } label: {
-                recordButtonLabel
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(isAnyRecording ? .red : .accentColor)
-            .clipShape(Capsule())
-            .accessibilityLabel(recordControl.accessibilityLabel)
-            .accessibilityInputLabels(recordControl.inputLabels)
-            .accessibilityIdentifier("recordToggleButton")
-
-            // Secondary actions (only visible when there's text and not recording)
-            if hasTextToShow && !isAnyRecording {
-                // Polish/Post-process button
-                Button {
-                    showingPostProcessing = true
-                } label: {
-                    Image(systemName: "wand.and.stars")
-                        .font(.system(size: secondarySymbolSize))
-                        .frame(width: secondaryControlSize, height: secondaryControlSize)
-                }
-                .buttonStyle(.bordered)
-                .tint(.purple)
-                .clipShape(Circle())
-                .accessibilityLabel("Polish transcript")
-                .accessibilityIdentifier("polishTranscriptButton")
-                .transition(.scale.combined(with: .opacity))
-
-                // Copy button
-                Button {
-                    copyToClipboard()
-                } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: secondarySymbolSize))
-                        .frame(width: secondaryControlSize, height: secondaryControlSize)
-                }
-                .buttonStyle(.bordered)
-                .clipShape(Circle())
-                .accessibilityLabel(copied ? "Copied to clipboard" : "Copy transcript")
-                .accessibilityIdentifier("copyTranscriptButton")
-                .transition(.scale.combined(with: .opacity))
+    private func captureControls<Record: View, Actions: View>(
+        @ViewBuilder record: () -> Record,
+        @ViewBuilder transcriptActions: () -> Actions
+    ) -> some View {
+        captureControlsLayout {
+            record().layoutPriority(1)
+            if canActOnTranscript {
+                HStack(spacing: 8, content: transcriptActions)
+                    .transition(.scale.combined(with: .opacity))
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: hasTextToShow)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: coordinator.isRunning)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: backgroundService.isRunning)
+    }
+
+    private var captureControlsLayout: AnyLayout {
+        let spacing: CGFloat = density.isCompact ? 8 : 12
+        if dynamicTypeSize.isAccessibilitySize && verticalSizeClass != .compact {
+            return AnyLayout(VStackLayout(spacing: spacing))
+        }
+        return AnyLayout(HStackLayout(spacing: spacing))
+    }
+
+    private var recordButton: some View {
+        Button {
+            Task { await toggleRecording() }
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                Label(recordControl.title, systemImage: recordControl.symbolName)
+                    .fixedSize()
+                Text(recordControl.title)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(density.isCompact ? .subheadline.weight(.semibold) : .headline)
+            .padding(.horizontal, density.isCompact ? 8 : 12)
+            .padding(.vertical, 4)
+            .frame(minWidth: primaryControlSize, minHeight: primaryControlSize)
+        }
+        .clipShape(Capsule())
+        .disabled(isFinishingRecording)
+        .accessibilityLabel(recordControl.accessibilityLabel)
+        .accessibilityInputLabels(recordControl.inputLabels)
+        .accessibilityIdentifier("recordToggleButton")
+    }
+
+    private var polishButton: some View {
+        Button {
+            openPolishEditor(with: currentText)
+        } label: {
+            Image(systemName: "wand.and.stars")
+                .font(.system(size: secondarySymbolSize))
+                .frame(width: secondaryControlSize, height: secondaryControlSize)
+        }
+        .tint(.purple)
+        .clipShape(Circle())
+        .accessibilityLabel("Polish transcript")
+        .accessibilityIdentifier("polishTranscriptButton")
+    }
+
+    private var copyButton: some View {
+        Button(action: copyToClipboard) {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                .font(.system(size: secondarySymbolSize))
+                .frame(width: secondaryControlSize, height: secondaryControlSize)
+        }
+        .clipShape(Circle())
+        .accessibilityLabel(copied ? "Copied to clipboard" : "Copy transcript")
+        .accessibilityIdentifier("copyTranscriptButton")
     }
 }
 #endif

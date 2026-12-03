@@ -13,6 +13,7 @@ struct APIKeysView: View {
     @State private var validationMessage: String?
     @State private var showingValidation = false
     @State private var searchText = ""
+    @FocusState private var searchFocused: Bool
     @State private var statusFilter: APIKeyStatusFilter = .all
     @State private var sortOrder: APIKeySortOrder = .name
     /// Entries whose last save was rejected by the provider's check, for the
@@ -41,6 +42,16 @@ struct APIKeysView: View {
 
     var body: some View {
         Form {
+            Section {
+                TextField("Provider or use", text: $searchText)
+                    .accessibilityLabel("Search API Keys")
+                    .accessibilityIdentifier("apiKeysSearchField")
+                    .focused($searchFocused)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .onSubmit { searchFocused = false }
+            }
             Section("Alibaba workspace for new keys") { AlibabaSpeechConfigurationFields() }
             Section("StepFun region for new keys") { StepFunRegionField() }
             Section("Azure Speech resource") { AzureSpeechEndpointField() }
@@ -67,7 +78,6 @@ struct APIKeysView: View {
                 : .automatic
         )
         .controlSize(settings.visualDensity.isCompact ? .small : .regular)
-        .searchable(text: $searchText, prompt: "Provider or use")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
@@ -107,9 +117,7 @@ struct APIKeysView: View {
         .onDisappear { balances.cancelAll() }
     }
 
-    /// Native search replaces navigation-bar actions while a query is active.
-    /// Keep the same save operation reachable above the keyboard when editing
-    /// a filtered provider, without clearing the query or the entered drafts.
+    /// Keep Save above the keyboard while editing a filtered provider.
     private var saveAction: some View {
         HStack {
             if isValidating {

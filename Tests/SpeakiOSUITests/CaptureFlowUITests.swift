@@ -50,6 +50,7 @@ final class CaptureFlowUITests: XCTestCase {
         #endif
 
         continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-diagnosticsConsent", "declined"]
         // The app reads this in `SharedTranscriptionState`; setting it in the
@@ -65,6 +66,7 @@ final class CaptureFlowUITests: XCTestCase {
     }
 
     override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
         app = nil
         super.tearDown()
     }
@@ -161,11 +163,50 @@ final class CaptureFlowUITests: XCTestCase {
         )
         XCTAssertEqual(
             app.staticTexts.matching(
-                NSPredicate(format: "label == %@", Self.transcript)
+                NSPredicate(format: "identifier == %@ AND label == %@", "activeTranscript", Self.transcript)
             ).count,
             1,
             "Exactly one transcript view should be showing after a second capture"
         )
+    }
+
+    func testRotationDuringRecording_keepsTheSessionAndCopyAction() {
+        recordToggle.tap()
+        XCTAssertTrue(waitForRecordToggleLabel("Stop recording"))
+        XCTAssertTrue(transcriptText.waitForExistence(timeout: Self.elementTimeout))
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitForRecordToggleLabel("Stop recording"))
+        XCTAssertTrue(recordToggle.isHittable)
+        XCTAssertTrue(transcriptText.exists)
+        XCTAssertFalse(copyButton.exists)
+
+        recordToggle.tap()
+        XCTAssertTrue(waitForRecordToggleLabel("Start recording"))
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(copyButton.waitForExistence(timeout: Self.elementTimeout))
+        XCTAssertTrue(copyButton.isHittable)
+        copyButton.tap()
+        XCTAssertTrue(transcriptText.exists)
+    }
+
+    func testRotatingPolishSheet_keepsUnsavedInputAndAllowsTyping() {
+        captureOnce()
+        XCTAssertTrue(polishButton.waitForExistence(timeout: Self.elementTimeout))
+        polishButton.tap()
+
+        let input = app.textViews["postProcessingInput"]
+        XCTAssertTrue(input.waitForExistence(timeout: Self.elementTimeout))
+        input.tap()
+        input.typeText(" draft")
+        XCTAssertTrue((input.value as? String)?.contains(" draft") == true)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(input.waitForExistence(timeout: Self.elementTimeout))
+        XCTAssertTrue((input.value as? String)?.contains(" draft") == true)
+        input.tap()
+        input.typeText(" retained")
+        XCTAssertTrue((input.value as? String)?.contains(" retained") == true)
     }
 
     // MARK: - Helpers
@@ -183,7 +224,9 @@ final class CaptureFlowUITests: XCTestCase {
     }
 
     private var transcriptText: XCUIElement {
-        app.staticTexts[Self.transcript]
+        app.staticTexts.matching(
+            NSPredicate(format: "identifier == %@ AND label == %@", "activeTranscript", Self.transcript)
+        ).firstMatch
     }
 
     /// Runs one full start/stop cycle and returns once the button is idle again.

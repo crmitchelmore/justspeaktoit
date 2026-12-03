@@ -2,7 +2,7 @@
 # and the Manual QA results workflow. See Docs/manual-qa.md for the format.
 # Strict YAML subset: 2-space indents, double-quoted strings, integers, booleans.
 version: 1
-updated: "2026-11-22"
+updated: "2026-11-27"
 sessions:
   - id: "mac"
     device: "Mac"
@@ -828,6 +828,60 @@ sessions:
           - "Stop playback and read the transcript again."
         expected: "The transcript contains the sentence, and the selected voice reads it on both attempts."
         final_gate: true
+      - id: "iphone-api-key-search-after-app-switch"
+        issues:
+          - 1468
+        title: "Resume typing in API Keys after an app switch"
+        minutes: 3
+        core: false
+        build: "First iOS Alpha with inline API Keys search"
+        steps:
+          - "Open Settings › Providers & API Keys › Manage Keys. Type Ali in Search API Keys."
+          - "With the keyboard open, switch away and back. Tap the search field and finish typing Alibaba."
+          - "On Duo, repeat while switching displays. Press Search, then tap a provider key field."
+        expected: "All typed characters appear, the list filters correctly, and Search dismisses the keyboard without clearing the query. A provider field can still take focus."
+        final_gate: false
+      - id: "iphone-recording-save-and-reopen"
+        issues:
+          - 1027
+        title: "Save and reopen a recording with its transcript"
+        minutes: 4
+        core: false
+        build: "First iOS Alpha with lossless fallback for unsupported AAC sample rates"
+        steps:
+          - "With recording audio retention enabled, dictate a made-up sentence and stop once the transcript appears."
+          - "Open History and replay the matching entry. Quit and reopen the app, then reopen and play the same recording."
+          - "Repeat with a different audio route if available."
+        expected: "One entry has the transcript and playable audio before and after reopening, with no save warning."
+        final_gate: false
+      - id: "iphone-onboarding-action-alignment"
+        issues:
+          - 1399
+        title: "Read and use onboarding controls at large text sizes"
+        minutes: 4
+        core: false
+        build: "First iOS Alpha with centred onboarding actions"
+        steps:
+          - "Open first-run onboarding on a fresh test install. Check permission, test dictation and crash-report actions in light and dark appearance."
+          - "Enable Increase Contrast and the largest accessibility text size. Repeat on a narrow display and both Duo displays."
+          - "Select each crash-report choice in turn. Check the active downloaded-model indicators and the local cleanup model picker."
+        expected: "Action labels and symbols are centred and wrap without clipping. Selection is visible from the checkmark and announced by VoiceOver."
+        final_gate: false
+      - id: "iphone-duo-recording-workspace"
+        issues:
+          - 998
+        title: "Duo recording and transcript editing across displays"
+        minutes: 8
+        core: false
+        build: "An Alpha built with the iOS 27.1 SDK or later on a Duo or in Device Hub"
+        steps:
+          - "On the outer display, start dictation with Transcribe. Open the inner display while speaking, then fold and unfold again while stopping and transcribing."
+          - "On the inner display, open a recent transcript and resize or fold the display. Go back, copy the finished transcript, and verify it in a scratch note. Test sending from full History if a Mac is paired."
+          - "Open Polish, edit the input with the keyboard visible, then fold, rotate, and unfold. Repeat with a picker sheet open."
+          - "Try a partly folded pose, narrow Split View on each side, and the largest accessibility text size. Use VoiceOver to traverse the panes, toolbar, transcript, Transcribe or Stop, and sheet actions."
+          - "Repeat the in-app capture journey on an ordinary phone and an iPad, including the dictation keyboard wherever enabled."
+        expected: "The active destination, draft and editing focus survive resizing. One uninterrupted run produces one History entry and one finished transcript. VoiceOver announces recording and finishing; the controls and keyboard remain reachable and clear of the fold, camera, status area and vertical bars."
+        final_gate: false
       - id: "iphone-raw-configuration-editor"
         issues:
           - 1608
@@ -1801,6 +1855,21 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-live-notification-preview"
+        issues:
+          - 1592
+        title: "Live words in the Android recording notification"
+        minutes: 3
+        core: false
+        build: "Signed Android Alpha containing the live notification preview"
+        steps:
+          - "Allow notifications, select Cloud and Deepgram Nova-3 (Streaming), then dictate a made-up phrase."
+          - "Pull down the notification shade. Compare the changing preview with the app as the recogniser revises words."
+          - "Start a voice note or Google Assistant for a few seconds to interrupt audio focus. Check the paused notification, then close the interruption and speak again after dictation resumes automatically."
+          - "Tap Stop in the notification. Start a second session and inspect its preview."
+        expected: "Each preview replaces the preceding one, including when words disappear. Paused and finishing states clear the text, Stop finishes dictation, and the next session starts without the previous phrase."
+        final_gate: false
+
       - id: "android-grok-voice-input-captions"
         issues:
           - 1913
@@ -1976,20 +2045,6 @@ sessions:
           - "Dictate two made-up sentences, including one repeated phrase. Stop."
           - "Compare the on-screen partials with the finished History entry. Repeat using the keyboard with live Cloud enabled."
         expected: "Words arrive during capture. Each spoken repeat is present exactly once per utterance. Stop returns a final transcript in both surfaces."
-        final_gate: false
-      - id: "android-live-notification-preview"
-        issues:
-          - 1592
-        title: "Live words in the Android recording notification"
-        minutes: 3
-        core: false
-        build: "Signed Android Alpha containing the live notification preview"
-        steps:
-          - "Allow notifications, select Cloud and Deepgram Nova-3 (Streaming), then dictate a made-up phrase."
-          - "Pull down the notification shade. Compare the changing preview with the app as the recogniser revises words."
-          - "Start a voice note or Google Assistant for a few seconds to interrupt audio focus. Check the paused notification, then close the interruption and speak again after dictation resumes automatically."
-          - "Tap Stop in the notification. Start a second session and inspect its preview."
-        expected: "Each preview replaces the preceding one, including when words disappear. Paused and finishing states clear the text, Stop finishes dictation, and the next session starts without the previous phrase."
         final_gate: false
       - id: "android-foreground-long-dictation"
         issues:

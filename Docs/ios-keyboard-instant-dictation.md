@@ -61,7 +61,7 @@ keyboards microphone access in its keyboard documentation. This is not evidence
 that the route is supported in production or will pass review.
 
 Use the first TestFlight Alpha containing the preview, or generate a development project with
-`TUIST_IOS_KEYBOARD=1 TUIST_IOS_KEYBOARD_DIRECT_CAPTURE=1 tuist generate --no-open`
+`TUIST_RELEASE_TRAIN=alpha TUIST_IOS_KEYBOARD=1 TUIST_IOS_KEYBOARD_WEB_CAPTURE=1 tuist generate --no-open`
 and install a signed **Debug** build. In the app, grant microphone permission
 and use Apple's on-device SpeechTranscriber for the intended language once to
 prepare its assets. Enable the keyboard and Full Access. Choose **Local** on

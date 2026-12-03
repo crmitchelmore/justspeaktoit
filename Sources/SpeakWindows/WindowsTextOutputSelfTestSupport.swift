@@ -27,6 +27,7 @@ final class SyntheticEffects: WindowsControllerEffects, @unchecked Sendable {
     private var requests: [WindowsTranscriptionRequest] = []
     private var scripted: [Result<String, WindowsNativeError>] = []
     private var syntheticAPIKey: String? = "synthetic-self-test-credential"
+    private var liveClient: SyntheticLiveClient?
 
     var lastOutput: SelfTestOutput? { lock.withLock { outputs.last } }
     var completedOutputs: Int { lock.withLock { outputs.filter { $0.delivered != nil }.count } }
@@ -37,6 +38,11 @@ final class SyntheticEffects: WindowsControllerEffects, @unchecked Sendable {
 
     func failNextSettingsWrite() { lock.withLock { failWrite = true } }
     func setSyntheticAPIKey(_ value: String?) { lock.withLock { syntheticAPIKey = value } }
+
+    func emitLiveTranscript(_ text: String) {
+        let client = lock.withLock { liveClient }
+        client?.emit(text)
+    }
 
     /// The next transcription returns `text` instead of `batchText`.
     func scriptNextTranscription(_ text: String) { lock.withLock { scripted.append(.success(text)) } }
@@ -73,7 +79,11 @@ final class SyntheticEffects: WindowsControllerEffects, @unchecked Sendable {
 
     func makeLiveClient(
         model: String, key: String, language: String?, azureEndpoint: String
-    ) -> (any FinalizingStreamingTranscriptionClient)? { SyntheticLiveClient(finish: liveFinish) }
+    ) -> (any FinalizingStreamingTranscriptionClient)? {
+        let client = SyntheticLiveClient(finish: liveFinish)
+        lock.withLock { liveClient = client }
+        return client
+    }
 
     func transcribe(
         _ request: WindowsTranscriptionRequest, with controller: WindowsAppController
@@ -147,14 +157,23 @@ final class SyntheticCapture: WindowsRecordingCapture {
 final class SyntheticLiveClient: FinalizingStreamingTranscriptionClient {
     let finalShape = TranscriptFinalShape.standaloneSegments
     private let finish: SelfTestGate
+    private let lock = NSLock()
+    private var onTranscript: ((String, Bool) -> Void)?
 
     init(finish: SelfTestGate) { self.finish = finish }
 
-    func start(onTranscript: @escaping (String, Bool) -> Void, onError: @escaping (Error) -> Void) {}
+    func start(onTranscript: @escaping (String, Bool) -> Void, onError: @escaping (Error) -> Void) {
+        lock.withLock { self.onTranscript = onTranscript }
+    }
+
+    func emit(_ text: String) {
+        let receiver = lock.withLock { onTranscript }
+        receiver?(text, false)
+    }
 
     func sendAudio(_ audioData: Data) {}
 
-    func stop() {}
+    func stop() { lock.withLock { onTranscript = nil } }
 
     func finishAndWait() async -> String? {
         await finish.pass()

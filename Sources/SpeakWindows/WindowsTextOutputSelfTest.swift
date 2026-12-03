@@ -120,6 +120,8 @@ private final class TextOutputWorkflow {
     private func checkBatchKeepsItsStartChoice() async throws {
         await apply(WindowsTextOutputOptions(method: .clipboardOnly))
         try await start(batchIndex, "batch")
+        let status = await WindowsAutomationHost(controller: controller).automationStatus()
+        try require(status.sessionActive == true && status.liveText == nil, "batch status exposed a live preview")
         effects.transcription.close()
         let arrivals = effects.transcription.arrivals
         let stopping = stop(batchIndex)
@@ -140,6 +142,15 @@ private final class TextOutputWorkflow {
     private func checkLiveKeepsItsStartChoice() async throws {
         await apply(WindowsTextOutputOptions(method: .directOnly))
         try await start(liveIndex, "live")
+        let automation = WindowsAutomationHost(controller: controller)
+        let initial = await automation.automationStatus()
+        try require(initial.sessionActive == true && initial.liveText == "", "live status omitted the empty draft")
+        effects.emitLiveTranscript(SyntheticEffects.liveText)
+        let draft = await automation.automationStatus()
+        try require(draft.liveText == SyntheticEffects.liveText, "live status omitted the preview")
+        effects.emitLiveTranscript("")
+        let retracted = await automation.automationStatus()
+        try require(retracted.liveText == "", "live status retained a retracted preview")
         effects.liveFinish.close()
         let arrivals = effects.liveFinish.arrivals
         let stopping = stop(liveIndex)
@@ -149,6 +160,8 @@ private final class TextOutputWorkflow {
         try await expectSaved(later, "Apply while finalising")
         effects.liveFinish.open()
         await stopping.value
+        let idle = await automation.automationStatus()
+        try require(idle.sessionActive == false && idle.liveText == nil, "idle status exposed the previous preview")
         try await expectNoOutput(SyntheticEffects.liveText, "live recording kept its start choice")
         try await start(liveIndex, "next live")
         await stop(liveIndex).value

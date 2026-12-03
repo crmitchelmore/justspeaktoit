@@ -90,4 +90,3 @@ Unit tests and CI cannot prove these; they gate closing the epic:
 14. Downloaded cleanup models: download, verify and remove, offline cleanup with a custom prompt, a failure keeping the original transcript, and per-model cleanup time, peak memory, battery and the Qwen3 1.7B memory floor (#1660).
 
 These checks are on the owner's QA page (`Docs/manual-checks.yml`, Android session).
-

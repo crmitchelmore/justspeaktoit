@@ -220,18 +220,32 @@ enum PostProcessingError: LocalizedError {
 public struct PostProcessingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appVisualDensity) private var density
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var processor = iOSPostProcessingManager.shared
     @ObservedObject private var settings = AppSettings.shared
 
-    @State private var inputText: String
+    private let draft: Binding<String>?
+    @State private var standaloneDraft: String
     @State private var showingModelPicker = false
     @FocusState private var isTextFieldFocused: Bool
 
     private let onComplete: (String) -> Void
 
     public init(initialText: String, onComplete: @escaping (String) -> Void) {
-        _inputText = State(initialValue: initialText)
+        draft = nil
+        _standaloneDraft = State(initialValue: initialText)
         self.onComplete = onComplete
+    }
+
+    init(draft: Binding<String>, onComplete: @escaping (String) -> Void) {
+        self.draft = draft
+        _standaloneDraft = State(initialValue: "")
+        self.onComplete = onComplete
+    }
+
+    private var inputText: Binding<String> {
+        draft ?? $standaloneDraft
     }
 
     public var body: some View {
@@ -248,14 +262,18 @@ public struct PostProcessingView: View {
                             alignment: .leading,
                             spacing: density.isCompact ? density.cardContentSpacing : 8
                         ) {
-                            Label("Input", systemImage: "text.alignleft")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            if verticalSizeClass != .compact {
+                                Label("Input", systemImage: "text.alignleft")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
 
-                            TextEditor(text: $inputText)
+                            TextEditor(text: inputText)
                                 .accessibilityLabel("Input")
+                                .accessibilityIdentifier("postProcessingInput")
                                 .font(.body)
-                                .frame(minHeight: density.isCompact ? 64 : 120)
+                                .frame(minHeight: minimumEditorHeight)
                                 .padding(density.isCompact ? 4 : 8)
                                 .background(Color(.secondarySystemBackground))
                                 .clipShape(
@@ -304,90 +322,17 @@ public struct PostProcessingView: View {
                         }
                     }
                     .padding(density.isCompact ? density.pagePadding : 16)
-                }
 
-                Divider()
-
-                // Model & Settings bar
-                VStack(spacing: density.isCompact ? density.cardContentSpacing : 12) {
-                    // Model selector
-                    Button {
-                        showingModelPicker = true
-                    } label: {
-                        HStack {
-                            Image(systemName: "cpu")
-                            Text(modelDisplayName)
-                                .lineLimit(1)
-                            Spacer()
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.caption)
-                        }
-                        .padding(.horizontal, density.isCompact ? 8 : 12)
-                        .padding(.vertical, density.isCompact ? 0 : 10)
-                        .frame(minHeight: density.isCompact ? 44 : nil)
-                        .background(Color(.secondarySystemBackground))
-                        .clipShape(
-                            RoundedRectangle(cornerRadius: density.isCompact ? 6 : 8)
-                        )
-                    }
-                    .buttonStyle(.plain)
-
-                    // Action buttons
-                    HStack(spacing: density.isCompact ? 6 : 12) {
-                        // Process button
-                        Button {
-                            Task {
-                                isTextFieldFocused = false
-                                await processor.process(
-                                    text: inputText,
-                                    model: settings.postProcessingModel,
-                                    apiKey: settings.postProcessingAPIKey(for: settings.postProcessingModel)
-                                )
-                            }
-                        } label: {
-                            HStack {
-                                if processor.isProcessing {
-                                    ProgressView()
-                                        .tint(.white)
-                                } else {
-                                    Image(systemName: "wand.and.stars")
-                                }
-                                Text(processor.isProcessing ? "Processing..." : "Process")
-                            }
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(inputText.isEmpty || !settings.hasPostProcessingKey || processor.isProcessing)
-
-                        // Use result button
-                        if !processor.processedText.isEmpty {
-                            Button {
-                                onComplete(processor.processedText)
-                                dismiss()
-                            } label: {
-                                Image(systemName: "checkmark")
-                                    .frame(width: 44, height: 44)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.green)
-                            .accessibilityLabel("Use polished text")
-                            .accessibilityIdentifier("postProcessingUseResult")
-                        }
-                    }
-
-                    // API key warning
-                    if !settings.hasPostProcessingKey {
-                        Label(
-                            "Add \(settings.postProcessingKeyProviderName) API key in Settings",
-                            systemImage: "key"
-                        )
-                            .font(.caption)
-                            .foregroundStyle(.orange)
+                    if actionsScrollWithEditor {
+                        Divider()
+                        editorActions
                     }
                 }
-                .padding(density.isCompact ? density.pagePadding : 16)
-                .background(Color(.systemBackground))
+
+                if !actionsScrollWithEditor {
+                    Divider()
+                    editorActions
+                }
             }
             .navigationTitle("Post-Process")
             .navigationBarTitleDisplayMode(.inline)
@@ -413,6 +358,102 @@ public struct PostProcessingView: View {
             }
             .cloudSharingConsentSheet()
         }
+    }
+
+    private var minimumEditorHeight: CGFloat {
+        verticalSizeClass == .compact || density.isCompact ? 64 : 120
+    }
+
+    private var actionsScrollWithEditor: Bool {
+        verticalSizeClass == .compact || dynamicTypeSize.isAccessibilitySize
+    }
+
+    private var editorActions: some View {
+        // Model & Settings bar
+        VStack(spacing: density.isCompact ? density.cardContentSpacing : 12) {
+            // Model selector
+            Button {
+                showingModelPicker = true
+            } label: {
+                HStack {
+                    Image(systemName: "cpu")
+                    Text(modelDisplayName)
+                        .lineLimit(1)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption)
+                }
+                .padding(.horizontal, density.isCompact ? 8 : 12)
+                .padding(.vertical, density.isCompact ? 0 : 10)
+                .frame(minHeight: density.isCompact ? 44 : nil)
+                .background(Color(.secondarySystemBackground))
+                .clipShape(
+                    RoundedRectangle(cornerRadius: density.isCompact ? 6 : 8)
+                )
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Polish model")
+            .accessibilityValue(modelDisplayName)
+            .accessibilityIdentifier("postProcessingModelPicker")
+
+            // Action buttons
+            HStack(spacing: density.isCompact ? 6 : 12) {
+                // Process button
+                Button {
+                    Task {
+                        isTextFieldFocused = false
+                        await processor.process(
+                            text: inputText.wrappedValue,
+                            model: settings.postProcessingModel,
+                            apiKey: settings.postProcessingAPIKey(for: settings.postProcessingModel)
+                        )
+                    }
+                } label: {
+                    HStack {
+                        if processor.isProcessing {
+                            ProgressView()
+                                .tint(.white)
+                        } else {
+                            Image(systemName: "wand.and.stars")
+                        }
+                        Text(processor.isProcessing ? "Processing..." : "Process")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(
+                    inputText.wrappedValue.isEmpty || !settings.hasPostProcessingKey || processor.isProcessing
+                )
+
+                // Use result button
+                if !processor.processedText.isEmpty {
+                    Button {
+                        onComplete(processor.processedText)
+                        dismiss()
+                    } label: {
+                        Image(systemName: "checkmark")
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                    .accessibilityLabel("Use polished text")
+                    .accessibilityIdentifier("postProcessingUseResult")
+                }
+            }
+
+            // API key warning
+            if !settings.hasPostProcessingKey {
+                Label(
+                    "Add \(settings.postProcessingKeyProviderName) API key in Settings",
+                    systemImage: "key"
+                )
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+        }
+        .padding(density.isCompact ? density.pagePadding : 16)
+        .background(Color(.systemBackground))
     }
 }
 

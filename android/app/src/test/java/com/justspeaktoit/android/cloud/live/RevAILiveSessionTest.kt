@@ -66,6 +66,25 @@ class RevAILiveSessionTest {
     }
 
     @Test
+    fun rejectedEosStillReportsThePeerCloseReason() {
+        ready()
+        socket.accepts = false
+        session.finish()
+        assertNull(listener.outcome)
+        socket.serverCloses(4029)
+        assertEquals(LiveOutcome.Failed(DictationFailure.TooManyRequests, ""), listener.outcome)
+    }
+
+    @Test
+    fun rejectedEosWithoutAnyPeerCallbackStillEndsAtTheDeadline() {
+        ready()
+        socket.accepts = false
+        session.finish()
+        scheduler.advanceBy(5_001)
+        assertEquals(LiveOutcome.Failed(DictationFailure.NetworkTimeout, ""), listener.outcome)
+    }
+
+    @Test
     fun exhaustedCreditIsReportedSeparatelyFromAuthentication() {
         ready()
         socket.serverCloses(4003)

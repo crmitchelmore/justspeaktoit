@@ -74,7 +74,9 @@ internal class RevAILiveSession(
     override fun isSettled() = serverFinished
 
     override fun startFinish(socket: LiveSocket) {
-        if (socket.send("EOS")) endSignalSent = true else fail(DictationFailure.Network)
+        // OkHttp may reject this send while the peer close callback is queued. Wait for
+        // that callback to report its service code; the session finish deadline still bounds the wait.
+        endSignalSent = socket.send("EOS")
     }
 
     override fun onSocketClosed(code: Int, reason: String) {

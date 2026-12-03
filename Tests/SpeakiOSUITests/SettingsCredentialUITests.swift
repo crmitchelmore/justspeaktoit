@@ -62,6 +62,22 @@ final class SettingsCredentialUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Unset"].waitForExistence(timeout: 15), "Alibaba must show Unset after removal")
     }
 
+    func testAPIKeySearchResumesTypingAfterAppSwitch() throws {
+        let app = XCUIApplication()
+        addTeardownBlock { if app.state != .notRunning { app.terminate() } }
+        try launch(app, region: "ap-southeast-1")
+        try openManageKeys(app)
+        let search = app.textFields["apiKeysSearchField"]
+        XCTAssertTrue(app.tap(search, until: app.keyboards.firstMatch))
+        search.typeText("Ali")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.tap(search, until: app.keyboards.firstMatch))
+        search.typeText("baba")
+        XCTAssertEqual(search.value as? String, "Alibaba")
+        XCTAssertTrue(app.staticTexts["Alibaba Model Studio"].waitForExistence(timeout: 15))
+    }
+
     private func launch(_ app: XCUIApplication, region: String) throws {
         app.launchArguments = [
             "-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-diagnosticsConsent", "declined",
@@ -72,7 +88,7 @@ final class SettingsCredentialUITests: XCTestCase {
         try app.skipFirstRunForUITest(ready: app.buttons["settingsNavLink"])
     }
 
-    private func openAlibaba(_ app: XCUIApplication) throws {
+    private func openManageKeys(_ app: XCUIApplication) throws {
         app.buttons["settingsNavLink"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.tap(
@@ -80,8 +96,11 @@ final class SettingsCredentialUITests: XCTestCase {
             until: app.navigationBars["Providers & API Keys"]
         ))
         XCTAssertTrue(app.tap(app.buttons["Manage Keys"], until: app.navigationBars["API Keys"]))
-        let search = app.searchFields.firstMatch
-        if !search.isHittable { app.swipeDown() }
+    }
+
+    private func openAlibaba(_ app: XCUIApplication) throws {
+        try openManageKeys(app)
+        let search = app.textFields["apiKeysSearchField"]
         XCTAssertTrue(search.waitForExistence(timeout: 15))
         search.tap()
         search.typeText("Alibaba")
@@ -105,7 +124,7 @@ final class SettingsCredentialUITests: XCTestCase {
             throw SettingsTimeout()
         }
         field.typeText(value)
-        XCTAssertEqual(app.searchFields.firstMatch.value as? String, "Alibaba")
+        XCTAssertEqual(app.textFields["apiKeysSearchField"].value as? String, "Alibaba")
         let save = app.buttons["apiKeysSaveButton"]
         XCTAssertTrue(save.waitForExistence(timeout: 15))
         try wait { save.isHittable && save.isEnabled }

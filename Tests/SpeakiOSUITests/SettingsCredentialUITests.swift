@@ -136,7 +136,10 @@ final class SettingsCredentialUITests: XCTestCase {
         let message = success ? "Alibaba key, region and workspace saved" : "Set the Alibaba region"
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", message)).firstMatch.exists)
         alert.buttons["OK"].tap()
-        if success { try reveal(app.buttons["Clear Stored Key"], in: app) }
+        if success {
+            XCTAssertTrue(app.buttons["Clear Stored Key"].waitForExistence(timeout: 15),
+                          "Saving the key must expose the clear action")
+        }
         let search = app.textFields["apiKeysSearchField"]
         for _ in 0..<8 where !search.isHittable(within: app.windowFrame) { app.swipeDown() }
         XCTAssertEqual(search.value as? String, "Alibaba")

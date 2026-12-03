@@ -105,6 +105,7 @@ struct FirstRunOnboardingView: View {
             }
             .interactiveDismissDisabled(testIsActive)
         }
+        .tint(.primary)
         .task { refreshPermissionStatus() }
         // Returning from iOS Settings with access newly granted must clear the
         // Settings-only recovery path rather than leaving the test disabled.
@@ -155,7 +156,7 @@ struct FirstRunOnboardingView: View {
                 } label: {
                     actionLabel("Open iOS Settings", symbol: "gear")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .accessibilityIdentifier("firstRunOpenSettingsButton")
             } else if !permissionsGranted {
                 Button {
@@ -163,7 +164,7 @@ struct FirstRunOnboardingView: View {
                 } label: {
                     actionLabel("Allow Access", symbol: "checkmark.shield")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .disabled(isRequestingPermissions)
                 .accessibilityIdentifier("firstRunAllowAccessButton")
             }
@@ -207,7 +208,7 @@ struct FirstRunOnboardingView: View {
                     symbol: isRecording ? "stop.fill" : "mic.fill"
                 )
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .disabled(!permissionsGranted || isSettlingStartup)
             .accessibilityIdentifier("firstRunTestDictationButton")
         }

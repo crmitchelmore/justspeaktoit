@@ -76,7 +76,12 @@ internal class CartesiaLiveSession(
     override fun isSettled() = normalClosure
 
     override fun startFinish(socket: LiveSocket) {
-        afterDrained { endSignalSent = socket.send("""{"type":"close"}""") }
+        afterDrained {
+            endSignalSent = socket.send("""{"type":"close"}""")
+            if (endSignalSent) afterDrained {
+                after(route.finalizeBudgetMs) { fail(DictationFailure.NetworkTimeout) }
+            }
+        }
     }
 
     override fun onSocketClosed(code: Int, reason: String) {

@@ -223,7 +223,7 @@ struct IOSDownloadedModelRow: View {
                 Spacer()
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(.primary)
                         .accessibilityHidden(true)
                 }
             }

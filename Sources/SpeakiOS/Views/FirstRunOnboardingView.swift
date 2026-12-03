@@ -20,6 +20,7 @@ struct FirstRunOnboardingView: View {
     let startTestDictation: () async throws -> Void
     let stopTestDictation: () async -> String
     let onFinish: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// The test dictation is a three-state toggle, not a boolean. `starting`
     /// exists because the coordinator start is asynchronous: without it a
@@ -133,13 +134,7 @@ struct FirstRunOnboardingView: View {
         return Button {
             DiagnosticsConsent.shared.record(granted: granted)
         } label: {
-            HStack {
-                Text(title)
-                Spacer()
-                if selected {
-                    Image(systemName: "checkmark").accessibilityHidden(true)
-                }
-            }
+            actionLabel(title, symbol: selected ? "checkmark.circle.fill" : "circle")
         }
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -158,16 +153,15 @@ struct FirstRunOnboardingView: View {
                     guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
                     UIApplication.shared.open(url)
                 } label: {
-                    Label("Open iOS Settings", systemImage: "gear")
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                    actionLabel("Open iOS Settings", symbol: "gear")
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("firstRunOpenSettingsButton")
             } else if !permissionsGranted {
                 Button {
                     Task { await requestPermissions() }
                 } label: {
-                    Label("Allow Access", systemImage: "checkmark.shield")
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                    actionLabel("Allow Access", symbol: "checkmark.shield")
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(isRequestingPermissions)
@@ -208,16 +202,28 @@ struct FirstRunOnboardingView: View {
             Button {
                 Task { await toggleTestDictation() }
             } label: {
-                Label(
+                actionLabel(
                     isRecording ? "Stop" : (testPassed ? "Try Again" : "Start Test Dictation"),
-                    systemImage: isRecording ? "stop.fill" : "mic.fill"
+                    symbol: isRecording ? "stop.fill" : "mic.fill"
                 )
-                .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
             .disabled(!permissionsGranted || isSettlingStartup)
             .accessibilityIdentifier("firstRunTestDictationButton")
         }
+    }
+
+    private func actionLabel(_ title: String, symbol: String) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Image(systemName: symbol).accessibilityHidden(true)
+            Text(title)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
     }
 
     private func statusRow(title: String, granted: Bool?) -> some View {

@@ -809,6 +809,27 @@ proven on a physical desktop.
 | Hands-free and silence | Shared sound-activation/utterance loop, bounded RAM pre-roll and manual silence auto-stop; fresh frozen X11 target, app profile and immutable provider inputs per utterance; record-bound output evidence; logind and an existing screen service required with fail-closed absence/service-loss handling | Fixed threshold, not the Apple apps' adaptive noise-floor gate. X11 paste keys are unconfirmed text delivery and stop listening; Wayland automatic utterances require clipboard-only output. X11 utterances resolve the canonical Linux executable matchers; Wayland exposes no app identity, so normal app settings apply and recording notes say so. Device/output method stay armed-run-owned; incompatible PCM-rate changes refuse before WAV/provider startup. Physical microphones/noise/latency, actual lock/sleep and installed Flatpak monitoring remain **unverified**; exact-head receipts and [settings coverage](desktop-settings-parity.md) qualify each slice separately |
 | Flatpak | Offline GNOME 50 build, bundle installation and installed resource/codec, real CPU transcription and GTK checks are defined in `Linux Flatpak` CI | Require an exact-revision successful [packaging receipt](linux-packaging.md); interactive portals, physical devices, Vulkan execution and Flathub publication remain **unverified** |
 
+### Mixed recording through the dashboard and CLI
+
+On 1 December 2026, the native Linux build from `60c8f185` (#1883) recorded a
+synthetic microphone and a synthetic output through two private PipeWire sinks.
+The GTK dashboard ran in Xvfb. The selected microphone was the first sink’s
+monitor, and the second sink was the default playback device. With Whisper
+Tiny running locally, each mixed recording received one generated spoken
+phrase per input. History reported the following results:
+
+| Entry point | History source | Duration | Waveform evidence |
+| --- | --- | --- | --- |
+| Dashboard → Microphone and system audio → Start Recording → Stop | `both` | 6.9 s | Mic and output envelope correlations of 0.95 and 0.98 |
+| `speak listen --source both` → `speak stop` | `both` | 4.8 s | Mic and output correlations of 0.94 and 0.97 |
+| Following `speak listen --source mic` → `speak stop` | `mic` | 2.4 s | Mic correlation of 0.94, with the original microphone still selected |
+
+The correlations compare 10 ms RMS envelopes of the saved WAVs with the input
+phrases at their best matching offsets. Both mixed transcripts contained words
+from both phrases. Whisper Tiny misrecognized some words in the microphone
+phrase. The `linux-mixed-audio` check still covers physical headphones, speech
+and acoustic leakage on an installed Alpha.
+
 ### Needs a physical desktop
 
 1. **RemoteDesktop consent on GNOME**: whether a keyboard-only session is

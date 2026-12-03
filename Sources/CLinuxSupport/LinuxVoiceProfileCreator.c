@@ -9,7 +9,7 @@ typedef struct {
     GtkWidget *remove;
     GtkWidget *choose, *record, *preview, *transcribe, *add, *status;
     gchar *reference, *session;
-    gboolean ready, pending, recording;
+    gboolean ready, pending, recording, restore_record_focus;
     guint added;
     Dialog *source;
 } ProfileForm;
@@ -123,6 +123,7 @@ static void action(GtkButton *button, gpointer data) {
         g_autofree gchar *metadata = g_strjoin("\n", form->session, "consent-v1", value(form->name), value(form->language), NULL);
         profile_request(form, JSTI_PROFILE_SAVE, value(form->transcript), metadata);
     } else if (widget == form->record) {
+        form->restore_record_focus = gtk_widget_has_focus(widget);
         profile_request(form, form->recording ? JSTI_PROFILE_STOP_RECORDING : JSTI_PROFILE_RECORD, "", form->session);
     } else {
         int op = widget == form->preview ? JSTI_PROFILE_PREVIEW : widget == form->transcribe ? JSTI_PROFILE_TRANSCRIBE : JSTI_PROFILE_ADD;
@@ -183,6 +184,10 @@ static void apply_result(gpointer data) {
     if (result->phase == JSTI_PROFILE_ADDED) { form->added++; form->ready = FALSE; }
     if (result->transcript) gtk_editable_set_text(GTK_EDITABLE(form->transcript), result->transcript);
     refresh_form(NULL, form);
+    // GTK clears focus when the pending request temporarily disables Record/Stop.
+    if (form->restore_record_focus && !gtk_window_get_focus(form->window))
+        gtk_widget_grab_focus(form->record);
+    form->restore_record_focus = FALSE;
 }
 
 static void free_result(gpointer data) {
@@ -211,8 +216,11 @@ void jsti_voice_profile_open(GtkButton *button, gpointer data) {
     gtk_window_set_transient_for(form->window, source->window);
     gtk_window_set_modal(form->window, TRUE);
     gtk_window_set_destroy_with_parent(form->window, TRUE);
+    gtk_window_set_default_size(form->window, 620, 460);
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_window_set_child(form->window, scroll);
     GtkBox *box = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL, 8));
-    gtk_window_set_child(form->window, GTK_WIDGET(box));
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), GTK_WIDGET(box));
     form->names = gtk_string_list_new(NULL);
     form->ids = gtk_string_list_new(NULL);
     form->profiles = GTK_DROP_DOWN(gtk_drop_down_new(G_LIST_MODEL(form->names), NULL));
@@ -239,8 +247,11 @@ void jsti_voice_profile_open(GtkButton *button, gpointer data) {
     form->add = action_button(tools, "Add clip", "voice-profile-add", form);
     form->status = label("");
     gtk_box_append(box, form->status);
-    form->consent = gtk_check_button_new_with_label(
-        "This is my voice, or I have the speaker's permission to copy it. I'll use it only for my own read aloud.");
+    const char *attestation =
+        "This is my voice, or I have the speaker's permission to copy it. I'll use it only for my own read aloud.";
+    form->consent = gtk_check_button_new();
+    gtk_check_button_set_child(GTK_CHECK_BUTTON(form->consent), label(attestation));
+    jsti_accessible_set_name(form->consent, attestation);
     gtk_widget_set_name(form->consent, "voice-profile-consent");
     gtk_box_append(box, form->consent);
     form->save = gtk_button_new_with_label("Save voice profile");
@@ -275,6 +286,10 @@ gboolean jsti_voice_profile_fixture(Dialog *source) {
     apply_result(&ready);
     gtk_editable_set_text(GTK_EDITABLE(form->name), "Fixture");
     gtk_editable_set_text(GTK_EDITABLE(form->language), "en");
+    // A short logical viewport must be able to scroll to consent and Save even after the script wraps.
+    int minimum_height = 0;
+    gtk_widget_measure(gtk_window_get_child(form->window), GTK_ORIENTATION_VERTICAL, 600,
+                       &minimum_height, NULL, NULL, NULL);
     gboolean gated = !gtk_widget_get_sensitive(form->save);
     action(GTK_BUTTON(form->save), form);
     gtk_check_button_set_active(GTK_CHECK_BUTTON(form->consent), TRUE);
@@ -284,5 +299,5 @@ gboolean jsti_voice_profile_fixture(Dialog *source) {
     gtk_window_destroy(form->window);
     source->callback = previous;
     source->context = previous_context;
-    return gated && enabled && pending && saves == 1;
+    return minimum_height <= 360 && gated && enabled && pending && saves == 1;
 }

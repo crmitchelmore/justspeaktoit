@@ -141,10 +141,16 @@ private final class TextOutputWorkflow {
     /// while the provider finalises.
     private func checkLiveKeepsItsStartChoice() async throws {
         await apply(WindowsTextOutputOptions(method: .directOnly))
-        try await start(liveIndex, "live")
+        let selected = await controller.selectModel(liveIndex)
+        try require(selected, "the synthetic live model was not selected")
+        let startupDraft = "Synthetic draft during startup"
+        effects.seedNextLiveDraft(startupDraft)
         let automation = WindowsAutomationHost(controller: controller)
+        let request = AutomationRequest(command: .startDictation)
+        try await requireMetadataOnlyStartReply(AutomationCommandDispatcher.response(to: request, host: automation))
         let initial = await automation.automationStatus()
-        try require(initial.sessionActive == true && initial.liveText == "", "live status omitted the empty draft")
+        try require(initial.sessionActive == true && initial.liveText == startupDraft,
+                    "status omitted the startup draft")
         effects.emitLiveTranscript(SyntheticEffects.liveText)
         let draft = await automation.automationStatus()
         try require(draft.liveText == SyntheticEffects.liveText, "live status omitted the preview")
@@ -166,6 +172,7 @@ private final class TextOutputWorkflow {
         try await start(liveIndex, "next live")
         await stop(liveIndex).value
         try await expectCopy(SyntheticEffects.liveText, "next live recording followed the later choice")
+        print("Windows automation start reply and status checks passed.")
     }
 
     /// Record waits for an Apply queued before it, even behind a slower

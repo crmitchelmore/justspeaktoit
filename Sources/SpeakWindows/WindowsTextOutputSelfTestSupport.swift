@@ -28,6 +28,7 @@ final class SyntheticEffects: WindowsControllerEffects, @unchecked Sendable {
     private var scripted: [Result<String, WindowsNativeError>] = []
     private var syntheticAPIKey: String? = "synthetic-self-test-credential"
     private var liveClient: SyntheticLiveClient?
+    private var nextLiveDraft: String?
 
     var lastOutput: SelfTestOutput? { lock.withLock { outputs.last } }
     var completedOutputs: Int { lock.withLock { outputs.filter { $0.delivered != nil }.count } }
@@ -38,6 +39,8 @@ final class SyntheticEffects: WindowsControllerEffects, @unchecked Sendable {
 
     func failNextSettingsWrite() { lock.withLock { failWrite = true } }
     func setSyntheticAPIKey(_ value: String?) { lock.withLock { syntheticAPIKey = value } }
+
+    func seedNextLiveDraft(_ text: String) { lock.withLock { nextLiveDraft = text } }
 
     func emitLiveTranscript(_ text: String) {
         let client = lock.withLock { liveClient }
@@ -80,9 +83,12 @@ final class SyntheticEffects: WindowsControllerEffects, @unchecked Sendable {
     func makeLiveClient(
         model: String, key: String, language: String?, azureEndpoint: String
     ) -> (any FinalizingStreamingTranscriptionClient)? {
-        let client = SyntheticLiveClient(finish: liveFinish)
-        lock.withLock { liveClient = client }
-        return client
+        lock.withLock {
+            let client = SyntheticLiveClient(finish: liveFinish, startupDraft: nextLiveDraft)
+            nextLiveDraft = nil
+            liveClient = client
+            return client
+        }
     }
 
     func transcribe(
@@ -157,13 +163,18 @@ final class SyntheticCapture: WindowsRecordingCapture {
 final class SyntheticLiveClient: FinalizingStreamingTranscriptionClient {
     let finalShape = TranscriptFinalShape.standaloneSegments
     private let finish: SelfTestGate
+    private let startupDraft: String?
     private let lock = NSLock()
     private var onTranscript: ((String, Bool) -> Void)?
 
-    init(finish: SelfTestGate) { self.finish = finish }
+    init(finish: SelfTestGate, startupDraft: String?) {
+        self.finish = finish
+        self.startupDraft = startupDraft
+    }
 
     func start(onTranscript: @escaping (String, Bool) -> Void, onError: @escaping (Error) -> Void) {
         lock.withLock { self.onTranscript = onTranscript }
+        if let startupDraft { onTranscript(startupDraft, false) }
     }
 
     func emit(_ text: String) {
@@ -230,4 +241,19 @@ final class SelfTestSwitch: @unchecked Sendable {
 
 func selfTestFailure(_ message: String) -> WindowsNativeError {
     WindowsNativeError(message: "Text output self-test: \(message).")
+}
+
+func requireMetadataOnlyStartReply(_ response: AutomationResponse) throws {
+    guard response.ok, let frame = AutomationWireExchange.responseFrame(for: response) else {
+        throw selfTestFailure("automation start did not return a successful result")
+    }
+    let payload = Data(frame.dropFirst(AutomationFraming.prefixLength))
+    guard let envelope = try JSONSerialization.jsonObject(with: payload) as? [String: Any],
+          let result = envelope["result"] as? [String: Any],
+          result["sessionActive"] as? Bool == true, result["source"] as? String == "mic" else {
+        throw selfTestFailure("automation start did not acknowledge microphone capture")
+    }
+    guard result["liveText"] == nil, result["text"] == nil else {
+        throw selfTestFailure("automation start serialized transcript text")
+    }
 }

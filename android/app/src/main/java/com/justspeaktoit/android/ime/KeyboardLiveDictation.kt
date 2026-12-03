@@ -53,7 +53,7 @@ internal class KeyboardLiveDictation(
     corrections: () -> List<CorrectionRule>,
     silence: () -> SilenceSettings,
     private val onState: (DictationState) -> Unit,
-    liveSessions: LiveSessions = LiveSessions.Default,
+    liveSessions: LiveSessions = LiveSessions.forRequests(requests),
     interruptions: AudioInterruptions = NoAudioInterruptions,
     private val finishTimeoutMs: Long = KeyboardPolicy.FINISH_TIMEOUT_MS,
     downloaded: DownloadedTranscription = DownloadedTranscription.Unavailable,

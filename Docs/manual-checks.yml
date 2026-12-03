@@ -1786,6 +1786,182 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-grok-voice-input-captions"
+        issues:
+          - 1913
+          - 1210
+        title: "Check Grok Voice input-only dictation and provider usage"
+        minutes: 5
+        core: false
+        build: "Signed Android Alpha with an explicitly funded xAI Voice test budget and account usage access"
+        steps:
+          - "Select Grok Voice 3.0 and note the starting account usage."
+          - "Dictate two made-up sentences in the app, then stop at the last word."
+          - "Repeat from the cloud-enabled keyboard into a blank note. Inspect History, inserted text and the provider session usage."
+        expected: "Both results contain the user’s words once. The service shows only input transcription for the runs and produces no assistant speech or text. Record any unexpected generation or charge and stop the check."
+        final_gate: false
+      - id: "android-azure-live-dictation"
+        issues:
+          - 1913
+          - 1210
+        title: "Dictate with Azure Voice Live and the dedicated MAI deployment"
+        minutes: 7
+        core: false
+        build: "Signed Android Alpha and an authorized Azure resource with the required deployments"
+        steps:
+          - "Save the resource key, region and HTTPS resource endpoint. Choose Azure Speech Voice Live, speak two sentences with a pause, and stop directly after the last word."
+          - "Repeat with the turn-based MAI preview and from the cloud-enabled keyboard. Check the inserted text and model in History."
+          - "Select MAI-Transcribe-2-Streaming and dictate one continuous phrase. Check for updates during speech and the final after Stop."
+          - "Remove the resource endpoint and start once more. Check the error before restoring the setting."
+        expected: "All available deployments return only the dictated input, each last word appears once, and removing the required endpoint prevents a connection. Record a deployment rejection under its actual model."
+        final_gate: false
+      - id: "android-alibaba-live-dictation"
+        issues:
+          - 1913
+          - 1210
+        title: "Dictate in an authorized Alibaba workspace"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha and an authorized funded Beijing or Singapore workspace"
+        steps:
+          - "Save the region, workspace and key for the same account. Choose Fun-ASR realtime and dictate two distinct sentences with a pause."
+          - "Stop after the last word, check the model and text in History, then repeat from the cloud-enabled keyboard."
+          - "With an unsupported region selected, start one more recording and inspect the error."
+        expected: "The app and keyboard keep both sentences once. An unsupported region refuses the session and never falls back to a different workspace."
+        final_gate: false
+      - id: "android-gladia-live-dictation"
+        issues:
+          - 1913
+          - 1210
+        title: "Dictate with Gladia Solaria in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha and an authorized funded Gladia speech credential"
+        steps:
+          - "Select Solaria streaming and a spoken language. Dictate two short made-up phrases, then stop after the last word. Inspect History."
+          - "Choose automatic language and repeat from the cloud-enabled keyboard into a blank note."
+          - "Interrupt the network during a new utterance and inspect the recovered text."
+        expected: "The language selection reaches transcription, the app and keyboard keep the two phrases and last word, and a disconnected recording reports a failure with the words heard."
+        final_gate: false
+      - id: "android-gemini-meta-live-dictation"
+        issues:
+          - 1913
+          - 1210
+        title: "Dictate with Gemini and Meta Muse in the app and keyboard"
+        minutes: 6
+        core: false
+        build: "Signed Android Alpha and authorized funded Google and Meta speech credentials"
+        steps:
+          - "Select Gemini 3.5 Transcribe Live, choose a spoken language and add a personal vocabulary word. Dictate two made-up sentences, pausing between them, then stop directly after the last word."
+          - "Repeat with Meta Muse Voice streaming, then repeat each model from the cloud-enabled keyboard into an empty note."
+          - "On each model, interrupt connectivity after the first sentence. Inspect the recovery text and History model."
+        expected: "The selected model shows interim words, keeps both sentences once, and inserts only the user's speech. An interrupted connection preserves the words heard and reports a failure."
+        final_gate: false
+      - id: "android-reson8-live-dictation"
+        issues:
+          - 1913
+          - 1210
+        title: "Dictate with both Reson8 streaming models"
+        minutes: 5
+        core: false
+        build: "Signed Android Alpha and an authorized funded Reson8 account"
+        steps:
+          - "Select Rumble-2 streaming in English, dictate two made-up sentences and stop directly after the final word. Repeat from the cloud-enabled keyboard."
+          - "Select Japanese and repeat with Rumble-2. Then try Resonant-1 with Japanese still selected."
+          - "Switch to English and repeat with Resonant-1. Compare the inserted text and model names in History."
+        expected: "Both English recordings keep their last word. Rumble-2 accepts Japanese and Resonant-1 reports the unsupported language before it sends audio."
+        final_gate: false
+      - id: "android-modulate-live-dictation"
+        issues:
+          - 1913
+        title: "Dictate with Modulate Velma-2 in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Velma-2 streaming and a working Modulate key"
+        steps:
+          - "Select Modulate Velma-2 streaming. Speak two short sentences with a pause, then stop after the final word."
+          - "Check each utterance and the model name in History. Repeat from the cloud-enabled keyboard into a blank note."
+          - "Start again, disconnect the network after the first utterance appears, and inspect the failed recording."
+        expected: "Each utterance appears once. Successful dictation keeps the last word in History and the note. Interrupted dictation keeps the received utterance for recovery."
+        final_gate: false
+      - id: "android-cartesia-live-dictation"
+        issues:
+          - 1913
+        title: "Use Cartesia Ink-2 in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Cartesia streaming and a working Cartesia key"
+        steps:
+          - "Select Cartesia Ink-2 streaming. In the app, dictate the same short sentence twice with a pause between."
+          - "Stop immediately after a third, different sentence. Compare the live text and History entry."
+          - "Enable cloud dictation in the keyboard, repeat in a blank note and check the inserted text."
+        expected: "Each phrase appears once per utterance. Stop keeps the trailing words and History names Cartesia Ink-2."
+        final_gate: false
+      - id: "android-speechmatics-live-dictation"
+        issues:
+          - 1913
+        title: "Use Speechmatics Enhanced in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Speechmatics streaming and a working Speechmatics EU key"
+        steps:
+          - "Select Speechmatics Enhanced streaming and choose a dictation language you speak."
+          - "Dictate two made-up sentences. Stop just after the last word and compare the text during capture with the finished History entry."
+          - "Enable live Cloud in the keyboard and repeat in a blank note. Check the last word and punctuation."
+        expected: "Speechmatics returns the chosen language, preserves the final short audio fragment and inserts the finished transcript."
+        final_gate: false
+      - id: "android-voxtral-live-dictation"
+        issues:
+          - 1913
+        title: "Use Voxtral Realtime 3 in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Voxtral Realtime 3 and a Mistral key with access to the model"
+        steps:
+          - "Select Mistral Voxtral Realtime 3. Dictate a made-up sentence, pause, add a second sentence and stop."
+          - "Compare the final History entry with the provisional text and check the last word of the second sentence."
+          - "Enable live Cloud in the keyboard. Repeat in an empty note and check the final insertion."
+        expected: "Both surfaces show text as it arrives. Stop uses the final Mistral transcript and preserves the end of the recording."
+        final_gate: false
+      - id: "android-revai-live-dictation"
+        issues:
+          - 1590
+        title: "Finish a Rev AI streaming dictation in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Rev AI streaming and a working Rev AI key"
+        steps:
+          - "Choose Rev AI Reverb streaming. Dictate a made-up phrase, pause, repeat it and stop."
+          - "Compare the changing text with the finished History entry. Check that both phrases and the final word appear."
+          - "Enable live Cloud in the keyboard, repeat in a blank note and check the inserted text."
+        expected: "The app and keyboard display live words and preserve both spoken phrases when Rev AI finishes."
+        final_gate: false
+      - id: "android-soniox-live-dictation"
+        issues:
+          - 1590
+        title: "Finish a Soniox streaming dictation in the app and keyboard"
+        minutes: 4
+        core: false
+        build: "Signed Android Alpha with Soniox streaming and a working Soniox key"
+        steps:
+          - "Choose the Soniox streaming model. Dictate a short made-up sentence, pause, repeat its last word and stop."
+          - "Compare the live text with the finished History entry. Check both repetitions and the last spoken word."
+          - "Enable live Cloud in the keyboard, repeat in an empty note and check the inserted text."
+        expected: "Words update during capture. Both surfaces preserve the spoken repeats and final words without inserting protocol markers."
+        final_gate: false
+      - id: "android-xai-live-dictation"
+        issues:
+          - 1590
+        title: "Stream a dictation with xAI speech-to-text"
+        minutes: 3
+        core: false
+        build: "Signed Android Alpha with the dedicated xAI streaming route"
+        steps:
+          - "With an authorised xAI key and cloud sharing enabled for xAI, select Grok Voice Transcribe 2.0 (Streaming)."
+          - "Dictate two made-up sentences, including one repeated phrase. Stop."
+          - "Compare the on-screen partials with the finished History entry. Repeat using the keyboard with live Cloud enabled."
+        expected: "Words arrive during capture. Each spoken repeat is present exactly once per utterance. Stop returns a final transcript in both surfaces."
+        final_gate: false
       - id: "android-foreground-long-dictation"
         issues:
           - 1592

@@ -17,8 +17,8 @@ internal fun interface LiveSessions {
     ): LiveTranscriber
 
     companion object {
-        val Default = LiveSessions { model, languageTag, words, listener ->
-            LiveTranscription.create(model, languageTag, words, listener)
+        fun forRequests(requests: SessionRequests) = LiveSessions { model, languageTag, words, listener ->
+            LiveTranscription.create(model, languageTag, words, listener, azureEndpoint = requests::azureLiveEndpoint)
         }
     }
 }

@@ -26,7 +26,9 @@ final class DesktopLiveLanguageParityTests: XCTestCase {
         for model in DesktopLiveTranscription.liveModels {
             let sent = try upstream(model.id, language: selection)
             if ModelCatalog.liveCapabilities(for: model.id).supportsLanguageHint {
-                XCTAssertTrue(sent.contains(code), "\(model.id) dropped the selection: \(sent.sorted())")
+                let wireHint = model.id == MetaMuseVoiceTranscribe.liveCatalogID
+                    ? try XCTUnwrap(MetaMuseVoiceTranscribe.languageBias(for: selection).first) : code
+                XCTAssertTrue(sent.contains(wireHint), "\(model.id) dropped the selection: \(sent.sorted())")
             } else {
                 let baseline = try upstream(model.id, language: nil)
                 XCTAssertEqual(sent, baseline, "\(model.id) has no language field to change")

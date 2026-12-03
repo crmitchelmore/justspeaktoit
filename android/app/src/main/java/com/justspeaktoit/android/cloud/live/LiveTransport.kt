@@ -51,9 +51,9 @@ class ExecutorLiveScheduler : LiveScheduler {
     override fun shutdown() = executor.shutdown()
 }
 
-data class LiveRequest(val url: String, val headers: Map<String, String>) {
+data class LiveRequest(val url: String, val headers: Map<String, String>, val allowRedirects: Boolean = true) {
     /** Credentials stay out of logs and test failure messages. */
-    override fun toString(): String = "LiveRequest(${url.replace(Regex("token=[^&]*"), "token=***")})"
+    override fun toString(): String = "LiveRequest(${url.substringBefore('?')})"
 }
 
 /** The sending half of a WebSocket. Sends are queued in order; false means the socket is gone or full. */
@@ -88,10 +88,12 @@ fun interface LiveSocketFactory {
 
 /** The production transport. */
 class OkHttpLiveSocketFactory(private val client: OkHttpClient = sharedClient) : LiveSocketFactory {
+    private val noRedirectClient by lazy { client.newBuilder().followRedirects(false).followSslRedirects(false).build() }
+
     override fun open(request: LiveRequest, listener: LiveSocketListener): LiveSocket {
         val builder = Request.Builder().url(request.url)
         request.headers.forEach { (name, value) -> builder.header(name, value) }
-        val socket = client.newWebSocket(
+        val socket = (if (request.allowRedirects) client else noRedirectClient).newWebSocket(
             builder.build(),
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) = listener.onOpen()

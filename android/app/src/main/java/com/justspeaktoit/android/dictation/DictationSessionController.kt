@@ -113,7 +113,7 @@ internal class DictationSessionController(
     private val settings: SessionSettings,
     private val cues: RecordingCues = RecordingCues.Silent,
     private val publish: (SessionState) -> Unit,
-    private val liveSessions: LiveSessions = LiveSessions.Default,
+    private val liveSessions: LiveSessions = LiveSessions.forRequests(requests),
     /** Names the microphone's holder in Settings > System resources. */
     private val microphoneOwner: String = "DictationViewModel",
     private val downloaded: DownloadedTranscription = DownloadedTranscription.Unavailable,

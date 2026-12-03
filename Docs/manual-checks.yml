@@ -828,6 +828,45 @@ sessions:
           - "Stop playback and read the transcript again."
         expected: "The transcript contains the sentence, and the selected voice reads it on both attempts."
         final_gate: true
+      - id: "iphone-api-key-search-after-app-switch"
+        issues:
+          - 1468
+        title: "Resume typing in API Keys after an app switch"
+        minutes: 3
+        core: false
+        build: "First iOS Alpha with inline API Keys search"
+        steps:
+          - "Open Settings › Providers & API Keys › Manage Keys. Type Ali in Search API Keys."
+          - "With the keyboard open, switch away and back. Tap the search field and finish typing Alibaba."
+          - "On Duo, repeat while switching displays. Press Search, then tap a provider key field."
+        expected: "All typed characters appear, the list filters correctly, and Search dismisses the keyboard without clearing the query. A provider field can still take focus."
+        final_gate: false
+      - id: "iphone-recording-save-and-reopen"
+        issues:
+          - 1027
+        title: "Save and reopen a recording with its transcript"
+        minutes: 4
+        core: false
+        build: "First iOS Alpha with lossless fallback for unsupported AAC sample rates"
+        steps:
+          - "With recording audio retention enabled, dictate a made-up sentence and stop once the transcript appears."
+          - "Open History and replay the matching entry. Quit and reopen the app, then reopen and play the same recording."
+          - "Repeat with a different audio route if available."
+        expected: "One entry has the transcript and playable audio before and after reopening, with no save warning."
+        final_gate: false
+      - id: "iphone-onboarding-action-alignment"
+        issues:
+          - 1399
+        title: "Read and use onboarding controls at large text sizes"
+        minutes: 4
+        core: false
+        build: "First iOS Alpha with centred onboarding actions"
+        steps:
+          - "Open first-run onboarding on a fresh test install. Check permission, test dictation and crash-report actions in light and dark appearance."
+          - "Enable Increase Contrast and the largest accessibility text size. Repeat on a narrow display and both Duo displays."
+          - "Select each crash-report choice in turn. Check the active downloaded-model indicators and the local cleanup model picker."
+        expected: "Action labels and symbols are centred and wrap without clipping. Selection is visible from the checkmark and announced by VoiceOver."
+        final_gate: false
       - id: "iphone-raw-configuration-editor"
         issues:
           - 1608

@@ -15,8 +15,16 @@ public enum DesktopLiveTranscription {
     /// live transcription-only/no-assistant acceptance. Azure Voice
     /// Live connects only to the user's own resource, whose endpoint the host
     /// stores and passes to `makeClient(model:apiKey:language:azureEndpoint:makeConnection:)`.
-    public static let liveModels: [ModelCatalog.Option] = ModelCatalog.liveTranscription.filter {
-        guard let route = LiveTranscriptionRouting.route(for: $0.id) else { return false }
+    /// Computed on each read so a host running across a shutdown day stops
+    /// offering the retired model.
+    public static var liveModels: [ModelCatalog.Option] { liveModels(at: Date()) }
+
+    public static func liveModels(at date: Date) -> [ModelCatalog.Option] {
+        ModelCatalog.liveTranscription(at: date).filter(isImplemented)
+    }
+
+    private static func isImplemented(_ option: ModelCatalog.Option) -> Bool {
+        guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }
         switch route.provider {
         case .deepgram, .assemblyai, .openai, .speechmatics, .soniox, .elevenlabs, .mistral, .gladia, .cartesia,
              .revai, .azure, .reson8, .google, .meta, .modulate:

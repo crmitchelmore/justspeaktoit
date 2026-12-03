@@ -155,7 +155,7 @@ extension DesktopHostHandsFreeTests {
         try await configure(handsFree: true)
         await shortcut(deviceID: FakePlatform.defaultMonitorDeviceID)
         let capture = try XCTUnwrap(effects.capture)
-        emit(2_000, capture: capture)
+        emit(2_000, frames: 6, capture: capture)
         try await wait { FakeLog.shared.huds.last?.backgroundRecordingID != nil }
         let id = try XCTUnwrap(FakeLog.shared.huds.last?.backgroundRecordingID)
         await controller.stopBackgroundRecording(id: UUID())

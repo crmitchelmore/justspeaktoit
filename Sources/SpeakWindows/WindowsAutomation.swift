@@ -15,7 +15,7 @@ final class WindowsAutomationHost: AutomationSpeechHost, AutomationCaptureSource
     init(controller: WindowsAppController) { self.controller = controller }
 
     func automationStatus() async -> AutomationResult {
-        await controller.windowsAutomationStatus()
+        await controller.automationStatus()
     }
 
     func automationHistory(limit: Int) async -> [AutomationHistoryEntry] {
@@ -48,12 +48,6 @@ final class WindowsAutomationHost: AutomationSpeechHost, AutomationCaptureSource
 }
 
 extension WindowsAppController {
-    func windowsAutomationStatus() -> AutomationResult {
-        var result = AutomationResult(sessionActive: dictationSessionID != nil)
-        result.source = dictationSessionID.flatMap { history[$0]?.captureSource?.rawValue }
-        return result
-    }
-
     /// Newest first, from every saved record rather than the visible search.
     func automationHistory(limit: Int) -> [AutomationHistoryEntry] {
         history.values.sorted { $0.createdAt > $1.createdAt }.prefix(limit).map { record in
@@ -114,7 +108,7 @@ extension WindowsAppController {
         guard await dictationSessionReady() else {
             throw AutomationError(code: .internalError, message: "Dictation could not start. See the app for details.")
         }
-        return windowsAutomationStatus()
+        return automationStatus()
     }
 
     /// Stops the active session and returns its saved transcript.

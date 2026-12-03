@@ -27,7 +27,7 @@ extension DesktopHostController: AutomationCaptureSourceHost where Platform: Des
 
 extension DesktopHostController: AutomationSpeechHost where Platform: DesktopHostAutomationPlatform {}
 
-extension DesktopHostController: AutomationCommandHost where Platform: DesktopHostAutomationPlatform {
+extension DesktopHostController {
     package func automationStatus() -> AutomationResult {
         var result = AutomationResult(sessionActive: dictationSessionID != nil)
         result.source = dictationSessionID.flatMap { history[$0]?.captureSource?.rawValue }
@@ -36,7 +36,9 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
         }
         return result
     }
+}
 
+extension DesktopHostController: AutomationCommandHost where Platform: DesktopHostAutomationPlatform {
     package func automationHistory(limit: Int) -> [AutomationHistoryEntry] {
         history.values.sorted { $0.createdAt > $1.createdAt }.prefix(max(0, limit)).map { record in
             let text = record.displayText ?? ""

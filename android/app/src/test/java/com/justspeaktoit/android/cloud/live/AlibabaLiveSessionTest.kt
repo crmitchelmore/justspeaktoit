@@ -61,6 +61,27 @@ class AlibabaLiveSessionTest {
     }
 
     @Test
+    fun fractionalSentenceIdFailsWithoutOverwritingTheEarlierFinal() {
+        invalidIdentityFails(JSONObject().put("sentence_id", 1.9).put("begin_time", 200))
+    }
+
+    @Test
+    fun outOfRangeTimestampCannotBecomeAFallbackIdentity() {
+        invalidIdentityFails(JSONObject().put("begin_time", 1e25))
+    }
+
+    private fun invalidIdentityFails(fields: JSONObject) {
+        connect()
+        opened()
+        event("task-started")
+        session.append(pcm(20))
+        sentence(1, "Keep this.", true)
+        fields.put("text", "Untrusted").put("sentence_end", true)
+        event("result-generated", JSONObject().put("output", JSONObject().put("sentence", fields)))
+        assertEquals(LiveOutcome.Failed(DictationFailure.Server, "Keep this."), listener.outcome)
+    }
+
+    @Test
     fun unsupportedRegionRefusesBeforeSocketOrAudio() {
         connect("eu-central-1")
         session.append(pcm(20))

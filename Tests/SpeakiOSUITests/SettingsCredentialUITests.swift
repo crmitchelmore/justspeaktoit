@@ -99,10 +99,9 @@ final class SettingsCredentialUITests: XCTestCase {
     private func openAlibaba(_ app: XCUIApplication) throws {
         try openManageKeys(app)
         let search = app.textFields["apiKeysSearchField"]
-        XCTAssertTrue(search.waitForExistence(timeout: 15))
-        search.tap()
+        XCTAssertTrue(app.tap(search, until: app.keyboards.firstMatch))
         search.typeText("Alibaba")
-        XCTAssertEqual(search.value as? String, "Alibaba")
+        try wait { search.value as? String == "Alibaba" }
         try revealAlibabaResult(app)
         try reveal(app.secureTextFields["API Key"], in: app)
     }

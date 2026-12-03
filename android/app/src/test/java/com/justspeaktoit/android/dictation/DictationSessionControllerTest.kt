@@ -571,6 +571,38 @@ class DictationSessionControllerTest {
     }
 
     @Test
+    fun testLiveFailureWhileRecording_clearsProvisionalTextWhenNothingIsRecoverable() {
+        assertLiveOutcomeClearsPartial(LiveOutcome.Failed(DictationFailure.Network, ""), stopping = false)
+    }
+
+    @Test
+    fun testLiveFailureDuringStop_clearsProvisionalTextWhenNothingIsRecoverable() {
+        assertLiveOutcomeClearsPartial(LiveOutcome.Failed(DictationFailure.Network, ""), stopping = true)
+    }
+
+    @Test
+    fun testLiveEmptyFinal_doesNotSaveAnEarlierInterimToHistory() {
+        assertLiveOutcomeClearsPartial(LiveOutcome.Completed(""), stopping = true)
+    }
+
+    private fun assertLiveOutcomeClearsPartial(outcome: LiveOutcome, stopping: Boolean) {
+        val client = startLive(CloudProvider.OpenAI)
+        ViewModelHarness.await(client.connected)
+        client.listener.onPartial("tentative")
+        await(states) { (it.dictation as? DictationState.Listening)?.partial == "tentative" }
+        if (stopping) {
+            onMain { controller.stop() }
+            ViewModelHarness.await(client.finished)
+        }
+        client.listener.onEnd(outcome)
+        val failed = await(states) { it.dictation is DictationState.Failed }.dictation as DictationState.Failed
+        assertEquals("", failed.unfinishedText)
+        val entry = await(history) { it.isNotEmpty() }.single()
+        assertEquals(HistoryStatus.Failed, entry.status)
+        assertEquals("", entry.text)
+    }
+
+    @Test
     fun testLiveModelWithoutAKey_failsAtOnceWithoutConnecting() {
         // The key read is quick, so the session may already have failed by the time Listening is checked.
         val client = startLive(CloudProvider.Deepgram, awaitListening = false)

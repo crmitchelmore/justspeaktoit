@@ -1698,7 +1698,7 @@ sessions:
       - id: "android-silence-auto-stop"
         issues:
           - 1632
-        title: "Cloud recordings stop after the set silence"
+        title: "Cloud and Downloaded recordings stop after the set silence"
         minutes: 4
         core: false
         build: "Just Speak to It for Android, the signed APK from an Alpha that includes the #1632 silence auto-stop change"
@@ -1706,6 +1706,7 @@ sessions:
           - "Settings: turn on Stop recording after silence, set Silence duration to 2 seconds and leave the threshold at 0.05."
           - "Choose Cloud mode, start dictating, say a sentence and then stay quiet."
           - "Start again and say nothing at all; then start once more, pause for 1 second mid-sentence and carry on."
+          - "Select a downloaded Whisper model. Start a dictation offline, speak and then stay quiet for the set duration. Check the finished transcript in History."
           - "Set the duration to 5 seconds and repeat the first dictation; then turn the setting off and stay quiet for 10 seconds."
         expected: "With the setting on, the recording stops about the set time after you go quiet and the sentence is transcribed. Saying nothing stops after the set time with no invented text. A pause shorter than the duration does not stop it. With the setting off, the recording keeps going until you stop it."
         final_gate: false
@@ -1787,13 +1788,14 @@ sessions:
       - id: "android-microphone-selection"
         issues:
           - 1637
-        title: "Android: Cloud recordings use the chosen microphone and fall back visibly"
+        title: "Cloud and Downloaded recordings use the chosen microphone and show a missing device"
         minutes: 6
         core: false
         build: "Just Speak to It for Android, the signed APK from an Alpha that includes microphone selection"
         steps:
           - "Connect a wired, USB or Bluetooth headset (Bluetooth needs Android 12 or later) and pick Cloud mode."
           - "Settings > Microphone: choose the headset, then make a Cloud dictation speaking only into the headset with the phone held away."
+          - "With a downloaded Whisper model ready, switch to Downloaded mode and repeat offline using the headset. Check the finished transcript."
           - "Choose Built-in microphone and dictate again speaking only into the phone."
           - "Choose the headset again, disconnect it, and open the dictation screen; dictate once."
           - "Reconnect the headset and reopen Settings > Microphone."

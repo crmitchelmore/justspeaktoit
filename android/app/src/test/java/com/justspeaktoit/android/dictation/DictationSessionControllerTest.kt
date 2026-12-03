@@ -1,5 +1,6 @@
 package com.justspeaktoit.android.dictation
 
+import com.justspeaktoit.android.cloud.CaptureLevel
 import com.justspeaktoit.android.cloud.CleanupModel
 import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudProvider
@@ -61,6 +62,7 @@ class DictationSessionControllerTest {
     private val scope = CoroutineScope(SupervisorJob() + main)
     private val states = MutableStateFlow(SessionState())
     private val history = MutableStateFlow<List<HistoryEntry>>(emptyList())
+    private var silenceSettings = SilenceSettings()
     private var keepAudio = false
     private var rules = emptyList<CorrectionRule>()
     private var cleanup: CleanupModel? = null
@@ -109,6 +111,7 @@ class DictationSessionControllerTest {
             scope = scope,
             cacheDir = cacheDir,
             settings = object : SessionSettings {
+                override val silence get() = silenceSettings
                 override val retention = Retention.Month
                 override val keepAudioOnCancel get() = keepAudio
                 override val cleanupModel get() = cleanup
@@ -429,6 +432,24 @@ class DictationSessionControllerTest {
         assertEquals(RecognitionMode.Downloaded.name, entry.mode)
         assertEquals(BASE_MODEL, entry.model)
         assertFalse("the recording is deleted after a successful transcription", recorders.last.file.exists())
+    }
+
+    @Test
+    fun testDownloadedPlan_stopsOnSilenceAndTranscribesLocally() {
+        silenceSettings = SilenceSettings(enabled = true, durationSeconds = 1.0)
+        downloadedModels[BASE_MODEL] = folder.newFile("ggml-base.bin")
+        onMain { controller.start(SessionPlan.Local(BASE_MODEL, "fr-FR")) }
+        await(states) { it.dictation is DictationState.Listening }
+        val recorder = recorders.last
+        recorder.onLevel(CaptureLevel(0f, 0.6, 0.1))
+        recorder.onLevel(CaptureLevel(0f, 0.01, 0.2))
+        recorder.onLevel(CaptureLevel(0f, 0.01, 1.3))
+
+        val done = await(states) { it.dictation is DictationState.Done }.dictation
+        assertEquals(DictationState.Done(RecognitionMode.Downloaded, "local words"), done)
+        assertEquals(1, recorder.stops)
+        assertEquals(1, localTranscriber.calls.size)
+        assertTrue(cloud.transcriptions.isEmpty())
     }
 
     @Test

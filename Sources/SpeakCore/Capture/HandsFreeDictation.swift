@@ -8,6 +8,8 @@ import Foundation
 /// Timings for hands-free dictation, kept in one pure place so the state
 /// machine, the detector session and the UI agree on the same budgets.
 public enum HandsFreeDictationPolicy {
+    public static let sensitivity: AppleSpeechDetectorSensitivity = .medium
+
     /// Target latency from the user starting to speak to capture running.
     /// The voice-activity gate reports speech itself, so this is the budget the audio tap
     /// and session start have to fit inside — asserted on device, not in code.

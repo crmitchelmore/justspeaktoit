@@ -2791,6 +2791,20 @@ sessions:
           - "With a screen reader enabled, verify the guided-script and Stop controls have names. Use synthetic microphone input only for the recording check."
         expected: "Preview plays the staged clip. Save requires consent. Cancel preserves the profile, confirmed deletion removes it, and silent audio produces a visible quality rejection."
         final_gate: false
+      - id: "windows-adaptive-hands-free"
+        issues:
+          - 1915
+        title: "Hands-free ignores a click and keeps the start of speech"
+        minutes: 4
+        core: false
+        build: "Windows build with #1915, a working microphone and a configured transcription model"
+        steps:
+          - "Enable hands-free dictation, set a one-second silence hold and arm with the shortcut. Focus an editable field."
+          - "In a room with steady background noise, tap a key once. Check the app stays listening and History stays unchanged."
+          - "Dictate a short phrase beginning with a quiet word. Check the first word in the target field, then repeat with a different phrase."
+          - "Disarm with the shortcut and check that the app releases the microphone in the Windows microphone indicator."
+        expected: "Clicks do not start a recording. Each sustained phrase starts once, includes its first word, ends after the pause and returns to listening. Disarming releases the microphone."
+        final_gate: false
       - id: "windows-command-palette"
         issues:
           - 1619
@@ -2989,6 +3003,20 @@ sessions:
           - "Speak into the microphone while playing a different phrase through the default output. Stop and play the recording."
           - "Repeat with speak listen --source both and speak stop. Check speak history --last 2 --json, then record with the microphone alone."
         expected: "Both mixed recordings contain both voices and report both as the source. Microphone-only recording keeps the selected microphone."
+        final_gate: false
+      - id: "linux-adaptive-hands-free"
+        issues:
+          - 1915
+        title: "Hands-free ignores a click and keeps the start of speech"
+        minutes: 4
+        core: false
+        build: "Linux build with #1915, a working microphone and a configured transcription model"
+        steps:
+          - "Enable hands-free dictation, set a one-second silence hold and arm with the shortcut. Choose clipboard-only output on both X11 and Wayland so delivery can be confirmed."
+          - "In a room with steady background noise, tap a key once. Check the app stays listening and History stays unchanged."
+          - "Dictate a short phrase beginning with a quiet word. Once listening resumes, paste it into a blank note. Repeat with a different phrase and paste the second result on the next line."
+          - "Disarm with the shortcut and check that the app no longer appears as recording in the system audio monitor."
+        expected: "Clicks do not start a recording. Each sustained phrase starts once, includes its first word, ends after the pause and returns to listening. Disarming releases the microphone."
         final_gate: false
       - id: "linux-command-palette"
         issues:

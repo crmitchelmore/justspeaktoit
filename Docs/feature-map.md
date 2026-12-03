@@ -137,7 +137,7 @@ The flags live in `Project.swift`; release selection is in
 | F49 | Appearance settings | Yes | Yes | Yes | Yes | Yes | | |
 | F50 | Keyboard / IME surface | N/A | Yes | N/A | N/A | Yes | | iOS Alpha previews on-device no-switch capture on iOS 26+; Stable uses app handoff. Android can opt in to live Cloud. |
 | F51 | Consent before sharing with cloud AI providers | Yes | Yes | Yes | Yes | Yes | | Asked once per provider and data kind, per device; withdraw in Privacy settings. |
-| F52 | System audio capture | Yes | N/A | Partial | Yes | N/A | #1854 | macOS CoreAudio Process Tap and Linux PulseAudio/PipeWire monitor. Both support system-only and mixed dictation. |
+| F52 | System audio capture | Yes | N/A | Partial | Yes | N/A | #1854 | System-only and mixed dictation use CoreAudio on macOS, WASAPI on Windows and PulseAudio/PipeWire on Linux. Windows mixed device qualification is pending. |
 | F53 | Voice creation | Partial | N/A | Partial | Partial | N/A | #1819 | Desktop-only by owner decision (18 Nov 2026). Voice profiles, consent, quality gate, History VAD trim and My voices picker (#1821), plus local voice studios (F54 / #1823); engines (#1822, #1824) pending. Windows/Linux native editors stage guided recordings, files and trimmed History clips. |
 | F54 | Local voice studio (Voicebox, VoiceStudio, GPT-SoVITS) | Yes | N/A | Yes | Yes | N/A | | Desktop only (owner decision, #1819 / #1823). HTTP client only; cleartext `http://` allowed only on loopback; remote hosts require HTTPS + API key. |
 
@@ -607,8 +607,8 @@ The flags live in `Project.swift`; release selection is in
 ### F52 System audio capture
 - **Platforms:** macOS Yes · iOS N/A · Windows Partial · Linux Yes · Android N/A
 - **Excluded:** iOS (OS: iOS apps cannot tap arbitrary other apps' system audio); Android (OS: AudioPlaybackCapture requires a MediaProjection screen-capture prompt and apps opt out).
-- **Gaps:** Windows #1854 (microphone and playback mixing).
-- **Windows:** Choose Record System Audio in the notification area or use `speak listen --source system` to record the default multimedia output through WASAPI loopback.
+- **Gaps:** Windows #1854 (mixed capture on physical devices).
+- **Windows:** The notification area and `speak listen --source system|both` record the default multimedia output through WASAPI loopback. Mixed capture adds the selected microphone and records the source in History.
 - **Linux:** The dashboard and `speak listen --source system|both` record the default output monitor. Mixed mode includes the selected microphone. History preserves the source.
 - **How:** Captures system/meeting audio (`system`) or mixes it with the microphone (`both`) through the existing transcription pipeline (live streaming cloud providers, Apple Speech, and batch/local models). Exposes `AudioCaptureSource` (`mic`, `system`, `both`) over the automation protocol (`speak listen --source mic|system|both` and MCP `start_dictation`), tags active `status` (`source`, `liveText`), `stop`, `await` and `history` entries with the capture source, and offers Dashboard and menu bar actions on macOS 14.2+. Shows a subtle non-activating corner pill HUD with an elapsed timer and click-to-expand Stop popover instead of the full dictation HUD. Uses CoreAudio Process Tap excluding Just Speak's own PID so cues and voice output never feed back, and skips auto-pasting into the focused window for automation-started system captures.
 - **Refs:** `Sources/SpeakCore/Audio/AudioCaptureSource.swift`, `Sources/SpeakCore/Audio/SystemAudioMixer.swift`, `Sources/SpeakCore/Automation/AutomationCommandDispatch.swift`, `Sources/SpeakApp/Audio/SystemAudioCaptureController.swift`, `Sources/SpeakApp/Audio/SystemAudioTapHardware.swift`, `Sources/SpeakApp/Audio/SystemAudioLiveFeed.swift`, `Sources/SpeakApp/Transport/AppAutomationHandler.swift`, `Sources/SpeakApp/Views/Dashboard/DashboardHeroHeader.swift`, `Sources/SpeakApp/HUD/BackgroundCaptureHUDView.swift`

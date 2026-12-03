@@ -25,8 +25,17 @@ struct WindowsNativeEffects: WindowsControllerEffects {
     func makeCapture(
         context: WindowsCaptureContext, deviceID: String, sampleRate: Int, frameMilliseconds: Int
     ) throws -> any WindowsRecordingCapture {
-        try WindowsNativeCapture(
-            context: context, deviceID: deviceID, sampleRate: sampleRate, frameMilliseconds: frameMilliseconds
+        func capture(_ input: WindowsCaptureContext, _ device: String) throws -> WindowsNativeCapture {
+            try WindowsNativeCapture(
+                context: input, deviceID: device, sampleRate: sampleRate, frameMilliseconds: frameMilliseconds
+            )
+        }
+        guard deviceID.hasPrefix(desktopMixedInputPrefix) else { return try capture(context, deviceID) }
+        let microphone = String(deviceID.dropFirst(desktopMixedInputPrefix.count))
+        return try DesktopMixedRecordingCapture(
+            output: context, sampleRate: sampleRate,
+            microphone: { try capture($0, microphone) },
+            system: { try capture($0, WindowsHostPlatform.defaultMonitorDeviceID) }
         )
     }
 

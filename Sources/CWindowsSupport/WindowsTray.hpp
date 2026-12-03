@@ -13,7 +13,7 @@
 namespace jsti::tray {
 
 constexpr UINT commandMessage = WM_APP + 22;
-enum Command : UINT { none = 0, toggle = 1, open = 2, settings = 3, quit = 4, recordSystem = 5 };
+enum Command : UINT { none = 0, toggle = 1, open = 2, settings = 3, quit = 4, recordSystem = 5, recordMixed = 6 };
 
 // UI thread. False when the shell has no notification area; the app works
 // the same without it.

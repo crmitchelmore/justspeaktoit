@@ -8,9 +8,11 @@ package protocol DesktopSystemOutputPlatform {
     static var defaultMonitorDeviceID: String { get }
 }
 
-package protocol DesktopMonitorCapturePlatform: DesktopHostAutomationPlatform, DesktopSystemOutputPlatform {}
+package protocol DesktopMixedInputPlatform: DesktopSystemOutputPlatform {}
 
-// Prefix reserved for the desktop host; the suffix retains the selected Pulse source.
+package protocol DesktopMonitorCapturePlatform: DesktopHostAutomationPlatform, DesktopMixedInputPlatform {}
+
+// Prefix reserved for the desktop host; the suffix retains the selected microphone.
 package let desktopMixedInputPrefix = "@JSTI_BOTH@"
 
 extension DesktopHostController: AutomationCaptureSourceHost where Platform: DesktopMonitorCapturePlatform {

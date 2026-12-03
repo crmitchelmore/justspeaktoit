@@ -75,7 +75,7 @@ extension DesktopHostController {
     /// Transcribes a prepared clip using the host's configured batch/local transcription model.
     package func transcribeVoiceProfileClip(_ buffer: VoiceProfilePCMBuffer) async throws -> String {
         guard !closed else { throw CancellationError() }
-        let model = batchTranscriptionModelForVoiceProfile()
+        let model = batchModelForAudioFile()
         _ = try requireCredentialOrLocalModel(model)
         try requireCloudSharing([DesktopHostCloudSharing.transcription(model: model)])
         let key = try transcriptionKey(for: model)
@@ -162,18 +162,5 @@ extension DesktopHostController {
         _ = try await Platform.convertAudio(input: url, output: tempURL)
         let decoded = try VoiceProfileWAVCodec.decodeWAV(at: tempURL)
         return VoiceProfileWAVCodec.resample(decoded, to: targetFormat)
-    }
-
-    func batchTranscriptionModelForVoiceProfile() -> String {
-        if DesktopHostModels.isLocal(settings.model) && !DesktopHostModels.isLocalLive(settings.model) {
-            return settings.model
-        }
-        if !DesktopHostModels.isLive(settings.model) && !DesktopHostModels.isLocalLive(settings.model) {
-            return settings.model
-        }
-        if DesktopHostModels.isLocalLive(settings.model), let localBatch = settings.localModel {
-            return localBatch
-        }
-        return settings.batchModel ?? ModelCatalog.defaultBatchTranscriptionModel
     }
 }

@@ -88,6 +88,7 @@ extension DesktopHostController {
     /// on-device model can run. Throws with the user-facing reason otherwise.
     @discardableResult
     package func requireCredentialOrLocalModel(_ model: String) throws -> String {
+        if DesktopHostModels.isLocalLive(model) { try localFileAdmission.requireLiveAvailable() }
         if DesktopHostModels.isLocal(model) {
             if let problem = Platform.localReadiness(model, host: self) {
                 throw DesktopHostError(message: problem)

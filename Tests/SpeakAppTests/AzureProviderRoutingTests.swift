@@ -4,7 +4,7 @@ import SpeakCore
 
 final class AzureProviderRoutingTests: XCTestCase {
     func testAzureBatchUsesExistingSpeechCredential() async throws {
-        let provider = await TranscriptionProviderRegistry.shared.provider(forModel: AzureTranscriptionModels.mai2)
+        let provider = await TranscriptionProviderRegistry.shared.provider(forModel: AzureTranscriptionModels.mai25)
         XCTAssertEqual(provider?.metadata.apiKeyIdentifier, "azure.speech.apiKey")
         XCTAssertEqual(Set(provider?.supportedModels().map(\.id) ?? []), AzureTranscriptionModels.batchIDs)
     }

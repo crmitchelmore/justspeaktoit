@@ -255,8 +255,8 @@ def validate_transcription(body, content_type):
     if enhanced is not None and (
             not isinstance(enhanced, dict) or set(enhanced) != {"enabled", "model"}
             or enhanced["enabled"] is not True
-            or enhanced["model"] not in ("MAI-Transcribe-2", "MAI-Transcribe-1.5")):
-        raise ProxyError(400, "Choose MAI-Transcribe-2, MAI-Transcribe-1.5, or Fast Transcription.")
+            or enhanced["model"] not in ("MAI-Transcribe-2.5", "MAI-Transcribe-2", "MAI-Transcribe-1.5")):
+        raise ProxyError(400, "Choose MAI-Transcribe-2.5, MAI-Transcribe-2, MAI-Transcribe-1.5, or Fast Transcription.")
     locales = definition.get("locales", [])
     if not isinstance(locales, list) or len(locales) > 10 or any(
             not isinstance(locale, str) or not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", locale)

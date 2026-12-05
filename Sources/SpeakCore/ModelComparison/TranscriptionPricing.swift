@@ -135,6 +135,8 @@ public enum TranscriptionPricing {
         "google/gemini-2.5-flash": rate("0.00192"),
         // Gladia: $0.612/hr pre-recorded, $0.75/hr real-time.
         "gladia/solaria-1-streaming": perHour("0.75"),
+        // MAI-Transcribe-2.5 public preview audio rate.
+        AzureTranscriptionModels.mai25: perHour("0.10"),
         // MAI-Transcribe-2 launch price: https://microsoft.ai/news/mai-transcribe-2
         // (checked 2026-10-01). The offer ends on 31 December 2026 and no later
         // rate is published yet; like every rate here this is maintained by

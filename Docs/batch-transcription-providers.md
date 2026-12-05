@@ -227,9 +227,10 @@ their vendor prefix (`google/...`), so the route comes from the export, never
 from the ID. Android always sends a concrete language, so Automatic means the
 phone's language.
 
-Azure Speech and MAI, Alibaba and StepFun stay off Android (#1724): each key is
-bound to a region, resource endpoint or workspace that Android has no setting
-for. OpenAI models that are not sent directly are all scheduled for retirement,
+Android supports region-bound Azure Speech and MAI, Alibaba and StepFun credentials.
+Azure MAI-Transcribe-2.5 (Preview) is a separate batch selection on the same resource;
+Android uses a direct Azure credential, not the local Entra proxy.
+OpenAI models that are not sent directly are all scheduled for retirement,
 so Android never starts offering them.
 
 ## Verification status

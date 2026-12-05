@@ -1170,16 +1170,23 @@ object BatchWire {
     // region Azure Speech and MAI (`AzureBatchTranscriptionClient`)
 
     const val AZURE_FAST = "azure/fast-transcription"
+    const val AZURE_MAI_25 = "azure/mai-transcribe-2.5"
     const val AZURE_MAI_2 = "azure/mai-transcribe-2"
 
     /** Azure takes recordings smaller than 300 MB; the WAV check keeps Android's far below it. */
     const val AZURE_MAX_AUDIO_BYTES = 300_000_000L
 
-    /** Fast transcription has no options; the MAI models run as its `enhancedMode`. */
+    /** Only the MAI models set `enhancedMode`. */
     fun azureDefinition(catalogId: String, languageTag: String?, vocabulary: List<String>): JSONObject {
         val definition = JSONObject()
-        if (catalogId != AZURE_FAST) {
-            val enhanced = if (catalogId == AZURE_MAI_2) "MAI-Transcribe-2" else "MAI-Transcribe-1.5"
+        val enhanced = when (catalogId) {
+            AZURE_FAST -> null
+            AZURE_MAI_25 -> "MAI-Transcribe-2.5"
+            AZURE_MAI_2 -> "MAI-Transcribe-2"
+            "azure/mai-transcribe-1.5" -> "MAI-Transcribe-1.5"
+            else -> throw CloudException(DictationFailure.Server, "Unsupported Azure batch model: $catalogId")
+        }
+        if (enhanced != null) {
             definition.put("enhancedMode", JSONObject().put("enabled", true).put("model", enhanced))
         }
         val language = languageTag?.trim().orEmpty()

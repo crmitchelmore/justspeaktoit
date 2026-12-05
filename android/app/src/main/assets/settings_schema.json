@@ -44,6 +44,7 @@
         "smallest/pulse-pro",
         "xai/speech-to-text",
         "azure/fast-transcription",
+        "azure/mai-transcribe-2.5",
         "azure/mai-transcribe-2",
         "azure/mai-transcribe-1.5",
         "alibaba/fun-asr-flash-2026-06-15",

@@ -61,7 +61,7 @@ final class AzureLocalProxyTests: XCTestCase {
             let body = StubURLProtocol.body(of: request)
             // Multipart contains binary WAV data as well as text fields.
             // swiftlint:disable:next optional_data_string_conversion
-            XCTAssertTrue(String(decoding: body, as: UTF8.self).contains("MAI-Transcribe-2"))
+            XCTAssertTrue(String(decoding: body, as: UTF8.self).contains(#""MAI-Transcribe-2.5""#))
             return (
                 try XCTUnwrap(HTTPURLResponse(
                     url: XCTUnwrap(request.url), statusCode: 200, httpVersion: nil, headerFields: nil
@@ -73,9 +73,10 @@ final class AzureLocalProxyTests: XCTestCase {
         defer { session.invalidateAndCancel() }
         let result = try await AzureBatchTranscriptionClient(session: session).transcribeFile(
             at: url, credentials: "local-proxy/" + token, endpoint: "http://127.0.0.1:8765",
-            model: AzureTranscriptionModels.mai2, language: "en-GB"
+            model: AzureTranscriptionModels.mai25, language: "en-GB"
         )
         XCTAssertEqual(result.text, "Hello proxy.")
+        XCTAssertEqual(result.modelIdentifier, AzureTranscriptionModels.mai25)
         let request = try XCTUnwrap(StubURLProtocol.lastRequest)
         XCTAssertEqual(request.url?.host, "127.0.0.1")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Ocp-Apim-Subscription-Key"), token)

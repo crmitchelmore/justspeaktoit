@@ -46,11 +46,8 @@ public struct AzureBatchTranscriptionClient: Sendable {
         components.path = "/speechtotext/transcriptions:transcribe"
         components.queryItems = [.init(name: "api-version", value: "2025-10-15")]
         var definition: [String: Any] = [:]
-        if model != AzureTranscriptionModels.fast {
-            definition["enhancedMode"] = [
-                "enabled": true,
-                "model": model == AzureTranscriptionModels.mai2 ? "MAI-Transcribe-2" : "MAI-Transcribe-1.5"
-            ] as [String: Any]
+        if let enhancedModel = AzureTranscriptionModels.enhancedBatchModels[model] {
+            definition["enhancedMode"] = ["enabled": true, "model": enhancedModel] as [String: Any]
         }
         if let language, language != "auto", language != "automatic", !language.isEmpty {
             definition["locales"] = [language.replacingOccurrences(of: "_", with: "-")]

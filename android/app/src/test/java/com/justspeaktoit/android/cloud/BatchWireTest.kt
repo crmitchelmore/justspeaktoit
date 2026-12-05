@@ -616,6 +616,16 @@ class BatchWireTest {
     }
 
     @Test
+    fun testAzure_pinsMAI25FromTheBatchCatalogue() {
+        val connection = AzureSpeechCredential.connection("secret:EastUS", "")
+        val model = catalogue("azure/mai-transcribe-2.5")
+        val request = BatchWire.azure(connection, model, audio, null, emptyList())
+        val enhanced = JSONObject(formFields(request)[0].second).getJSONObject("enhancedMode")
+        assertEquals("MAI-Transcribe-2.5", enhanced.getString("model"))
+        assertTrue(enhanced.getBoolean("enabled"))
+    }
+
+    @Test
     fun testAzureText_prefersCombinedPhrasesAndNeedsOneOrTheOther() {
         assertEquals("One two", BatchWire.azureText("""{"combinedPhrases":[{"text":"One two"}],"phrases":[{"text":"x"}]}"""))
         assertEquals("One two", BatchWire.azureText("""{"phrases":[{"text":"One"},{"text":"two"}]}"""))

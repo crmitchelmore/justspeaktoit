@@ -55,10 +55,16 @@ final class DesktopPreparedProvidersTests: XCTestCase {
                 let body = StubURLProtocol.body(of: request)
                 XCTAssertNotNil(body.range(of: bytes))
                 XCTAssertNotNil(body.range(of: Data("en-GB".utf8)))
-                if model != AzureTranscriptionModels.fast {
-                    let apiModel = model == AzureTranscriptionModels.mai2 ? "MAI-Transcribe-2" : "MAI-Transcribe-1.5"
-                    XCTAssertNotNil(body.range(of: Data(apiModel.utf8)))
-                } else { XCTAssertNil(body.range(of: Data("enhancedMode".utf8))) }
+                if model == AzureTranscriptionModels.fast {
+                    XCTAssertNil(body.range(of: Data("enhancedMode".utf8)))
+                } else {
+                    let apiModel = try XCTUnwrap([
+                        AzureTranscriptionModels.mai25: "MAI-Transcribe-2.5",
+                        AzureTranscriptionModels.mai2: "MAI-Transcribe-2",
+                        AzureTranscriptionModels.mai15: "MAI-Transcribe-1.5"
+                    ][model])
+                    XCTAssertNotNil(body.range(of: Data("\"\(apiModel)\"".utf8)))
+                }
                 return .ok(Data(Self.azureResult.utf8), url: request.url!)
             }
             let result = try await transcribe(audio, model: model, key: "desktop-test:UKSouth")

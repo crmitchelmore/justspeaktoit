@@ -24,6 +24,7 @@ final class BatchProviderRoutingTests: XCTestCase {
             ("openai/whisper-1", .openAI),
             (CartesiaBatchClient.catalogID, .cartesia),
             (GladiaBatchClient.catalogID, .gladia),
+            (AzureTranscriptionModels.mai25, .azure),
             (AzureTranscriptionModels.mai2, .azure),
             ("alibaba/unknown", .alibaba),
             (MetaMuseVoiceTranscribe.batchCatalogID, .metaMuse),

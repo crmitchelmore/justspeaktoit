@@ -216,11 +216,17 @@ class ProxyTests(unittest.TestCase):
                 })[0], 400)
         self.assertFalse(self.transport.calls)
 
-    def test_batch_accepts_fast_and_previous_mai_model(self):
-        for definition in ({}, {"enhancedMode": {"enabled": True, "model": "MAI-Transcribe-1.5"}}):
-            self.assertEqual(self.request(proxy.TRANSCRIPTION_PATH, body=transcription_body(definition), extra={
+    def test_batch_accepts_fast_and_explicit_mai_models(self):
+        for definition in (
+            {},
+            {"enhancedMode": {"enabled": True, "model": "MAI-Transcribe-1.5"}},
+            {"enhancedMode": {"enabled": True, "model": "MAI-Transcribe-2.5"}},
+        ):
+            body = transcription_body(definition)
+            self.assertEqual(self.request(proxy.TRANSCRIPTION_PATH, body=body, extra={
                 "Content-Type": "multipart/form-data; boundary=Azure-test",
             })[0], 200)
+            self.assertEqual(self.transport.calls[-1], ("POST", proxy.TRANSCRIPTION_PATH, body, None))
 
     def test_batch_upload_has_its_own_bounded_size(self):
         with patch.object(proxy, "MAX_TRANSCRIPTION_REQUEST", 100):

@@ -8,8 +8,8 @@ by this integration. Access to a model depends on the resource's tier and region
 
 | Path | API | Platform |
 | --- | --- | --- |
-| Fast recorded-audio transcription | Speech `transcriptions:transcribe`, version `2025-10-15` | macOS, iOS and Windows |
-| MAI-Transcribe-2 / 1.5 recorded audio | Same API, with the explicit enhanced-mode model | macOS, iOS and Windows; resource access required |
+| Fast recorded-audio transcription | Speech `transcriptions:transcribe`, version `2025-10-15` | macOS, iOS, Windows, Linux and Android |
+| MAI-Transcribe-2.5 (Preview) / 2 / 1.5 recorded audio | Same API, with the explicit enhanced-mode model | macOS, iOS, Windows, Linux and Android; resource access required |
 | Azure Speech / MAI live input | Voice Live, version `2026-04-10`, pre-deployed `gpt-4.1` session | macOS, iOS and Windows; resource endpoint required |
 | MAI-Transcribe-2-Streaming incremental input | Dedicated `/mai/v1/realtime?intent=transcription` API | macOS, iOS and Windows; deployment named `mai-transcribe-2-streaming` required |
 | Azure neural voices, MAI-Voice-2.1 and MAI-Voice-2.1-Flash | Regional synthesis and voices-list APIs | macOS TTS only (not iOS); shared transport and MAI catalogue in SpeakCore |
@@ -53,6 +53,7 @@ session as a failure.
 | `mai-transcribe-2-streaming` | Remote → Streaming → Azure MAI-Transcribe-2-Streaming (Preview) | Dedicated Realtime API: incremental text while speaking; provisional text can revise. Requires a matching deployment. Published introductory audio rate is $0.54/hour through 2026. |
 | `mai-transcribe` | Remote → Streaming → Azure MAI Transcribe (Turn-based, Preview) | Azure-selected alias, currently MAI-Transcribe-2. Phrase/turn-sized updates; alias can change with Azure updates. Existing selections keep this route. |
 | `mai-transcribe-2` | Not separately pinned in Voice Live; MAI-Transcribe-2 is also available under Remote → Batch | Explicit Voice Live version has the same turn-based model as the current alias, not the dedicated streaming model. Recorded-audio mode waits for a whole-file result. |
+| `MAI-Transcribe-2.5` | Batch only; choose **Azure MAI-Transcribe-2.5 (Preview)** | Opt-in public preview. Sends the explicit `enhancedMode.model` on the existing Fast Transcription endpoint. Saved batch selections and the dedicated streaming model are unchanged. |
 | MAI-Transcribe-1.5 | Remote → Batch only | Previous-generation recorded-audio model, not an incremental live route. |
 | MAI-Transcribe-1 | Not configured | Deprecated; no new integration. |
 
@@ -135,7 +136,8 @@ MAI voice output currently requires normal speed and pitch. Unsupported changes
 produce an explicit message. MAI-Voice-2.1 is estimated at $22 and Flash at $15
 per million characters; older MAI models have no published rate here and are
 shown as unknown rather than using the conventional neural-voice price.
-MAI-Transcribe-2 recorded audio is estimated at its $0.10 per hour launch price,
+MAI-Transcribe-2.5 recorded audio is estimated at its $0.10 per hour public preview
+rate. MAI-Transcribe-2 recorded audio is estimated at its $0.10 per hour launch price,
 which Microsoft offers only until 31 December 2026. The pricing table is
 maintained by hand: replace that rate when Microsoft publishes the standard
 price. MP3 output requested through the M4A preference
@@ -211,7 +213,7 @@ expired sign-in requires `az login` again. All inference still uses the selected
 corporate identity, subscription, permissions and applicable policies.
 
 Recorded-audio transcription forwards the app's multipart WAV and definition
-unchanged. The proxy accepts Fast Transcription, MAI-Transcribe-2 and 1.5, optional
+unchanged. The proxy accepts Fast Transcription, MAI-Transcribe-2.5, 2 and 1.5, optional
 locales and phrase lists; uploaded WAV files only, never audio URLs. Multipart
 uploads are limited to 32 MiB. Unsupported models, options and oversized uploads
 are rejected explicitly. Azure error status codes are preserved for bad inputs,

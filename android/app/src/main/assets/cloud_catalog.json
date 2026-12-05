@@ -1894,6 +1894,15 @@
       "supportsPrompt" : false
     },
     {
+      "apiName" : "mai-transcribe-2.5",
+      "catalogId" : "azure/mai-transcribe-2.5",
+      "displayName" : "Azure MAI-Transcribe-2.5 (Preview)",
+      "languageField" : "language",
+      "provider" : "azure",
+      "requiresPCM16WAV" : true,
+      "supportsPrompt" : false
+    },
+    {
       "apiName" : "mai-transcribe-2",
       "catalogId" : "azure/mai-transcribe-2",
       "displayName" : "Azure MAI-Transcribe-2",

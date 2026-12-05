@@ -20,7 +20,7 @@ public enum AzureTranscriptionModels {
         .init(id: fast, displayName: "Azure Fast Transcription",
               description: "Recorded audio through your Azure Speech resource. Requires an eligible tier and region."),
         .init(id: mai25, displayName: "Azure MAI-Transcribe-2.5 (Preview)",
-              description: "Public preview for multilingual recorded audio. Requires an eligible Azure Speech resource."),
+              description: "Multilingual recorded audio in public preview. Requires an eligible Speech resource."),
         .init(id: mai2, displayName: "Azure MAI-Transcribe-2",
               description: "Multilingual recorded-audio transcription. Requires an eligible Azure Speech resource."),
         .init(id: mai15, displayName: "Azure MAI-Transcribe-1.5",

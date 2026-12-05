@@ -48,10 +48,11 @@ final class ProviderRefresh202611Tests: XCTestCase {
         }
     }
 
-    func testMAITranscribeBatch_isGenerallyAvailableWhileStreamingStaysPreview() {
-        let batch = AzureTranscriptionModels.batchOptions.filter { $0.id != AzureTranscriptionModels.fast }
-        XCTAssertFalse(batch.isEmpty)
-        XCTAssertTrue(batch.allSatisfy { !$0.displayName.contains("Preview") })
+    func testMAITranscribe_onlyNewBatchAndDedicatedStreamingArePreview() {
+        let batch = AzureTranscriptionModels.batchOptions
+        XCTAssertEqual(batch.filter { $0.displayName.contains("Preview") }.map(\.id),
+                       [AzureTranscriptionModels.mai25])
+        XCTAssertFalse(AzureTranscriptionModels.liveOptions.contains { $0.id == AzureTranscriptionModels.mai25 })
         XCTAssertTrue(AzureTranscriptionModels.liveOptions.first {
             $0.id == AzureTranscriptionModels.mai2Streaming
         }?.displayName.contains("Preview") == true)

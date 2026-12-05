@@ -9,6 +9,12 @@ export const retiredSurfaces = ['mac-store'];
 // Scope is part of the frozen owner-approved manifest. Omitted scope preserves
 // historical combined candidates; an iOS-only candidate cannot publish Mac.
 export function publicationSurfaces(manifest) {
+    if (manifest.alphaIOSOnly !== undefined) {
+        if (manifest.train !== 'alpha' || manifest.alphaIOSOnly !== true || manifest.publicationScope !== undefined) {
+            throw Error('Invalid iOS-only Alpha scope');
+        }
+        return ['ios'];
+    }
     if (manifest.publicationScope === undefined) return surfaces;
     if (manifest.train !== 'stable' || !['all', 'ios-only'].includes(manifest.publicationScope)) {
         throw Error('Invalid Stable publication scope');
@@ -41,7 +47,7 @@ export const frozenSurfaces = alpha => [...surfaces, ...retiredSurfaces.filter(s
 export function validateManifest(manifest) {
     if (manifest.schema !== 1 || !['alpha', 'stable'].includes(manifest.train)) throw Error('Invalid release manifest');
     publicationSurfaces(manifest);
-    if (manifest.publicationScope === 'ios-only' && manifest.desktopQualification !== undefined) throw Error('iOS-only candidate must not require desktop qualification');
+    if ((manifest.publicationScope === 'ios-only' || manifest.alphaIOSOnly) && manifest.desktopQualification !== undefined) throw Error('iOS-only candidate must not require desktop qualification');
     if (manifest.desktopQualification !== undefined && manifest.desktopQualification !== 1) throw Error('Unsupported desktop qualification contract');
     if (!/^[a-f0-9]{40}$/.test(manifest.source)) throw Error('A full immutable source SHA is required');
     if (!/^(alpha-build|stable-candidate)-[1-9][0-9]*$/.test(manifest.tag)) throw Error('Invalid release tag');

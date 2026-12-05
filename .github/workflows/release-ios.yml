@@ -6,6 +6,9 @@ on:
       manifest:
         required: true
         type: string
+      alpha-update-version:
+        type: string
+        default: ''
 
 concurrency:
   group: release-ios
@@ -39,6 +42,18 @@ jobs:
         env:
           MANIFEST: ${{ inputs.manifest }}
         run: node scripts/release-train.mjs configure --tag "$MANIFEST" --surface ios
+
+      - name: Verify iOS-only Alpha release scope
+        env:
+          UPDATE_VERSION: ${{ inputs.alpha-update-version }}
+        run: |
+          jq -e --arg update "$UPDATE_VERSION" '
+            if .alphaIOSOnly == true then
+              $update != "" and .train == "alpha" and .surfaces.ios.version == $update
+            else
+              $update == ""
+            end
+          ' "$RUNNER_TEMP/release-manifest.json" >/dev/null
 
       # Never enable the old native microphone engine (#1547). The WebKit
       # experiment (#661) is separate and only available in newer Alpha sources.
@@ -100,6 +115,15 @@ jobs:
         if: hashFiles('.github/actions/setup-apple-toolchain/action.yml') == ''
         run: brew install tuist
 
+      - name: Select and verify the Duo SDK for the iOS Alpha update
+        if: inputs.alpha-update-version != ''
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          export DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+          xcodebuild -version
+          test "$(xcrun --sdk iphoneos --show-sdk-version)" = 27.2
+          printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+
       - name: Install App Store Connect API Key
         env:
           APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
@@ -112,6 +136,12 @@ jobs:
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: ruby scripts/release-apple.rb upload-status "$RUNNER_TEMP/release-manifest.json" ios
+
+      - name: Keep reissue retries in the observation workflow
+        if: inputs.alpha-update-version != '' && steps.preflight.outputs.skip_upload == 'true'
+        run: |
+          echo "::error::This version and build already exist in Apple. Reconcile the frozen manifest instead."
+          exit 1
 
       - name: Install iOS Signing Certificate & Profiles
         if: steps.preflight.outputs.skip_upload != 'true'
@@ -565,6 +595,20 @@ jobs:
             printf '%s\n' "$APP_ICLOUD_CONTAINERS" | grep -Fxq "$container" \
               || { echo "iCloud container mismatch: expected '$container' in '${APP_ICLOUD_CONTAINERS:-missing}'"; exit 1; }
           done
+
+      - name: Recheck Apple's version floor immediately before upload
+        if: env.RELEASE_TRAIN == 'alpha' && steps.preflight.outputs.skip_upload != 'true'
+        env:
+          UPDATE_VERSION: ${{ inputs.alpha-update-version }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          POLICY_SHA: ${{ github.workflow_sha }}
+        run: |
+          git show "$POLICY_SHA:scripts/ios-alpha-version-floor.rb" > "$RUNNER_TEMP/ios-alpha-version-floor.rb"
+          if [ -n "$UPDATE_VERSION" ]; then
+            ruby "$RUNNER_TEMP/ios-alpha-version-floor.rb" "$RELEASE_VERSION"
+          else
+            ruby "$RUNNER_TEMP/ios-alpha-version-floor.rb" "$RELEASE_VERSION" allow-same
+          fi
 
       - name: Export IPA
         if: steps.preflight.outputs.skip_upload != 'true'

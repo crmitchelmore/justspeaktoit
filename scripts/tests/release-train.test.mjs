@@ -134,3 +134,12 @@ test('cumulative platform notes respect legacy bracket tags',()=>{
   {sha:prior,subject:'fix: [mac] desktop capture',body:''}],'mac');
  assert.doesNotMatch(notes,/keyboard handoff/);assert.match(notes,/desktop capture/);
 });
+
+test('an iOS Alpha update stays separate from ordinary Alpha and Stable',()=>{
+ const marker={alphaIOSOnly:true};
+ assert.deepEqual(publicationSurfaces({train:'alpha',...marker}),['ios']);
+ assert.deepEqual(publicationSurfaces({train:'alpha'}),['mac-direct','ios']);
+ assert.throws(()=>publicationSurfaces({train:'stable',...marker}),/iOS-only Alpha scope/);
+ assert.throws(()=>publicationSurfaces({train:'alpha',publicationScope:'all',...marker}),/iOS-only Alpha scope/);
+ assert.throws(()=>validateManifest({schema:1,train:'alpha',desktopQualification:1,...marker}),/desktop qualification/);
+});

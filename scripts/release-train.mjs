@@ -96,21 +96,28 @@ function alphaTesting(manifests, all, surface, platform, source, fallback) {
 function ensureRelease(manifest, all) {
     if(all.some(r=>r.tag_name===manifest.tag)) return;
     const bytes=JSON.stringify(manifest,null,2)+'\n';
-    const body=`${manifest.tag}\n\nSource: ${manifest.source}\n\nPublication scope: ${manifest.publicationScope ?? 'all'}\n\nManifest SHA-256: ${digest(bytes)}\n\n${publicationSurfaces(manifest).map(s=>`## ${s} ${manifest.surfaces[s].version} (${manifest.surfaces[s].build})\n${manifest.surfaces[s].notes}`).join('\n')}`;
+    const body=`${manifest.tag}\n\nSource: ${manifest.source}\n\nPublication scope: ${manifest.alphaIOSOnly ? 'iOS Alpha only' : manifest.publicationScope ?? 'all'}\n\nManifest SHA-256: ${digest(bytes)}\n\n${publicationSurfaces(manifest).map(s=>`## ${s} ${manifest.surfaces[s].version} (${manifest.surfaces[s].build})\n${manifest.surfaces[s].notes}`).join('\n')}`;
     gh('release','create',manifest.tag,save('release-manifest.json',bytes),'--repo',repo,'--draft','--prerelease','--latest=false','--title',manifest.tag,'--notes-file',save('review.md',body));
 }
 if(command === 'allocate' || command === 'prepare') {
     const all=releases();
     const train=command === 'allocate' ? 'alpha' : 'stable';
     const scope=train === 'stable' ? option('scope', 'all') : undefined;
-    const selected=publicationSurfaces({train, ...(scope === undefined ? {} : {publicationScope:scope})});
+    const iosUpdateVersion = args.includes('--ios-alpha-update-version') ? required('ios-alpha-update-version') : undefined;
+    if (iosUpdateVersion !== undefined && (train !== 'alpha' || option('require-ci','true') !== 'true'
+        || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(iosUpdateVersion))) {
+        throw Error('An iOS-only Alpha update requires a numeric version and green main CI');
+    }
+    const alphaIOSOnly = iosUpdateVersion !== undefined;
+    const selected=publicationSurfaces({train, ...(scope === undefined ? {} : {publicationScope:scope}),
+        ...(alphaIOSOnly ? {alphaIOSOnly} : {})});
     const alpha=train === 'stable' ? manifestFor(required('alpha')) : null;
     const source=alpha?.source ?? required('source');
     // Only the Alpha fast phase may allocate before main CI passes; Stable
     // and every other path need the full green main run.
     const proof=train === 'alpha' && option('require-ci','true') === 'false' ? (ciNotFailed(source), null) : ci(source);
     if(alpha) {
-        if(alpha.train !== 'alpha') throw Error('Select an Alpha build');
+        if(alpha.train !== 'alpha' || alpha.alphaIOSOnly) throw Error('Select an ordinary Alpha build');
         const release=all.find(r=>r.tag_name===alpha.tag);
         for(const surface of selected) {
             const asset=release?.assets.find(a=>a.name===`${surface}-receipt.json`);
@@ -129,7 +136,8 @@ if(command === 'allocate' || command === 'prepare') {
     // between pushing a tag and creating its draft GitHub release.
     const manifests=tagNames.map(tag=>manifestFor(tag));
     if(train === 'alpha') {
-        const same=manifests.filter(m=>m.source === source).sort((a,b)=>b.ordinal-a.ordinal)[0];
+        const same=manifests.filter(m=>m.source === source && Boolean(m.alphaIOSOnly) === alphaIOSOnly
+            && (!alphaIOSOnly || m.surfaces.ios.version === iosUpdateVersion)).sort((a,b)=>b.ordinal-a.ordinal)[0];
         if(same && option('rebuild','false') !== 'true') {
             ensureRelease(same,all); output('tag',same.tag); output('source',source); process.exit(0);
         }
@@ -137,10 +145,11 @@ if(command === 'allocate' || command === 'prepare') {
     const allocation=nextAllocation(manifests,train);
     const tag=`${train === 'alpha'?'alpha-build':'stable-candidate'}-${allocation.ordinal}`;
     const config=json('Config/ReleasePipeline.json');
-    const versions=train === 'alpha' ? config.versions : {mac:selected.includes('mac-direct') ? required('mac-version') : alpha.surfaces['mac-direct'].version,ios:required('ios-version')};
-    const toolchains = {ios: 'Xcode 27.0', mac: 'Xcode 26.2'};
+    const versions=train === 'alpha' ? {...config.versions, ...(alphaIOSOnly ? {ios:iosUpdateVersion} : {})} : {mac:selected.includes('mac-direct') ? required('mac-version') : alpha.surfaces['mac-direct'].version,ios:required('ios-version')};
+    const toolchains = {ios: alphaIOSOnly ? 'Xcode 27.2' : 'Xcode 27.0', mac: 'Xcode 26.2'};
     const manifest={schema:1,train,tag,source,...allocation,createdAt:new Date().toISOString(),ci:proof,
         ...(selected.includes('mac-direct') ? {desktopQualification:1} : {}),
+        ...(alphaIOSOnly ? {alphaIOSOnly} : {}),
         ...(scope === undefined ? {} : {publicationScope:scope}),
         selectedAlpha:alpha?.tag ?? null,toolchain:`macOS: ${toolchains.mac}, iOS: ${toolchains.ios}`,dependenciesHash:digest(git('show',`${source}:Package.resolved`)),surfaces:{}};
     for(const surface of frozenSurfaces(alpha)) {
@@ -315,7 +324,7 @@ if(command === 'allocate' || command === 'prepare') {
     const existing=releases();
     const pointerAsset=existing.find(r=>r.tag_name==='alpha-latest')?.assets.find(a=>a.name==='alpha-pointer.json');
     const pointer=pointerAsset ? JSON.parse(gh('api',`repos/${repo}/releases/assets/${pointerAsset.id}`,'-H','Accept: application/octet-stream')) : null;
-    const allocated=new Map(existing.filter(r=>r.tag_name.startsWith('alpha-build-')).sort((a,b)=>Number(a.tag_name.split('-').at(-1))-Number(b.tag_name.split('-').at(-1))).map(r=>[git('rev-parse',`${r.tag_name}^{commit}`),r]));
+    const allocated=new Map(existing.filter(r=>r.tag_name.startsWith('alpha-build-') && !manifestFor(r.tag_name).alphaIOSOnly).sort((a,b)=>Number(a.tag_name.split('-').at(-1))-Number(b.tag_name.split('-').at(-1))).map(r=>[git('rev-parse',`${r.tag_name}^{commit}`),r]));
     const active=JSON.parse(gh('api','--paginate','--slurp',`repos/${repo}/actions/workflows/alpha-release.yml/runs?per_page=100`)).flatMap(p=>p.workflow_runs).filter(r=>r.status !== 'completed');
     // Alpha builds only the newest successful main source: each build holds
     // the shared hosted macOS queue for hours, and a newer build supersedes

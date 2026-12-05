@@ -1,5 +1,5 @@
 name: Alpha Release
-run-name: Alpha ${{ github.event.workflow_run.head_sha || inputs.source || (github.event_name == 'push' && github.sha) || 'reconciliation' }}
+run-name: Alpha ${{ inputs.ios_mode == 'check' && 'iOS version check' || inputs.ios_mode == 'update' && format('iOS {0} from {1}', inputs.ios_version, inputs.source) || github.event.workflow_run.head_sha || inputs.source || (github.event_name == 'push' && github.sha) || 'reconciliation' }}
 # Two phases per main commit. Alpha may be broken up to 10% of the time, but
 # TestFlight, Windows installers and the Flatpak repository may not:
 # - fast (push): as soon as a commit lands, build and publish the direct Mac
@@ -25,6 +25,14 @@ on:
         description: Allocate a new build attempt for this source (expired or invalid Apple upload)
         type: boolean
         default: false
+      ios_mode:
+        description: Use check to read Apple's version floor, or update to publish iOS Alpha only
+        type: choice
+        options: [ordinary, check, update]
+        default: ordinary
+      ios_version:
+        description: Approved iOS marketing version for update mode
+        type: string
   schedule:
     - cron: '17 * * * *'
 permissions:
@@ -36,10 +44,11 @@ concurrency:
 jobs:
   allocate:
     if: >-
-      github.event_name != 'workflow_run' ||
+      (github.event_name != 'workflow_dispatch' || inputs.ios_mode == 'ordinary') &&
+      (github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+       github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -101,6 +110,85 @@ jobs:
           # github.token (contents: write) so green sources behind later
           # workflow edits can still be tagged without extra permissions.
           node scripts/release-train.mjs allocate --source "$SOURCE" --rebuild "$REBUILD" --require-ci "$REQUIRE_CI"
+  allocate-ios-update:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.ios_mode != 'ordinary' &&
+      github.repository == 'crmitchelmore/justspeaktoit' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/ios-alpha-testflight-version-floor') &&
+      (github.actor == github.repository_owner || github.actor == 'bravostation') &&
+      (github.triggering_actor == github.repository_owner || github.triggering_actor == 'bravostation')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release-manifest-allocation
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.allocate.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release workflow review for the repair branch
+        if: github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          POLICY_SHA: ${{ github.workflow_sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$POLICY_SHA"
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base main --head "$GITHUB_REF_NAME" \
+            --json number,headRefOid,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository == false) | [.number,.headRefOid] | @tsv')
+          IFS=$'\t' read -r number head <<< "$pr"
+          test "$head" = "$POLICY_SHA"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$number/reviews" |
+            jq -e --arg owner "$OWNER" --arg sha "$POLICY_SHA" '
+              [.[][] | select(.user.login == $owner and
+               (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))] |
+              sort_by(.id) | last | .state == "APPROVED" and .commit_id == $sha
+            ' >/dev/null
+      - name: Read Apple's iOS Alpha version floor
+        env:
+          MODE: ${{ inputs.ios_mode }}
+          VERSION: ${{ inputs.ios_version }}
+          KEY_DATA: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          APP_STORE_CONNECT_KEY_PATH="$(mktemp "$RUNNER_TEMP/alpha-version-key.XXXXXX")"
+          export APP_STORE_CONNECT_KEY_PATH
+          trap 'rm -f "$APP_STORE_CONNECT_KEY_PATH"' EXIT
+          printf '%s' "$KEY_DATA" | base64 --decode > "$APP_STORE_CONNECT_KEY_PATH"
+          unset KEY_DATA
+          if [ "$MODE" = check ]; then
+            ruby scripts/ios-alpha-version-floor.rb | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            ruby scripts/ios-alpha-version-floor.rb "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Allocate the iOS-only update from green main CI
+        id: allocate
+        if: inputs.ios_mode == 'update'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.source }}
+          VERSION: ${{ inputs.ios_version }}
+        run: node scripts/release-train.mjs allocate --source "$SOURCE" --ios-alpha-update-version "$VERSION"
+  ios-update:
+    needs: allocate-ios-update
+    if: needs.allocate-ios-update.outputs.tag != ''
+    uses: ./.github/workflows/release-ios.yml
+    with:
+      manifest: ${{ needs.allocate-ios-update.outputs.tag }}
+      alpha-update-version: ${{ inputs.ios_version }}
+    secrets: inherit
   mac-direct:
     needs: allocate
     if: needs.allocate.outputs.tag != ''

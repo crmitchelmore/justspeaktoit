@@ -79,6 +79,20 @@ existing default key ID/path. Provisioning/bootstrap entrypoints are unchanged.
 This option does not change runner authentication, create vault items, submit a
 build, or establish live vault/API access; those require separate verification.
 
+## iOS-only Alpha updates
+
+The manual **Alpha Release** workflow has an iOS version check and an iOS-only
+update mode. Run the version check first. Then dispatch the update with the
+approved full main source SHA and a marketing version above the observed Apple
+maximum. The build uses the same Alpha app identity, the existing Public Alpha
+group, and the normal signing and verification worker. A checked-out repair
+branch requires repository-owner approval of its exact workflow commit.
+
+The check and update modes leave the ordinary multi-platform jobs out of the
+run. Use **Reconcile Apple release delivery** for the new immutable Alpha tag
+while processing or TestFlight beta review is pending. Confirm the update from
+the existing tester's TestFlight app after Apple reports it ready.
+
 ## Alpha
 
 Alpha runs in two phases per main commit. Alpha may be broken up to 10% of

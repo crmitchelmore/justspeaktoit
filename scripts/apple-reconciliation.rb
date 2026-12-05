@@ -173,8 +173,9 @@ module AppleRelease
     stable = manifests.select { |manifest| manifest.fetch('train') == 'stable' }
     alpha = manifests.select { |manifest| manifest.fetch('train') == 'alpha' }
     selected = stable.map { |manifest| manifest['selectedAlpha'] }.compact
-    newest = alpha.max_by { |manifest| manifest.fetch('ordinal') }
-    selected << newest.fetch('tag') if newest
+    alpha.group_by { |manifest| manifest['alphaIOSOnly'] == true }.each_value do |track|
+      selected << track.max_by { |manifest| manifest.fetch('ordinal') }.fetch('tag')
+    end
     boundaries = [state[:current_alpha], *state[:pending_alphas]].compact.uniq
     known = alpha.map { |manifest| manifest.fetch('tag') }
     raise ReconciliationInputError, 'Release observation boundary is unknown' unless (boundaries - known).empty?

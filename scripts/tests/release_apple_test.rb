@@ -1,5 +1,6 @@
 require 'minitest/autorun'
 require_relative '../release-apple'
+require_relative '../ios-alpha-version-floor'
 
 class ReleaseAppleTest < Minitest::Test
   class FakeClient
@@ -555,5 +556,68 @@ class ReleaseAppleTest < Minitest::Test
 
   def notify_patches(client)
     client.calls.select{|call| call[:method]==:patch && call[:path].start_with?('/v1/buildBetaDetails/')}
+  end
+end
+
+class IOSAlphaVersionFloorTest < Minitest::Test
+  FakeApple = Struct.new(:bundle, :resources) do
+    def get(_path)
+      { 'data' => { 'attributes' => { 'bundleId' => bundle } } }
+    end
+
+    def list(path)
+      resources.fetch(path.split('/').last.split('?').first)
+    end
+  end
+
+  def record(**attrs)
+    { 'attributes' => attrs.transform_keys(&:to_s) }
+  end
+
+  def setup
+    @resources = {
+      'betaGroups' => [
+        record(name: 'Internal', isInternalGroup: true),
+        record(name: 'Public Alpha', isInternalGroup: false)
+      ],
+      'preReleaseVersions' => [
+        record(platform: 'IOS', version: '5.13.0'),
+        record(platform: 'IOS', version: '5.13.900'),
+        record(platform: 'MAC_OS', version: '8.0.0')
+      ],
+      'appStoreVersions' => [record(platform: 'IOS', versionString: '3.3')],
+      'buildUploads' => [record(cfBundleShortVersionString: '5.13.901')]
+    }
+  end
+
+  def observe(bundle = 'example.alpha')
+    IOSAlphaVersionFloor.observe(client: FakeApple.new(bundle, @resources), app: '1000', bundle: 'example.alpha')
+  end
+
+  def test_max_includes_uploads_and_only_ios
+    assert_equal [5, 13, 901], observe
+    assert_equal [5, 13, 900], observe_without_uploads
+    IOSAlphaVersionFloor.check!('5.13.902', observe)
+    assert_raises(RuntimeError) { IOSAlphaVersionFloor.check!('5.13.90', observe) }
+    assert_raises(RuntimeError) { IOSAlphaVersionFloor.check!('5.13.901', observe) }
+    IOSAlphaVersionFloor.check!('5.13.901', observe, allow_same: true)
+    assert_raises(RuntimeError) { IOSAlphaVersionFloor.check!('5.13.900', observe, allow_same: true) }
+  end
+
+  def test_fails_closed_for_missing_group_wrong_app_or_unknown_versions
+    assert_raises(RuntimeError) { observe('example.stable') }
+    @resources['buildUploads'] = [record(cfBundleShortVersionString: 'unexpected')]
+    assert_raises(RuntimeError) { observe }
+    @resources['betaGroups'].pop
+    assert_raises(RuntimeError) { observe }
+  end
+
+  private
+
+  def observe_without_uploads
+    @resources['buildUploads'].clear
+    observe
+  ensure
+    @resources['buildUploads'] = [record(cfBundleShortVersionString: '5.13.901')]
   end
 end

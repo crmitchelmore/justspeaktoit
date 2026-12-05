@@ -18,6 +18,13 @@ class AppleReconciliationTest < Minitest::Test
     assert_equal %w[alpha-build-42 alpha-build-2 stable-candidate-1], AppleRelease.reconciliation_manifests(manifests, state: empty_state).map { |m| m['tag'] }
   end
 
+  def test_ios_update_and_ordinary_alpha_remain_independently_eligible
+    ordinary = manifest(42)
+    ios_update = manifest(43).merge('alphaIOSOnly' => true)
+    selected = AppleRelease.reconciliation_manifests([ordinary, ios_update], state: empty_state)
+    assert_equal %w[alpha-build-43 alpha-build-42], selected.map { |value| value.fetch('tag') }
+  end
+
   def test_ordinal_order_not_lexical_and_expired_alpha_is_excluded
     assert_equal ['alpha-build-10'], AppleRelease.reconciliation_manifests([manifest(9),manifest(10)], state: empty_state).map { |m| m['tag'] }
     assert_empty AppleRelease.reconciliation_manifests([manifest(11,age:91)], state: empty_state)

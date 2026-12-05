@@ -131,6 +131,7 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
         didSet { retireCleanupPresentation() }
     }
     var transcriptionTask: Task<TranscriptionResult, Error>?
+    let localFileAdmission = DesktopLocalFileAdmission()
     var automationTranscriptions: [UUID: Task<TranscriptionResult, Error>] = [:]
     var automationPreferenceChanged: (@Sendable () async -> Void)?
     var voiceCommandTask: Task<String?, Error>?
@@ -177,6 +178,7 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
     var liveFinalisation: DesktopLiveSession?
     /// The recording the HUD follows, from Record until its result.
     var hudRecording: UUID?
+    var hudCaptureSource: AudioCaptureSource?
     var hudExpanded = false
     package var outputSlot = DesktopHostOutputState<Platform>()
     // Installed once iCloud sync is configured.

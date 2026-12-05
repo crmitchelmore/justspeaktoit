@@ -49,7 +49,7 @@ class AssemblyAILiveSession(
 
     override fun sendAudio(socket: LiveSocket, frame: ByteArray): Boolean = socket.send(frame)
 
-    override fun retryBeforeReady(): Boolean {
+    override fun retryBeforeReady(failure: DictationFailure, closeCode: Int?): Boolean {
         if (hostIndex != 0) return false
         hostIndex = 1
         return true

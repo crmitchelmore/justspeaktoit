@@ -15,7 +15,9 @@ struct IOSBatchTranscriptionClient {
     // named method. Its length grows with the provider list rather than with
     // any provider-specific logic.
     // swiftlint:disable:next function_body_length cyclomatic_complexity
-    func transcribeFile(at url: URL, model: String, language: String?) async throws -> TranscriptionResult {
+    func transcribeFile(
+        at url: URL, model: String, language: String?, uploadDirectory: URL = FileManager.default.temporaryDirectory
+    ) async throws -> TranscriptionResult {
         // Credential resolution uses the trimmed ID. Use the same ID for both
         // route selection and the provider request, including file-only callers.
         let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -24,7 +26,22 @@ struct IOSBatchTranscriptionClient {
         // Covers every file upload: recordings, the Share extension's
         // hand-off, recovery, offline upgrades, Watch audio and Shortcuts.
         try await requireCloudSharingConsent(model: model, purpose: .batchTranscription)
-        switch IOSBatchTranscriptionRoute.route(for: model) {
+        let route = IOSBatchTranscriptionRoute.route(for: model)
+        // Unknown/manual IDs can resolve to another provider's key. Refuse that
+        // mismatch before validating the key or reading the recording.
+        if route == .openRouter {
+            try requireOpenRouterRoute(for: model)
+        }
+        let upload: IOSBatchUploadCopy?
+        if url.pathExtension.lowercased() == "caf", route != .downloadedLocal, route != .appleSpeechAnalyzer {
+            _ = try requireAPIKey()
+            upload = try IOSBatchUploadCopy(source: url, in: uploadDirectory)
+        } else {
+            upload = nil
+        }
+        defer { upload?.discard() }
+        let url = upload?.url ?? url
+        switch route {
         case .downloadedLocal:
             return try await IOSLocalTranscriptionModels.transcribe(at: url, modelID: model, language: language)
         case .fileSpeech(let provider):
@@ -99,21 +116,21 @@ struct IOSBatchTranscriptionClient {
                 apiKey: try requireAPIKey()
             )
         case .openRouter:
-            // Unknown/manual IDs may resolve to a direct provider's stored key
-            // even when iOS has no corresponding file route. Refuse that
-            // mismatch before validating/using the supplied key or reading audio.
-            guard case .apiKey(let identifier, _) = ModelCredentialResolver.requirement(
-                for: model, purpose: .batchTranscription
-            ), identifier == ProviderCredentialCatalogue.apiKeyIdentifier(for: "openrouter") else {
-                throw IOSBatchTranscriptionError.jobFailed(
-                    "Batch transcription", "This batch model is not supported on this device."
-                )
-            }
             return try await transcribeWithOpenRouter(
                 at: url,
                 model: model,
                 language: language,
                 apiKey: try requireAPIKey()
+            )
+        }
+    }
+
+    private func requireOpenRouterRoute(for model: String) throws {
+        guard case .apiKey(let identifier, _) = ModelCredentialResolver.requirement(
+            for: model, purpose: .batchTranscription
+        ), identifier == ProviderCredentialCatalogue.apiKeyIdentifier(for: "openrouter") else {
+            throw IOSBatchTranscriptionError.jobFailed(
+                "Batch transcription", "This batch model is not supported on this device."
             )
         }
     }
@@ -157,7 +174,7 @@ struct IOSBatchTranscriptionClient {
         body.appendFileField(
             named: "file",
             filename: url.lastPathComponent,
-            mimeType: "audio/m4a",
+            mimeType: BatchTranscriptionJob.mimeType(for: url) ?? "audio/m4a",
             fileData: try Data(contentsOf: url),
             boundary: boundary
         )

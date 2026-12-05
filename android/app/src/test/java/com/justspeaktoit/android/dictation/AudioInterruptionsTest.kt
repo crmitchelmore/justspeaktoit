@@ -8,6 +8,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AudioInterruptionsTest {
+    @Test
+    fun notificationPreviewKeepsLatestWordsOnlyWhileRecording() {
+        val words = "a".repeat(200) + " newest"
+        val listening = SessionState(DictationState.Listening(RecognitionMode.Cloud, words))
+        assertEquals(words.takeLast(200), foregroundPreview(listening))
+        val suffix = "a".repeat(199)
+        val emoji = SessionState(DictationState.Listening(RecognitionMode.Cloud, "😀" + suffix))
+        assertEquals(suffix, foregroundPreview(emoji))
+        assertEquals("", foregroundPreview(listening.copy(paused = true)))
+        assertEquals("", foregroundPreview(SessionState(DictationState.Finishing(RecognitionMode.Cloud, words))))
+    }
+
     private fun decide(signal: InterruptionSignal, mode: RecognitionMode = RecognitionMode.Cloud, paused: Boolean = false) =
         InterruptionPolicy.decide(signal, mode, paused)
 

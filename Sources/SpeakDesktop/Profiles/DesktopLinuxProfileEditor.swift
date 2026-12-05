@@ -93,13 +93,18 @@ public enum DesktopLinuxProfileEditor {
         var profile = DesktopProfileEditing.profile(from: draft, original: original, catalogue: catalogue)
         let paths = fields[1].components(separatedBy: .newlines)
             .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        guard paths == original?.linuxExecutablePaths
+        let pathBytes = paths.map { Data($0.utf8) }
+        let unchangedPaths = pathBytes == original?.linuxExecutablePaths.map { Data($0.utf8) }
+        guard unchangedPaths
                 || paths.allSatisfy(DictationProfileMatcher.isFullLinuxExecutablePath) else {
             throw Failure("Enter complete Linux executable paths, one per line; not app names or WM_CLASS.")
         }
-        if paths != original?.linuxExecutablePaths {
-            var seen = Set<String>()
-            profile = profile.replacingLinuxExecutablePaths(paths.filter { seen.insert($0).inserted })
+        if !unchangedPaths {
+            var seen = Set<Data>()
+            let uniquePaths = zip(paths, pathBytes).compactMap { path, bytes in
+                seen.insert(bytes).inserted ? path : nil
+            }
+            profile = profile.replacingLinuxExecutablePaths(uniquePaths)
         }
         try transcription(fields[2], to: &profile, catalogue: catalogue)
         profile.polishIncludeLexiconDirectives = try boolean(fields[8])

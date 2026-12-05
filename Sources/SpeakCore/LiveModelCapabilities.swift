@@ -155,12 +155,14 @@ extension ModelCatalog {
         // utterance back before teardown.
         GeminiTranscribeModels.liveCatalogID: LiveModelCapabilities(
             supportedSpeedModes: [.instant, .livePolish],
-            postStopFinalizeBudget: 2.0
+            postStopFinalizeBudget: 2.0,
+            supportsLanguageHint: true
         ),
         // Meta Muse Voice emits one `speechComplete` per endpointed turn, which
         // the incremental tail rewrite can polish like any other segment final.
         MetaMuseVoiceTranscribe.liveCatalogID: LiveModelCapabilities(
-            supportedSpeedModes: [.instant, .livePolish]
+            supportedSpeedModes: [.instant, .livePolish],
+            supportsLanguageHint: true
         ),
         "modulate/velma-2-stt-streaming": LiveModelCapabilities(
             supportedSpeedModes: [.instant, .livePolish]

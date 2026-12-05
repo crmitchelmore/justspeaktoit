@@ -43,8 +43,6 @@ extension HandsFreeDictationMachine.Failure {
 }
 
 extension HandsFreeDictationPolicy {
-    public static let sensitivity: AppleSpeechDetectorSensitivity = .medium
-
     public static func supportsCapture(modelID: String, isStreaming: Bool) -> Bool {
         isStreaming && AppleLocalModels.isSpeechAnalyzerModel(modelID)
     }

@@ -97,8 +97,7 @@ extension DesktopHostController {
             let rate = DesktopLiveTranscription.route(forID: profile.modelIdentifier)?.sampleRate
                 ?? PCMRecordingFile.sampleRate
             let audio = DesktopHandsFreeAudio(
-                sampleRate: rate, threshold: configuration.number("silenceThreshold"),
-                hold: configuration.number("silenceDuration"),
+                sampleRate: rate, hold: configuration.number("silenceDuration"),
                 onEvent: { [weak self] event in Task { await self?.handsFreeEvent(event, runID: id) } },
                 onFailure: { [weak self] message in Task { await self?.failHandsFree(message, runID: id) } }
             )
@@ -139,9 +138,9 @@ extension DesktopHostController {
     }
 
     private func announceHandsFreeListening(_ id: UUID) {
-        update("Hands-free listening (noise can trigger). Cues muted; hotkey or Record disarms.",
+        update("Listening for speech. Recording cues are muted. Use the hotkey or Record to disarm.",
                state: 1)
-        beginHUD(id, .recording(profile: "Listening (sound activation)"))
+        beginHUD(id, .recording(profile: "Listening for speech"))
     }
 
     func handsFreeEvent(_ event: HandsFreeDictationMachine.Event, runID: UUID) async {

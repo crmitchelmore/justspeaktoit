@@ -97,7 +97,8 @@ enum JSTIWindowEvent {
     /* Cloud sharing consent (CloudSharing.h): RESPONSE's text is the question's token and
      * model_index 1 allows, 0 is not now; WITHDRAW's text is the provider identifier. */
     JSTI_EVENT_CLOUD_CONSENT_RESPONSE = 190,
-    JSTI_EVENT_CLOUD_SHARING_WITHDRAW = 191
+    JSTI_EVENT_CLOUD_SHARING_WITHDRAW = 191,
+    JSTI_EVENT_STOP_BACKGROUND_RECORDING = 192
 };
 
 /* Runs on the UI thread. text is borrowed until callback returns. model_index

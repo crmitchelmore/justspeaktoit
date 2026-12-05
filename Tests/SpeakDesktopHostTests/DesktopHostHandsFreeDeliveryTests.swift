@@ -64,10 +64,10 @@ final class DesktopHostHandsFreeDeliveryTests: XCTestCase {
     }
 
     private func utterance() async throws {
-        try emit(2_000)
+        try emit(2_000, frames: 6)
         // Wait for the utterance sink, not just the machine's speech-start transition.
         try await wait { await self.controller.recording != nil }
-        try emit(0, frames: 8)
+        try emit(0, frames: 12)
     }
 
     func testEachUtteranceCapturesFreshTarget_AndRetainsItAcrossTranscription() async throws {
@@ -96,7 +96,7 @@ final class DesktopHostHandsFreeDeliveryTests: XCTestCase {
         XCTAssertEqual(records.first?.displayText, "Batch tail transcript")
         XCTAssertEqual(effects.outputCount, 1)
         XCTAssertEqual(effects.capture?.stopCount, 1)
-        try emit(2_000)
+        try emit(2_000, frames: 6)
         XCTAssertEqual(effects.outputCount, 1)
         XCTAssertTrue(FakeLog.shared.allStatuses.last?.contains("Check the original field") == true)
     }
@@ -156,7 +156,7 @@ final class DesktopHostHandsFreeDeliveryTests: XCTestCase {
     func testMissingTarget_DisarmsWithoutStartingProviderOrCreatingHistory() async throws {
         effects.target = nil
         await shortcut()
-        try emit(2_000)
+        try emit(2_000, frames: 6)
         try await wait { await self.controller.handsFreeState() == .off }
         let records = try await controller.store.records()
         XCTAssertTrue(records.isEmpty)
@@ -167,7 +167,7 @@ final class DesktopHostHandsFreeDeliveryTests: XCTestCase {
     func testCloseDuringTargetCapture_RejectsLateCaptureAndOutput() async throws {
         effects.targetGate.hold()
         await shortcut()
-        try emit(2_000)
+        try emit(2_000, frames: 6)
         try await wait { self.effects.targetRequestCount == 1 }
         await controller.close()
         effects.targetGate.release()
@@ -270,7 +270,7 @@ extension DesktopHostHandsFreeDeliveryTests {
         ])
         await shortcut()
         effects.executablePath = path
-        try emit(2_000)
+        try emit(2_000, frames: 6)
         try await wait { await self.controller.handsFreeState() == .off }
         let records = try await controller.store.records()
         XCTAssertTrue(records.isEmpty)
@@ -290,7 +290,7 @@ extension DesktopHostHandsFreeDeliveryTests {
         )])
         await shortcut()
         effects.executablePath = path
-        try emit(2_000)
+        try emit(2_000, frames: 6)
         try await wait { await self.controller.handsFreeState() == .off }
         let records = try await controller.store.records()
         XCTAssertTrue(records.isEmpty)
@@ -308,7 +308,7 @@ extension DesktopHostHandsFreeDeliveryTests {
         ])
         await controller.replaceConfigurationForSnapshotTest(original, endpoint: "https://original.example")
         await shortcut()
-        try emit(2_000)
+        try emit(2_000, frames: 6)
         try await wait { await self.controller.recording != nil }
         let current = await controller.recording
         let active = try XCTUnwrap(current)
@@ -318,7 +318,7 @@ extension DesktopHostHandsFreeDeliveryTests {
         await controller.replaceConfigurationForSnapshotTest(changed, endpoint: "https://changed.example")
         XCTAssertEqual(active.options.configuration?.liveOptions.keywords, ["original"])
         XCTAssertEqual(active.options.azureEndpoint, "https://original.example")
-        try emit(0, frames: 8)
+        try emit(0, frames: 12)
         try await wait { await self.controller.handsFreeState() == .armed && self.effects.outputCount == 1 }
         XCTAssertEqual(effects.transcriptions.first?.azureEndpoint, "https://original.example")
     }
@@ -333,7 +333,7 @@ extension DesktopHostHandsFreeDeliveryTests {
         )])
         await shortcut()
         effects.executablePath = path
-        try emit(2_000)
+        try emit(2_000, frames: 6)
         try await wait { await self.controller.recording != nil }
         let current = await controller.recording
         let active = try XCTUnwrap(current)
@@ -357,7 +357,7 @@ extension DesktopHostHandsFreeDeliveryTests {
         await shortcut()
         effects.executablePath = first
         effects.targetGate.hold()
-        try emit(2_000)
+        try emit(2_000, frames: 6)
         try await wait { self.effects.contextRequestCount == 1 }
         effects.executablePath = second
         effects.targetGate.release()
@@ -365,7 +365,7 @@ extension DesktopHostHandsFreeDeliveryTests {
         let current = await controller.recording
         XCTAssertEqual(current?.profile.profileName, "First")
         XCTAssertEqual(current?.profile.language, "fr")
-        try emit(0, frames: 8)
+        try emit(0, frames: 12)
         try await wait { await self.controller.handsFreeState() == .armed && self.effects.outputCount == 1 }
         XCTAssertEqual(effects.transcriptions.first?.language, "fr")
     }

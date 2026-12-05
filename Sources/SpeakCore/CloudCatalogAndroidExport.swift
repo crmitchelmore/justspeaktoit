@@ -15,7 +15,7 @@ import Foundation
 /// so it never starts offering a model that is about to shut down.
 ///
 /// Android also streams the live routes whose protocols it implements natively (Deepgram,
-/// AssemblyAI Universal-3.6 Pro, OpenAI Realtime and ElevenLabs Scribe realtime), with the
+/// AssemblyAI Universal-3.6 Pro, OpenAI Realtime, ElevenLabs Scribe realtime and dedicated xAI STT), with the
 /// canonical identifiers, sample rates, language-hint and vocabulary fields and post-stop finalise
 /// budgets, so the Kotlin clients never keep a second list. Retired live models are not offered,
 /// for the same reason as batch models.
@@ -65,11 +65,11 @@ public enum CloudCatalogAndroidExport {
     /// Meta's language name. Any other language is sent as automatic detection, not refused.
     static func languageHints(for catalogID: String) -> [String: String]? {
         switch catalogID {
-        case GladiaBatchClient.catalogID:
+        case GladiaBatchClient.catalogID, "gladia/solaria-1-streaming":
             return Dictionary(uniqueKeysWithValues: GladiaLiveProtocol.supportedLanguageCodes.map { ($0, $0) })
         case XAISpeechToText.batchCatalogID:
             return Dictionary(uniqueKeysWithValues: XAISpeechToText.supportedLanguageCodes.map { ($0, $0) })
-        case MetaMuseVoiceTranscribe.batchCatalogID:
+        case MetaMuseVoiceTranscribe.batchCatalogID, MetaMuseVoiceTranscribe.liveCatalogID:
             return MetaMuseVoiceTranscribe.languageBiasNames
         default:
             return nil

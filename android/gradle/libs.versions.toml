@@ -10,7 +10,7 @@ orgJson = "20260814"
 okhttp = "5.5.1"
 billing = "9.1.0"
 fragment = "1.9.1"
-sentry = "8.65.1"
+sentry = "8.66.0"
 mlkitGenaiPrompt = "1.0.0-beta5"
 
 [libraries]

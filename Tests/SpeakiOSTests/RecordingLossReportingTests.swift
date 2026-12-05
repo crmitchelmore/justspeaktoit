@@ -14,6 +14,27 @@ final class RecordingLossReportingTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func testNonAACInputRate_savesRecordingThatReopensWithItsOriginalPCM() throws {
+        let sampleRate = 12_345.0
+        let recorder = AudioRecordingPersistence()
+        let reporting = RecordingLossReporting()
+        let buffer = try makeBuffer(sampleRate: sampleRate)
+        reporting.begin(recorder: recorder)
+        reporting.startWriter(recorder, format: buffer.format)
+        let url = try XCTUnwrap(recorder.currentFileURL)
+        urls.append(url)
+
+        XCTAssertEqual(recorder.writeBuffer(buffer), .accepted)
+        let info = try XCTUnwrap(reporting.finish(recorder: recorder, run: reporting.currentReport))
+        XCTAssertTrue(info.diagnostics?.isComplete == true)
+        XCTAssertNil(reporting.finalSummary)
+        XCTAssertEqual(url.pathExtension, "caf")
+
+        let reopened = try AVAudioFile(forReading: url)
+        XCTAssertEqual(reopened.processingFormat.sampleRate, sampleRate)
+        XCTAssertEqual(reopened.length, AVAudioFramePosition(buffer.frameLength))
+    }
+
     func testFactoryOwners_reportOnceWithoutErrorAndPersistDrainedSummary() async throws {
         // Includes analyser/legacy Apple factory routes, OpenAI, shared live and batch.
         for (model, mode) in cases {
@@ -156,8 +177,8 @@ final class RecordingLossReportingTests: XCTestCase {
         )
     }
 
-    private func makeBuffer() throws -> AVAudioPCMBuffer {
-        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+    private func makeBuffer(sampleRate: Double = 48_000) throws -> AVAudioPCMBuffer {
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1))
         let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4_800))
         buffer.frameLength = 4_800
         if let samples = buffer.floatChannelData?[0] { samples.initialize(repeating: 0, count: 4_800) }

@@ -1,5 +1,6 @@
 package com.justspeaktoit.android.cloud.live
 
+import com.justspeaktoit.android.cloud.CloudException
 import com.justspeaktoit.android.cloud.CloudWire
 import com.justspeaktoit.android.dictation.DictationFailure
 
@@ -54,8 +55,10 @@ abstract class LiveSession(
     sampleRate: Int,
 ) : LiveTranscriber {
     private val maxBufferedBytes = sampleRate.toLong() * BYTES_PER_SAMPLE * BUFFER_SECONDS
-    private var apiKey: String? = null
+    protected var apiKey: String? = null
+        private set
     private var socket: LiveSocket? = null
+    private var setupRequest: LiveScheduler.Cancellable? = null
     private var attempt = 0
     private val pending = ArrayDeque<ByteArray>()
     private var pendingBytes = 0L
@@ -77,10 +80,21 @@ abstract class LiveSession(
     /** Set once the provider's last control message is queued: a close after it is a normal end. */
     protected var endSignalSent = false
 
+    protected open val failOnPreReadyOverflow = false
     protected open val readyDeadlineMs: Long = 10_000
     protected open val finishDeadlineMs: Long = 8_000
+    protected open val finishReadyDeadlineMs: Long? = null
 
     protected abstract fun request(apiKey: String): LiveRequest
+
+    /** Providers with an HTTPS session exchange return a cancellable request and deliver the signed socket URL. */
+    protected open fun prepareConnection(
+        request: LiveRequest,
+        callback: (Result<LiveRequest>) -> Unit,
+    ): LiveScheduler.Cancellable? {
+        callback(Result.success(request))
+        return null
+    }
 
     /** Converts recorder PCM into the provider's frames. */
     protected abstract fun encode(pcm: ByteArray): List<ByteArray>
@@ -103,8 +117,10 @@ abstract class LiveSession(
     /** The text a finish returns. */
     protected open fun finalTranscript(): String = transcript()
 
+    protected open fun recoveryTranscript(): String = transcript()
+
     /** Whether a failure before readiness should try another connection instead of ending. */
-    protected open fun retryBeforeReady(): Boolean = false
+    protected open fun retryBeforeReady(failure: DictationFailure, closeCode: Int?): Boolean = false
 
     /** Whether the provider has returned everything a finish waits for, so the session may complete. */
     protected open fun isSettled(): Boolean = true
@@ -134,7 +150,9 @@ abstract class LiveSession(
         afterSession(finishDeadlineMs) {
             if (endSignalSent && drained() && isSettled()) complete() else fail(DictationFailure.NetworkTimeout)
         }
-        if (ready) beginFinish()
+        if (ready) beginFinish() else finishReadyDeadlineMs?.let { allowance ->
+            afterSession(allowance) { if (!ready) fail(DictationFailure.NetworkTimeout) }
+        }
     }
 
     override fun cancel() = scheduler.execute {
@@ -195,27 +213,60 @@ abstract class LiveSession(
 
     protected fun fail(failure: DictationFailure) {
         if (done) return
-        val text = transcript().trim()
+        val text = recoveryTranscript().trim()
         end()
         listener.onEnd(LiveOutcome.Failed(failure, text))
     }
 
     private fun end(close: Boolean = false) {
+        apiKey = null
         done = true
         timers.forEach { it.cancel() }
         timers.clear()
         pending.clear()
+        setupRequest?.cancel()
+        setupRequest = null
         socket?.let { if (close) it.close(NORMAL_CLOSURE, "") else it.cancel() }
         socket = null
         scheduler.shutdown()
+    }
+
+    protected open fun onSocketClosed(code: Int, reason: String) {
+        transportEnded(DictationFailure.Network, normalClose = code == NORMAL_CLOSURE, closeCode = code)
     }
 
     private fun open() {
         attempt += 1
         val id = attempt
         ready = false
-        socket = sockets.open(request(checkNotNull(apiKey)), AttemptListener(id))
+        val request = try { request(checkNotNull(apiKey)) } catch (error: CloudException) {
+            fail(error.failure)
+            return
+        }
+        setupRequest = prepareConnection(request) { result ->
+            scheduler.execute {
+                if (done || id != attempt) return@execute
+                result.fold(
+                    onSuccess = { socket = sockets.open(it, AttemptListener(id)) },
+                    onFailure = { fail((it as? CloudException)?.failure ?: DictationFailure.Network) },
+                )
+            }
+        }
         after(readyDeadlineMs) { if (!ready) transportEnded(DictationFailure.NetworkTimeout) }
+    }
+
+    /** Retire the previous identity before cancellation can deliver its callbacks. */
+    private fun replaceConnection() {
+        attempt += 1
+        setupRequest?.cancel()
+        setupRequest = null
+        socket?.cancel()
+        socket = null
+        open()
+    }
+
+    protected fun reconnectAfterGoAway() {
+        if (finishRequested || !drained()) fail(DictationFailure.Network) else replaceConnection()
     }
 
     private fun beginFinish() {
@@ -232,6 +283,10 @@ abstract class LiveSession(
             pendingBytes += frame.size
         }
         if (!ready) {
+            if (failOnPreReadyOverflow && pendingBytes > maxBufferedBytes) {
+                fail(DictationFailure.NetworkTimeout)
+                return
+            }
             while (pendingBytes > maxBufferedBytes && pending.size > 1) {
                 pendingBytes -= pending.removeFirst().size
             }
@@ -260,14 +315,13 @@ abstract class LiveSession(
      * after the end signal, with nothing left unsent and nothing awaited, completes the session; any
      * other end keeps the text so far as unfinished.
      */
-    protected fun transportEnded(failure: DictationFailure, normalClose: Boolean = false) {
+    protected fun transportEnded(failure: DictationFailure, normalClose: Boolean = false, closeCode: Int? = null) {
         if (endSignalSent) {
             if (normalClose && drained() && isSettled()) complete() else fail(failure)
             return
         }
-        if (!ready && !finishRequested && retryBeforeReady()) {
-            socket?.cancel()
-            open()
+        if (!ready && !finishRequested && retryBeforeReady(failure, closeCode)) {
+            replaceConnection()
             return
         }
         fail(failure)
@@ -280,9 +334,7 @@ abstract class LiveSession(
 
         override fun onText(text: String) = onCurrent { onMessage(text) }
 
-        override fun onClosed(code: Int, reason: String) = onCurrent {
-            transportEnded(DictationFailure.Network, normalClose = code == NORMAL_CLOSURE)
-        }
+        override fun onClosed(code: Int, reason: String) = onCurrent { onSocketClosed(code, reason) }
 
         override fun onFailure(error: Throwable, httpStatus: Int?) = onCurrent {
             transportEnded(httpStatus?.let(CloudWire::failureForStatus) ?: DictationFailure.Network)

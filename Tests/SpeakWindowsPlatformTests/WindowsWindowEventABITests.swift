@@ -36,7 +36,8 @@ final class WindowsWindowEventABITests: XCTestCase {
             (.systemResourcesReleaseAll, JSTI_EVENT_SYSTEM_RESOURCES_RELEASE_ALL),
             (.rawConfiguration, JSTI_EVENT_RAW_CONFIGURATION),
             (.cloudConsentResponse, JSTI_EVENT_CLOUD_CONSENT_RESPONSE),
-            (.cloudSharingWithdraw, JSTI_EVENT_CLOUD_SHARING_WITHDRAW)
+            (.cloudSharingWithdraw, JSTI_EVENT_CLOUD_SHARING_WITHDRAW),
+            (.stopBackgroundRecording, JSTI_EVENT_STOP_BACKGROUND_RECORDING)
         ]
         for (event, native) in pairs {
             XCTAssertEqual(Int64(event.rawValue), Int64(native.rawValue), "\(event)")

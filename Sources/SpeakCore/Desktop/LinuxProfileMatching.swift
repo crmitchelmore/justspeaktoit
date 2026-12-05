@@ -27,8 +27,9 @@ public extension DictationProfile {
 public extension ProfileResolver {
     func profile(forLinuxExecutablePath path: String?) -> DictationProfile? {
         guard let path, DictationProfileMatcher.isFullLinuxExecutablePath(path) else { return nil }
-        return profiles.first {
-            $0.linuxExecutablePaths.contains(path)
+        // Linux distinguishes UTF-8 byte sequences that Swift String equality treats as equivalent.
+        return profiles.first { profile in
+            profile.linuxExecutablePaths.contains { $0.utf8.elementsEqual(path.utf8) }
         }
     }
 }

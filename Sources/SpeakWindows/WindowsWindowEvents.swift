@@ -180,6 +180,8 @@ private func historyWindowEvent(_ event: DesktopNativeWindowEvent, value: String
 private func actionWindowEvent(_ event: DesktopNativeWindowEvent, value: String, holder: WindowsEventContext) -> Bool {
     let controller = holder.controller
     switch event {
+    case .stopBackgroundRecording:
+        if let id = UUID(uuidString: value) { Task { await controller.stopBackgroundRecording(id: id) } }
     case .quickVoice:
         guard let slot = Int(value) else { return true }
         holder.enqueueSettings { await controller.selectQuickVoice(slot) }

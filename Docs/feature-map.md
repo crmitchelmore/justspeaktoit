@@ -88,7 +88,7 @@ The flags live in `Project.swift`; release selection is in
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | F01 | Global record hotkey (hold, toggle, double-tap) | Yes | N/A | Yes | Limited | N/A | | Linux depends on the Wayland portal. |
 | F02 | Custom action shortcuts | Yes | N/A | Yes | Yes | N/A | | |
-| F03 | Live streaming cloud transcription | Yes | Yes | Yes | Yes | Partial | #1590 | Android streams Deepgram, AssemblyAI, OpenAI Realtime and ElevenLabs only. |
+| F03 | Live streaming cloud transcription | Yes | Yes | Yes | Yes | Partial | #1913 | Android streams Alibaba Fun-ASR realtime, Azure Voice Live and dedicated MAI, Cartesia Ink-2, Deepgram, AssemblyAI, OpenAI Realtime, ElevenLabs, Gemini 3.5 Transcribe Live, Gladia Solaria, Meta Muse Voice, Mistral Voxtral Realtime 3, Modulate Velma-2, Reson8, Rev AI, Soniox, Speechmatics and both dedicated xAI speech-to-text and Grok Voice input captions. |
 | F04 | Batch cloud provider catalogue | Yes | Yes | Yes | Yes | Yes | | |
 | F05 | Downloaded local transcription models | Yes | Partial | Yes | Yes | Partial | #1650 | iOS: WhisperKit Core ML batch transcription only; no live, sherpa-onnx or Phonon models. Android: whisper.cpp batch; the keyboard offers only Tiny and Base, with a shorter recording limit. |
 | F06 | Platform on-device recogniser | Yes | Yes | N/A | N/A | Yes | | |
@@ -96,10 +96,10 @@ The flags live in `Project.swift`; release selection is in
 | F08 | Local LLM cleanup | Yes | Partial | Yes | Yes | Partial | #1650 | iOS: downloaded llama.cpp models compiled into the app, CPU only; device measurements pending. Android: Gemini Nano on phones whose AICore offers it, and downloaded llama.cpp models in the app and profiles; the keyboard runs only short cleanups that fit its 10-second bound. |
 | F09 | Custom cleanup prompt | Yes | Yes | Yes | Yes | Yes | | |
 | F10 | Browse OpenRouter models picker | Yes | Yes | Yes | Yes | Yes | | Batch and cleanup pickers only; streaming pickers have none because OpenRouter can't stream. Windows and Linux also keep OpenRouter routes in the picker. |
-| F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | iOS and Android cannot see the frontmost app. |
+| F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | Linux uses exact executable paths on X11 and manual selection on Wayland. iOS and Android cannot see the frontmost app. |
 | F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections also restore the stored spelling's case. |
 | F13 | Transcription language selection | Yes | Yes | Yes | Yes | Yes | | |
-| F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | |
+| F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | iOS shows recent recordings alongside the active transcript when there is room. |
 | F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Android filters by Cloud model or recognition mode. |
 | F16 | History retry and audio playback | Yes | Yes | Yes | Yes | Yes | | Android keeps completed batch audio when “Keep recordings in History” is on. Failed downloaded-model transcriptions retain audio for retry. Cancelled recordings use a separate setting (F45). |
 | F17 | History sync | Yes | Yes | Yes | Yes | Yes | | Desktops and Android use CloudKit Web Services. |
@@ -108,9 +108,9 @@ The flags live in `Project.swift`; release selection is in
 | F20 | Compare models | Yes | N/A | Yes | Yes | N/A | #1622 | Desktop-only by owner decision. |
 | F21 | Voice output / read aloud | Yes | Yes | Yes | Yes | Yes | | OpenAI `/v1/audio/speech` voices N/A on Android (retire 2027-01-06). |
 | F22 | Voice edit of selected text | Yes | Yes | Yes | Limited | Yes | | Linux: external editable AT-SPI fields with session selection access only. Android: from the dictation keyboard. |
-| F23 | Hands-free and silence auto-stop | Yes | Yes | Yes | Yes | Yes | | Android: Cloud mode only. |
+| F23 | Hands-free and silence auto-stop | Yes | Yes | Yes | Yes | Yes | | Android: silence auto-stop in Cloud and Downloaded modes. Hands-free in Cloud mode. |
 | F24 | Insert text into other apps | Yes | Limited | Yes | Limited | Yes | | |
-| F25 | Recording HUD / live text overlay | Yes | Yes | Yes | Yes | Partial | #1592 | Android shows an ongoing foreground-service notification with Stop, but no live text. |
+| F25 | Recording HUD / live text overlay | Yes | Yes | Yes | Yes | Partial | #1592 | Android shows phase, Stop and the latest live text in the ongoing notification. Physical notification-shade verification is pending. |
 | F26 | Menu bar / tray presence | Yes | N/A | Yes | Yes | N/A | | |
 | F27 | Resources-in-use status | Yes | Yes | Yes | Yes | Yes | | |
 | F28 | Report an issue with diagnostics | Yes | Yes | Yes | Yes | Yes | | |
@@ -127,7 +127,7 @@ The flags live in `Project.swift`; release selection is in
 | F39 | Audio file import | Yes | Yes | Yes | Yes | Yes | | |
 | F40 | Launch at login | Yes | N/A | Yes | Yes | N/A | | |
 | F41 | Updates | Yes | N/A | Yes | Yes | N/A | | |
-| F42 | Microphone selection | Yes | Yes | Yes | Yes | Yes | | Android: Cloud recordings only. |
+| F42 | Microphone selection | Yes | Yes | Yes | Yes | Yes | | Android: Cloud and Downloaded recordings. |
 | F43 | Recording start/stop sounds | Yes | Yes | Yes | Yes | Yes | | |
 | F44 | Per-app output target (profiles) / Focus overrides | Yes | Yes | Yes | Limited | N/A | | |
 | F45 | Recording audio housekeeping | Yes | Yes | Yes | Yes | Yes | | Android keeps completed Cloud batch recordings in History on request. |
@@ -137,7 +137,7 @@ The flags live in `Project.swift`; release selection is in
 | F49 | Appearance settings | Yes | Yes | Yes | Yes | Yes | | |
 | F50 | Keyboard / IME surface | N/A | Yes | N/A | N/A | Yes | | iOS Alpha previews on-device no-switch capture on iOS 26+; Stable uses app handoff. Android can opt in to live Cloud. |
 | F51 | Consent before sharing with cloud AI providers | Yes | Yes | Yes | Yes | Yes | | Asked once per provider and data kind, per device; withdraw in Privacy settings. |
-| F52 | System audio capture | Yes | N/A | Partial | Yes | N/A | #1854 | macOS CoreAudio Process Tap and Linux PulseAudio/PipeWire monitor. Both support system-only and mixed dictation. |
+| F52 | System audio capture | Yes | N/A | Partial | Yes | N/A | #1854 | System-only and mixed dictation use CoreAudio on macOS, WASAPI on Windows and PulseAudio/PipeWire on Linux. Windows mixed device qualification is pending. |
 | F53 | Voice creation | Partial | N/A | Partial | Partial | N/A | #1819 | Desktop-only by owner decision (18 Nov 2026). Voice profiles, consent, quality gate, History VAD trim and My voices picker (#1821), plus local voice studios (F54 / #1823); engines (#1822, #1824) pending. Windows/Linux native editors stage guided recordings, files and trimmed History clips. |
 | F54 | Local voice studio (Voicebox, VoiceStudio, GPT-SoVITS) | Yes | N/A | Yes | Yes | N/A | | Desktop only (owner decision, #1819 / #1823). HTTP client only; cleartext `http://` allowed only on loopback; remote hosts require HTTPS + API key. |
 
@@ -164,7 +164,7 @@ The flags live in `Project.swift`; release selection is in
 ### F03 Live streaming cloud transcription
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Partial
 - **Excluded:** none
-- **Gaps:** Android #1590 (streams Deepgram, AssemblyAI, OpenAI Realtime and ElevenLabs Scribe realtime (#1667); other live routes are not yet offered).
+- **Gaps:** Android #1913 (the initial four providers shipped under #1590; streams Alibaba Fun-ASR realtime, Azure Voice Live and dedicated MAI, Cartesia Ink-2, Deepgram, AssemblyAI, OpenAI Realtime, ElevenLabs Scribe realtime (#1667), Gemini 3.5 Transcribe Live, Gladia Solaria, Meta Muse Voice, Mistral Voxtral Realtime 3, Modulate Velma-2, Reson8, Rev AI, Soniox, Speechmatics and both dedicated xAI speech-to-text and Grok Voice input captions; signed-device and funded provider acceptance is pending under #1210).
 - **How:** Shared provider clients in `SpeakCore/Live` own protocol, readiness, framing and finish sequencing; platform adapters only feed PCM and render text. Interim text replaces the current turn; only finals commit. Change the shared client, not an adapter.
 - **Refs:** `Sources/SpeakCore/Live/Providers`, `Sources/SpeakCore/LiveModelCapabilities.swift`, `Sources/SpeakApp/Live/SharedClientLiveController.swift`, `Sources/SpeakDesktop`, `android/app/src/main/java/com/justspeaktoit/android/cloud/live`
 - **Sunset:** OpenAI GPT-4o streaming models shut down 2027-02-26 and Mistral Voxtral Realtime 2027-04-30 (`ModelRetirements`). Saved AssemblyAI Universal-3.5 Pro streaming IDs migrate to Universal-3.6 Pro (`AssemblyAIModels.legacyUniversal3StreamingIDs` in `Sources/SpeakCore/Transcription/Providers/AssemblyAIModels.swift`).
@@ -240,7 +240,7 @@ The flags live in `Project.swift`; release selection is in
 - **How:** A profile matches the frontmost app and overrides model, prompt, vocabulary and output for that session; validate with the shared rules.
 - **Refs:** `Sources/SpeakCore/Recording/DictationProfileValidation.swift`, `Sources/SpeakDesktop/Profiles/DesktopDictationProfileStore.swift`, `Sources/SpeakDesktopHost/Settings/DesktopHostProfiles.swift`, `Sources/SpeakApp/Session/SessionProfileApplier.swift`, `Sources/SpeakCore/Desktop/LinuxProfileMatching.swift`, `Sources/SpeakCore/Recording/DictationProfile.swift`, `android/app/src/main/java/com/justspeaktoit/android/settings/DictationProfiles.kt`
 - **Sunset:** none
-- **Nuances:** iOS can't see the frontmost app, so profiles apply through keyboard handoff and Focus filters (F44). Android can't either; the user picks the active profile in the app or the keyboard's profile key. Linux app matching depends on what the compositor exposes.
+- **Nuances:** iOS can't see the frontmost app, so profiles apply through keyboard handoff and Focus filters (F44). Android can't either; the user picks the active profile in the app or the keyboard's profile key. Linux matches available X11 executable paths byte for byte, including different Unicode spellings. Wayland uses manual selection.
 
 ### F12 Vocabulary, corrections, pronunciation
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
@@ -267,7 +267,7 @@ The flags live in `Project.swift`; release selection is in
 - **How:** Every capture, including failures and cancellations, lands in History with friendly model names; search covers raw and processed text.
 - **Refs:** `Sources/SpeakCore/History/HistoryPresentation.swift`, `Sources/SpeakDesktop/History/DesktopHistorySearch.swift`, `Sources/SpeakDesktopHost/History/DesktopHostHistory.swift`, `Sources/SpeakApp/History/HistoryManager.swift`, `android/app/src/main/java/com/justspeaktoit/android/history/History.kt`, `android/app/src/main/java/com/justspeaktoit/android/history/HistoryFilter.kt`
 - **Sunset:** none
-- **Nuances:** iOS persistence rules: [iOS History persistence](ios-history-persistence.md). Cancelled recordings: [cancelled recordings](cancelled-recordings.md).
+- **Nuances:** The iOS recorder uses a system split view to show recent recordings alongside the active transcript on wider windows. The full History screen remains available from the toolbar at every width. Full iPhone Duo display coverage requires a build with the [iOS 27.1 SDK or later](https://developer.apple.com/iphone-duo/prepare/). See the [Duo recording workspace check](manual-checks.yml) for fold and resize qualification. See [iOS History persistence](ios-history-persistence.md). Cancelled recordings: [cancelled recordings](cancelled-recordings.md).
 
 ### F15 History filters (model, errors, dates)
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
@@ -348,7 +348,7 @@ The flags live in `Project.swift`; release selection is in
 - **How:** Voice activity starts and stops capture; configured silence ends the session through the normal stop path.
 - **Refs:** `Sources/SpeakCore/Capture/HandsFreeVoiceActivity.swift`, `Sources/SpeakCore/Capture/Apple/HandsFreeVoiceActivitySession.swift`, `Sources/SpeakDesktopHost/Recording/DesktopHostHandsFree.swift`, `Sources/SpeakApp/Session/HandsFreeDictationCoordinator.swift`, `Sources/SpeakiOS/Services/IOSHandsFreeDictationCoordinator.swift`, `android/app/src/main/java/com/justspeaktoit/android/dictation/SilenceAutoStop.kt`, `android/app/src/main/java/com/justspeaktoit/android/dictation/HandsFreeVoiceActivity.kt`, `android/app/src/main/java/com/justspeaktoit/android/dictation/HandsFreeDictation.kt`
 - **Sunset:** none
-- **Nuances:** iOS scene lifecycle rules: [iOS hands-free lifecycle](ios-hands-free-scene-lifecycle.md). Android ports `DictationSilenceMonitor` and the SpeakCore level scale for Cloud capture only, with the shared defaults (0.05 threshold, 2 s) and keys; its on-device and speech-service recognisers already end on a pause. Android hands-free (`handsFreeDictationEnabled`) ports `EnergyVoiceActivityDetector` and the 0.5 s pre-roll gate to Kotlin, with a test that reads the Swift constants. It works in Cloud mode only: `SpeechRecognizer` opens its own microphone, so the on-device and speech-service modes cannot receive the buffered pre-roll, and the Settings toggle says so. Between recordings the microphone stays open (level only, nothing recorded or sent) under the foreground service's Listening notification, whose Stop turns hands-free off; silence auto-stop is forced on for each hands-free recording, and leaving the app without the service turns it off.
+- **Nuances:** Windows and Linux feed native PCM into the shared adaptive hands-free detector. The manual silence threshold applies to manual recordings. iOS scene lifecycle rules: [iOS hands-free lifecycle](ios-hands-free-scene-lifecycle.md). Android ports `DictationSilenceMonitor` and the SpeakCore level scale for Cloud and Downloaded capture, with the shared defaults (0.05 threshold, 2 s) and keys; its on-device and speech-service recognisers already end on a pause. Android hands-free (`handsFreeDictationEnabled`) ports `EnergyVoiceActivityDetector` and the 0.5 s pre-roll gate to Kotlin, with a test that reads the Swift constants. It works in Cloud mode only: `SpeechRecognizer` opens its own microphone, so the on-device and speech-service modes cannot receive the buffered pre-roll, and the Settings toggle says so. Between recordings the microphone stays open (level only, nothing recorded or sent) under the foreground service's Listening notification, whose Stop turns hands-free off; silence auto-stop is forced on for each hands-free recording, and leaving the app without the service turns it off.
 
 ### F24 Insert text into other apps
 - **Platforms:** macOS Yes · iOS Limited · Windows Yes · Linux Limited · Android Yes
@@ -357,13 +357,14 @@ The flags live in `Project.swift`; release selection is in
 - **How:** Insert at the captured target with the platform's native API; when the target can't be reached safely, leave the text on the clipboard rather than typing elsewhere, then restore the clipboard only if it is still ours.
 - **Refs:** `Sources/SpeakApp/Output/SmartTextOutput.swift`, `Sources/SpeakApp/Output/AccessibilityTextOutput.swift`, `Sources/SpeakDesktopHost/Output/DesktopHostOutput.swift`, `Sources/CWindowsSupport/WindowsTextOutputInsertion.cpp`, `android/app/src/main/java/com/justspeaktoit/android/ime/DictationKeyboardService.kt`
 - **Sunset:** none
-- **Nuances:** Mac: `kAXSelectedTextAttribute` (insert at cursor) by default, `kAXValueAttribute` (replace all) as fallback; Electron/Chromium apps skip AX. Don't probe AX at recording start. iOS and Android insert only through their keyboards; Linux depends on AT-SPI and portals ([Windows text insertion](windows-text-insertion.md)).
+- **Nuances:** Mac: `kAXSelectedTextAttribute` (insert at cursor) by default, `kAXValueAttribute` (replace all) as fallback; Electron/Chromium apps skip AX. Don't probe AX at recording start. For explicit Copy, iOS sets expiry and local-only policy (#994). Android 13+ marks the transcript sensitive so the system clipboard confirmation hides its text. iOS and Android insert only through their keyboards; Linux depends on AT-SPI and portals ([Windows text insertion](windows-text-insertion.md)).
 
 ### F25 Recording HUD / live text overlay
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Partial
 - **Excluded:** none
-- **Gaps:** Android #1592: the foreground-service notification shows state and a Stop action but no live text.
+- **Gaps:** Android #1592: verify partial text, retractions and Stop in the notification shade on a handset.
 - **How:** Show recording state, level and live text while capturing, and dismiss with the session. iOS uses a Live Activity; Android an ongoing microphone foreground-service notification.
+- Windows and X11 show system and mixed capture in a compact top-right indicator with the source, elapsed time and a Stop button bound to that recording. Live words stay in the app. On Wayland, the dashboard and automation provide recording status and Stop.
 - **Refs:** `Sources/SpeakApp/HUD/HUDManager.swift`, `Sources/SpeakDesktopHost/Output/DesktopHostHUD.swift`, `Sources/CWindowsSupport/WindowsHUD.cpp`, `Sources/CLinuxSupport/LinuxHUD.c`
 - **Sunset:** none
 - **Nuances:** Providers that retract text need an authoritative transcript snapshot or the Mac drops empty interim callbacks (`Sources/SpeakApp/Live/SharedClientLiveController.swift`).
@@ -454,6 +455,7 @@ The flags live in `Project.swift`; release selection is in
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Off until the user enables it; the `speak` CLI and MCP talk to an app-owned Unix socket or named pipe and drive the normal dictation path. iOS uses App Intents and Shortcuts.
+- **Live status:** Windows and Linux return the active live recording's preview in `speak status --json` and MCP status. An empty draft, including a retraction, is an empty string. Batch and idle status omit `liveText` (#1922).
 - **Refs:** `Sources/SpeakCore/Automation/AutomationCommandDispatch.swift`, `Sources/SpeakDesktopHost/Automation/DesktopHostAutomation.swift`, `Sources/SpeakApp/Transport/AutomationServer.swift`, `Sources/SpeakCLI`, `android/app/src/main/java/com/justspeaktoit/android/surfaces/DictateTileService.kt`
 - **Sunset:** none
 - **Nuances:** Android has the tile and launcher shortcut only, with no CLI by design. See [automation](automation.md).
@@ -519,7 +521,7 @@ The flags live in `Project.swift`; release selection is in
 - **How:** The chosen device applies when the next input session begins; otherwise the OS default is used. Label it as a preference, not the measured route (#852).
 - **Refs:** `Sources/SpeakApp/Audio/AudioInputDeviceManager.swift`, `Sources/SpeakWindows/WindowsMicrophones.swift`, `Sources/SpeakLinux/LinuxMicrophoneMonitor.swift`, `Sources/SpeakiOS/Services/AudioSessionManager+PreferredInput.swift`, `Sources/SpeakCore/Capture/PreferredAudioInput.swift`, `android/app/src/main/java/com/justspeaktoit/android/cloud/AudioInputs.kt`
 - **Sunset:** none
-- **Nuances:** See [Windows microphone discovery](windows-microphone-discovery.md). iOS lists `AVAudioSession.availableInputs` (built-in, wired, Bluetooth, USB) and applies the choice with `setPreferredInput` after the recording session activates, waiting up to 500 ms for the route before capture starts. A missing choice falls back to the system route and the recording screen says so; keyboard readiness's held session is never re-routed. Android lists built-in, wired and USB inputs, plus Bluetooth headsets from Android 12 (their microphone needs `setCommunicationDevice`, cleared when the recording stops), and routes each Cloud recording with `AudioRecord.setPreferredDevice`. Android's device ids change on every connection, so the saved `preferredAudioInputUID` is built from type, address and product name. A missing choice records from the default, and Settings and the dictation screen say so. Android's on-device and speech service recognisers open the microphone themselves and cannot be routed, so the choice applies to Cloud recordings.
+- **Nuances:** See [Windows microphone discovery](windows-microphone-discovery.md). iOS lists `AVAudioSession.availableInputs` (built-in, wired, Bluetooth, USB) and applies the choice with `setPreferredInput` after the recording session activates, waiting up to 500 ms for the route before capture starts. A missing choice falls back to the system route and the recording screen says so; keyboard readiness's held session is never re-routed. Android lists built-in, wired and USB inputs, plus Bluetooth headsets from Android 12 (their microphone needs `setCommunicationDevice`, cleared when the recording stops), and routes Cloud and Downloaded recordings with `AudioRecord.setPreferredDevice`. Android's device ids change on every connection, so the saved `preferredAudioInputUID` is built from type, address and product name. A missing choice records from the default, and Settings and the dictation screen say so. Android's on-device and speech service recognisers open the microphone themselves and use the system route.
 
 ### F43 Recording start/stop sounds
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
@@ -607,8 +609,8 @@ The flags live in `Project.swift`; release selection is in
 ### F52 System audio capture
 - **Platforms:** macOS Yes · iOS N/A · Windows Partial · Linux Yes · Android N/A
 - **Excluded:** iOS (OS: iOS apps cannot tap arbitrary other apps' system audio); Android (OS: AudioPlaybackCapture requires a MediaProjection screen-capture prompt and apps opt out).
-- **Gaps:** Windows #1854 (microphone and playback mixing).
-- **Windows:** Choose Record System Audio in the notification area or use `speak listen --source system` to record the default multimedia output through WASAPI loopback.
+- **Gaps:** Windows #1854 (mixed capture on physical devices).
+- **Windows:** The notification area and `speak listen --source system|both` record the default multimedia output through WASAPI loopback. Mixed capture adds the selected microphone and records the source in History.
 - **Linux:** The dashboard and `speak listen --source system|both` record the default output monitor. Mixed mode includes the selected microphone. History preserves the source.
 - **How:** Captures system/meeting audio (`system`) or mixes it with the microphone (`both`) through the existing transcription pipeline (live streaming cloud providers, Apple Speech, and batch/local models). Exposes `AudioCaptureSource` (`mic`, `system`, `both`) over the automation protocol (`speak listen --source mic|system|both` and MCP `start_dictation`), tags active `status` (`source`, `liveText`), `stop`, `await` and `history` entries with the capture source, and offers Dashboard and menu bar actions on macOS 14.2+. Shows a subtle non-activating corner pill HUD with an elapsed timer and click-to-expand Stop popover instead of the full dictation HUD. Uses CoreAudio Process Tap excluding Just Speak's own PID so cues and voice output never feed back, and skips auto-pasting into the focused window for automation-started system captures.
 - **Refs:** `Sources/SpeakCore/Audio/AudioCaptureSource.swift`, `Sources/SpeakCore/Audio/SystemAudioMixer.swift`, `Sources/SpeakCore/Automation/AutomationCommandDispatch.swift`, `Sources/SpeakApp/Audio/SystemAudioCaptureController.swift`, `Sources/SpeakApp/Audio/SystemAudioTapHardware.swift`, `Sources/SpeakApp/Audio/SystemAudioLiveFeed.swift`, `Sources/SpeakApp/Transport/AppAutomationHandler.swift`, `Sources/SpeakApp/Views/Dashboard/DashboardHeroHeader.swift`, `Sources/SpeakApp/HUD/BackgroundCaptureHUDView.swift`

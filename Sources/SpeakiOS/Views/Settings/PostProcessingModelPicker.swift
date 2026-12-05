@@ -94,7 +94,7 @@ private struct LocalCleanupModelRow: View {
                 Spacer()
                 if settings.postProcessingModel == model.catalogueID {
                     Image(systemName: "checkmark")
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(.primary)
                         .accessibilityHidden(true)
                 }
             }

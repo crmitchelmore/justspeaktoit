@@ -125,7 +125,8 @@ final class CaptureHealthMonitor {
         : settings.localTranscriptionModel
     }
     let providerLabel = captureHealthProviderLabel(for: activeModel)
-    let latencyTier = ModelCatalog.allOptions.first(where: { $0.id == activeModel })?.latencyTier ?? .medium
+    // The saved selection may name a model retired since it was chosen.
+    let latencyTier = ModelCatalog.scheduledOptions.first(where: { $0.id == activeModel })?.latencyTier ?? .medium
 
     return CaptureHealthSnapshot(
       microphonePermission: micPermission,

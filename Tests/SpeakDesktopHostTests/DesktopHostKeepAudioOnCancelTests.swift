@@ -74,7 +74,7 @@ final class DesktopHostKeepAudioOnCancelTests: XCTestCase {
         try await configure(keepAudio: false, handsFree: true)
         await shortcut()
         let capture = try XCTUnwrap(effects.capture)
-        [Int16](repeating: 2_000, count: 1_600).withUnsafeBufferPointer {
+        [Int16](repeating: 2_000, count: 9_600).withUnsafeBufferPointer {
             capture.context.receive($0.baseAddress!, count: $0.count)
         }
         try await wait { await self.controller.recording != nil }

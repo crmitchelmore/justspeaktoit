@@ -59,6 +59,41 @@ final class DesktopLinuxProfileEditorTests: XCTestCase {
             .profile(forLinuxExecutablePath: "/usr/bin/Code")?.id, second.id)
     }
 
+    func testLinuxMatcherDistinguishesCanonicallyEquivalentExecutablePaths() {
+        let composed = "/opt/Caf\u{00E9}"
+        let decomposed = "/opt/Cafe\u{0301}"
+        let first = DictationProfile(name: "First").replacingLinuxExecutablePaths([composed])
+        let second = DictationProfile(name: "Second").replacingLinuxExecutablePaths([decomposed])
+        let resolver = ProfileResolver(profiles: [first, second])
+
+        XCTAssertEqual(resolver.profile(forLinuxExecutablePath: composed)?.id, first.id)
+        XCTAssertEqual(resolver.profile(forLinuxExecutablePath: decomposed)?.id, second.id)
+        XCTAssertNil(ProfileResolver(profiles: [first]).profile(forLinuxExecutablePath: decomposed))
+    }
+
+    func testLinuxEditorPersistsByteDistinctMatcherEditsAndDeduplicatesExactPaths() throws {
+        let composed = "/opt/Caf\u{00E9}"
+        let decomposed = "/opt/Cafe\u{0301}"
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DesktopDictationProfileStore(directory: directory)
+        let original = DictationProfile(name: "Editor").replacingLinuxExecutablePaths([composed])
+        try store.save([original])
+
+        var values = fields()
+        values[1] = decomposed
+        let updated = try DesktopLinuxProfileEditor.edit(values, original: original, catalogue: catalogue)
+        try store.savePreservingUnknownFields([updated])
+        let reloaded = try XCTUnwrap(store.load().first)
+        XCTAssertEqual(reloaded.linuxExecutablePaths.map { Array($0.utf8) }, [Array(decomposed.utf8)])
+
+        values[1] = [decomposed, composed, decomposed].joined(separator: "\n")
+        let withBoth = try DesktopLinuxProfileEditor.edit(values, original: reloaded, catalogue: catalogue)
+        try store.savePreservingUnknownFields([withBoth])
+        XCTAssertEqual(try store.load().first?.linuxExecutablePaths.map { Array($0.utf8) },
+                       [Array(decomposed.utf8), Array(composed.utf8)])
+    }
+
     func testUnavailableLocalChoicesArePreservedAndNeverTurnedIntoRemoteFallback() throws {
         let profile = DictationProfile(
             name: "Imported", transcriptionModelID: "local/not-installed",

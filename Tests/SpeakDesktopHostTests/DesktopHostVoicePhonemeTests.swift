@@ -228,12 +228,7 @@ extension DesktopHostVoicePronunciationTests {
     func ipaOperation(
         _ action: Int, source: VoiceOutputSourceSnapshot, destination: URL
     ) async throws -> Task<Void, Never> {
-        if action == 0 {
-            await controller.readVoiceSource(source)
-            let task = await controller.readAloudState.task
-            return try XCTUnwrap(task)
-        }
-        return try await Self.startIPAFreshOperation(
+        try await Self.startIPAFreshOperation(
             action, source: source, destination: destination, controller: controller)
     }
 
@@ -241,7 +236,11 @@ extension DesktopHostVoicePronunciationTests {
     private static func startIPAFreshOperation(
         _ action: Int, source: VoiceOutputSourceSnapshot, destination: URL,
         controller: isolated DesktopHostController<PronunciationVoicePlatform>
-    ) throws -> Task<Void, Never> {
+    ) async throws -> Task<Void, Never> {
+        if action == 0 {
+            await controller.readVoiceSource(source)
+            return try XCTUnwrap(controller.readAloudState.task)
+        }
         if action == 1 {
             controller.generateVoiceSource(
                 source,

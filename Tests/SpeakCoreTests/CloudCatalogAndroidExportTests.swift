@@ -49,9 +49,17 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
 
     func testLiveModelsAreCurrentRoutesOfAndroidLiveProviders() throws {
         let models = CloudCatalogAndroidExport.liveTranscriptionModels
+        let providers: Set<LiveTranscriptionProviderID> = [
+            .deepgram, .assemblyai, .openai, .elevenlabs, .cartesia, .modulate, .soniox, .revai, .reson8,
+            .speechmatics, .gladia, .azure
+        ]
+        let individualModels = [XAISpeechToText.liveCatalogID, MistralVoxtral3.realtimeID,
+                                MetaMuseVoiceTranscribe.liveCatalogID, GeminiTranscribeModels.liveCatalogID,
+                                AlibabaSpeechModels.funLive, XAIVoiceModels.voice3CatalogID]
         let expected = ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }
-            return [.deepgram, .assemblyai, .openai, .elevenlabs].contains(route.provider)
+            return (providers.contains(route.provider)
+                || individualModels.contains(option.id))
                 && ModelRetirements.retirement(for: option.id) == nil
         }
         XCTAssertEqual(models.map(\.id), expected.map(\.id))
@@ -70,7 +78,13 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
             let id = try XCTUnwrap(entry["catalogId"] as? String)
             let route = try XCTUnwrap(LiveTranscriptionRouting.route(for: id))
             let capabilities = ModelCatalog.liveCapabilities(for: id)
-            XCTAssertEqual(entry["apiName"] as? String, route.apiModelName, id)
+            let wireModel = id == XAISpeechToText.liveCatalogID ? XAISpeechToText.apiModelName : route.apiModelName
+            if id == RevAIStreaming.liveCatalogID {
+                XCTAssertEqual(entry["apiName"] as? String, RevAIStreaming.transcriber)
+                XCTAssertEqual((entry["languageHints"] as? [String: String])?["zh"], "cmn")
+            } else {
+                XCTAssertEqual(entry["apiName"] as? String, wireModel, id)
+            }
             XCTAssertEqual(entry["sampleRate"] as? Int, route.sampleRate, id)
             XCTAssertEqual((entry["languageField"] as? String)?.isEmpty, !capabilities.supportsLanguageHint, id)
             XCTAssertEqual(
@@ -257,5 +271,16 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
             let expected = OpenAITranscriptionModels.supportsBatchPrompt(apiName)
             XCTAssertEqual(model["supportsPrompt"] as? Bool, expected, apiName)
         }
+    }
+}
+
+extension CloudCatalogAndroidExportTests {
+    func testAndroidOffersEveryCurrentIOSCloudStreamingModel() {
+        let cloud = ModelCatalog.liveTranscription.filter { option in
+            guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }
+            return route.isSupportedOnIOS && route.provider != .apple
+                && ModelRetirements.retirement(for: option.id) == nil
+        }
+        XCTAssertEqual(CloudCatalogAndroidExport.liveTranscriptionModels.map(\.id), cloud.map(\.id))
     }
 }

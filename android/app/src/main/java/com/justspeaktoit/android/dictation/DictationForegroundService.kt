@@ -16,6 +16,12 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.justspeaktoit.android.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * The microphone foreground service that keeps a dictation running while another app is in front or
@@ -27,11 +33,20 @@ import com.justspeaktoit.android.R
  */
 class DictationForegroundService : Service() {
     private var foreground = false
+    private var activePhase = ForegroundPhase.Recording
+    private val scope = CoroutineScope(Dispatchers.Main.immediate)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        scope.launch {
+            previewText.collect {
+                if (foreground && activePhase == ForegroundPhase.Recording) update(activePhase)
+                // StateFlow retains the newest replacement while notifications are rate-limited.
+                delay(500)
+            }
+        }
         val channel = NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
             .setName(getString(R.string.notification_channel_dictation))
             .setDescription(getString(R.string.notification_channel_dictation_description))
@@ -48,11 +63,13 @@ class DictationForegroundService : Service() {
         }
         val phase = ForegroundPhase.entries.firstOrNull { it.name == intent?.getStringExtra(EXTRA_PHASE) }
             ?: ForegroundPhase.Recording
+        activePhase = phase
         if (foreground) update(phase) else enterForeground(phase)
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        scope.cancel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -103,6 +120,14 @@ class DictationForegroundService : Service() {
                 },
             ),
         )
+        .apply {
+            val preview = previewText.value
+            if (phase == ForegroundPhase.Recording && preview.isNotEmpty()) {
+                setContentText(preview)
+                setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                setLocalOnly(true)
+            }
+        }
         .setOngoing(true)
         .setSilent(true)
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -129,6 +154,7 @@ class DictationForegroundService : Service() {
 
     internal companion object {
         const val ACTION_STOP = "com.justspeaktoit.android.action.STOP_DICTATION"
+        val previewText = MutableStateFlow("")
         const val EXTRA_PHASE = "phase"
         private const val CHANNEL_ID = "dictation"
         private const val NOTIFICATION_ID = 1
@@ -154,7 +180,12 @@ internal class AndroidForegroundSession(private val context: Context) : Foregrou
         }
     }
 
+    override fun preview(text: String) {
+        DictationForegroundService.previewText.value = text
+    }
+
     override fun hide() {
+        preview("")
         if (!running) return
         running = false
         context.stopService(Intent(context, DictationForegroundService::class.java))

@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 import SpeakCore
 import SpeakDesktop
-import SpeakDesktopHost
+@testable import SpeakDesktopHost
 
 // The shared on-device model workflow (downloads, readiness, recognition and
 // removal ownership) driven through a fake local platform: no network, disk
@@ -250,6 +250,21 @@ final class DesktopHostLocalModelsTests: XCTestCase {
 }
 
 extension DesktopHostLocalModelsTests {
+    func testAudioFileUsesLocalBatchForBothLocalModesWithARememberedRemoteModel() async throws {
+        DesktopHostModels.configure(
+            streamingQualified: true, local: DesktopLocalTranscription.options(host: .linux),
+            localLive: DesktopLocalStreaming.options(host: .linux)
+        )
+        let remote = try XCTUnwrap(DesktopTranscription.batchModels.first).id
+        for model in [remote, DesktopLocalStreaming.liveModelID(for: tiny), tiny.catalogueID] {
+            let slot = try XCTUnwrap(DesktopHostModels.all.firstIndex { $0.id == model })
+            let selected = await controller.selectModel(slot)
+            XCTAssertTrue(selected)
+            let selectedBatch = await controller.batchModelForAudioFile()
+            XCTAssertEqual(selectedBatch, model == remote ? remote : tiny.catalogueID)
+        }
+    }
+
     func testLinuxBatchAndLiveChoicesSurviveRestartInFourSeparateSlots() async throws {
         DesktopHostModels.configure(
             streamingQualified: true, local: DesktopLocalTranscription.options(host: .linux),

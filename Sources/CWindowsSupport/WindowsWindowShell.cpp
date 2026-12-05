@@ -97,10 +97,12 @@ void releaseShell() {
 // A command chosen from the notification area's menu, or its icon clicked.
 void trayCommand(HWND window, UINT command) {
     if (command == jsti::tray::toggle) { emitRecording(window); return; }
-    if (command == jsti::tray::recordSystem) {
+    if (command == jsti::tray::recordSystem || command == jsti::tray::recordMixed) {
         if (!IsWindowEnabled(window)) return;
         { std::lock_guard<std::mutex> lock(state.mutex); if (state.recording != 0) return; }
-        emit(window, JSTI_EVENT_TOGGLE_RECORDING, JSTI_WINDOWS_SYSTEM_OUTPUT);
+        const std::string device = command == jsti::tray::recordMixed
+            ? "@JSTI_BOTH@" + selectedMicrophone(window) : JSTI_WINDOWS_SYSTEM_OUTPUT;
+        emit(window, JSTI_EVENT_TOGGLE_RECORDING, device.c_str());
         return;
     }
     if (command == jsti::tray::quit) { PostMessageW(window, WM_CLOSE, 0, 0); return; }

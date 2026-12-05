@@ -8,11 +8,19 @@ public struct ModelCatalog: Sendable { // swiftlint:disable:this type_body_lengt
 
     public static let customOptionID = "__model_custom__"
 
+    // A scoped date lets callers exercise the same catalogue reads across a shutdown.
+    @TaskLocal static var evaluationDate: Date?
+    private static var now: Date { evaluationDate ?? Date() }
+
     /// Announced shutdowns are labelled and shut-down entries hidden by
     /// `ModelRetirements` on each read, so a process running across a shutdown
     /// stops offering the model; the normalisers move saved selections.
-    public static var liveTranscription: [Option] { ModelRetirements.current(scheduledLiveTranscription) }
-    public static var batchTranscription: [Option] { ModelRetirements.current(scheduledBatchTranscription) }
+    public static var liveTranscription: [Option] { liveTranscription(at: now) }
+    public static var batchTranscription: [Option] { ModelRetirements.current(scheduledBatchTranscription, at: now) }
+
+    public static func liveTranscription(at date: Date) -> [Option] {
+        ModelRetirements.current(scheduledLiveTranscription, at: date)
+    }
 
     private static let scheduledLiveTranscription: [Option] = appleLiveTranscriptionOptions + [
         Option(
@@ -523,7 +531,7 @@ public struct ModelCatalog: Sendable { // swiftlint:disable:this type_body_lengt
     // native provider routes, then OpenRouter routes.
     // Pricing is based on OpenRouter's /api/v1/models at time of writing.
     // Announced shutdowns are labelled and shut-down entries hidden on each read.
-    public static var postProcessing: [Option] { ModelRetirements.current(scheduledPostProcessing) }
+    public static var postProcessing: [Option] { ModelRetirements.current(scheduledPostProcessing, at: now) }
 
     private static let scheduledPostProcessing: [Option] = applePostProcessingOptions + [
         Option(
@@ -783,14 +791,29 @@ public struct ModelCatalog: Sendable { // swiftlint:disable:this type_body_lengt
         return defaultPostProcessingModel
     }
 
-    public static let allOptions: [Option] =
-        liveTranscription + batchTranscription + localTranscriptionOptions + postProcessing
+    /// Every offered entry, filtered by `ModelRetirements` on each read like the
+    /// category lists, so a process running across a shutdown stops offering it.
+    public static var allOptions: [Option] { allOptions(at: now) }
 
-    // O(1) lookup cache keyed on lowercased model ID (first entry wins for cross-category duplicates).
-    private static let optionsByID: [String: Option] = Dictionary(
-        allOptions.map { ($0.id.lowercased(), $0) },
-        uniquingKeysWith: { first, _ in first }
-    )
+    public static func allOptions(at date: Date) -> [Option] {
+        ModelRetirements.current(scheduledOptions, at: date)
+    }
+
+    /// Every built-in entry, shut-down ones included and without retirement
+    /// notices. Use it to name or classify a persisted identifier (History,
+    /// diagnostics), never to offer a choice: absence from `allOptions` does not
+    /// make a saved built-in identifier unknown.
+    public static let scheduledOptions: [Option] =
+        scheduledLiveTranscription + scheduledBatchTranscription + localTranscriptionOptions + scheduledPostProcessing
+
+    // O(1) lookup cache over the unfiltered schedule, keyed on lowercased model ID
+    // (first entry wins for cross-category duplicates). The schedule never changes,
+    // so caching it freezes nothing, and retired models keep their friendly names.
+    private static let scheduledOptionsByID = makeScheduledOptionsByID()
+
+    static func makeScheduledOptionsByID() -> [String: Option] {
+        Dictionary(scheduledOptions.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+    }
 
     // existing owned catalogue-matching surface; no behavior change.
     // swiftlint:disable:next function_body_length
@@ -799,7 +822,7 @@ public struct ModelCatalog: Sendable { // swiftlint:disable:this type_body_lengt
         guard !trimmed.isEmpty else { return "—" }
 
         if let discovered = CleanupModelSelection.modelID(from: trimmed) { return discovered }
-        if let exact = optionsByID[trimmed.lowercased()] {
+        if let exact = scheduledOptionsByID[trimmed.lowercased()] {
             return exact.displayName
         }
         if let removed = CleanupModelRemovals.removal(for: trimmed) { return removed.displayName }

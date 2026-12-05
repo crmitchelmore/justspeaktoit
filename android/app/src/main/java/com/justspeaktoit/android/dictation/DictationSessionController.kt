@@ -113,7 +113,7 @@ internal class DictationSessionController(
     private val settings: SessionSettings,
     private val cues: RecordingCues = RecordingCues.Silent,
     private val publish: (SessionState) -> Unit,
-    private val liveSessions: LiveSessions = LiveSessions.Default,
+    private val liveSessions: LiveSessions = LiveSessions.forRequests(requests),
     /** Names the microphone's holder in Settings > System resources. */
     private val microphoneOwner: String = "DictationViewModel",
     private val downloaded: DownloadedTranscription = DownloadedTranscription.Unavailable,
@@ -364,7 +364,7 @@ internal class DictationSessionController(
         cancelLive()
         requests.liveFailed(run.model.provider, outcome.failure)
         discardRecording()
-        if (outcome.recoveredText.isNotBlank()) dispatch(DictationEvent.Partial(outcome.recoveredText))
+        dispatch(DictationEvent.Partial(outcome.recoveredText))
         dispatch(DictationEvent.Error(outcome.failure))
     }
 
@@ -463,10 +463,13 @@ internal class DictationSessionController(
                     if (state.dictation is DictationState.Finishing) cues.play(RecordingCue.Stop)
                     run.client.finish()
                     when (val outcome = run.outcome.await()) {
-                        is LiveOutcome.Completed -> DictationEvent.Final(outcome.text)
+                        is LiveOutcome.Completed -> {
+                            if (live === run && outcome.text.isBlank()) dispatch(DictationEvent.Partial(""))
+                            DictationEvent.Final(outcome.text)
+                        }
                         is LiveOutcome.Failed -> {
                             requests.liveFailed(run.model.provider, outcome.failure)
-                            if (live === run && outcome.recoveredText.isNotBlank()) {
+                            if (live === run) {
                                 dispatch(DictationEvent.Partial(outcome.recoveredText))
                             }
                             DictationEvent.Error(outcome.failure)

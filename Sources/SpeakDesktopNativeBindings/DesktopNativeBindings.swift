@@ -18,7 +18,7 @@ package enum DesktopNativeBindings {
         cleanupPreview: jsti_window_cleanup_preview,
         endCleanupPreview: jsti_window_end_cleanup_preview,
         setHistoryManagement: jsti_window_set_history_management,
-        setHUDLayout: jsti_window_set_hud_layout,
+        setHUDLayout: jsti_window_set_recording_hud,
         setRawConfiguration: jsti_window_set_raw_configuration
     )
 

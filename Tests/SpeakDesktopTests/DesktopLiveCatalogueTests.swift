@@ -79,4 +79,24 @@ final class DesktopLiveCatalogueTests: XCTestCase {
         XCTAssertEqual(DesktopLiveTranscription.provider(forID: XAISpeechToText.liveCatalogID)?.apiKeyIdentifier,
                        "xai.apiKey")
     }
+
+    func testLiveProjectionFollowsRetirementDateWithinOneProcess() {
+        let projected = ModelRetirements.all.filter { retirement in
+            retirement.mode == .live && DesktopLiveTranscription.liveModels(
+                at: retirement.shutdownDate.addingTimeInterval(-1)
+            ).contains { $0.id == retirement.id }
+        }
+        XCTAssertFalse(projected.isEmpty, "expected a scheduled live retirement on a desktop route")
+        for retirement in projected {
+            let day = retirement.shutdownDate
+            XCTAssertTrue(DesktopLiveTranscription.liveModels(at: day.addingTimeInterval(-1)).contains {
+                $0.id == retirement.id
+            }, retirement.id)
+            XCTAssertFalse(DesktopLiveTranscription.liveModels(at: day).contains { $0.id == retirement.id },
+                           retirement.id)
+            XCTAssertTrue(DesktopLiveTranscription.liveModels(at: day.addingTimeInterval(-1)).contains {
+                $0.id == retirement.id
+            }, "an earlier read must not freeze the filter: \(retirement.id)")
+        }
+    }
 }

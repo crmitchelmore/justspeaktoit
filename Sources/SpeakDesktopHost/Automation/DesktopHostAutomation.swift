@@ -8,9 +8,11 @@ package protocol DesktopSystemOutputPlatform {
     static var defaultMonitorDeviceID: String { get }
 }
 
-package protocol DesktopMonitorCapturePlatform: DesktopHostAutomationPlatform, DesktopSystemOutputPlatform {}
+package protocol DesktopMixedInputPlatform: DesktopSystemOutputPlatform {}
 
-// Prefix reserved for the desktop host; the suffix retains the selected Pulse source.
+package protocol DesktopMonitorCapturePlatform: DesktopHostAutomationPlatform, DesktopMixedInputPlatform {}
+
+// Prefix reserved for the desktop host; the suffix retains the selected microphone.
 package let desktopMixedInputPrefix = "@JSTI_BOTH@"
 
 extension DesktopHostController: AutomationCaptureSourceHost where Platform: DesktopMonitorCapturePlatform {
@@ -25,13 +27,18 @@ extension DesktopHostController: AutomationCaptureSourceHost where Platform: Des
 
 extension DesktopHostController: AutomationSpeechHost where Platform: DesktopHostAutomationPlatform {}
 
-extension DesktopHostController: AutomationCommandHost where Platform: DesktopHostAutomationPlatform {
+extension DesktopHostController {
     package func automationStatus() -> AutomationResult {
         var result = AutomationResult(sessionActive: dictationSessionID != nil)
         result.source = dictationSessionID.flatMap { history[$0]?.captureSource?.rawValue }
+        if let active = recording?.live ?? ownedDictation?.request.live, active.id == dictationSessionID {
+            result.liveText = active.displayPreview().text
+        }
         return result
     }
+}
 
+extension DesktopHostController: AutomationCommandHost where Platform: DesktopHostAutomationPlatform {
     package func automationHistory(limit: Int) -> [AutomationHistoryEntry] {
         history.values.sorted { $0.createdAt > $1.createdAt }.prefix(max(0, limit)).map { record in
             let text = record.displayText ?? ""
@@ -52,11 +59,13 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
             throw AutomationError(code: .transcriptionFailed, message: "Automation transcription is busy.")
         }
         let profile = resolveSelectedProfile(
-            defaultModel: settings.batchModel ?? (DesktopHostModels.isLive(settings.model)
-                ? ModelCatalog.defaultBatchTranscriptionModel : settings.model),
+            defaultModel: batchModelForAudioFile(),
             executablePath: nil
         )
         let model = profile.modelIdentifier
+        let localFile = DesktopHostModels.isLocal(model)
+        if localFile { try localFileAdmission.beginFile() }
+        defer { if localFile { localFileAdmission.endFile() } }
         let held = beginLocalUse(model)
         defer { endLocalUse(held) }
         do {
@@ -80,7 +89,7 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
     ) throws -> DesktopHostTranscriptionRequest {
         let model = profile.modelIdentifier
         guard DesktopHostModels.isLocal(model) || DesktopHostModels.provider(for: model) != nil,
-              !DesktopHostModels.isLive(model) else {
+              !DesktopHostModels.isLive(model), !DesktopHostModels.isLocalLive(model) else {
             throw DesktopTranscriptionError.unsupportedModel
         }
         if let limitation = profile.blockingLimitation { throw DesktopHostError(message: limitation.message) }
@@ -145,6 +154,7 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
         }
         let index = selectedIndex()
         let profile = captureProfile(modelIndex: index, executablePath: nil)
+        if DesktopHostModels.isLocalLive(profile.modelIdentifier) { try localFileAdmission.requireLiveAvailable() }
         try requireAutomationCloudSharing(cloudSharingRequests(for: profile, polish: captureLivePolish(profile)))
         await toggleCaptured(
             target: nil, modelIndex: index, deviceID: deviceID,

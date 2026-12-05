@@ -1,4 +1,4 @@
-#include "LinuxSupportInternal.h"
+#include "LinuxWindowInternal.h"
 
 #include <adwaita.h>
 #include <math.h>
@@ -76,6 +76,8 @@ static struct {
     guint64 generation;
     gboolean compact;
     gboolean expanded;
+    gchar *record_id;
+    GtkWidget *stop;
     GtkCssProvider *css;
     gchar *headline, *subheadline, *live_text;
 } hud;
@@ -118,6 +120,17 @@ static void hud_tick_apply(void) {
     gchar *clock = clock_text(g_get_monotonic_time() - hud.phase_started);
     gtk_label_set_text(GTK_LABEL(hud.clock), clock);
     g_free(clock);
+    if (hud.record_id != NULL && hud.stop != NULL && gtk_widget_get_visible(hud.stop)) {
+        GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(hud.window));
+        graphene_rect_t bounds;
+        if (surface != NULL && gtk_widget_compute_bounds(hud.stop, GTK_WIDGET(hud.window), &bounds)) {
+            cairo_rectangle_int_t button = { (int)bounds.origin.x, (int)bounds.origin.y,
+                                             (int)ceil(bounds.size.width), (int)ceil(bounds.size.height) };
+            cairo_region_t *region = cairo_region_create_rectangle(&button);
+            gdk_surface_set_input_region(surface, region);
+            cairo_region_destroy(region);
+        }
+    }
     if (hud.phase == HUD_RECORDING) {
         /* Rises with each frame and falls back smoothly between them. */
         hud.level = MAX(jsti_capture_level(), hud.level * 0.82);
@@ -207,6 +220,13 @@ static void hud_realized(GtkWidget *widget, gpointer data) {
     if (!GDK_IS_X11_SURFACE(surface)) return;
     Display *x = gdk_x11_display_get_xdisplay(gdk_surface_get_display(surface));
     const Window xid = gdk_x11_surface_get_xid(surface);
+    if (hud.record_id != NULL) {
+        /* A WM may focus a managed notification on button press despite InputHint=False.
+         * This X11 overlay positions itself and never participates in WM activation. */
+        XSetWindowAttributes attributes = {0};
+        attributes.override_redirect = True;
+        XChangeWindowAttributes(x, xid, CWOverrideRedirect, &attributes);
+    }
     set_atom(x, xid, "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_NOTIFICATION");
     gdk_x11_surface_set_skip_taskbar_hint(surface, TRUE);
     gdk_x11_surface_set_skip_pager_hint(surface, TRUE);
@@ -250,8 +270,10 @@ static void hud_place(void) {
         gtk_widget_measure(GTK_WIDGET(hud.window), GTK_ORIENTATION_HORIZONTAL, -1, NULL, &width, NULL, NULL);
         gtk_widget_measure(GTK_WIDGET(hud.window), GTK_ORIENTATION_VERTICAL, width, NULL, &height, NULL, NULL);
         /* The card's bottom edge sits 24 px above the work area; its margin is 22. */
-        const int left = work.x + (work.width - width) / 2, top = work.y + work.height - height - 2;
+        const int left = hud.record_id ? work.x + work.width - width : work.x + (work.width - width) / 2;
+        const int top = hud.record_id ? work.y : work.y + work.height - height - 2;
         XMoveWindow(x, xid, left * scale, top * scale);
+        if (hud.record_id != NULL) XRaiseWindow(x, xid);
         g_object_unref(monitor);
     }
     XFlush(x);
@@ -269,6 +291,12 @@ static GtkWidget *hud_label(const char *css) {
     return label;
 }
 
+static void stop_background(GtkButton *button, gpointer data) {
+    (void)data;
+    const char *id = g_object_get_data(G_OBJECT(button), "record-id");
+    if (id != NULL && hud.phase == HUD_RECORDING) emit(JSTI_EVENT_STOP_BACKGROUND_RECORDING, id, 0);
+}
+
 static void hud_build(void) {
     if (hud.css == NULL) {
         hud.css = gtk_css_provider_new();
@@ -282,7 +310,7 @@ static void hud_build(void) {
     gtk_window_set_resizable(hud.window, FALSE);
     gtk_window_set_focus_visible(hud.window, FALSE);
     gtk_widget_set_can_focus(GTK_WIDGET(hud.window), FALSE);
-    gtk_widget_set_can_target(GTK_WIDGET(hud.window), FALSE);
+    gtk_widget_set_can_target(GTK_WIDGET(hud.window), hud.record_id != NULL);
     gtk_widget_add_css_class(GTK_WIDGET(hud.window), "jsti-hud-window");
 #ifdef GDK_WINDOWING_X11
     g_signal_connect(hud.window, "realize", G_CALLBACK(hud_realized), NULL);
@@ -343,6 +371,18 @@ static void hud_build(void) {
     } else {
         for (size_t index = 0; index < G_N_ELEMENTS(parts); ++index) gtk_box_append(GTK_BOX(hud.card), parts[index]);
     }
+    hud.stop = NULL;
+    if (hud.record_id != NULL) {
+        hud.stop = gtk_button_new_with_label("Stop recording");
+        /* A GtkBuildable ID reaches AT-SPI; a widget CSS name does not. */
+        GtkBuilder *builder = gtk_builder_new();
+        gtk_builder_expose_object(builder, "background-recording-stop", G_OBJECT(hud.stop));
+        gtk_widget_set_focus_on_click(hud.stop, FALSE);
+        g_object_set_data_full(G_OBJECT(hud.stop), "record-id", g_strdup(hud.record_id), g_free);
+        g_signal_connect(hud.stop, "clicked", G_CALLBACK(stop_background), NULL);
+        gtk_box_append(GTK_BOX(hud.card), hud.stop);
+        g_object_unref(builder);
+    }
     /* The card's CSS margin leaves room for its shadow inside the window. */
     hud.root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_box_append(GTK_BOX(hud.root), hud.card);
@@ -389,14 +429,25 @@ void jsti_hud_show_presentation(int phase, const char *headline, const char *sub
 
 void jsti_hud_show_layout(int phase, const char *headline, const char *subheadline, const char *live,
                           int display_milliseconds, gboolean compact, gboolean expanded) {
+    jsti_hud_show_recording(phase, headline, subheadline, live, display_milliseconds, compact, expanded, NULL);
+}
+
+void jsti_hud_show_recording(int phase, const char *headline, const char *subheadline, const char *live,
+                             int display_milliseconds, gboolean compact, gboolean expanded, const char *record_id) {
     if (phase < HUD_HIDDEN || phase >= HUD_PHASES) return;
     if (phase == HUD_HIDDEN) { hud_hide(); return; }
     if (!hud_is_x11()) { hud_notify(phase, headline, subheadline); return; }
-    if (hud.window != NULL && hud.compact != compact) {
+    const gboolean new_record = g_strcmp0(hud.record_id, record_id) != 0;
+    if (hud.window != NULL && (hud.compact != compact || new_record)) {
         hud_stop_timers();
         gtk_window_destroy(hud.window);
         hud.window = NULL;
         hud.styled = HUD_HIDDEN;
+    }
+    if (new_record) {
+        g_free(hud.record_id);
+        hud.record_id = g_strdup(record_id);
+        hud.phase_started = g_get_monotonic_time();
     }
     hud.compact = compact;
     hud.expanded = expanded && !compact;
@@ -420,10 +471,19 @@ void jsti_hud_show_layout(int phase, const char *headline, const char *subheadli
     const gboolean recording = phase == HUD_RECORDING, finished = phase == HUD_SUCCESS || phase == HUD_FAILURE;
     const char *status = compact && (!finished || subheadline == NULL || subheadline[0] == '\0') ? headline : subheadline;
     gtk_label_set_text(GTK_LABEL(hud.detail), status != NULL ? status : "");
-    gtk_widget_set_visible(hud.detail, (!compact || !recording) && status != NULL && status[0] != '\0');
-    gtk_widget_set_visible(hud.meter, recording);
+    gtk_widget_set_visible(hud.detail, (!compact || !recording || record_id != NULL) && status != NULL && status[0] != '\0');
+    gtk_widget_set_visible(hud.meter, recording && record_id == NULL);
+    if (hud.stop != NULL) {
+        gtk_widget_set_visible(hud.stop, recording);
+        if (!recording) {
+            cairo_region_t *empty = cairo_region_create();
+            GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(hud.window));
+            if (surface != NULL) gdk_surface_set_input_region(surface, empty);
+            cairo_region_destroy(empty);
+        }
+    }
     gtk_widget_set_visible(hud.clock, !finished);
-    gchar *tail = live_tail(live != NULL ? live : "");
+    gchar *tail = live_tail(record_id == NULL && live != NULL ? live : "");
     gtk_label_set_text(GTK_LABEL(hud.live), tail);
     gtk_widget_set_visible(hud.live, recording && tail[0] != '\0');
     gtk_widget_set_size_request(hud.root, (compact ? 244 : hud.expanded ? 500 : 320) + 36, -1);
@@ -452,6 +512,7 @@ void jsti_hud_show_layout(int phase, const char *headline, const char *subheadli
 }
 
 void jsti_hud_destroy(void) {
+    g_clear_pointer(&hud.record_id, g_free);
     hud_stop_timers();
     if (hud.window != NULL) gtk_window_destroy(hud.window);
     hud.window = NULL;
@@ -581,6 +642,15 @@ int32_t jsti_hud_self_test(char *error, size_t capacity) {
     hud_hide_later(&previous_generation);
     if (problem == NULL && (jsti_hud_card() == NULL || hud.phase != HUD_RECORDING || hud.hide != 0))
         problem = "an old error timer hid an active recording.";
+    jsti_hud_show_recording(HUD_RECORDING, "System Audio", "", "private words", 0, TRUE, FALSE,
+                            "9d044765-69ed-4bdf-bffc-82c7c18742cf");
+    hud_wait();
+    if (problem == NULL && (hud.stop == NULL || !gtk_widget_get_visible(hud.stop) ||
+                            g_strcmp0(gtk_buildable_get_buildable_id(GTK_BUILDABLE(hud.stop)),
+                                      "background-recording-stop") != 0 ||
+                            gtk_widget_get_visible(hud.live) || gtk_window_is_active(hud.window) ||
+                            !gtk_widget_get_visible(hud.detail) || !gtk_widget_get_visible(hud.clock)))
+        problem = "the system-audio indicator lost Stop, its source label, privacy or focus safety.";
     jsti_hud_show(HUD_HIDDEN, "", "", "");
     if (problem == NULL && jsti_hud_card() != NULL) problem = "hiding the HUD left it on screen.";
     jsti_hud_destroy();

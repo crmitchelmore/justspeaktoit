@@ -40,12 +40,21 @@ final class SettingsSchemaAndroidExportTests: XCTestCase {
         }
     }
 
+    func testAndroidSchema_acceptsGeminiAndMetaStreaming() {
+        var context = SettingsValidationContext(currentValues: [:])
+        context.platform = .android
+        for id in [GeminiTranscribeModels.liveCatalogID, MetaMuseVoiceTranscribe.liveCatalogID] {
+            let report = SettingsValidator.validate(settings: ["cloud_model": .string(id)], context: context)
+            XCTAssertEqual(report.errors, [], id)
+        }
+    }
+
     func testAndroidSchema_rejectsModelsAndroidDoesNotOffer() {
         var context = SettingsValidationContext(currentValues: [:])
         context.platform = .android
         let report = SettingsValidator.validate(
             settings: [
-                "cloud_model": .string(GeminiTranscribeModels.liveCatalogID),
+                "cloud_model": .string("apple/local/SFSpeechRecognizer"),
                 "postProcessingEnabled": .bool(true)
             ],
             context: context)

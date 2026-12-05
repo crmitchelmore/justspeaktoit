@@ -203,6 +203,10 @@ abstract class GenerateCloudCatalog : DefaultTask() {
                 "            sampleRate = ${it["sampleRate"] as Int},\n" +
                 "            languageField = ${lit(it["languageField"])},\n" +
                 "            vocabularyField = ${lit(it["vocabularyField"])},\n" +
+                "            languageHints = ${hints(it["languageHints"])},\n" +
+                "            languageCodes = ${codes(it["languageCodes"])},\n" +
+                "            apiVersion = ${optLit(it["apiVersion"])},\n" +
+                "            inputTranscriptionModel = ${optLit(it["inputTranscriptionModel"])},\n" +
                 "            postStopFinalizeBudgetMs = ${it["postStopFinalizeBudgetMs"] as Int},\n" +
                 "        ),\n"
         }

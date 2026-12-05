@@ -147,6 +147,7 @@ final class DesktopHostAutomationTests: XCTestCase {
         XCTAssertEqual(status.sessionActive, false)
         let started = try await controller.automationStartDictation()
         XCTAssertEqual(started.sessionActive, true)
+        XCTAssertNil(started.liveText, "Batch capture has no live preview")
         let already = await AutomationCommandDispatcher.response(
             to: .init(command: .startDictation), host: controller)
         XCTAssertEqual(already.error?.code, .alreadyRecording)

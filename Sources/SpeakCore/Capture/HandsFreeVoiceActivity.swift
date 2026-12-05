@@ -60,7 +60,7 @@ public struct HandsFreeEnergyVoiceActivityDetector: Sendable {
         public var minimumSpeechSeconds: Double
         /// How long the level must stay down before speech ends.
         public var releaseHangSeconds: Double
-        /// Audio used to seed the noise floor before speech can be reported.
+        /// Opening audio used to seed the noise floor. Clearly audible speech can trigger during calibration.
         public var calibrationSeconds: Double
         /// Highest noise floor calibration may seed. Someone already speaking as
         /// the microphone opens would otherwise be learned as room noise and
@@ -196,23 +196,19 @@ public struct HandsFreeEnergyVoiceActivityDetector: Sendable {
 
     private mutating func observeFrame(levelDB: Double, duration: Double) {
         timelineSeconds += duration
-        guard let floor = noiseFloorDB else {
-            noiseFloorDB = min(levelDB, configuration.maximumCalibratedNoiseFloorDB)
-            calibratedSeconds = duration
-            return
-        }
-        if calibratedSeconds < configuration.calibrationSeconds {
-            // Seed the floor from the quietest opening frames before any speech
-            // can be reported, so the room's own noise never counts as speech.
+        let calibrating = calibratedSeconds < configuration.calibrationSeconds
+        let floor = noiseFloorDB ?? min(levelDB, configuration.maximumCalibratedNoiseFloorDB)
+        if calibrating {
             noiseFloorDB = min(floor, levelDB)
             calibratedSeconds += duration
-            return
         }
-
-        let onset = max(floor + configuration.onsetMarginDB, configuration.minimumOnsetLevelDB)
+        // During calibration, sustained audio loud enough to be speech at microphone
+        // open already counts towards onset. A click still needs the full duration.
+        let minimumOnset = calibrating ? Configuration.quietestSpeechAtOpenDB : configuration.minimumOnsetLevelDB
+        let onset = max(floor + configuration.onsetMarginDB, minimumOnset)
         let release = max(
             floor + configuration.releaseMarginDB,
-            configuration.minimumOnsetLevelDB - (configuration.onsetMarginDB - configuration.releaseMarginDB)
+            minimumOnset - (configuration.onsetMarginDB - configuration.releaseMarginDB)
         )
 
         if isSpeaking {
@@ -236,7 +232,7 @@ public struct HandsFreeEnergyVoiceActivityDetector: Sendable {
             candidateSeconds = 0
         }
 
-        updateNoiseFloor(floor, levelDB: levelDB, duration: duration)
+        if !calibrating { updateNoiseFloor(floor, levelDB: levelDB, duration: duration) }
     }
 
     private mutating func updateNoiseFloor(_ floor: Double, levelDB: Double, duration: Double) {

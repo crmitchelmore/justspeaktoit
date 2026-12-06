@@ -37,7 +37,7 @@ class InternalAlphaAudienceTest < Minitest::Test
     @assigned = @client.lists['/v1/betaGroups?filter%5Bbuilds%5D=build&limit=200'] = [@auto]
     @detail = {'internalBuildState'=>'IN_BETA_TESTING'}
     @client.gets['/v1/builds/build/buildBetaDetail'] = {'data'=>{'attributes'=>@detail}}
-    @build = {'id'=>'build', 'attributes'=>{'expired'=>false, 'buildAudienceType'=>'INTERNAL_ONLY', 'processingState'=>'VALID'}}
+    @build = {'id'=>'build', 'attributes'=>{'version'=>'1000.9.0', 'expired'=>false, 'buildAudienceType'=>'INTERNAL_ONLY', 'processingState'=>'VALID'}}
   end
 
   def test_manual_assignment_then_readback
@@ -112,6 +112,9 @@ class InternalAlphaAudienceTest < Minitest::Test
       assert_equal ['processing','internal_only'], delivery.distribute(wait_seconds: 0)
       @assigned << @target
       assert_equal ['verified','internal_only'], delivery.distribute(wait_seconds: 0)
+      @build['attributes']['version'] = '1000.9.1'
+      assert_raises(RuntimeError) { delivery.distribute(wait_seconds: 0) }
+      @build['attributes']['version'] = item['build']
       @target_members << {'id'=>AUTO}
       assert_raises(RuntimeError) { delivery.distribute(wait_seconds: 0) }
     end

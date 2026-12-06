@@ -683,7 +683,11 @@ jobs:
           if [ -n "$INTERNAL_PIN" ]; then
             test "$TUIST_IOS_KEYBOARD_DIRECT_CAPTURE" = 0
             test "$TUIST_IOS_KEYBOARD_WEB_CAPTURE" = 0
+            archive_info="build/SpeakiOS.xcarchive/Products/Applications/$PRODUCT_NAME.app/Info.plist"
+            test "$(plutil -extract DTPlatformName raw "$archive_info")" = iphoneos
+            test "$(plutil -extract DTSDKName raw "$archive_info")" = "iphoneos$(xcrun --sdk iphoneos --show-sdk-version)"
             /usr/libexec/PlistBuddy -c 'Set :method app-store-connect' ExportOptions.plist
+            /usr/libexec/PlistBuddy -c 'Add :manageAppVersionAndBuildNumber bool false' ExportOptions.plist
             /usr/libexec/PlistBuddy -c 'Add :testFlightInternalTestingOnly bool true' ExportOptions.plist
             ruby scripts/release-apple.rb check-internal-audience "$RUNNER_TEMP/release-manifest.json" ios
           fi

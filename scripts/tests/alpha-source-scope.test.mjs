@@ -66,6 +66,8 @@ test('internal export pins the manifest, restricts the IPA and checks audience b
     const workflow = readFileSync(resolve('.github/workflows/release-ios.yml'), 'utf8');
     const match = workflow.indexOf('(.internalAudiencePin // "") == $pin');
     const internal = workflow.indexOf('Add :testFlightInternalTestingOnly bool true');
+    assert.match(workflow.slice(match, internal), /Add :manageAppVersionAndBuildNumber bool false/);
+    assert.match(workflow.slice(match, internal), /DTSDKName raw/);
     const audit = workflow.indexOf('ruby scripts/release-apple.rb check-internal-audience');
     const upload = workflow.indexOf('xcodebuild -exportArchive');
     assert.ok(match > 0 && match < internal && internal < audit && audit < upload);

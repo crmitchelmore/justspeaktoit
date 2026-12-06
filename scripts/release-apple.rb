@@ -151,6 +151,7 @@ module AppleRelease
         found = build
         if found && found.dig('attributes', 'processingState') == 'VALID'
           if @manifest.key?('internalAudiencePin')
+            raise 'Internal Alpha build number does not match the manifest' unless found.dig('attributes', 'version') == @item.fetch('build')
             ready = internal_audience.check!(build: found)
             puts 'Awaiting manual internal assignment or Apple readiness' unless ready
             return receipt(ready ? 'verified' : 'processing', found, distribution: 'internal_only',

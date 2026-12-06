@@ -1,120 +1,30 @@
-# iOS Keyboard Instant Dictation
+# iOS keyboard dictation
 
-> **Shipping status:** the keyboard is included in TestFlight and Instant
-> Dictation is its default capture path. Direct extension capture remains an
-> independent, default-off candidate — see
-> [iOS Keyboard v2 design](ios-keyboard-v2-design.md). Normal automated builds
-> use `include_keyboard=true` and `enable_direct_capture=false`, so the
-> extension does not read or request microphone/Speech permissions. It reads
-> bounded context immediately before and after the cursor locally to prove its
-> replacement anchor, but never persists or transmits that host context.
+Start a keyboard session in Just Speak. The app requests microphone permission and keeps its foreground-started input available for five minutes, with the system mic indicator visible. Only a tap on Speak in the keyboard starts a dictation. The app discards idle buffers. Opening the app after expiry or process death requires a fresh Start.
 
-## Product decision
+In a third-party field, the keyboard uses the App Group to reach the running app. Without a live session, Setup records a two-minute navigation request. Manually open Just Speak, confirm Start Keyboard Session, return to the field and tap Speak. Settings › Recording & Shortcuts › Set Up Keyboard also works after the navigation request expires. The extension can type, delete, return and switch input modes without Full Access.
 
-Just Speak uses an explicitly enabled, foreground-started **Instant Dictation**
-session owned by the containing app. Once enabled, choosing the Just Speak
-keyboard in a supported text field starts transcription automatically. The user
-stays in the host app, sees live text in the keyboard, and taps **Stop & Insert**
-to place the final transcript at the original text document's cursor.
+## Audio and delivery
 
-There is no five-minute timer and no extra **Speak** tap. Readiness lasts until
-the user turns it off, the app is force-quit, the phone restarts, or iOS
-interrupts the audio session. After one of those events, or before Instant
-Dictation was ever enabled, the keyboard's mic key reads **Connect**. Tapping it
-opens Just Speak through its own `justspeaktoit://keyboard-connect` link
-(`KeyboardConnectLink`), and the app starts Instant Dictation and shows a sheet
-saying how to go back. Recording then starts by itself when the keyboard
-reappears. Before this, the keyboard only said "Open Just Speak", and opening
-the app did nothing unless Instant Dictation had already been switched on in
-Keyboard settings, so the keyboard stayed disconnected. If the system refuses
-the launch or no application object handles it, the keyboard directs the user
-to Just Speak › Settings › Set Up Keyboard to enable or reconnect Instant
-Dictation before returning. Opening the app alone is not enough on first setup.
+The app starts the selected provider and lends it the running input engine behind the host app. The borrower leaves the owner's audio session active. A stale heartbeat expires after four seconds. The app checks the request on each heartbeat as well as after Darwin notifications. The Listening acknowledgement requires the backend to start and its input tap to observe a nonempty buffer.
 
-In this handoff path the keyboard extension never opens the microphone: the
-containing app owns the foreground-consented audio session and stays alive with
-the `audio` background mode. (The v2 candidate path *attempts* to record inside
-the extension with Full Access plus user-granted microphone and speech
-permissions; that capability is an unverified platform assumption, and this
-handoff exists precisely for devices and users where it is refused or
-unavailable.)
-App-owned capture remains the only route to zero-tap recording the moment the
-keyboard appears, since the extension cannot start its session before the user
-interacts.
+The App Group carries the request ID, target document ID, profile, phase and final result. The keyboard claims a matching final before calling the text document proxy. A crash between claim and insertion leaves the transcript in app History for manual recovery. The OS provides no atomic transaction across these two operations. Permission prompts, provider credentials and audio belong to the app. There is no automatic keyboard launch of the app.
 
-Primary sources:
+## What shipped in Alpha 204
 
-- [Apple custom keyboard limitations](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/CustomKeyboard.html)
-- [Apple custom keyboard interface restrictions](https://developer.apple.com/documentation/uikit/configuring-a-custom-keyboard-interface)
-- [Apple App Review Guidelines 2.5.4 and 2.5.14](https://developer.apple.com/app-store/review/guidelines/)
-- [Apple AudioRecordingIntent](https://developer.apple.com/documentation/appintents/audiorecordingintent)
-- [Apple interactive intent process selection](https://developer.apple.com/documentation/widgetkit/adding-interactivity-to-widgets-and-live-activities)
-- [Wispr Flow iPhone keyboard setup](https://docs.wisprflow.ai/articles/7453988911-set-up-the-flow-keyboard-on-iphone)
-- [Wispr Flow microphone session options](https://docs.wisprflow.ai/articles/3634682593-why-the-orange-dot-or-mic-indicator-stays-on-after-dictating-ios)
+The successful [archive and upload job](https://github.com/crmitchelmore/justspeaktoit/actions/runs/47519783175/job/145673432865) built 3.4.901 (1000.2.4) from `b65c5cee` with the Alpha WebKit experiment enabled. Its [handoff implementation](https://github.com/crmitchelmore/justspeaktoit/blob/b65c5ceeb6781077d9d752d8af0a35c436aec86f/Sources/SpeakiOS/Services/KeyboardHandoffRecording.swift#L148-L176) already lent the existing readiness engine when the app was backgrounded and readiness was running. Other states, including the transition through inactive, could pause readiness and start a separate engine. The borrower also configured the audio session before checking for a loan. Neither the installed build nor the path taken on the reporting phone has been verified.
 
-## No-switch Alpha preview (iOS 26+)
+[Dictus's audio design](https://github.com/getdictus/dictus-ios/blob/256a030d02d81a5fd34c3d489465b1f132dc3218/DEVELOPMENT_AUDIO.md) uses one app-owned engine across idle and recording. JSTI now requires an existing input lease for the keyboard request, confirms actual buffers before acknowledgement and retains its own provider selection. If the lease is lost in the background, the user can start a new bounded session in the app.
 
-Hex's [internal TestFlight implementation](https://github.com/anomalyco/hex/blob/3bb5e5702d8cdf0abf44f6de2af867beedd7b47b/ios/README.md)
-uses WebKit to capture audio after an explicit action and transcribes it on-device.
-Apple documents WebKit's media permission delegate, but does not grant custom
-keyboards microphone access in its keyboard documentation. This is not evidence
-that the route is supported in production or will pass review.
+## Release-source comparison
 
-Use the first TestFlight Alpha containing the preview, or generate a development project with
-`TUIST_RELEASE_TRAIN=alpha TUIST_IOS_KEYBOARD=1 TUIST_IOS_KEYBOARD_WEB_CAPTURE=1 tuist generate --no-open`
-and install a signed **Debug** build. In the app, grant microphone permission
-and use Apple's on-device SpeechTranscriber for the intended language once to
-prepare its assets. Enable the keyboard and Full Access. Choose **Local** on
-the keyboard; the **App** profile still uses handoff. The probe requires that
-the extension itself reports microphone permission as granted. Hex also reads
-the containing app's permission state, so verify this distinction on a cold
-launch before treating app-side setup as sufficient. The probe does not request
-permission, install assets, add audio to History, or send audio off-device.
-It starts capture on a tap, inserts only on successful Stop, and releases
-capture on Cancel or dismissal. Startup, capture and finalisation are bounded.
+| Reference | Shipped evidence | Design reviewed |
+| --- | --- | --- |
+| [Hex iOS, 7a3c4f9](https://github.com/anomalyco/hex/tree/7a3c4f99fc681e6113b767cc05d40f3008f231f3/ios) | [Internal Xcode Cloud beta](https://github.com/anomalyco/hex/releases/tag/ios-beta-7a3c4f99fc68) | Setup distinguishes keyboard presence, Full Access and model readiness. Its local WebKit capture and app-opening workarounds do not fit this keyboard. |
+| [Dictus, 256a030](https://github.com/getdictus/dictus-ios/blob/256a030d02d81a5fd34c3d489465b1f132dc3218/DictusKeyboard/KeyboardState.swift) | [2.0.3 release](https://github.com/getdictus/dictus-ios/releases/tag/v2.0.3) | The app owns a unified audio engine. Session IDs, App Group state, Darwin wake-ups and input liveness reconcile lost notifications. A watchdog surfaces interruption. Delivery tracks previously handled results. Typing keys remain available. |
+| [Muesli, d190d4a](https://github.com/Muesli-HQ/muesli-ios/blob/d190d4a33e85103814e0162342ba95127049cf01/Shared/SharedStore.swift) | [0.1.12 build 1 IPA and checksum](https://github.com/Muesli-HQ/muesli-ios/releases/tag/v0.1.12-build.1) | App-side keyboard sessions track microphone buffers and segment identity. Shared SQLite state pins commands and delivery acknowledgements to a request. The release also includes WebKit capture inside the extension. |
 
-Use [#661](https://github.com/crmitchelmore/justspeaktoit/issues/661) for physical
-device results. Force-quit the containing app after setup before testing in
-Notes and WhatsApp. Verify the mic indicator turns off on Stop, Cancel and
-dismissal, no text is written on Cancel or field change, and a fresh run
-works after interruption. Stable does not compile or enable this preview.
-
-## Runtime architecture
-
-1. The user enables Instant Dictation once in Just Speak. The app requests
-   microphone access and starts an `AVAudioEngine` session in the foreground.
-2. The orange system microphone indicator stays visible while readiness is on.
-   Idle buffers are discarded immediately on device; they are not persisted,
-   transcribed, uploaded, or placed in the App Group.
-3. The app refreshes an App Group heartbeat every second. The keyboard trusts
-   only a heartbeat newer than four seconds, so a terminated or interrupted app
-   is never presented as ready.
-4. When the keyboard appears, it creates a short-lived request containing a
-   nonce and `UITextDocumentProxy.documentIdentifier`, then posts a payload-free
-   Darwin notification.
-5. The already-running app validates the request, swaps the idle audio tap for
-   the selected transcriber, and publishes throttled replacement-style interim
-   text to the matching App Group record.
-6. The keyboard shows that interim text but does not repeatedly edit the host
-   field. This avoids duplicate words, cursor jumps, and partially committed
-   replacements.
-7. **Stop & Insert** finalises the recording, saves one History item, and writes
-   the final transcript to the same nonce-scoped record.
-8. The keyboard consumes the result only if the current document identifier
-   still matches, inserts it through `textDocumentProxy`, then clears the
-   shared copy. A target change cancels rather than inserting into
-   the wrong app or field. After **Stop & Insert**, dismissing the keyboard or
-   switching keyboards lets finalisation continue. No text is inserted while
-   the keyboard is inactive; returning to the matching document consumes the
-   still-valid result at its current caret. Moving the caret within that
-   document does not cancel app-owned handoff. Dismissal before Stop still
-   cancels capture. Existing nonce, document and expiry checks remain in force.
-   Insertion and clearing are not atomic: if the extension terminates after
-   the proxy accepts the text but before the shared copy is cleared, returning
-   to the matching document can insert it again. The retained result permits
-   recovery, but does not guarantee exactly-once delivery across termination.
-9. The app immediately returns to the discard-only readiness tap for the next
-   keyboard appearance.
+All three repositories declare MIT for their code. JSTI implements these ideas independently. No external code, artwork, models or training data are bundled. Distribution evidence does not establish hardware behavior on the owner's device. Apple's keyboard extension rules require a next-keyboard control, local functionality without Full Access and limits on app launching. Background audio must serve its declared purpose. [App Review Guidelines, 2.5.4 and 4.4.1](https://developer.apple.com/app-store/review/guidelines/)
 
 ## Delivery from outside the keyboard (issues #1002, #1003, #1005)
 
@@ -243,70 +153,6 @@ app is fully backgrounded, and a custom keyboard still cannot itself start an
 every OS state. Instant Dictation keeps the consented app-owned audio session
 alive instead of pretending that limitation does not exist.
 
-## Privacy and review posture
+## Physical acceptance
 
-- Enabling Instant Dictation is an explicit user action (the setup screen's
-  button, or tapping **Connect** in the keyboard) and can be ended immediately
-  in the app.
-- The keyboard opens only its own containing app, only from that explicit tap,
-  through the app's public URL scheme. Review Guideline 4.4.1 says keyboards
-  should not launch other apps; this is the containing app, as other dictation
-  keyboards do, but name it in the review notes.
-- The orange microphone indicator is continuously visible while ready.
-- The setup screen explains the always-ready session and discarded idle audio.
-- The keyboard has no audio APIs, microphone entitlement, API keys, or access
-  to the app's surrounding host text.
-- The App Group contains liveness metadata, one document identifier, one nonce,
-  throttled interim text, and one short-lived final result. It never contains
-  audio or credentials.
-- Full Access is required for the App Group and for user-selected cloud models.
-- Do not use silent playback or private URL schemes to evade iOS lifecycle
-  rules.
-
-## Honest platform boundary
-
-“Anywhere” means any normal text field that accepts third-party keyboards. iOS
-uses the system keyboard for secure fields and phone-pad traits, and host apps
-may reject all custom keyboards. A phone restart, force quit, system audio
-interruption, microphone revocation, or process termination also requires one
-foreground reconnect. The keyboard must say this directly rather than promise
-impossible lifetime microphone ownership.
-
-## Signed-device release gate
-
-Simulator tests can prove state transitions and build integrity, but not the
-background microphone or custom-keyboard lifecycle. On a real iPhone:
-
-- Enable Instant Dictation once, return to Notes, choose Just Speak, and verify
-  recording starts automatically without an app switch or a mic tap.
-- With Instant Dictation off, choose Just Speak in Notes and tap **Connect**:
-  Just Speak opens, shows "Keyboard connected", and going back to Notes starts
-  recording.
-- Confirm live text appears in the keyboard within the selected provider's
-  normal streaming latency.
-- Tap **Stop & Insert** and verify one insertion at the original cursor plus one
-  History item.
-- After Stop, dismiss or globe-switch during finalisation; verify no insertion
-  while inactive, one History item, and one insertion on return to the same
-  document. Repeat during provider drain and post-processing.
-- Move the caret within the same document before and after Stop; verify the
-  final text inserts once at the current caret. Switch to another field during
-  finalisation and confirm it never receives the old transcript.
-- Repeat in Messages, WhatsApp, Safari, Mail, and a third-party editor without reopening
-  Just Speak.
-- Change apps or text documents during recording and confirm the request cancels
-  without inserting into the new destination.
-- Confirm the orange indicator remains present while ready and clears as soon
-  as Instant Dictation is turned off.
-- Confirm idle readiness creates no files, History entries, transcripts, or
-  provider traffic.
-- Force-quit the app and restart the phone separately; verify the keyboard asks
-  for one reconnect within four seconds rather than claiming readiness.
-- Test calls, Siri, alarms, route removal, Bluetooth changes, screen lock, Low
-  Power Mode, microphone revocation, and loss of network for cloud models.
-- Verify selection replacement, undo, Space, Backspace, cursor movement,
-  cancellation, globe switching, secure fields, phone pads, iPad layouts,
-  VoiceOver, and large text.
-
-Do not call the replacement fully verified until this matrix passes in the
-signed development or TestFlight build.
+Use the owner keyboard-session entry in [manual checks](manual-checks.yml). Verify an unsent draft in another app, a second warm run, interruption, a missing permission and recovery after process death. Check that Stop inserts once and retries never insert an old result. Include the exact installed build and host app with the outcome.

@@ -8,11 +8,6 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
     private var returns = 0
     private let lentEngine = AVAudioEngine()
 
-    override func tearDown() {
-        LiveCaptureInput.engineLender = nil
-        super.tearDown()
-    }
-
     private func makeInput() -> LiveCaptureInput {
         let manager = AudioSessionManager()
         manager.configureRecording = {}
@@ -20,16 +15,21 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
         return LiveCaptureInput(audioSessionManager: manager)
     }
 
-    private func lendEngine() {
-        LiveCaptureInput.engineLender = { [unowned self] in
+    private func claimBorrowedInput(_ input: LiveCaptureInput) async throws {
+        let lend: @MainActor @Sendable () -> LiveCaptureInput.EngineLease? = { [unowned self] in
             LiveCaptureInput.EngineLease(engine: lentEngine) { [unowned self] in returns += 1 }
+        }
+        try await LiveCaptureInput.$engineLender.withValue(lend) {
+            try await input.claimAudioSession()
         }
     }
 
     func testClaim_recordsOnLentReadinessEngineAndHaltGivesItBackOnce() async throws {
-        lendEngine()
-        let input = makeInput()
-        try await input.claimAudioSession()
+        let manager = AudioSessionManager()
+        manager.configureRecording = { XCTFail("Borrowing must not activate the microphone again") }
+        manager.deactivateRecording = { XCTFail("The borrower cannot release the owner’s session") }
+        let input = LiveCaptureInput(audioSessionManager: manager)
+        try await claimBorrowedInput(input)
         XCTAssertTrue(input.isUsingLentEngine)
         XCTAssertTrue(input.engine === lentEngine)
 
@@ -42,9 +42,8 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
     }
 
     func testRelease_withoutHaltStillGivesLentEngineBack() async throws {
-        lendEngine()
         let input = makeInput()
-        try await input.claimAudioSession()
+        try await claimBorrowedInput(input)
         input.releaseAudioSession()
         XCTAssertEqual(returns, 1)
     }

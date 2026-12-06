@@ -24,7 +24,7 @@ final class LiveCaptureInput {
     /// background hand-off. iOS lets a background app keep recording but not
     /// start a new recording (`cannotStartRecording`, `'!rec'`), so a capture
     /// claimed then records on that running engine instead of starting its own.
-    static var engineLender: (@MainActor () -> EngineLease?)?
+    @TaskLocal static var engineLender: (@MainActor @Sendable () -> EngineLease?)?
 
     private let ownEngine = AVAudioEngine()
     private var lease: EngineLease?
@@ -48,21 +48,25 @@ final class LiveCaptureInput {
     var inputNode: AVAudioInputNode { engine.inputNode }
 
     /// True while this input holds anything a cancel must release.
-    var holdsCaptureResources: Bool { ownsAudioSession || hasInputTap }
+    var holdsCaptureResources: Bool { ownsAudioSession || hasInputTap || lease != nil }
 
     /// Configures the recording audio session. The claim is recorded first, so
     /// a configuration that throws or is cancelled is still released.
     func claimAudioSession() async throws {
+        if let lender = Self.engineLender {
+            // The foreground app already configured and activated this session.
+            // Re-activating it behind a host app can fail before capture begins.
+            guard let running = lender() else { throw KeyboardReadinessAudioError.noInput }
+            lease = running
+            return
+        }
         ownsAudioSession = true
         try await audioSessionManager.configureForRecording()
-        if lease == nil, !hasInputTap, let lender = Self.engineLender {
-            lease = lender()
-        }
     }
 
     func releaseAudioSession() {
-        guard ownsAudioSession else { return }
         returnLease()
+        guard ownsAudioSession else { return }
         audioSessionManager.deactivate()
         ownsAudioSession = false
     }
@@ -83,7 +87,10 @@ final class LiveCaptureInput {
     func startEngine() throws {
         // A lent engine is already recording; starting it again from the
         // background is exactly the start iOS refuses.
-        if lease != nil, engine.isRunning { return }
+        if lease != nil {
+            guard engine.isRunning else { throw KeyboardReadinessAudioError.noInput }
+            return
+        }
         engine.prepare()
         try engine.start()
     }

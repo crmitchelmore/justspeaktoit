@@ -9,8 +9,6 @@ import UIKit
 @MainActor
 protocol KeyboardHandoffReadinessHost: AnyObject {
     var isReadinessRunning: Bool { get }
-    /// Stops the readiness engine but leaves the audio session active for the dictation.
-    func pauseReadinessForRecording()
     /// Lends the running readiness engine to a background dictation, or nil.
     func lendReadinessEngine() -> LiveCaptureInput.EngineLease?
     /// Records that the readiness session is now recording.
@@ -78,10 +76,8 @@ final class KeyboardHandoffRecording {
     /// cancelled and the keyboard sees its request cancelled.
     func abandon() {
         partialTranscriptObservation = nil
-        if recordingService.isRunning {
-            recordingService.cancelRecording()
-        }
         if let activeRequestID {
+            if recordingService.isRunning { recordingService.cancelRecording() }
             _ = try? handoffStore.cancel(requestID: activeRequestID)
         }
         clearActiveRequest()
@@ -119,24 +115,16 @@ final class KeyboardHandoffRecording {
         // Mark the audio mode transition before stopping the readiness engine.
         // Provider setup can take longer than one heartbeat; without this the
         // liveness loop would mistake a healthy engine swap for interruption.
+        guard !Task.isCancelled, handoffStore.record(matching: requestID)?.phase == .requested else { return }
         claimRecording(for: record)
         host?.handoffDidBeginRecording()
-        holdReadinessThroughRecordingIfNeeded()
         do {
-            try await recordingService.startRecording(
-                retainBatchRecording: false,
-                sharesLiveTranscript: false,
-                requiresLiveActivity: false,
-                keyboardProfile: profile,
-                destination: .historyOnly,
-                entry: StartupEntry(origin: .keyboardHandoff, observedAt: requestedAt),
-                onCaptureDisruption: { [weak self] in
-                    await self?.finishRecording(for: requestID)
-                }
-            )
+            try await startOnReadinessEngine(profile: profile, requestID: requestID, requestedAt: requestedAt)
+            try await waitForInput(requestID: requestID)
             try handoffStore.markRecording(requestID: requestID)
             observePartialTranscript(for: requestID)
         } catch {
+            guard activeRequestID == requestID else { return }
             partialTranscriptObservation = nil
             recordingService.cancelRecording()
             failStart(requestID: requestID, stage: .recording, error: error)
@@ -145,33 +133,35 @@ final class KeyboardHandoffRecording {
         }
     }
 
-    /// Hands the microphone from readiness to the dictation.
-    ///
-    /// In the background the readiness engine keeps running and the session
-    /// stays active, because iOS lets a background app continue recording but
-    /// not start it (issue #1469). The dictation then records on that running
-    /// engine through ``LiveCaptureInput/engineLender`` rather than starting a
-    /// second one, which iOS refuses from the background with
-    /// `cannotStartRecording`. In the foreground readiness is stopped as before.
-    private func holdReadinessThroughRecordingIfNeeded() {
-        let inForeground = UIApplication.shared.applicationState != .background
-        let keepsRunning = KeyboardHandoffStartDiagnosis.keepsReadinessRunningDuringRecording(
-            applicationIsInForeground: inForeground,
-            readinessIsRunning: host?.isReadinessRunning ?? false
-        )
-        let decision = "appForeground=\(inForeground) keepsReadiness=\(keepsRunning)"
-        SpeakLogger.transcription.info("Keyboard hand-off start: \(decision, privacy: .public)")
-        if keepsRunning {
-            AudioSessionManager.activeSessionHold = { [weak host] in
-                host?.isReadinessRunning ?? false
-            }
-            LiveCaptureInput.engineLender = { [weak host] in
-                host?.lendReadinessEngine()
-            }
-        } else {
-            AudioSessionManager.activeSessionHold = nil
-            LiveCaptureInput.engineLender = nil
-            host?.pauseReadinessForRecording()
+    private func startOnReadinessEngine(
+        profile: KeyboardDictationProfileOption, requestID: UUID, requestedAt: Date
+    ) async throws {
+        AudioSessionManager.activeSessionHold = { [weak host] in host?.isReadinessRunning ?? false }
+        let lender: @MainActor @Sendable () -> LiveCaptureInput.EngineLease? = { [weak host] in
+            host?.lendReadinessEngine()
+        }
+        try await LiveCaptureInput.$engineLender.withValue(lender) {
+            try await recordingService.startRecording(
+                retainBatchRecording: false,
+                sharesLiveTranscript: false,
+                requiresLiveActivity: false,
+                keyboardProfile: profile,
+                destination: .historyOnly,
+                entry: StartupEntry(origin: .keyboardHandoff, observedAt: requestedAt),
+                onCaptureDisruption: { [weak self] in await self?.finishRecording(for: requestID) }
+            )
+        }
+    }
+
+    /// "Listening" acknowledges both a started provider and the first real
+    /// buffer from this capture. A running engine alone cannot prove input.
+    private func waitForInput(requestID: UUID) async throws {
+        let deadline = ContinuousClock.now + .seconds(6)
+        while !recordingService.presentation.isPresentingCapture {
+            guard activeRequestID == requestID, recordingService.isRunning,
+                  handoffStore.record(matching: requestID)?.phase == .requested,
+                  ContinuousClock.now < deadline else { throw KeyboardReadinessAudioError.noInput }
+            try await Task.sleep(for: .milliseconds(50))
         }
     }
 
@@ -184,7 +174,7 @@ final class KeyboardHandoffRecording {
         error: Error? = nil
     ) {
         let cause = error.map(Self.audioCause(of:))
-        let inForeground = UIApplication.shared.applicationState != .background
+        let inForeground = UIApplication.shared.applicationState == .active
         let summary = KeyboardHandoffStartDiagnosis.diagnosticSummary(
             stage: stage, error: cause, applicationIsInForeground: inForeground
         )

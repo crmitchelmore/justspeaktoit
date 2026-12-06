@@ -53,7 +53,7 @@ public struct KeyboardSetupView: View {
                     detail: directCaptureEnabled
                         ? "Allow the microphone in Just Speak and dictate once using on-device SpeechTranscriber. "
                             + "Then pick Just Speak and Local in the keyboard and tap the mic."
-                        : "Enable Instant Dictation below, then hold the globe key in any text field, "
+                        : "Start a keyboard session below, then hold the globe key in any text field, "
                             + "pick Just Speak, and tap the mic."
                 )
 
@@ -120,7 +120,7 @@ public struct KeyboardSetupView: View {
                             ? "Local mode also falls back to it when in-keyboard capture is unavailable. "
                             : "Local mode uses it while direct capture remains off, without requesting "
                                 + "microphone or speech-recognition permission in the keyboard. ")
-                        + "Just Speak keeps a ready microphone session and securely handles each request."
+                        + "Start keeps the microphone ready for five minutes. Tap Speak in the keyboard to record."
                         + " Idle audio is discarded immediately and never saved or sent."
                 )
                 .font(.caption)
@@ -193,7 +193,7 @@ public struct KeyboardSetupView: View {
         if instantDictation.session != nil {
             return "Turn Off Instant Dictation"
         }
-        return instantDictation.isEnabled ? "Reconnect Now" : "Enable Instant Dictation"
+        return "Start Keyboard Session"
     }
 
     private func setupStep(number: Int, title: String, detail: String) -> some View {

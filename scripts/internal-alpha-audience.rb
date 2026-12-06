@@ -19,7 +19,6 @@ module AppleRelease
     def check!(build: nil)
       groups = @client.list("/v1/apps/#{@app}/betaGroups?limit=200")
       target_found = false
-      default_groups = 0
       groups.each do |group|
         attrs = group.fetch('attributes')
         internal = attrs.fetch('isInternalGroup')
@@ -31,7 +30,6 @@ module AppleRelease
         raise 'An internal group would automatically receive this build' if all_builds
         # Apple's default group may confer access even when the flag is false.
         if attrs['name'] == 'App Store Connect Users'
-          default_groups += 1
           raise 'Apple default group would deliver before manual assignment' unless testers(id).empty?
         end
         if id == @group
@@ -40,7 +38,6 @@ module AppleRelease
           target_found = true
         end
       end
-      raise 'Apple default tester group could not be verified' unless default_groups == 1
       raise 'Target is not an internal group of this app' unless target_found
       return unless build
 

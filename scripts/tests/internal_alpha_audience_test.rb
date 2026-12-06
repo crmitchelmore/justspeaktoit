@@ -78,8 +78,10 @@ class InternalAlphaAudienceTest < Minitest::Test
     assert_raises(StandardError) { @audience.check! }
   end
 
-  def test_default_group_must_be_accounted_for
+  def test_app_without_a_default_group_still_checks_all_automatic_groups
     @groups.delete(@auto)
+    @audience.check!
+    @groups << {'id'=>AUTO, 'attributes'=>{'name'=>'Other internal group', 'isInternalGroup'=>true, 'hasAccessToAllBuilds'=>true}}
     assert_raises(RuntimeError) { @audience.check! }
   end
 

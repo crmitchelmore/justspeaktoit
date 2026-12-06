@@ -6,8 +6,7 @@ import SpeakCore
 /// records. Used for an explicitly selected App profile and as the fallback
 /// when the extension cannot run Apple Speech.
 ///
-/// Behaviour is unchanged from keyboard v1: recording starts automatically
-/// when the keyboard appears while Instant Dictation is ready, interim text is
+/// A tap starts a request while a foreground-started session is ready. Interim text is
 /// mirrored from the App Group record, and the final transcript is inserted
 /// exactly once after Stop.
 @MainActor
@@ -24,6 +23,7 @@ final class KeyboardHandoffController: ObservableObject {
         case unavailable
         case cancelled
         case targetChanged
+        case historyUnavailable
         case error(KeyboardHandoffRecord.FailureCode)
     }
 
@@ -58,8 +58,9 @@ final class KeyboardHandoffController: ObservableObject {
     private var pollTask: Task<Void, Never>?
     private var statusObservation: KeyboardHandoffSignalObservation?
     private var insertText: ((String) -> Void)?
+    private var contextBeforeInput: () -> String? = { nil }
+    private var leadingSeparator: String?
     private var profile: KeyboardDictationProfileOption?
-    private var autoStartWhenReady = false
 
     /// Live streaming of the app's interims into the field (issue #1004). All
     /// of the "when to mark, when to finalise, when to clear" reasoning lives
@@ -116,15 +117,17 @@ final class KeyboardHandoffController: ObservableObject {
     func activate(
         documentIdentifier: UUID,
         profile: KeyboardDictationProfileOption,
-        autoStart: Bool,
         streamsMarkedText: Bool = false,
         isSecureField: Bool = true,
         insertText: @escaping (String) -> Void,
+        contextBeforeInput: @escaping () -> String? = { nil },
         setMarkedText: ((String) -> Void)? = nil,
         unmarkText: (() -> Void)? = nil
     ) {
         self.currentDocumentIdentifier = documentIdentifier
         self.profile = profile
+        self.contextBeforeInput = contextBeforeInput
+        self.leadingSeparator = KeyboardTranscriptStreamer.leadingSeparator(contextBeforeInput: contextBeforeInput())
         self.insertText = insertText
         self.setMarkedText = setMarkedText
         self.unmarkText = unmarkText
@@ -136,7 +139,6 @@ final class KeyboardHandoffController: ObservableObject {
         if requestID == nil {
             requestID = store.activeRecord()?.requestID
         }
-        autoStartWhenReady = autoStart && requestID == nil
         if requestID == nil {
             presentation = .idle
         }
@@ -144,9 +146,7 @@ final class KeyboardHandoffController: ObservableObject {
         refresh()
         startPolling()
         observeStatusChanges()
-        if autoStartWhenReady, requestID == nil, isInstantReady {
-            start()
-        } else if requestID == nil, !isInstantReady {
+        if requestID == nil, !isInstantReady {
             presentation = .waitingForApp
         }
     }
@@ -168,6 +168,7 @@ final class KeyboardHandoffController: ObservableObject {
         }
         // Stop has committed the app-owned finalisation. Keep its nonce for
         // recovery on return, but never retain an inactive document callback.
+        contextBeforeInput = { nil }
         insertText = nil
         setMarkedText = nil
         unmarkText = nil
@@ -178,12 +179,12 @@ final class KeyboardHandoffController: ObservableObject {
         statusObservation = nil
         pollTask?.cancel()
         pollTask = nil
-        autoStartWhenReady = false
         liveTranscript = ""
         presentation = .idle
     }
 
-    func updateDocumentContext(documentIdentifier: UUID, selectionChanged: Bool) {
+    func updateDocumentContext(documentIdentifier: UUID, selectionChanged: Bool, isSecureField: Bool? = nil) {
+        if let isSecureField { self.isSecureField = isSecureField }
         if currentDocumentIdentifier != documentIdentifier {
             // A different field. `textDocumentProxy` already points at it, so
             // the session forgets its ledger without issuing any proxy call —
@@ -214,7 +215,7 @@ final class KeyboardHandoffController: ObservableObject {
     }
 
     func start() {
-        autoStartWhenReady = false
+        refreshInstantSession()
         do {
             guard isInstantReady, let currentDocumentIdentifier else {
                 presentation = .waitingForApp
@@ -224,6 +225,7 @@ final class KeyboardHandoffController: ObservableObject {
                 targetDocumentIdentifier: currentDocumentIdentifier,
                 profile: profile
             )
+            leadingSeparator = KeyboardTranscriptStreamer.leadingSeparator(contextBeforeInput: contextBeforeInput())
             requestID = request.requestID
             // A new run gets a new ledger. An earlier run in this appearance
             // may have abandoned streaming; that verdict belonged to it.
@@ -237,9 +239,10 @@ final class KeyboardHandoffController: ObservableObject {
         }
     }
 
-    /// The mic tried to open the app to connect and nothing answered.
-    func noteAppCouldNotBeOpened() {
+    /// Cold start requires a foreground action in the containing app.
+    func showConnectionInstructions() {
         guard requestID == nil, !isInstantReady else { return }
+        instantSessionStore.requestSetup()
         presentation = .openAppManually
     }
 
@@ -327,7 +330,7 @@ final class KeyboardHandoffController: ObservableObject {
             return
         case let .mark(text):
             markedTextWrittenAt = now()
-            setMarkedText?(text)
+            setMarkedText?(spaced(text, separator: leadingSeparator))
         case let .finalise(text):
             markedTextWrittenAt = nil
             setMarkedText?(text)
@@ -343,13 +346,10 @@ final class KeyboardHandoffController: ObservableObject {
     /// tick, the Darwin wake from #990, and the tests that drive both.
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     func refresh() {
-        refreshInstantSession()
+        let instantSession = refreshInstantSession()
         guard let requestID else {
-            let isDisconnected = presentation == .waitingForApp || presentation == .openAppManually
-            if autoStartWhenReady, isInstantReady, isDisconnected {
-                start()
-                return
-            }
+            if case .error = presentation { return }
+            if presentation == .historyUnavailable { return }
             if presentation == .openAppManually, !isInstantReady {
                 return
             }
@@ -381,15 +381,30 @@ final class KeyboardHandoffController: ObservableObject {
             return
         }
 
+        if instantSession?.isRecovering == true, record.phase == .requested {
+            // A rapid retry waits while the app settles the previous capture.
+            presentation = .starting
+            return
+        }
+        if !isInstantReady, record.phase == .requested || record.phase == .recording {
+            _ = try? store.cancel(requestID: requestID)
+            KeyboardHandoffSignal.postRequestChanged()
+            applyMarkedText(markedText.abandon())
+            self.requestID = nil
+            liveTranscript = ""
+            presentation = .waitingForApp
+            return
+        }
         switch record.phase {
         case .requested:
-            presentation = isInstantReady ? .starting : .waitingForApp
+            presentation = .starting
         case .recording:
             applyMarkedText(markedText.interim(liveTranscript))
             presentation = .recording
         case .finishRequested, .transcribing:
             presentation = .transcribing
         case .completed:
+            guard !isSecureField else { return }
             guard let insertText else {
                 presentation = .error(.unknown)
                 return
@@ -405,12 +420,16 @@ final class KeyboardHandoffController: ObservableObject {
                 // two happens, so the words can be neither doubled nor lost.
                 insert: { [weak self] text in
                     guard let self else { return }
-                    insertedText = text
                     switch self.markedText.finish(text) {
                     case let .finalise(final):
-                        self.applyMarkedText(.finalise(final))
+                        insertedText = self.spaced(final, separator: self.leadingSeparator)
+                        self.applyMarkedText(.finalise(insertedText))
                     default:
-                        insertText(text)
+                        let separator = KeyboardTranscriptStreamer.leadingSeparator(
+                            contextBeforeInput: self.contextBeforeInput()
+                        )
+                        insertedText = self.spaced(text, separator: separator)
+                        insertText(insertedText)
                     }
                 }
             ) {
@@ -426,13 +445,20 @@ final class KeyboardHandoffController: ObservableObject {
         case .failed:
             applyMarkedText(markedText.abandon())
             self.requestID = nil
-            presentation = .error(record.failureCode ?? .unknown)
+            presentation = record.historyWriteFailed == true ? .historyUnavailable : .error(record.failureCode ?? .unknown)
         }
     }
 
-    private func refreshInstantSession() {
+    private func spaced(_ text: String, separator: String?) -> String {
+        guard let first = text.first, !first.isWhitespace, !".,;:!?)]}".contains(first) else { return text }
+        return (separator ?? "") + text
+    }
+
+    @discardableResult
+    private func refreshInstantSession() -> KeyboardInstantDictationSession? {
         let session = instantSessionStore.activeSession()
-        isInstantReady = session != nil
+        isInstantReady = session?.isRecovering == false
         instantEndReason = session == nil ? instantSessionStore.lastEndReason : nil
+        return session
     }
 }

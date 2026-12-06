@@ -17,14 +17,9 @@ import Foundation
 public enum InstantDictationReadinessPolicy {
     /// How long a readiness session may hold the microphone before it expires.
     ///
-    /// Four hours is longer than any plausible run of continuous dictation and
-    /// far shorter than the "until the process dies" it replaces. Expiry is
-    /// deliberately cheap: nothing is being recorded when it fires — see
-    /// ``InstantDictationReadinessMonitor``, which never expires a session that
-    /// is mid-dictation — so the whole cost is that the microphone stops being
-    /// held and the next foreground re-arms it. The user's preference is left
-    /// switched on.
-    public static let sessionWindowSeconds: TimeInterval = 4 * 60 * 60
+    /// The app offers one foreground-started, five-minute keyboard session.
+    /// A recording already in progress is allowed to finish.
+    public static let sessionWindowSeconds: TimeInterval = 5 * 60
 
     /// How many times readiness will try to restart its own microphone before
     /// it gives up and says so.
@@ -77,7 +72,7 @@ public enum InstantDictationReadinessEndReason: String, Codable, Equatable, Send
         case .audioUnavailable:
             return "Instant Dictation stopped because the microphone stayed unavailable after an interruption."
         case .sessionWindowElapsed:
-            return "Instant Dictation ended after four hours. Open Just Speak to start it again."
+            return "Instant Dictation ended after five minutes. Open Just Speak to start another session."
         case .storeUnavailable:
             return "Instant Dictation disconnected because its session state was unavailable."
         }

@@ -134,8 +134,11 @@ Stable identifier.
    final transcript once at the current target.
 3. Confirm History identifies the chosen app model and contains the completed
    handoff.
-4. Cancel before completion. The host must remain unchanged and a later request
-   must still work.
+4. In the same third-party draft, cancel the recording while Just Speak remains
+   in the background. Confirm the field stays unchanged. Tap Speak again immediately. When
+   Listening appears, dictate a different phrase and stop. Reopen the keyboard and check
+   that only this second phrase appeared, exactly once. The five-minute window
+   still ends at the deadline set when you started the session.
 5. Force quit the containing app, restart the device, and trigger an audio
    interruption in separate rows. When Instant Dictation is not ready, the
    keyboard must show actionable reconnect guidance and leave the host unchanged.

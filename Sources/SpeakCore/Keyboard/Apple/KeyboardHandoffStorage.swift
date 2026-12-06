@@ -29,6 +29,7 @@ extension KeyboardHandoffStore {
         var expiresAt: Date
         var transcript: String?
         var failureCode: KeyboardHandoffRecord.FailureCode?
+        var historyWriteFailed: Bool?
     }
 
     struct InterimRecord: Codable {
@@ -113,7 +114,7 @@ extension KeyboardHandoffStore {
             return record.text
         }()
 
-        return KeyboardHandoffRecord(
+        var record = KeyboardHandoffRecord(
             requestID: intent.requestID,
             createdAt: intent.createdAt,
             updatedAt: updatedAt,
@@ -125,6 +126,8 @@ extension KeyboardHandoffStore {
             transcript: phase == .completed ? status?.transcript : nil,
             failureCode: phase == .failed ? (status?.failureCode ?? .unknown) : nil
         )
+        record.historyWriteFailed = status?.historyWriteFailed
+        return record
     }
     /// The timed-out view of a non-terminal request keeps a fixed expiry
     /// anchored to the stored one (`storedExpiry + resultLifetime`), so

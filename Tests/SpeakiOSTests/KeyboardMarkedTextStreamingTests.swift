@@ -76,7 +76,8 @@ final class KeyboardMarkedTextStreamingTests: XCTestCase {
     private func makeController(
         proxy: Proxy,
         streamsMarkedText: Bool,
-        isSecureField: Bool = false
+        isSecureField: Bool = false,
+        context: @escaping () -> String? = { nil }
     ) throws -> KeyboardHandoffController {
         // The request exists before the keyboard appears, which is what
         // `activate` recovers from the shared record.
@@ -90,10 +91,10 @@ final class KeyboardMarkedTextStreamingTests: XCTestCase {
         controller.activate(
             documentIdentifier: document,
             profile: KeyboardProfileSelection.directOnly.selectedProfile,
-            autoStart: false,
             streamsMarkedText: streamsMarkedText,
             isSecureField: isSecureField,
             insertText: proxy.insertText,
+            contextBeforeInput: context,
             setMarkedText: proxy.setMarkedText,
             unmarkText: proxy.unmarkText
         )
@@ -130,7 +131,7 @@ final class KeyboardMarkedTextStreamingTests: XCTestCase {
         XCTAssertEqual(proxy.unmarks, 1)
     }
 
-    func testASecureField_isNeverStreamedIntoAndStillReceivesTheTranscript() throws {
+    func testASecureFieldReceivesNeitherInterimNorFinalText() throws {
         let proxy = Proxy()
         let controller = try makeController(
             proxy: proxy,
@@ -147,7 +148,7 @@ final class KeyboardMarkedTextStreamingTests: XCTestCase {
         _ = try app.markTranscribing(requestID: request)
         _ = try app.complete(requestID: request, transcript: "hunter2")
         controller.refresh()
-        XCTAssertEqual(proxy.inserted, ["hunter2"])
+        XCTAssertTrue(proxy.inserted.isEmpty)
         XCTAssertEqual(proxy.unmarks, 0)
     }
 
@@ -204,7 +205,6 @@ final class KeyboardMarkedTextStreamingTests: XCTestCase {
         controller.activate(
             documentIdentifier: document,
             profile: KeyboardProfileSelection.directOnly.selectedProfile,
-            autoStart: false,
             streamsMarkedText: true,
             isSecureField: false,
             insertText: proxy.insertText,
@@ -334,6 +334,20 @@ final class KeyboardMarkedTextStreamingTests: XCTestCase {
 
         controller.deactivate()
         XCTAssertEqual(proxy.visible, "", "the dismissing proxy still owns the marked range")
+    }
+}
+extension KeyboardMarkedTextStreamingTests {
+    func testPlainCompletionUsesTheCurrentCaretForSpacing() throws {
+        let proxy = Proxy()
+        var beforeCaret = "First"
+        let controller = try makeController(proxy: proxy, streamsMarkedText: false, context: { beforeCaret })
+        let request = try requestID()
+        _ = try app.markRecording(requestID: request)
+        beforeCaret = "Next "
+        _ = try app.markTranscribing(requestID: request)
+        _ = try app.complete(requestID: request, transcript: "words")
+        controller.refresh()
+        XCTAssertEqual(proxy.inserted, ["words"])
     }
 }
 #endif

@@ -6,9 +6,8 @@ import UIKit
 
 /// Owns the containing app's foreground-started Instant Dictation microphone
 /// session: its consent, its liveness heartbeat and bounds, and routing each
-/// keyboard request to ``KeyboardHandoffRecording``. Once the user enables
-/// it, the session remains ready until they turn it off, iOS interrupts it,
-/// or the app is terminated.
+/// keyboard request to ``KeyboardHandoffRecording``. A foreground action opens a five-minute
+/// window. A recording admitted during that window can finish afterward.
 ///
 /// Idle buffers are discarded immediately. They are never persisted, sent to a
 /// transcription provider, or placed in the App Group. Actual transcription
@@ -22,26 +21,19 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
 
     private let sessionStore: KeyboardInstantDictationStore
     private let handoffStore: KeyboardHandoffStore
-    private lazy var recordingService = TranscriptionRecordingService.shared
-    private lazy var readinessAudio = KeyboardReadinessAudioSession()
-    /// The keyboard hand-off currently being dictated, if any.
+    private let recordingService: @MainActor () -> TranscriptionRecordingService
+    private let readinessAudio: any KeyboardReadinessAudio
+    private let now: () -> ContinuousClock.Instant
+    private let isForeground: @MainActor () -> Bool
+    private(set) var recoveryTask: Task<Void, Never>?
     let handoff: KeyboardHandoffRecording
 
     private var signalObservation: KeyboardHandoffSignalObservation?
     private var heartbeatTask: Task<Void, Never>?
     private(set) var requestTask: Task<Void, Never>?
     private var startTask: Task<Void, Never>?
-    /// The bounds this readiness session runs to (issue #995). Every rule —
-    /// the window, the resume back-off and the attempt budget that stops an
-    /// auto-resume looping — lives in SpeakCore and is proved on the host.
     private var bounds = InstantDictationReadinessMonitor()
-    /// When the readiness session the bounds belong to started. Cleared with
-    /// the session, so a retired session's tick can never act.
-    private var boundsStartedAt: Date?
-
-    /// Readiness keeps the microphone open for up to four hours and restarts
-    /// whenever the app opens, which is the iPhone's usual "why is the
-    /// microphone on?" (issue #1471). Status names it and turns it off.
+    private var boundsStartedAt: ContinuousClock.Instant?
     private var readinessHold: SystemResourceToken?
 
     private func holdReadinessMicrophone() {
@@ -49,7 +41,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         readinessHold = SystemResourceRegistry.shared.acquire(
             kind: .microphone, title: "Instant Dictation",
             reason: "Keeps the microphone ready for the Just Speak keyboard. Idle audio is discarded, "
-                + "never saved or sent. Ends after 4 hours; restarts when you open the app.",
+                + "never saved or sent. Ends after five minutes or when you stop it.",
             owner: "KeyboardInstantDictationCoordinator", releaseTitle: "Turn off",
             release: { [weak self] in await MainActor.run { self?.endSession(disable: true) } }
         )
@@ -59,10 +51,20 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         self.init(sessionStore: .shared, handoffStore: .shared)
     }
 
-    init(sessionStore: KeyboardInstantDictationStore, handoffStore: KeyboardHandoffStore) {
+    init(
+        sessionStore: KeyboardInstantDictationStore, handoffStore: KeyboardHandoffStore,
+        readinessAudio: (any KeyboardReadinessAudio)? = nil,
+        recordingService: @escaping @MainActor () -> TranscriptionRecordingService = { .shared },
+        now: @escaping () -> ContinuousClock.Instant = { .now },
+        isForeground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
+    ) {
+        self.recordingService = recordingService
+        self.readinessAudio = readinessAudio ?? KeyboardReadinessAudioSession()
+        self.now = now
+        self.isForeground = isForeground
         self.sessionStore = sessionStore
         self.handoffStore = handoffStore
-        handoff = KeyboardHandoffRecording(handoffStore: handoffStore)
+        handoff = KeyboardHandoffRecording(handoffStore: handoffStore, service: recordingService)
         handoff.host = self
     }
 
@@ -71,29 +73,33 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
     }
 
     public var isEnabled: Bool {
-        sessionStore.isEnabled
+        boundsStartedAt != nil
     }
 
     public var isRecording: Bool {
-        session?.phase == .recording
+        session?.phase == .recording && session?.isRecovering == false
     }
 
     public func activate() {
         ensureSignalObservation()
-        // Keep the keyboard's quick-switch chips in sync with the app's spoken
-        // language and post-processing preferences on every foreground
-        // activation.
+        // Mirror the app's language and profile preferences on foreground activation.
         KeyboardDictationPreferencesStore.shared.mirrorAppPreference(
             selectedIdentifier: AppSettings.shared.preferredLocaleIdentifier
         )
         AppSettings.shared.publishKeyboardProfileSelection()
-        session = sessionStore.activeSession(clearingStaleRecord: true)
-        guard sessionStore.isEnabled,
-              UIApplication.shared.applicationState == .active,
-              startTask == nil else { return }
-        startTask = Task { [weak self] in
-            await self?.startSession()
-            self?.startTask = nil
+        // A stored heartbeat can outlive its process. A new process owns no
+        // engine or provider task and cannot resume an old recording.
+        if boundsStartedAt == nil, startTask == nil {
+            if let orphan = handoffStore.activeRecord(),
+               [.requested, .recording, .finishRequested, .transcribing].contains(orphan.phase) {
+                _ = try? handoffStore.fail(requestID: orphan.requestID, code: .appUnavailable)
+            }
+            if sessionStore.isEnabled {
+                sessionStore.setEnabled(false)
+            } else {
+                sessionStore.end()
+            }
+            session = nil
         }
     }
 
@@ -107,62 +113,59 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         }
     }
 
-    /// Enables Instant Dictation from the foreground. The first call is an
-    /// explicit consent boundary; the preference then survives future app
-    /// launches so readiness restarts automatically whenever the app opens.
+    /// Coalesce repeated taps, including while the permission prompt is up.
     public func startSession() async {
+        if let startTask { await startTask.value; return }
+        let task = Task<Void, Never> { [weak self] in await self?.startForegroundSession() }
+        startTask = task
+        await task.value
+        if startTask == task { startTask = nil }
+    }
+
+    private func startForegroundSession() async {
         ensureSignalObservation()
         errorMessage = nil
 
-        if readinessAudio.isRunning,
+        if boundsStartedAt != nil,
            let active = sessionStore.activeSession(clearingStaleRecord: true) {
-            sessionStore.setEnabled(true)
             session = active
-            // A process that was relaunched into a live session still needs
-            // the window measured from when that session actually started.
-            if boundsStartedAt == nil {
-                armReadinessBounds(startedAt: active.startedAt)
-                startHeartbeat()
-            }
             holdReadinessMicrophone()
             return
         }
 
-        guard UIApplication.shared.applicationState == .active else {
+        guard isForeground() else {
             errorMessage = "Open Just Speak once to reconnect Instant Dictation."
             return
         }
-        guard !recordingService.isRunning else {
+        guard KeyboardReadinessAudioSession.currentRecorder(for: recordingService()) == .none else {
             errorMessage = "Finish the current recording before enabling Instant Dictation."
             return
         }
 
-        let audioSessionManager = AudioSessionManager()
-        var hasMicrophonePermission = audioSessionManager.hasMicrophonePermission()
-        if !hasMicrophonePermission {
-            hasMicrophonePermission = await audioSessionManager.requestMicrophonePermission()
-        }
-        guard hasMicrophonePermission else {
+        guard await KeyboardReadinessAudioSession.hasMicrophoneAccess() else {
             errorMessage = "Microphone access is required for Instant Dictation."
             return
         }
 
+        guard !Task.isCancelled, isForeground() else { return }
         do {
-            try readinessAudio.start()
-            // `enabling: true` turns the preference on and creates the session
-            // in one locked store transaction, so a concurrent disable can't
-            // interleave between the two writes.
-            guard let started = sessionStore.start(enabling: true) else {
+            try await readinessAudio.startAndVerify()
+            guard !Task.isCancelled, isForeground() else {
+                if !Task.isCancelled { readinessAudio.stop(deactivateAudioSession: true) }
+                return
+            }
+            guard let started = sessionStore.startTemporarySession() else {
                 readinessAudio.stop(deactivateAudioSession: true)
                 errorMessage = "Instant Dictation could not access the shared keyboard container."
                 return
             }
             session = started
             holdReadinessMicrophone()
-            armReadinessBounds(startedAt: started.startedAt)
+            armReadinessBounds()
             startHeartbeat()
             handleRequestChange()
         } catch {
+            guard !Task.isCancelled else { return }
             readinessAudio.stop(deactivateAudioSession: true)
             sessionStore.end()
             session = nil
@@ -170,20 +173,13 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         }
     }
 
-    /// Finishes the keyboard's in-flight dictation on behalf of a hardware
-    /// trigger (issue #1002), so a physical press lands the transcript in the
-    /// field the keyboard opened it for instead of colliding with it.
-    ///
-    /// Nothing about the destination changes: the result travels the existing
-    /// nonce-scoped hand-off, which refuses to insert unless the keyboard is
-    /// still in the same document.
+    /// A hardware press finishes the same nonce-scoped request in its original field.
     @discardableResult
     public func finishKeyboardSession(requestID: UUID) -> Bool {
         guard handoff.activeRequestID == requestID || handoffStore.activeRecord()?.requestID == requestID else {
             return false
         }
-        // `requestFinish` is idempotent, so a second press while the app is
-        // already finalising is a safe no-op rather than a second stop.
+        // A repeated Finish is idempotent while finalisation is in flight.
         guard (try? handoffStore.requestFinish(requestID: requestID)) != nil else { return false }
         KeyboardHandoffSignal.postRequestChanged()
         handleRequestChange()
@@ -191,6 +187,11 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
     }
 
     public func endSession(disable: Bool = true) {
+        if let queued = handoffStore.activeRecord(), queued.phase == .requested {
+            _ = try? handoffStore.fail(requestID: queued.requestID, code: .appUnavailable)
+        }
+        recoveryTask?.cancel()
+        recoveryTask = nil
         startTask?.cancel()
         startTask = nil
         requestTask?.cancel()
@@ -209,140 +210,151 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         readinessHold?.end()
         readinessHold = nil
     }
+}
 
-    private func armReadinessBounds(startedAt: Date) {
+extension KeyboardInstantDictationCoordinator {
+    func armReadinessBounds() {
         bounds = InstantDictationReadinessMonitor()
-        boundsStartedAt = startedAt
+        boundsStartedAt = now()
         sessionStore.recordEndReason(nil)
     }
 
-    /// The liveness loop, and the only place readiness heals or expires.
-    ///
-    /// It was already ticking once a second and already noticing that the
-    /// engine had died; what it did about it was give up. Now the same tick
-    /// feeds `InstantDictationReadinessMonitor`, which decides whether to try
-    /// again, how long to wait first, and when to stop trying (issue #995).
+    private var elapsedSeconds: TimeInterval {
+        guard let start = boundsStartedAt else { return .infinity }
+        let duration = start.duration(to: now()).components
+        return Double(duration.seconds) + Double(duration.attoseconds) / 1e18
+    }
+
+    private var windowIsOpen: Bool {
+        elapsedSeconds < InstantDictationReadinessPolicy.sessionWindowSeconds
+    }
+
     private func startHeartbeat() {
         heartbeatTask?.cancel()
         heartbeatTask = Task { [weak self] in
             while !Task.isCancelled {
-                guard let self else { return }
-                guard let updated = self.sessionStore.heartbeat() else {
-                    self.finishReadiness(.storeUnavailable)
-                    return
-                }
-                self.session = updated
-                if await self.applyReadinessBounds(phase: updated.phase) { return }
+                guard self?.heartbeatTick() == true else { return }
                 try? await Task.sleep(for: .seconds(1))
             }
         }
     }
 
-    /// - Returns: `true` when readiness ended and the loop must stop.
-    private func applyReadinessBounds(
-        phase: KeyboardInstantDictationSession.Phase
-    ) async -> Bool {
-        guard let startedAt = boundsStartedAt else { return false }
-        let health: InstantDictationReadinessHealth
-        if phase == .recording {
-            // A dictation owns the microphone. The readiness engine is stopped
-            // on purpose during one, so this is health, not failure — and the
-            // window never expires a session mid-dictation.
-            health = .recording
-        } else {
-            health = readinessAudio.isRunning ? .running : .stopped
-        }
-        let elapsed = Date().timeIntervalSince(startedAt)
-        switch bounds.observe(health, atSeconds: elapsed) {
-        case .idle:
-            return false
-        case .end(let reason):
-            finishReadiness(reason)
-            return true
-        case .resume(let delay, let attempt):
-            await resumeReadiness(afterSeconds: delay, attempt: attempt, startedAt: startedAt)
+    @discardableResult
+    func heartbeatTick(at wallTime: Date = Date()) -> Bool {
+        guard boundsStartedAt != nil else { return false }
+        guard let updated = sessionStore.heartbeat(now: wallTime) else {
+            finishReadiness(.storeUnavailable)
             return false
         }
+        session = updated
+        let recording = updated.phase == .recording && !updated.isRecovering
+        if !recording, !windowIsOpen {
+            finishReadiness(.sessionWindowElapsed)
+            return false
+        }
+        if recoveryTask == nil {
+            let health: InstantDictationReadinessHealth = recording
+                ? .recording : (updated.phase == .ready && readinessAudio.hasLiveInput ? .running : .stopped)
+            if health == .stopped, !isForeground() {
+                finishReadiness(.audioUnavailable)
+                return false
+            }
+            switch bounds.observe(health, atSeconds: elapsedSeconds) {
+            case .idle: break
+            case .end(let reason):
+                finishReadiness(reason)
+                return false
+            case .resume(let delay, _):
+                scheduleRecovery(after: delay)
+            }
+        }
+        handleRequestChange()
+        return true
     }
 
-    /// Tries to restart the readiness engine after iOS took it away.
-    ///
-    /// The attempt is reported back to the monitor either way. A success does
-    /// not refund the attempt — only two unbroken minutes of health does — so a
-    /// session that dies every few seconds runs out of attempts rather than
-    /// resuming forever.
-    private func resumeReadiness(
-        afterSeconds delay: TimeInterval,
-        attempt: Int,
-        startedAt: Date
-    ) async {
-        SpeakLogger.transcription.info(
-            "Instant Dictation readiness: resume attempt \(attempt, privacy: .public)"
-        )
-        try? await Task.sleep(for: .seconds(delay))
-        guard !Task.isCancelled, boundsStartedAt == startedAt else { return }
-        // A dictation that began while this attempt was waiting owns the
-        // microphone now; taking it back would end their recording. The
-        // restart therefore never ran, so it must not be charged against the
-        // budget: normal handoffs would otherwise exhaust three attempts
-        // without readiness ever having failed to restart, and end the session.
-        guard handoff.activeRequestID == nil, !recordingService.isRunning else {
-            bounds.refundUnattemptedResume()
+    /// Keep the App Group heartbeat alive through the backoff and first-buffer wait.
+    private func scheduleRecovery(after delay: TimeInterval, retiringStartup: Task<Void, Never>? = nil) {
+        guard let start = boundsStartedAt, recoveryTask == nil,
+              handoff.activeRequestID == nil else { return }
+        guard windowIsOpen else {
+            finishReadiness(.sessionWindowElapsed)
             return
         }
-        var succeeded = true
-        do {
-            try readinessAudio.start()
-            session = sessionStore.heartbeat(phase: .ready)
-        } catch {
-            succeeded = false
+        session = sessionStore.beginAudioRecovery()
+        recoveryTask = Task { [weak self] in
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            guard let self, !Task.isCancelled, self.boundsStartedAt == start else { return }
+            defer { if !Task.isCancelled, self.boundsStartedAt == start { self.recoveryTask = nil } }
+            await self.recordingService().waitForReturningKeyboardBorrower(after: retiringStartup)
+            guard self.ownsRecovery(start, refundIfBusy: delay > 0) else { return }
+            guard self.readinessAudio.isRunning || self.isForeground() else {
+                self.finishReadiness(.audioUnavailable)
+                return
+            }
+            do {
+                try await self.readinessAudio.startAndVerify()
+                guard self.ownsRecovery(start) else { return }
+                try self.readinessAudio.requireLiveInput()
+                self.session = self.sessionStore.heartbeat(phase: .ready)
+                self.bounds.noteResume(succeeded: true, atSeconds: self.elapsedSeconds)
+            } catch {
+                guard self.ownsRecovery(start) else { return }
+                self.bounds.noteResume(succeeded: false, atSeconds: self.elapsedSeconds)
+            }
         }
-        bounds.noteResume(
-            succeeded: succeeded,
-            atSeconds: Date().timeIntervalSince(startedAt)
-        )
     }
 
-    /// Ends readiness for a stated reason, leaving the user's preference on.
-    ///
-    /// The reason goes into the App Group as well as the app's own error
-    /// message: the keyboard is a separate process and never sees the latter,
-    /// so without the record it can only offer a generic reconnect prompt.
+    private func ownsRecovery(_ start: ContinuousClock.Instant, refundIfBusy: Bool = false) -> Bool {
+        guard !Task.isCancelled, boundsStartedAt == start else { return false }
+        guard windowIsOpen else {
+            finishReadiness(.sessionWindowElapsed)
+            return false
+        }
+        guard handoff.activeRequestID == nil,
+              KeyboardReadinessAudioSession.currentRecorder(for: recordingService()) == .none else {
+            if refundIfBusy { bounds.refundUnattemptedResume() }
+            return false
+        }
+        return true
+    }
+
     private func finishReadiness(_ reason: InstantDictationReadinessEndReason) {
         errorMessage = reason.readinessMessage
         SpeakLogger.transcription.info(
             "Instant Dictation readiness ended: \(reason.rawValue, privacy: .public)"
         )
-        endSession(disable: false)
+        endSession(disable: true)
         sessionStore.recordEndReason(reason)
     }
 
     func handleRequestChange() {
-        guard requestTask == nil else { return }
         guard sessionStore.activeSession(clearingStaleRecord: true) != nil,
               let record = handoffStore.activeRecord() else { return }
-
+        // Darwin wakes may coalesce. A replacement nonce also retires the old
+        // capture, even when the app never saw its intervening Cancel command.
+        if let owned = handoff.activeRequestID, owned != record.requestID || record.phase == .cancelled {
+            handoff.cancelRecording(for: owned)
+        }
+        guard requestTask == nil else { return }
         switch record.phase {
         case .requested:
-            // The containing app begins handling the request here — before
-            // credential loading and before readiness teardown — so this is
-            // the earliest app-code entry the keyboard path can observe
-            // (issue #972).
+            guard recoveryTask == nil, admitRequest(record.requestID) else { return }
+            // Measure startup from the first app-side handling of this request (#972).
             let requestedAt = Date()
             requestTask = Task { [weak self] in
                 await self?.handoff.beginRecording(for: record, requestedAt: requestedAt)
+                guard !Task.isCancelled else { return }
                 self?.requestTask = nil
                 self?.handleRequestChange()
             }
         case .finishRequested:
             requestTask = Task { [weak self] in
                 await self?.handoff.finishRecording(for: record.requestID)
+                guard !Task.isCancelled else { return }
                 self?.requestTask = nil
                 self?.handleRequestChange()
             }
-        case .cancelled:
-            handoff.cancelRecording(for: record.requestID)
-        case .recording, .transcribing, .completed, .failed:
+        case .recording, .transcribing, .completed, .cancelled, .failed:
             break
         }
     }
@@ -351,50 +363,36 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
 extension KeyboardInstantDictationCoordinator: KeyboardHandoffReadinessHost {
     var isReadinessRunning: Bool { readinessAudio.isRunning }
 
-    func pauseReadinessForRecording() {
-        readinessAudio.stop(deactivateAudioSession: false)
-    }
-
     func lendReadinessEngine() -> LiveCaptureInput.EngineLease? {
-        readinessAudio.lendRunningEngine()
+        guard let lease = readinessAudio.lendRunningEngine() else { return nil }
+        recordingService().borrowedKeyboardEngine = true
+        return lease
     }
 
-    func handoffDidBeginRecording() {
-        session = sessionStore.heartbeat(phase: .recording)
+    private func admitRequest(_ id: UUID) -> Bool {
+        guard windowIsOpen, recoveryTask == nil, session?.isRecovering != true, readinessAudio.hasLiveInput else {
+            _ = try? handoffStore.fail(requestID: id, code: .appUnavailable)
+            if !windowIsOpen, handoff.activeRequestID == nil { finishReadiness(.sessionWindowElapsed) }
+            return false
+        }
+        return true
     }
 
-    func resumeReadinessAfterRequest() async {
-        LiveCaptureInput.engineLender = nil
-        guard sessionStore.isEnabled else {
-            endSession(disable: true)
-            return
+    func handoffDidBeginRecording(_ id: UUID) -> Bool {
+        guard admitRequest(id) else { return false }
+        guard let recording = sessionStore.heartbeat(phase: .recording) else {
+            _ = try? handoffStore.fail(requestID: id, code: .appUnavailable)
+            finishReadiness(.storeUnavailable)
+            return false
         }
-        do {
-            try readinessAudio.start()
-            session = sessionStore.heartbeat(phase: .ready)
-        } catch {
-            // The same bounded outcome the liveness loop reaches, so a
-            // microphone that cannot be taken back after a dictation is
-            // reported the same way whichever path noticed it.
-            finishReadiness(.audioUnavailable)
-        }
+        session = recording
+        return true
     }
-}
 
-extension KeyboardInstantDictationCoordinator {
-    /// Starts readiness because the keyboard's Connect key opened the app
-    /// (`KeyboardConnectLink`). That tap is an explicit request, so this
-    /// enables Instant Dictation even if it was never switched on in settings.
-    public func connectFromKeyboard() async {
-        // `activate()` may already be starting it; two starts would race for the microphone.
-        await startTask?.value
-        guard !isReady else { return }
-        let task = Task<Void, Never> { [weak self] in
-            await self?.startSession()
-        }
-        startTask = task
-        await task.value
-        if startTask == task { startTask = nil }
+    func resumeReadinessAfterRequest() {
+        // A cancelled keyboard startup can still be unwinding before it ever borrowed the engine.
+        let retiringStartup = recordingService().state == .starting ? requestTask : nil
+        scheduleRecovery(after: 0, retiringStartup: retiringStartup)
     }
 }
 #endif

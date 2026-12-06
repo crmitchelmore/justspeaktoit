@@ -60,16 +60,11 @@ jobs:
             end
           ' "$RUNNER_TEMP/release-manifest.json" >/dev/null
 
-      # Never enable the old native microphone engine (#1547). The WebKit
-      # experiment (#661) is separate and only available in newer Alpha sources.
+      # The app owns the microphone on both release trains, including when rebuilding older sources.
       - name: Select keyboard capture policy
         run: |
           echo "TUIST_IOS_KEYBOARD_DIRECT_CAPTURE=0" >> "$GITHUB_ENV"
-          web=0
-          if [ "$RELEASE_TRAIN" = "alpha" ] && grep -q TUIST_IOS_KEYBOARD_WEB_CAPTURE Project.swift; then
-            web=1
-          fi
-          echo "TUIST_IOS_KEYBOARD_WEB_CAPTURE=$web" >> "$GITHUB_ENV"
+          echo "TUIST_IOS_KEYBOARD_WEB_CAPTURE=0" >> "$GITHUB_ENV"
 
       # Alpha TestFlight carries the built-but-unreviewed watch app (with its
       # complication) and Share extension for owner review; Stable never does.

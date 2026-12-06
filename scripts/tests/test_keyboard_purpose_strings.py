@@ -42,7 +42,7 @@ class KeyboardPurposeStringsTests(unittest.TestCase):
         self.assertIn('python3 scripts/verify-keyboard-purpose-strings.py "$KEYBOARD_PATH/Info.plist"', workflow)
         self.assertNotIn("Handoff-only keyboard unexpectedly declares", workflow)
 
-    def test_release_workflow_enables_web_capture_only_for_compatible_alpha(self):
+    def test_release_workflow_keeps_keyboard_capture_off_on_all_sources(self):
         workflow = (ROOT / ".github/workflows/release-ios.yml").read_text()
         policy = workflow.split("- name: Select keyboard capture policy", 1)[1].split("- name:", 1)[0]
         script = textwrap.dedent(policy.split("run: |", 1)[1])
@@ -50,7 +50,7 @@ class KeyboardPurposeStringsTests(unittest.TestCase):
             base = Path(directory)
             (base / "Project.swift").write_text("// historical source\n")
             env_file = base / "env"
-            for train, source, expected in (("alpha", ROOT, "1"), ("stable", ROOT, "0"), ("alpha", base, "0")):
+            for train, source, expected in (("alpha", ROOT, "0"), ("stable", ROOT, "0"), ("alpha", base, "0")):
                 with self.subTest(train=train, source=source):
                     env_file.write_text("")
                     subprocess.run(["bash", "-e", "-c", script], cwd=source, check=True,

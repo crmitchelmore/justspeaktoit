@@ -10,13 +10,15 @@ import UIKit
 struct KeyboardControlRow: View {
     @ObservedObject var model: KeyboardViewModel
     let surface: KeyboardSurfaceState
+    let typesManually: Bool
+    let toggleTyping: () -> Void
     let showsInputModeSwitch: Bool
     let insertText: (String) -> Void
     let deleteBackward: () -> Void
     let showInputModeList: (UIButton, UIEvent) -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 4) {
             if showsInputModeSwitch {
                 InputModeSwitchButton(action: showInputModeList)
                     .frame(width: 46, height: 46)
@@ -25,7 +27,17 @@ struct KeyboardControlRow: View {
                     .accessibilityHint("Touch and hold to choose another keyboard")
             }
 
-            if let chip = model.languageChipLabel, model.showsLanguageChip, !surface.isBlocked {
+            Button(action: toggleTyping) {
+                Image(systemName: typesManually ? "waveform" : "keyboard")
+                    .frame(minWidth: 36, minHeight: 46)
+            }
+            .background(keyBackground)
+            .disabled(model.isBusy)
+            .accessibilityLabel("Keyboard mode")
+            .accessibilityValue(typesManually ? "Typing" : "Dictation")
+            .accessibilityIdentifier("keyboardTypingToggle")
+
+            if !typesManually, let chip = model.languageChipLabel, model.showsLanguageChip, !surface.isBlocked {
                 chipButton(
                     label: chip,
                     accessibilityLabel: "Dictation language \(chip). Tap to switch.",
@@ -34,11 +46,18 @@ struct KeyboardControlRow: View {
                 )
             }
 
-            if let chip = model.profileChipLabel, !surface.isBlocked {
+            if !typesManually, let chip = model.profileChipLabel, !surface.isBlocked {
                 profileMenu(label: chip)
             }
 
-            micButton
+            if typesManually {
+                Button("Space") { insertText(" ") }
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(keyBackground)
+                    .accessibilityIdentifier("keyboardSpace")
+            } else {
+                micButton
+            }
 
             Button {
                 deleteBackward()

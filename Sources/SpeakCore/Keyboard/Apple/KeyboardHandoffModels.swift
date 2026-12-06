@@ -43,6 +43,8 @@ public struct KeyboardHandoffRecord: Codable, Equatable, Sendable {
     public let interimTranscript: String?
     public let transcript: String?
     public let failureCode: FailureCode?
+    // Optional for records written before durable History acknowledgement.
+    public internal(set) var historyWriteFailed: Bool?
 
     public init(
         schemaVersion: Int = Self.schemaVersion,
@@ -122,18 +124,26 @@ public struct KeyboardHandoffConsumer {
         self.store = store
     }
 
-    /// Inserts only a matching result, then clears it — in that order, so the
-    /// shared record still holds the transcript if the extension dies or the
-    /// text document proxy refuses the insertion; the next launch retries
-    /// rather than losing what the user said.
+    /// Claim before the proxy callback, which can re-enter or kill the extension.
+    /// History preserves the result when the host disappears during delivery.
     @discardableResult
     public func insertReadyResult(
-        requestID: UUID,
-        documentIdentifier: UUID? = nil,
-        now: Date = Date(),
-        insert: (String) -> Void
+        requestID: UUID, documentIdentifier: UUID? = nil, insert: (String) -> Void
     ) -> Bool {
-        guard let transcript = store.readyResult(
+        insertClaim(requestID: requestID, documentIdentifier: documentIdentifier, now: nil, insert: insert)
+    }
+
+    @discardableResult
+    public func insertReadyResult(
+        requestID: UUID, documentIdentifier: UUID? = nil, now: Date = Date(), insert: (String) -> Void
+    ) -> Bool {
+        insertClaim(requestID: requestID, documentIdentifier: documentIdentifier, now: now, insert: insert)
+    }
+
+    private func insertClaim(
+        requestID: UUID, documentIdentifier: UUID?, now: Date?, insert: (String) -> Void
+    ) -> Bool {
+        guard let transcript = store.claimResult(
             requestID: requestID,
             documentIdentifier: documentIdentifier,
             now: now
@@ -141,7 +151,6 @@ public struct KeyboardHandoffConsumer {
             return false
         }
         insert(transcript)
-        store.clear(requestID: requestID)
         return true
     }
 }

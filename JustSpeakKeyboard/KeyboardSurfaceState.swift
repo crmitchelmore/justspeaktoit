@@ -87,7 +87,7 @@ struct KeyboardSurfaceState {
             case .recording, .transcribing: return "waveform"
             case .inserted: return "checkmark.circle.fill"
             case .waitingForApp, .openAppManually: return "arrow.up.forward.app"
-            case .unavailable, .targetChanged, .error: return "exclamationmark.triangle.fill"
+            case .unavailable, .targetChanged, .historyUnavailable, .error: return "exclamationmark.triangle.fill"
             default: return "mic"
             }
         case .blocked:
@@ -139,7 +139,7 @@ struct KeyboardSurfaceState {
     }
 
     var micAccessibilityLabel: String {
-        if micConnectsApp { return "Connect Just Speak" }
+        if micConnectsApp { return "Show keyboard setup instructions" }
         return isActivelyCapturing ? "Stop dictation" : "Start dictation"
     }
 
@@ -154,7 +154,7 @@ struct KeyboardSurfaceState {
             return "Stop"
         }
         if micConnectsApp {
-            return "Connect"
+            return "Setup"
         }
         return isBlocked ? nil : "Speak"
     }

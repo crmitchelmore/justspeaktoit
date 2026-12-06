@@ -1132,20 +1132,23 @@ sessions:
         expected: "One banner with no transcript text each time; tapping opens the exact History item (unlock first when locked). No alert for the foreground recording."
         final_gate: false
       - id: "iphone-keyboard-v2"
+        testflight_build: "pending"
         issues:
           - 661
         title: "Keyboard: setup, insert once in Notes and WhatsApp, cancel"
         minutes: 7
         core: false
-        build: "TestFlight Just Speak to It Alpha 3.2.0 (1000.0.45) or later"
+        build: "First owner TestFlight Alpha containing the app-owned keyboard session rebuild. Record the installed version and build."
         steps:
           - "iOS Settings \u203a General \u203a Keyboard \u203a Keyboards \u203a Add: Just Speak; turn Allow Full Access on."
+          - "Open Just Speak › Settings › Recording & Shortcuts › Set Up Keyboard. Tap Start Keyboard Session and confirm ready."
           - "In Notes switch to the Just Speak keyboard, tap the mic, say \"keyboard notes\" and stop."
           - "Do the same in a WhatsApp chat with \"keyboard whatsapp\"."
           - "Start once more and tap Cancel."
         expected: "Each dictation inserts exactly once with a leading space where needed; Cancel inserts nothing; no microphone prompt appears inside the keyboard. Still needs an iOS 17 iPhone and iPad to close #661."
         final_gate: false
       - id: "iphone-keyboard-other-apps"
+        testflight_build: "pending"
         issues:
           - 1469
         title: "Keyboard: dictation starts in Notes, Messages and Safari, not just in the app"
@@ -1153,46 +1156,32 @@ sessions:
         core: true
         build: "TestFlight Just Speak to It Alpha that includes the #1469 fix"
         steps:
-          - "Keyboard enabled with Allow Full Access on. Open Just Speak once so Instant Dictation is ready, then swipe home."
+          - "Keyboard enabled with Allow Full Access on. In Just Speak, start a keyboard session, confirm it is ready, then swipe home."
           - "In Notes switch to the Just Speak keyboard, tap the mic, say \"keyboard in notes\" and stop."
           - "Repeat in a Messages chat with \"keyboard in messages\" and in Safari's address bar with \"keyboard in safari\"."
           - "Play music in another app and repeat once in Notes."
           - "If any attempt shows a message, note its exact wording."
-        expected: "Each dictation inserts exactly once and music keeps playing. No attempt says to check the microphone permission. If iOS ever refuses, the keyboard says \"iOS paused Just Speak's microphone. Open Just Speak, then return here and tap the mic.\", and doing that makes the next attempt work."
+        expected: "Each dictation inserts exactly once and music keeps playing. No attempt says to check the microphone permission. If iOS ever refuses, the keyboard says \"Open Just Speak and start a new keyboard session. Return here and tap Speak.\", and doing that makes the next attempt work."
         final_gate: true
       - id: "iphone-keyboard-connect"
+        testflight_build: "pending"
         issues:
           - 661
-        title: "Keyboard: Connect or recover manually, then dictate on return"
-        minutes: 4
+          - 1469
+        title: "Dictate into a third-party text field"
+        minutes: 5
         core: true
-        build: "TestFlight Just Speak to It, first Alpha that includes the keyboard Connect recovery fix (#1845)"
+        build: "Owner iOS TestFlight Alpha containing the app-owned keyboard session rebuild"
         steps:
-          - "Keyboard enabled with Allow Full Access on. In Just Speak, Settings \u203a Keyboard: if Instant Dictation is on, tap Turn Off Instant Dictation. Swipe home."
-          - "In Notes switch to the Just Speak keyboard. Read the status line and the mic key's caption."
-          - "Tap the mic key. Allow the microphone if asked."
-          - "If iOS refuses the launch, check that the keyboard points to Just Speak > Settings > Set Up Keyboard. Follow those steps to enable or reconnect Instant Dictation."
-          - "Return to Notes with the back link or the app switcher, say \"keyboard connect\" and stop."
-          - "Force-quit Just Speak, return to Notes, and repeat from the Just Speak keyboard."
-        expected: "Connect either opens Just Speak with a \"Keyboard connected\" sheet or gives the manual setup steps without changing the text field. After either path, recording starts on return and the words insert once. Record which path iOS used before and after the force-quit."
+          - "Check the version and build in TestFlight. With Full Access off, type using the letters, space and delete keys and switch keyboards."
+          - "Enable Full Access. Force quit Just Speak, focus an unsent draft in another app, select its keyboard and tap Setup. Open Just Speak manually and verify recording is off. Tap Start Keyboard Session and confirm ready."
+          - "Return to the same field and confirm the keyboard is ready and idle before tapping Speak. After Listening appears, speak a short phrase and tap Stop. Repeat without reopening Just Speak."
+          - "Cancel a recording and check the field stays unchanged. Tap Speak again immediately. When Listening appears, dictate a different phrase and stop. Reopen the field and check only the second phrase appeared once. The session still ends five minutes after it was started."
+          - "Interrupt a recording with Siri or a headset change. Follow the recovery message and dictate a fresh phrase. Reopen the field and check for repeated text."
+        expected: "One insertion of each completed phrase, a visible recovery route after interruption, no recording just from opening the keyboard, and ordinary typing without Full Access. Report the exact build, host app, and pass or fail separately after force quit, while warm, and after interruption. For each, note the readiness message, whether you switched apps, and whether the phrase appeared once."
         final_gate: true
-      - id: "ios-keyboard-alpha-cold-capture"
-        issues:
-          - 661
-        title: "Keyboard Local preview: dictate after force-quitting Just Speak"
-        minutes: 8
-        core: false
-        build: "First TestFlight Just Speak to It Alpha with the WebKit keyboard preview"
-        prerequisites:
-          - "Physical iOS or iPadOS 26 or newer. Enable the Alpha keyboard and Allow Full Access."
-          - "Grant the microphone in Just Speak and dictate once using on-device SpeechTranscriber in the language you will test."
-        steps:
-          - "Force-quit Just Speak. In Notes select Just Speak Alpha and the Local profile, tap the mic, say \"cold start notes\", then tap Stop & Insert."
-          - "Repeat in WhatsApp. Repeat on an iPad if available."
-          - "In Notes start again, then cancel. Repeat and dismiss the keyboard instead."
-        expected: "Notes and WhatsApp stay in front and each result inserts exactly once. Cancel and dismissal insert nothing. The microphone indicator goes out after Stop, Cancel and dismissal. No permission prompt appears in the keyboard. Report the exact status and whether Just Speak opened if any attempt falls back."
-        final_gate: false
       - id: "iphone-keyboard-background-repeat"
+        testflight_build: "pending"
         issues:
           - 1469
           - 661
@@ -1201,9 +1190,9 @@ sessions:
         core: true
         build: "TestFlight Just Speak to It Alpha that records keyboard dictations on the readiness engine"
         steps:
-          - "Keyboard enabled with Allow Full Access on. Open Just Speak once so Instant Dictation is ready, then swipe home."
+          - "Keyboard enabled with Allow Full Access on. In Just Speak, start a keyboard session, confirm it is ready, then swipe home."
           - "In Notes, with the Just Speak keyboard, dictate \"first\", \"second\" and \"third\" one after another, stopping each time. Do not open Just Speak in between."
-          - "In Just Speak choose a batch (record then upload) transcription model, swipe home and dictate \"batch\" in Notes."
+          - "In Just Speak choose a batch (record then upload) transcription model. Confirm readiness or tap Start Keyboard Session again. Swipe home and dictate \"batch\" in Notes."
           - "If any attempt shows a message, note its exact wording."
         expected: "All four dictations insert exactly once. The keyboard never asks for microphone or Speech permission and never shows a microphone error."
         final_gate: true

@@ -184,6 +184,7 @@ final class DependencySession: IOSRecordingSession {
             modelIdentifier: "test", cost: nil, rawPayload: nil, debugInfo: nil)
     }
     func cancel() {}
+    var cancellationIsSettled: Bool { true }
     func awaitCancellationSettled() async {}
 }
 

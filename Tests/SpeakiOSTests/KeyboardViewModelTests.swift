@@ -124,6 +124,7 @@ final class KeyboardViewModelTests: XCTestCase {
 
         XCTAssertEqual(harness.model.mode, .handoff)
         XCTAssertEqual(capabilityReads, 0)
+        harness.model.micTapped()
         XCTAssertEqual(try XCTUnwrap(harness.handoffStore.activeRecord()).profile, expectedProfile)
         XCTAssertTrue(engine.startedRunIDs.isEmpty)
         harness.model.deactivate()
@@ -150,7 +151,8 @@ final class KeyboardViewModelTests: XCTestCase {
 
             XCTAssertEqual(harness.model.mode, .handoff)
             XCTAssertEqual(capabilityReads, 0)
-            XCTAssertEqual(try XCTUnwrap(harness.handoffStore.activeRecord()).profile, expectedProfile)
+            harness.model.micTapped()
+        XCTAssertEqual(try XCTUnwrap(harness.handoffStore.activeRecord()).profile, expectedProfile)
             XCTAssertTrue(engine.startedRunIDs.isEmpty)
             harness.model.deactivate()
         }
@@ -212,61 +214,26 @@ final class KeyboardViewModelTests: XCTestCase {
         harness.model.deactivate()
     }
 
-    func testMicWhileDisconnected_opensTheAppToConnectAndAutoStartsOnceReady() throws {
-        let harness = makeHarness(engine: FakeEngine(), policy: .disabled)
-        var opened: [URL] = []
-        activate(harness.model, document: DocumentProxy(before: "Host"), openContainingApp: { url, completion in
-            opened.append(url)
-            completion(true)
-        })
-        XCTAssertEqual(harness.model.handoff.presentation, .waitingForApp)
-
-        harness.model.micTapped()
-
-        XCTAssertEqual(opened, [KeyboardConnectLink.url()].compactMap { $0 })
-        XCTAssertNil(harness.handoffStore.activeRecord())
-        XCTAssertEqual(harness.model.handoff.presentation, .waitingForApp)
-
-        // The app started Instant Dictation; the next read starts recording.
-        _ = harness.instantStore.start(enabling: true)
-        harness.model.handoff.refresh()
-        XCTAssertNotNil(harness.handoffStore.activeRecord())
-        XCTAssertEqual(harness.model.handoff.presentation, .starting)
-        harness.model.deactivate()
-    }
-
-    func testMicWhileDisconnected_showsManualSetupWhenTheSystemRefusesToOpenTheApp() {
-        let harness = makeHarness(engine: FakeEngine(), policy: .disabled)
-        var completions: [@MainActor (Bool) -> Void] = []
-        activate(harness.model, document: DocumentProxy(before: "Host"), openContainingApp: { _, completion in
-            completions.append(completion)
-        })
-
-        harness.model.micTapped()
-        harness.model.micTapped()
-        XCTAssertEqual(completions.count, 1)
-        XCTAssertEqual(harness.model.handoff.presentation, .waitingForApp)
-        completions.first?(false)
-        XCTAssertEqual(harness.model.handoff.presentation, .openAppManually)
-
-        // The poll must not flip it back to the connect prompt.
-        harness.model.handoff.refresh()
-        XCTAssertEqual(harness.model.handoff.presentation, .openAppManually)
-        harness.model.deactivate()
-    }
-
-    func testAppOpenRefusalFromPreviousAppearanceDoesNotChangeTheCurrentKeyboard() {
+    func testColdSetupAndReturnRequireExplicitMicTap() throws {
         let harness = makeHarness(engine: FakeEngine(), policy: .disabled)
         let document = DocumentProxy(before: "Host")
-        var complete: (@MainActor (Bool) -> Void)?
-        activate(harness.model, document: document, openContainingApp: { _, completion in complete = completion })
-        harness.model.micTapped()
-        harness.model.deactivate()
         activate(harness.model, document: document)
-
-        complete?(false)
-
-        XCTAssertEqual(harness.model.handoff.presentation, .waitingForApp)
+        harness.model.micTapped()
+        XCTAssertEqual(harness.model.handoff.presentation, .openAppManually)
+        harness.model.deactivate()
+        _ = harness.instantStore.start(enabling: true)
+        activate(harness.model, document: document)
+        XCTAssertNil(harness.handoffStore.activeRecord())
+        harness.model.micTapped()
+        let id = try XCTUnwrap(harness.handoffStore.activeRecord()?.requestID)
+        try harness.handoffStore.markRecording(requestID: id)
+        harness.model.handoff.refresh()
+        harness.model.micTapped()
+        try harness.handoffStore.markTranscribing(requestID: id)
+        try harness.handoffStore.complete(requestID: id, transcript: "dictated")
+        harness.model.handoff.refresh()
+        harness.model.handoff.refresh()
+        XCTAssertEqual(document.text, "Host dictated")
         harness.model.deactivate()
     }
 
@@ -828,8 +795,7 @@ final class KeyboardViewModelTests: XCTestCase {
         documentIdentifier: UUID? = nil,
         isSecureField: Bool = false,
         activeInputModeCount: Int = 0,
-        handBack: (() -> Void)? = nil,
-        openContainingApp: KeyboardViewModel.AppOpener? = nil
+        handBack: (() -> Void)? = nil
     ) {
         model.activate(
             hasFullAccess: true,
@@ -837,7 +803,6 @@ final class KeyboardViewModelTests: XCTestCase {
             isSecureField: isSecureField,
             activeInputModeCount: activeInputModeCount,
             handBack: handBack,
-            openContainingApp: openContainingApp,
             insertText: document.insertText,
             deleteBackward: document.deleteBackward,
             contextBeforeInput: { document.contextBeforeInput },

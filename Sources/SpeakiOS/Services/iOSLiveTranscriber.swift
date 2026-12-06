@@ -174,6 +174,8 @@ public final class iOSLiveTranscriber: ObservableObject { // swiftlint:disable:t
         cleanupCapture()
     }
 
+    var cancellationIsSettled: Bool { analyzerCancellationTask == nil }
+
     func awaitCancellationSettled() async {
         guard let task = analyzerCancellationTask else { return }
         await task.value

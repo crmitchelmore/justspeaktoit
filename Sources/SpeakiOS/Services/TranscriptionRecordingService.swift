@@ -12,7 +12,11 @@ public final class TranscriptionRecordingService: ObservableObject {
     /// The service's lifecycle state, mirrored from the run-identity
     /// coordinator after every transition. `isRunning` remains as the
     /// published `recording`-only view for existing observers.
-    @Published public internal(set) var state: RecordingServiceState = .idle
+    @Published public internal(set) var state: RecordingServiceState = .idle {
+        didSet {
+            if oldValue != .idle, state == .idle { RecordingAudioSessionEvents.shared.changes.send() }
+        }
+    }
 
     /// Whether a stop/toggle has an operation to act on: a live recording or
     /// a startup still in flight (which stop will cancel).
@@ -147,6 +151,8 @@ public final class TranscriptionRecordingService: ObservableObject {
     /// — finishes where the caller asked, not where the global setting says.
     /// `.none` is the pre-parameter behaviour in every respect.
     var currentRunParameters: CaptureRunParameters = .none
+    /// Set only after this admitted run actually borrows the keyboard’s readiness engine.
+    var borrowedKeyboardEngine = false
     var effectiveConfiguration: EffectiveCaptureConfiguration?
     var effectiveDestination: CaptureDestinationSelection?
     var lastCompletedDestination: CaptureDestinationSelection?
@@ -324,7 +330,10 @@ public final class TranscriptionRecordingService: ObservableObject {
         // an empty outcome is what a cancel produced, and a waiter must not be
         // left reading the previous recording's result instead.
         self.publishFinishedCapture(text: "", failure: nil)
-        transcriptionSession?.cancel()
+        let cancelledSession = transcriptionSession
+        let settling = lifecycle.beginStopping()
+        state = lifecycle.state
+        cancelledSession?.cancel()
         transcriptionSession = nil
         currentRunParameters = .none
         effectiveConfiguration = nil
@@ -342,6 +351,18 @@ public final class TranscriptionRecordingService: ObservableObject {
         // A cancelled capture completes empty for its own run, so a waiter
         // returns nothing rather than an earlier capture's transcript.
         completeRun(with: "")
+        if settling, let cancelledSession, !cancelledSession.cancellationIsSettled {
+            // A shared client stops its tap synchronously but releases the audio session after its drain.
+            Task { @MainActor in
+                await cancelledSession.awaitCancellationSettled()
+                self.finishCancellation()
+            }
+        } else {
+            finishCancellation()
+        }
+    }
+
+    private func finishCancellation() {
         lifecycle.finishStopping()
         state = lifecycle.state
     }

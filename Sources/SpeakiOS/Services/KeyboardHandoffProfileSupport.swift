@@ -7,8 +7,8 @@ import SpeakCore
 /// the History record of a completed hand-off.
 @MainActor
 enum KeyboardHandoffProfileSupport {
-    static func isAvailable(_ profile: KeyboardDictationProfileOption) -> Bool {
-        AppSettings.shared.profileAvailability(
+    static func isAvailable(_ profile: KeyboardDictationProfileOption, in settings: AppSettings) -> Bool {
+        settings.profileAvailability(
             transcriptionModel: profile.transcriptionModelIdentifier,
             usesBatch: profile.transcriptionMode == .batch,
             postProcessingModel: profile.polishes ? profile.postProcessingModelIdentifier : nil
@@ -27,12 +27,12 @@ enum KeyboardHandoffProfileSupport {
         return polished
     }
 
-    static func saveToHistory(_ transcript: String, result: TranscriptionResult) async {
-        _ = await iOSHistoryManager.shared.recordTranscriptionAndWait(
+    static func saveToHistory(_ transcript: String, result: TranscriptionResult) async -> Bool {
+        await iOSHistoryManager.shared.recordTranscriptionAndWait(
             text: transcript,
             model: result.modelIdentifier,
             duration: result.duration
-        )
+        ) != nil
     }
 }
 #endif

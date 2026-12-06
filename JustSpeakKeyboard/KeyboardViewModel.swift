@@ -51,9 +51,6 @@ final class KeyboardViewModel: ObservableObject {
     private var isSecureField = false
     private var activeInputModeCount = 0
     private var handBack: (() -> Void)?
-    typealias AppOpener = (URL, @escaping @MainActor (Bool) -> Void) -> Void
-    private var openContainingApp: AppOpener?
-    private var pendingAppOpen: UUID?
     private var readContext: KeyboardProxyReader?
     private let corrections: KeyboardCorrectionObserver
 
@@ -128,10 +125,7 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     private static var buildDirectCapturePolicy: KeyboardCapturePlanner.DirectCapturePolicy {
-        #if (DEBUG && IOS_KEYBOARD_DIRECT_CAPTURE) || IOS_KEYBOARD_WEB_CAPTURE
-        if #available(iOS 26.0, *) { return .enabled }
-        #endif
-        return .disabled
+        .disabled
     }
 
     var isCapturing: Bool {
@@ -192,7 +186,6 @@ final class KeyboardViewModel: ObservableObject {
         isSecureField: Bool,
         activeInputModeCount: Int = 0,
         handBack: (() -> Void)? = nil,
-        openContainingApp: AppOpener? = nil,
         insertText: @escaping (String) -> Void,
         deleteBackward: @escaping () -> Void,
         contextBeforeInput: @escaping () -> String?,
@@ -206,7 +199,6 @@ final class KeyboardViewModel: ObservableObject {
         self.isSecureField = isSecureField
         self.activeInputModeCount = activeInputModeCount
         self.handBack = handBack
-        self.openContainingApp = openContainingApp
         self.proxyInsert = insertText
         self.proxySetMarkedText = setMarkedText
         self.proxyUnmarkText = unmarkText
@@ -230,7 +222,7 @@ final class KeyboardViewModel: ObservableObject {
         refreshChips()
 
         delivery.beginAppearance()
-        configureCaptureMode(autoStartHandoff: true)
+        configureCaptureMode()
         delivery.refresh()
         delivery.startObserving()
     }
@@ -253,7 +245,7 @@ final class KeyboardViewModel: ObservableObject {
         )
     }
 
-    private func configureCaptureMode(autoStartHandoff: Bool) {
+    private func configureCaptureMode() {
         guard let currentDocumentIdentifier, let proxyInsert else { return }
         if let reason = KeyboardLaunchPolicy.blockReason(
             hasFullAccess: hasFullAccess,
@@ -265,7 +257,7 @@ final class KeyboardViewModel: ObservableObject {
         }
 
         if profileSelection.route == .appHandoff {
-            enterHandoffMode(autoStart: autoStartHandoff)
+            enterHandoffMode()
             return
         }
 
@@ -278,8 +270,7 @@ final class KeyboardViewModel: ObservableObject {
         case .handoff:
             activateHandoff(
                 documentIdentifier: currentDocumentIdentifier,
-                proxyInsert: proxyInsert,
-                autoStart: autoStartHandoff
+                proxyInsert: proxyInsert
             )
             mode = .handoff
         case let .blocked(reason):
@@ -292,16 +283,15 @@ final class KeyboardViewModel: ObservableObject {
     /// ways of entering hand-off mode.
     private func activateHandoff(
         documentIdentifier: UUID,
-        proxyInsert: @escaping (String) -> Void,
-        autoStart: Bool
+        proxyInsert: @escaping (String) -> Void
     ) {
         handoff.activate(
             documentIdentifier: documentIdentifier,
             profile: captureProfile,
-            autoStart: autoStart,
             streamsMarkedText: delivery.preferences.streamsMarkedText,
             isSecureField: isSecureField,
             insertText: proxyInsert,
+            contextBeforeInput: readContext?.before ?? { nil },
             setMarkedText: proxySetMarkedText,
             unmarkText: proxyUnmarkText
         )
@@ -317,8 +307,6 @@ final class KeyboardViewModel: ObservableObject {
         proxySetMarkedText = nil
         proxyUnmarkText = nil
         handBack = nil
-        openContainingApp = nil
-        pendingAppOpen = nil
         readContext = nil
         corrections.keyboardDidDisappear()
         // No document is open to this keyboard any more, so nothing can be
@@ -375,7 +363,8 @@ final class KeyboardViewModel: ObservableObject {
         case .handoff:
             handoff.updateDocumentContext(
                 documentIdentifier: documentIdentifier,
-                selectionChanged: selectionChanged
+                selectionChanged: selectionChanged,
+                isSecureField: isSecureField
             )
         case .blocked:
             break
@@ -385,9 +374,9 @@ final class KeyboardViewModel: ObservableObject {
     // MARK: - User intents
 
     func micTapped() {
+        guard !isSecureField else { return }
         switch mode {
         case .direct:
-            guard !isSecureField else { return }
             direct.dispatch(.micTapped)
         case .handoff:
             switch handoff.presentation {
@@ -395,39 +384,19 @@ final class KeyboardViewModel: ObservableObject {
                 handoff.finish()
             case .idle, .inserted, .cancelled:
                 handoff.start()
-                // Readiness ended since the keyboard appeared: connect now
-                // rather than making the user tap twice.
+                // Surface the manual setup steps on this tap if readiness expired.
                 if handoff.presentation == .waitingForApp {
-                    connectToApp()
+                    handoff.showConnectionInstructions()
                 }
-            case .unavailable, .targetChanged, .error:
+            case .unavailable, .targetChanged, .historyUnavailable, .error:
                 handoff.retry()
             case .waitingForApp:
-                connectToApp()
+                handoff.showConnectionInstructions()
             case .starting, .transcribing, .openAppManually:
                 break
             }
         case .blocked:
             break
-        }
-    }
-
-    /// The keyboard cannot record, and only the app in the foreground can
-    /// start the Instant Dictation session that does, so the mic opens the app
-    /// to connect it. Recording starts by itself when the keyboard reappears
-    /// and the session is ready.
-    private func connectToApp() {
-        guard pendingAppOpen == nil else { return }
-        guard let url = KeyboardConnectLink.url(), let openContainingApp else {
-            handoff.noteAppCouldNotBeOpened()
-            return
-        }
-        let attempt = UUID()
-        pendingAppOpen = attempt
-        openContainingApp(url) { [weak self] opened in
-            guard let self, pendingAppOpen == attempt else { return }
-            pendingAppOpen = nil
-            if !opened { handoff.noteAppCouldNotBeOpened() }
         }
     }
 
@@ -460,7 +429,7 @@ final class KeyboardViewModel: ObservableObject {
         }
         languageSelection = preferences.select(next)
         refreshChips()
-        configureCaptureMode(autoStartHandoff: false)
+        configureCaptureMode()
     }
 
     func cycleProfile() {
@@ -471,7 +440,7 @@ final class KeyboardViewModel: ObservableObject {
         guard !isBusy, identifier != nil else { return }
         profileSelection = preferences.selectProfile(identifier)
         refreshChips()
-        configureCaptureMode(autoStartHandoff: false)
+        configureCaptureMode()
     }
 
     // MARK: - Direct capture wiring
@@ -528,16 +497,15 @@ final class KeyboardViewModel: ObservableObject {
               failure == .microphoneUnavailable || failure == .speechRecognitionUnavailable else {
             return
         }
-        enterHandoffMode(autoStart: true)
+        enterHandoffMode()
     }
 
-    private func enterHandoffMode(autoStart: Bool) {
+    private func enterHandoffMode() {
         mode = .handoff
         guard let currentDocumentIdentifier, let proxyInsert else { return }
         activateHandoff(
             documentIdentifier: currentDocumentIdentifier,
-            proxyInsert: proxyInsert,
-            autoStart: autoStart
+            proxyInsert: proxyInsert
         )
     }
 

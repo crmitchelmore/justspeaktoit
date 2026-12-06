@@ -28,6 +28,8 @@ protocol IOSRecordingSession: AnyObject {
     func start(preRollBuffers: [AVAudioPCMBuffer], analyzerFallbackAllowed: Bool) async throws
     func stop() async throws -> TranscriptionResult
     func cancel()
+    /// True when cancel returned after all microphone and provider cleanup already finished.
+    var cancellationIsSettled: Bool { get }
     /// Cancellation stops capture immediately; this waits for whatever the
     /// provider drains afterwards, so an owner can hold its claim until the
     /// microphone is really free (#943).

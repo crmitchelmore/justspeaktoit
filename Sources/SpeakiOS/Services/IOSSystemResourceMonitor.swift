@@ -27,10 +27,11 @@ public final class IOSSystemResourceMonitor: ObservableObject {
     }
 
     /// Starts the adapters. Safe to call more than once.
-    public func start() {
+    public func start() { start(recording: .shared) }
+
+    func start(recording: TranscriptionRecordingService) {
         guard !started else { return }
         started = true
-        let recording = TranscriptionRecordingService.shared
         recording.$isRunning
             .removeDuplicates()
             .sink { [weak self, weak recording] running in

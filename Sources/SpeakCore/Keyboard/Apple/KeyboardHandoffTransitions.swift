@@ -44,6 +44,14 @@ extension KeyboardHandoffStore {
     }
 
     @discardableResult
+    public func failHistoryWrite(requestID: UUID, now: Date = Date()) throws -> KeyboardHandoffRecord {
+        try writeStatus(
+            requestID: requestID, allowedFrom: [.transcribing], phase: .failed,
+            failureCode: .unknown, historyWriteFailed: true, now: now, lifetime: Self.resultLifetime
+        )
+    }
+
+    @discardableResult
     public func fail(
         requestID: UUID,
         code: KeyboardHandoffRecord.FailureCode,
@@ -72,7 +80,7 @@ extension KeyboardHandoffStore {
         allowedFrom: Set<KeyboardHandoffRecord.Phase>,
         now: Date
     ) throws -> KeyboardHandoffRecord {
-        try lock.withLock {
+        try withIntentTransaction {
             guard let defaults else { throw KeyboardHandoffStoreError.unavailable }
             guard var intent = readIntentUnlocked() else {
                 throw KeyboardHandoffStoreError.noActiveRequest
@@ -121,6 +129,7 @@ extension KeyboardHandoffStore {
         phase: KeyboardHandoffRecord.Phase,
         transcript: String? = nil,
         failureCode: KeyboardHandoffRecord.FailureCode? = nil,
+        historyWriteFailed: Bool? = nil,
         now: Date,
         lifetime: TimeInterval
     ) throws -> KeyboardHandoffRecord {
@@ -141,7 +150,8 @@ extension KeyboardHandoffStore {
                 updatedAt: now,
                 expiresAt: now.addingTimeInterval(lifetime),
                 transcript: transcript,
-                failureCode: failureCode
+                failureCode: failureCode,
+                historyWriteFailed: historyWriteFailed
             )
             writeStatusRecordUnlocked(status)
             if !phaseKeepsInterim(phase) {

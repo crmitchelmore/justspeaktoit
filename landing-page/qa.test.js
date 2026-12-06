@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { catalogueItems, loadCatalogue, parseResults } from './qa/manual-checks.mjs';
 import { renderQaPage } from './qa/render.mjs';
-import { formatResultsIssue, newIssueUrl } from './qa/results-format.mjs';
+import { formatResultsIssue, newIssueUrl, restoreCurrentAnswers } from './qa/results-format.mjs';
 
 const source = fileURLToPath(new URL('.', import.meta.url));
 const catalogueSource = await readFile(new URL('../Docs/manual-checks.yml', import.meta.url), 'utf8');
@@ -67,13 +67,48 @@ test('a submitted page produces an issue the workflow accepts', () => {
   const issue = formatResultsIssue({ catalogue: catalogue.hash, results, items, date: '2026-11-04' });
   assert.match(issue.title, /^Manual QA results 2026-11-04 \(/);
   const parsed = parseResults(issue.body, catalogue);
-  assert.equal(parsed.results.length, results.length);
+  const available = results.filter(entry => !items[entry.id].testflightBuild).length;
+  assert.equal(parsed.results.length, available);
   assert.equal(parsed.stale, false);
   const url = new URL(newIssueUrl(issue));
   assert.equal(url.searchParams.get('labels'), 'manual-qa-results');
   assert.equal(url.searchParams.get('body'), issue.body);
   const passes = results.map(entry => (entry.choice ? entry : { id: entry.id, result: 'pass' }));
   const compact = formatResultsIssue({ catalogue: catalogue.hash, results: passes, items, date: '2026-11-04', compact: true });
-  assert.equal(parseResults(compact.body, catalogue).results.length, results.length);
+  assert.equal(parseResults(compact.body, catalogue).results.length, available);
   assert.ok(newIssueUrl(compact).length < 7500, 'A complete passing run fits in one link');
+});
+
+test('keyboard results require a fresh observation on the exact verified TestFlight build', () => {
+  const verified = '3.9.999 (9000.5.1)';
+  const checks = ['iphone-keyboard-connect', 'iphone-keyboard-v2', 'iphone-keyboard-other-apps', 'iphone-keyboard-background-repeat'];
+  const withTarget = target => {
+    const fixture = structuredClone(catalogue);
+    const keyboardChecks = fixture.sessions.flatMap(session => session.items).filter(item => checks.includes(item.id));
+    assert.equal(keyboardChecks.length, checks.length);
+    for (const item of keyboardChecks) {
+      assert.ok(item.testflightBuild);
+      item.testflightBuild = target;
+    }
+    return fixture;
+  };
+  const pending = withTarget('pending');
+  const released = withTarget(verified);
+  const items = catalogueItems(released);
+  const unchanged = Object.values(items).find(item => item.kind === 'check' && !item.testflightBuild).id;
+  const ids = [...checks, unchanged];
+  const legacy = Object.fromEntries(ids.map(id => [id, { result: 'pass' }]));
+  assert.deepEqual(Object.keys(restoreCurrentAnswers(legacy, items)), [unchanged]);
+  const saved = Object.fromEntries(ids.map(id => [id, { result: 'pass', observedBuild: verified }]));
+  assert.deepEqual(Object.keys(restoreCurrentAnswers(saved, items)), [unchanged]);
+  for (const compact of [false, true]) {
+    const report = observedBuild => formatResultsIssue({ catalogue: catalogue.hash, items, compact,
+      results: ids.map(id => ({ id, result: 'pass', ...(observedBuild && items[id].testflightBuild ? { observedBuild } : {}) })) });
+    for (const [target, submitted] of [[pending, verified], [released, undefined], [released, '3.9.999 (9000.5.2)']]) {
+      const previous = parseResults(report(submitted).body, target);
+      assert.deepEqual(previous.results.map(entry => entry.item.id), [unchanged]);
+      assert.deepEqual(previous.outdated.slice().sort(), [...checks].sort());
+    }
+    assert.deepEqual(parseResults(report(verified).body, released).results.map(entry => entry.item.id).sort(), [...ids].sort());
+  }
 });

@@ -69,7 +69,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
     }
 
     public var isEnabled: Bool {
-        sessionStore.isEnabled
+        boundsStartedAt != nil
     }
 
     public var isRecording: Bool {
@@ -122,7 +122,6 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
 
         if readinessAudio.isRunning,
            let active = sessionStore.activeSession(clearingStaleRecord: true) {
-            sessionStore.setEnabled(true)
             session = active
             // A process that was relaunched into a live session still needs
             // the window measured from when that session actually started.
@@ -156,10 +155,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
         do {
             try readinessAudio.start()
-            // `enabling: true` turns the preference on and creates the session
-            // in one locked store transaction, so a concurrent disable can't
-            // interleave between the two writes.
-            guard let started = sessionStore.start(enabling: true) else {
+            guard let started = sessionStore.startTemporarySession() else {
                 readinessAudio.stop(deactivateAudioSession: true)
                 errorMessage = "Instant Dictation could not access the shared keyboard container."
                 return
@@ -381,10 +377,6 @@ extension KeyboardInstantDictationCoordinator: KeyboardHandoffReadinessHost {
         guard boundsStartedAt != nil else { return }
         guard readinessAudio.isRunning || UIApplication.shared.applicationState == .active else {
             finishReadiness(.audioUnavailable)
-            return
-        }
-        guard sessionStore.isEnabled else {
-            endSession(disable: true)
             return
         }
         do {

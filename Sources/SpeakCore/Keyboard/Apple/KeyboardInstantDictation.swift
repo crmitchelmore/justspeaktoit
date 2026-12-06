@@ -113,23 +113,28 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
             } else if !isEnabledUnlocked {
                 return nil
             }
-            let session = KeyboardInstantDictationSession(
-                startedAt: now,
-                lastHeartbeatAt: now,
-                phase: .ready
-            )
-            guard writeUnlocked(session) else {
-                // Keep "enabled implies a session was created" intact.
-                if enabling {
-                    defaults.set(false, forKey: Self.enabledKey)
-                }
+            guard let session = createSessionUnlocked(now: now) else {
+                if enabling { defaults.set(false, forKey: Self.enabledKey) }
                 return nil
             }
-            // A live session explains itself; a reason left over from the
-            // previous one would not.
-            defaults.removeObject(forKey: Self.endReasonKey)
             return session
         }
+    }
+
+    /// One foreground action authorizes this session only, including after
+    /// upgrading from a version that persisted an automatic-start preference.
+    public func startTemporarySession(now: Date = Date()) -> KeyboardInstantDictationSession? {
+        lock.withLock {
+            defaults?.removeObject(forKey: Self.enabledKey)
+            return createSessionUnlocked(now: now)
+        }
+    }
+
+    private func createSessionUnlocked(now: Date) -> KeyboardInstantDictationSession? {
+        let session = KeyboardInstantDictationSession(startedAt: now, lastHeartbeatAt: now, phase: .ready)
+        guard writeUnlocked(session) else { return nil }
+        defaults?.removeObject(forKey: Self.endReasonKey)
+        return session
     }
 
     /// Opens the setup sheet on the next manual foreground entry. This flag

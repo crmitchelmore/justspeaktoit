@@ -208,6 +208,7 @@ final class KeyboardHandoffController: ObservableObject {
     }
 
     func start() {
+        refreshInstantSession()
         do {
             guard isInstantReady, let currentDocumentIdentifier else {
                 presentation = .waitingForApp
@@ -371,16 +372,18 @@ final class KeyboardHandoffController: ObservableObject {
             return
         }
 
+        if !isInstantReady, record.phase == .requested || record.phase == .recording {
+            _ = try? store.cancel(requestID: requestID)
+            KeyboardHandoffSignal.postRequestChanged()
+            applyMarkedText(markedText.abandon())
+            self.requestID = nil
+            liveTranscript = ""
+            presentation = .waitingForApp
+            return
+        }
         switch record.phase {
         case .requested:
-            if !isInstantReady {
-                _ = try? store.cancel(requestID: requestID)
-                KeyboardHandoffSignal.postRequestChanged()
-                self.requestID = nil
-                presentation = .waitingForApp
-            } else {
-                presentation = .starting
-            }
+            presentation = .starting
         case .recording:
             applyMarkedText(markedText.interim(liveTranscript))
             presentation = .recording

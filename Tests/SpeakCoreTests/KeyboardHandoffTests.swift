@@ -82,6 +82,15 @@ final class KeyboardHandoffTests: XCTestCase {
         XCTAssertFalse(instantStore.isEnabled)
     }
 
+    func testTemporarySessionRetiresLegacyAutoStartOnUpgrade() {
+        instantStore.setEnabled(true)
+        XCTAssertNotNil(instantStore.startTemporarySession())
+        XCTAssertFalse(instantStore.isEnabled)
+        XCTAssertNotNil(instantStore.activeSession())
+        instantStore.end()
+        XCTAssertNil(instantStore.start())
+    }
+
     func testInstantDictationRequiresFreshHeartbeat() {
         let now = Date(timeIntervalSince1970: 4_000)
         instantStore.setEnabled(true)

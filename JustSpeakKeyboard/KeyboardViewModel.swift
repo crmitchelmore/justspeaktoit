@@ -125,7 +125,7 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     private static var buildDirectCapturePolicy: KeyboardCapturePlanner.DirectCapturePolicy {
-        return .disabled
+        .disabled
     }
 
     var isCapturing: Bool {

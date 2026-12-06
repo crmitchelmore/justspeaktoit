@@ -19,7 +19,7 @@ enum FeatureFlags {
     /// Whether this build permits microphone capture inside the keyboard
     /// extension. The keyboard can ship independently in handoff-only mode.
     static var iOSKeyboardDirectCaptureEnabled: Bool {
-        return false
+        false
     }
 
     /// Whether the Apple Watch companion app (and the iPhone-side

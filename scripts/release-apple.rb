@@ -76,7 +76,7 @@ module AppleRelease
       if manifest.key?('internalAudiencePin')
         raise 'Invalid internal Alpha manifest' unless @train == 'alpha' && surface == 'ios' &&
           manifest['alphaIOSOnly'] == true && manifest['internalAudiencePin'].is_a?(String) &&
-          manifest['internalAudiencePin'].match?(/\A[0-9a-f]{64}\z/)
+          InternalAlphaAudience::PIN.match?(manifest['internalAudiencePin'])
       end
       if manifest.key?('publicationScope')
         raise 'Invalid Stable publication scope' unless @train == 'stable' && %w[all ios-only].include?(manifest['publicationScope'])
@@ -153,7 +153,7 @@ module AppleRelease
           if @manifest.key?('internalAudiencePin')
             raise 'Internal Alpha build number does not match the manifest' unless found.dig('attributes', 'version') == @item.fetch('build')
             ready = internal_audience.check!(build: found)
-            puts 'Awaiting manual internal assignment or Apple readiness' unless ready
+            puts 'Awaiting exclusive internal assignment or Apple readiness' unless ready
             return receipt(ready ? 'verified' : 'processing', found, distribution: 'internal_only',
               audiencePin: @manifest.fetch('internalAudiencePin'))
           end

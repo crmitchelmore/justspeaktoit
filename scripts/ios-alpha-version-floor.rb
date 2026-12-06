@@ -51,7 +51,13 @@ if $PROGRAM_NAME == __FILE__
   app = JSON.parse(File.read('Config/ReleasePipeline.json')).fetch('apple').fetch('alpha').fetch('ios')
   bundle = JSON.parse(File.read('Sources/SpeakCore/Resources/ReleaseTrains.json')).fetch('alpha').fetch('iosBundleIdentifier')
   pin = ENV['INTERNAL_ALPHA_AUDIENCE_PIN']
-  floor = IOSAlphaVersionFloor.observe(client: AppleRelease::Client.new, app: app, bundle: bundle,
+  client = AppleRelease::Client.new
+  if ARGV == ['--check-owner']
+    pin = AppleRelease::InternalAlphaAudience.automatic_owner(client: client, app: app).last
+    puts "Verified automatic owner audience: #{pin}"
+    ARGV.clear
+  end
+  floor = IOSAlphaVersionFloor.observe(client: client, app: app, bundle: bundle,
     internal_pin: pin.to_s.empty? ? nil : pin)
   puts "Highest observed iOS Alpha marketing version: #{floor.join('.')}"
   puts "First higher patch: #{floor[0]}.#{floor[1]}.#{floor[2] + 1}"

@@ -76,3 +76,22 @@ test('internal export pins the manifest, restricts the IPA and checks audience b
     assert.match(allocation, /test "\$GITHUB_REF" = refs\/heads\/main\s+test "\$SOURCE" = "\$GITHUB_SHA"/);
     assert.ok(allocation.indexOf('Check manual internal release inputs') < allocation.indexOf('Allocate the iOS-only update'));
 });
+
+test('automatic owner discovery cannot allocate and both publishing modes require their own pin', () => {
+    const workflow = readFileSync(resolve('.github/workflows/alpha-release.yml'), 'utf8');
+    const check = workflow.split('      - name: Check manual internal release inputs')[1].split('      - name:')[0];
+    const shell = check.split('        run: |\n')[1];
+    const pin = 'a'.repeat(64);
+    const status = (mode, target, ref = 'refs/heads/main', source = 'head') =>
+        spawnSync('bash', ['-e', '-c', shell], {env: {MODE: mode, PIN: target, GITHUB_REF: ref,
+            SOURCE: source, GITHUB_SHA: 'head'}}).status;
+    assert.equal(status('internal', pin), 0);
+    assert.notEqual(status('internal', 'owner-auto.' + pin), 0);
+    assert.notEqual(status('owner-auto', pin), 0);
+    assert.equal(status('owner-auto', 'owner-auto.' + pin), 0);
+    assert.notEqual(status('owner-auto', 'owner-auto.' + pin, 'refs/heads/other'), 0);
+    assert.notEqual(status('owner-auto', 'owner-auto.' + pin, 'refs/heads/main', 'stale'), 0);
+    assert.equal(status('owner-check', ''), 0);
+    const gate = workflow.split('      - name: Allocate the iOS-only update from green main CI')[1].split('        env:')[0];
+    assert.ok(gate.includes("inputs.ios_mode == 'owner-auto'") && !gate.includes('owner-check'));
+});

@@ -190,7 +190,8 @@ test('alpha-release workflow allocates with GITHUB_TOKEN without elevated workfl
 test('private iOS allocation freezes audience and cannot reuse a public or different target', t => {
     const f = fixture(t);
     const update = ['--ios-alpha-update-version', '8.0.0'];
-    for (const [pin, tag] of [[null, 1], ['a'.repeat(64), 2], ['a'.repeat(64), 2], ['b'.repeat(64), 3]]) {
+    for (const [pin, tag] of [[null, 1], ['a'.repeat(64), 2], ['a'.repeat(64), 2], ['b'.repeat(64), 3],
+        ['owner-auto.' + 'b'.repeat(64), 4], ['owner-auto.' + 'b'.repeat(64), 4]]) {
         const result = f.run(...update, ...(pin ? ['--internal-audience-pin', pin] : []));
         assert.equal(result.status, 0, result.stderr);
         const manifest = JSON.parse(readFileSync(join(f.root, 'created-release-manifest.json')));
@@ -200,4 +201,5 @@ test('private iOS allocation freezes audience and cannot reuse a public or diffe
     }
     assert.notEqual(f.run('--internal-audience-pin','a'.repeat(64)).status, 0);
     assert.notEqual(f.run(...update,'--internal-audience-pin','malformed').status, 0);
+    assert.notEqual(f.run(...update,'--internal-audience-pin','owner-auto.invalid').status, 0);
 });

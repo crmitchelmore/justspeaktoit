@@ -28,10 +28,10 @@ on:
       ios_mode:
         description: Use check to read Apple's version floor, or update to publish iOS Alpha only
         type: choice
-        options: [ordinary, check, update, internal]
+        options: [ordinary, check, update, internal, owner-check, owner-auto]
         default: ordinary
       internal_audience_pin:
-        description: Verified group and owner tester fingerprint (internal mode only)
+        description: Verified audience fingerprint for the selected internal release mode
         type: string
       ios_version:
         description: Approved iOS marketing version for update mode
@@ -143,10 +143,14 @@ jobs:
           PIN: ${{ inputs.internal_audience_pin }}
           SOURCE: ${{ inputs.source }}
         run: |
-          if [ "$MODE" = internal ]; then
+          if [[ "$MODE" = internal || "$MODE" = owner-auto || "$MODE" = owner-check ]]; then
             test "$GITHUB_REF" = refs/heads/main
             test "$SOURCE" = "$GITHUB_SHA"
-            [[ "$PIN" =~ ^[0-9a-f]{64}$ ]]
+            case "$MODE" in
+              internal) [[ "$PIN" =~ ^[0-9a-f]{64}$ ]] ;;
+              owner-auto) [[ "$PIN" =~ ^owner-auto\.[0-9a-f]{64}$ ]] ;;
+              owner-check) test -z "$PIN" ;;
+            esac
           else
             test -z "$PIN"
           fi
@@ -187,14 +191,16 @@ jobs:
           trap 'rm -f "$APP_STORE_CONNECT_KEY_PATH"' EXIT
           printf '%s' "$KEY_DATA" | base64 --decode > "$APP_STORE_CONNECT_KEY_PATH"
           unset KEY_DATA
-          if [ "$MODE" = check ]; then
+          if [ "$MODE" = owner-check ]; then
+            ruby scripts/ios-alpha-version-floor.rb --check-owner | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$MODE" = check ]; then
             ruby scripts/ios-alpha-version-floor.rb | tee -a "$GITHUB_STEP_SUMMARY"
           else
             ruby scripts/ios-alpha-version-floor.rb "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - name: Allocate the iOS-only update from green main CI
         id: allocate
-        if: inputs.ios_mode == 'update' || inputs.ios_mode == 'internal'
+        if: inputs.ios_mode == 'update' || inputs.ios_mode == 'internal' || inputs.ios_mode == 'owner-auto'
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ inputs.source }}

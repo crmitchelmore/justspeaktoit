@@ -7,8 +7,56 @@ module AppleRelease
   class InternalAlphaAudience
     UUID = /\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/
 
+    OWNER_APP = '6810300888'
+    OWNER_BUNDLE = 'com.justspeaktoit.ios.alpha'
+    OWNER_PREFIX = 'owner-auto.'
+    PIN = /\A(?:owner-auto\.)?[0-9a-f]{64}\z/
+
+    # This opt-in uses Apple's identities inside the worker. Only a domain-separated
+    # fingerprint leaves the process. The manual protocol continues to use its own pins.
+    def self.automatic_owner(client:, app:)
+      raise 'Unexpected owner Alpha app' unless app == OWNER_APP &&
+        client.get("/v1/apps/#{app}").dig('data', 'attributes', 'bundleId') == OWNER_BUNDLE
+      groups = client.list("/v1/apps/#{app}/betaGroups?limit=200").select do |group|
+        internal = group.fetch('attributes').fetch('isInternalGroup')
+        raise 'Unknown group access' unless [true, false].include?(internal)
+        internal
+      end
+      # This app has exactly one internal group. Any new group, including Apple's
+      # default all-builds group, requires a new review of the audience.
+      raise 'Expected exactly one internal group' unless groups.length == 1
+      group = groups.first
+      attrs = group.fetch('attributes')
+      raise 'Expected a private automatic internal group' unless attrs.fetch('hasAccessToAllBuilds') == true &&
+        !attrs['publicLinkEnabled'] && attrs['publicLink'].nil?
+      group_id = group.fetch('id')
+      raise 'Unexpected internal group ID' unless UUID.match?(group_id)
+      users = client.list('/v1/users?filter%5Broles%5D=ACCOUNT_HOLDER&limit=50')
+      raise 'Expected one Account Holder' unless users.length == 1
+      user = users.first.fetch('attributes')
+      raise 'Account Holder identity differs' unless user.fetch('roles').include?('ACCOUNT_HOLDER') &&
+        user.fetch('lastName').casecmp?('Mitchelmore') && /\AChris(?:topher)?\z/i.match?(user.fetch('firstName'))
+      members = client.list("/v1/betaGroups/#{group_id}/betaTesters?limit=200")
+      raise 'Expected one internal tester' unless members.length == 1
+      tester = members.first
+      address = user.fetch('username')
+      raise 'Tester is not the Account Holder' unless address.is_a?(String) && !address.strip.empty? &&
+        address.casecmp?(tester.fetch('attributes').fetch('email'))
+      tester_id = tester.fetch('id')
+      raise 'Unexpected tester ID' unless UUID.match?(tester_id)
+      [group_id, tester_id, OWNER_PREFIX + Digest::SHA256.hexdigest([OWNER_BUNDLE, app, group_id, tester_id].join("\n"))]
+    rescue IOSProfileBootstrap::ApiError, KeyError, TypeError, NoMethodError
+      raise 'Incomplete Apple owner audience information', cause: nil
+    end
+
     def initialize(client:, app:, pin:, env: ENV)
       @client, @app = client, app
+      if pin.to_s.start_with?(OWNER_PREFIX)
+        @group, @tester, expected = self.class.automatic_owner(client: client, app: app)
+        raise 'Automatic owner audience differs from the frozen target' unless pin == expected
+        @automatic_owner = true
+        return
+      end
       @group = env.fetch('IOS_INTERNAL_ALPHA_GROUP_ID', '').downcase
       @tester = env.fetch('IOS_INTERNAL_ALPHA_OWNER_TESTER_ID', '').downcase
       raise 'Configure the verified internal group and owner tester IDs' unless UUID.match?(@group) && UUID.match?(@tester)
@@ -27,9 +75,11 @@ module AppleRelease
         id = group.fetch('id').downcase
         all_builds = attrs.fetch('hasAccessToAllBuilds')
         raise 'Unknown automatic distribution setting' unless [true, false].include?(all_builds)
-        raise 'An internal group would automatically receive this build' if all_builds
+        expected_auto = @automatic_owner == true && id == @group
+        raise 'Unexpected automatic distribution setting' unless all_builds == expected_auto
+        raise 'Unexpected additional internal group' if @automatic_owner && id != @group
         # Apple's default group may confer access even when the flag is false.
-        if attrs['name'] == 'App Store Connect Users'
+        if attrs['name'] == 'App Store Connect Users' && !expected_auto
           raise 'Apple default group would deliver before manual assignment' unless testers(id).empty?
         end
         if id == @group

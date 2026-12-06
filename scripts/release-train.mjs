@@ -129,7 +129,7 @@ if (command === 'alpha-source-scope') {
     }
     const alphaIOSOnly = iosUpdateVersion !== undefined;
     const internalAudiencePin = args.includes('--internal-audience-pin') ? required('internal-audience-pin') : undefined;
-    if (internalAudiencePin !== undefined && (!alphaIOSOnly || !/^[a-f0-9]{64}$/.test(internalAudiencePin))) {
+    if (internalAudiencePin !== undefined && (!alphaIOSOnly || !/^(?:owner-auto\.)?[a-f0-9]{64}$/.test(internalAudiencePin))) {
         throw Error('Internal Alpha requires a frozen audience and an iOS-only update');
     }
     const selected=publicationSurfaces({train, ...(scope === undefined ? {} : {publicationScope:scope}),

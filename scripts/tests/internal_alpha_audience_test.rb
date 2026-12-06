@@ -40,6 +40,73 @@ class InternalAlphaAudienceTest < Minitest::Test
     @build = {'id'=>'build', 'attributes'=>{'version'=>'1000.9.0', 'expired'=>false, 'buildAudienceType'=>'INTERNAL_ONLY', 'processingState'=>'VALID'}}
   end
 
+  def configure_automatic_owner
+    @groups.delete(@auto)
+    @target['attributes'].merge!('name'=>'App Store Connect Users', 'hasAccessToAllBuilds'=>true)
+    @client.gets["/v1/apps/#{APP}"] = {'data'=>{'attributes'=>{'bundleId'=>'com.justspeaktoit.ios.alpha'}}}
+    @holder = {'firstName'=>'Christopher', 'lastName'=>'Mitchelmore', 'username'=>'owner@example.invalid', 'roles'=>['ACCOUNT_HOLDER']}
+    @client.lists['/v1/users?filter%5Broles%5D=ACCOUNT_HOLDER&limit=50'] = [{'attributes'=>@holder}]
+    @members = @client.lists["/v1/betaGroups/#{GROUP}/betaTesters?limit=200"] =
+      [{'id'=>OWNER, 'attributes'=>{'email'=>'OWNER@example.invalid'}}]
+    @auto_pin = 'owner-auto.' + Digest::SHA256.hexdigest(['com.justspeaktoit.ios.alpha', APP, GROUP, OWNER].join("\n"))
+  end
+
+  def automatic
+    AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: @auto_pin, env: {})
+  end
+
+  def test_automatic_owner_uses_exact_apple_identity_and_existing_assignment
+    configure_automatic_owner
+    assert_equal @auto_pin, AppleRelease::InternalAlphaAudience.automatic_owner(client: @client, app: APP).last
+    automatic.check!
+    refute automatic.check!(build: @build)
+    @assigned << @target
+    assert automatic.check!(build: @build)
+    @individual << {'id'=>OWNER}
+    assert_raises(RuntimeError) { automatic.check!(build: @build) }
+    assert_raises(RuntimeError) { @audience.check! }
+  end
+
+  def test_automatic_owner_denies_changed_access_and_incomplete_identity
+    configure_automatic_owner
+    @groups << @auto
+    assert_raises(RuntimeError) { automatic }
+    @groups.delete(@auto)
+    @members << {'id'=>AUTO, 'attributes'=>{'email'=>'other@example.invalid'}}
+    assert_raises(RuntimeError) { automatic }
+    @members.pop
+    @members.first['attributes']['email'] = 'other@example.invalid'
+    assert_raises(RuntimeError) { automatic }
+    @members.first['attributes']['email'] = @holder['username']
+    @members.first['id'] = AUTO
+    assert_raises(RuntimeError) { automatic }
+    @members.first['id'] = OWNER
+    @holder['roles'] = []
+    assert_raises(RuntimeError) { automatic }
+    @holder['roles'] = ['ACCOUNT_HOLDER']
+    @target['attributes']['hasAccessToAllBuilds'] = false
+    assert_raises(RuntimeError) { automatic }
+    @target['attributes']['hasAccessToAllBuilds'] = true
+    @target['attributes']['publicLinkEnabled'] = true
+    assert_raises(RuntimeError) { automatic }
+    @target['attributes']['publicLinkEnabled'] = false
+    @client.gets["/v1/apps/#{APP}"]['data']['attributes']['bundleId'] = 'different.app'
+    assert_raises(RuntimeError) { automatic }
+  end
+
+  def test_automatic_owner_rechecks_assignment_and_members_on_readback
+    configure_automatic_owner
+    initial = automatic
+    @assigned << @target << @auto
+    assert_raises(RuntimeError) { initial.check!(build: @build) }
+    @assigned.pop
+    @target_members << {'id'=>AUTO}
+    assert_raises(RuntimeError) { initial.check!(build: @build) }
+    @target_members.pop
+    @build['attributes']['buildAudienceType'] = 'APP_STORE_ELIGIBLE'
+    assert_raises(RuntimeError) { initial.check!(build: @build) }
+  end
+
   def test_manual_assignment_then_readback
     @audience.check!
     refute @audience.check!(build: @build)

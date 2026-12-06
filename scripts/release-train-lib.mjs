@@ -10,7 +10,7 @@ export const retiredSurfaces = ['mac-store'];
 // historical combined candidates; an iOS-only candidate cannot publish Mac.
 export function publicationSurfaces(manifest) {
     if (manifest.internalAudiencePin !== undefined && (manifest.alphaIOSOnly !== true ||
-        typeof manifest.internalAudiencePin !== 'string' || !/^[a-f0-9]{64}$/.test(manifest.internalAudiencePin))) {
+        typeof manifest.internalAudiencePin !== 'string' || !/^(?:owner-auto\.)?[a-f0-9]{64}$/.test(manifest.internalAudiencePin))) {
         throw Error('Invalid internal Alpha audience');
     }
     if (manifest.alphaIOSOnly !== undefined) {

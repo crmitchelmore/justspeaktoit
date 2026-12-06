@@ -22,23 +22,23 @@ final class KeyboardSurfaceStateTests: XCTestCase {
     func testWaitingForApp_asksForTheConnectTapAndNamesTheRecordedEndReason() {
         XCTAssertEqual(
             surface(.handoff(.waitingForApp, endReason: nil)).stripText,
-            "Tap the mic to connect Just Speak. It opens briefly; come back here and start speaking."
+            "Open Just Speak to start a keyboard session. Tap Setup for instructions."
         )
         XCTAssertEqual(
             surface(.handoff(.waitingForApp, endReason: .sessionWindowElapsed)).stripText,
-            "Instant Dictation ended after four hours. Tap the mic to reconnect Just Speak."
+            "The keyboard session expired. Tap Setup to reconnect."
         )
         XCTAssertEqual(
             surface(.handoff(.openAppManually, endReason: nil)).stripText,
-            "In Just Speak › Settings › Set Up Keyboard, enable or reconnect Instant Dictation. Then return here."
+            "Open Just Speak › Settings › Set Up Keyboard. Tap Start Keyboard Session, return here, then tap Speak."
         )
     }
 
     func testWaitingForApp_makesTheMicAConnectKey() {
         let waiting = surface(.handoff(.waitingForApp, endReason: nil))
         XCTAssertFalse(waiting.micDisabled)
-        XCTAssertEqual(waiting.micCaption, "Connect")
-        XCTAssertEqual(waiting.micAccessibilityLabel, "Connect Just Speak")
+        XCTAssertEqual(waiting.micCaption, "Setup")
+        XCTAssertEqual(waiting.micAccessibilityLabel, "Show keyboard setup instructions")
         XCTAssertNil(surface(.handoff(.waitingForApp, endReason: nil), bothChips: true).micCaption)
 
         let manual = surface(.handoff(.openAppManually, endReason: nil))

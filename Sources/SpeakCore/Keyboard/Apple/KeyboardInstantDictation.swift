@@ -48,6 +48,7 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
     public static let shared = KeyboardInstantDictationStore()
     public static let heartbeatLifetime: TimeInterval = 4
 
+    private static let setupKey = "keyboardInstantDictation.setupRequestedAt"
     private static let sessionKey = "keyboardInstantDictation.session.v1"
     private static let enabledKey = "keyboardInstantDictation.enabled.v1"
     // Kept in its own key rather than inside the session record: the record is
@@ -131,6 +132,22 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
         }
     }
 
+    /// Opens the setup sheet on the next manual foreground entry. This flag
+    /// conveys navigation only. Only the app's Start button can take the mic.
+    public func requestSetup(now: Date = Date()) {
+        defaults?.set(now, forKey: Self.setupKey)
+        defaults?.synchronize()
+    }
+
+    public func consumeSetupRequest(now: Date = Date()) -> Bool {
+        lock.withLock {
+            guard let date = defaults?.object(forKey: Self.setupKey) as? Date else { return false }
+            defaults?.removeObject(forKey: Self.setupKey)
+            defaults?.synchronize()
+            return (0...120).contains(now.timeIntervalSince(date))
+        }
+    }
+
     @discardableResult
     public func heartbeat(
         phase: KeyboardInstantDictationSession.Phase? = nil,
@@ -156,7 +173,7 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
     ) -> KeyboardInstantDictationSession? {
         lock.withLock {
             guard let session = readUnlocked() else { return nil }
-            let heartbeatIsFresh = now.timeIntervalSince(session.lastHeartbeatAt) <= Self.heartbeatLifetime
+            let heartbeatIsFresh = (0...Self.heartbeatLifetime).contains(now.timeIntervalSince(session.lastHeartbeatAt))
             guard heartbeatIsFresh else {
                 if clearingStaleRecord {
                     clearUnlocked()

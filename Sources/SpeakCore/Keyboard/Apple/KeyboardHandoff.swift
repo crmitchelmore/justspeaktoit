@@ -280,12 +280,25 @@ public final class KeyboardHandoffStore: @unchecked Sendable {
         documentIdentifier: UUID? = nil,
         now: Date = Date()
     ) -> String? {
+        // Two host apps may each have a keyboard process. Coordinate their
+        // claims across the App Group before touching either document proxy.
+        guard let group = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier
+        ) else { return takeReadyResult(requestID, documentIdentifier, now) }
+        var result: String?
+        var error: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: group.appendingPathComponent("keyboard-insertion.lock"),
+                                       options: [], error: &error) { _ in
+            defaults?.synchronize()
+            result = takeReadyResult(requestID, documentIdentifier, now)
+        }
+        return result
+    }
+
+    private func takeReadyResult(_ id: UUID, _ document: UUID?, _ now: Date) -> String? {
         lock.withLock {
-            guard let transcript = readyResultUnlocked(
-                requestID: requestID, documentIdentifier: documentIdentifier, now: now
-            ) else {
-                return nil
-            }
+            guard let transcript = readyResultUnlocked(requestID: id, documentIdentifier: document, now: now)
+            else { return nil }
             removeAllUnlocked()
             return transcript
         }

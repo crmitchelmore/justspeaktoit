@@ -264,13 +264,11 @@ jobs:
           TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"
         run: scripts/ci/xcode-unsigned-build.sh JustSpeakKeyboard generic/platform=iOS
 
-      - name: Build Keyboard Extension, direct-capture shape (unsigned)
-        # Compile the same WebKit path as TestFlight without enabling the
-        # historical native microphone engine.
+      - name: Build Keyboard Extension, Alpha handoff shape (unsigned)
+        # Build the Alpha app-group identity with app-owned audio.
         env:
           TUIST_IOS_KEYBOARD: "1"
           TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"
-          TUIST_IOS_KEYBOARD_WEB_CAPTURE: "1"
           TUIST_RELEASE_TRAIN: alpha
         run: scripts/ci/xcode-unsigned-build.sh JustSpeakKeyboard generic/platform=iOS
 

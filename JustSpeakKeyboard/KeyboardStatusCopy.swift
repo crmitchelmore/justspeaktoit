@@ -63,7 +63,7 @@ enum KeyboardStatusCopy {
             // readiness (issue #995).
             return Self.connectPrompt(endReason)
         case .openAppManually:
-            return "In Just Speak › Settings › Set Up Keyboard, enable or reconnect Instant Dictation. Then return here."
+            return "Open Just Speak › Settings › Set Up Keyboard. Tap Start Keyboard Session, return here, then tap Speak."
         case .recording:
             return "Listening via Just Speak…"
         case .transcribing:
@@ -84,13 +84,13 @@ enum KeyboardStatusCopy {
     static func connectPrompt(_ endReason: InstantDictationReadinessEndReason?) -> String {
         switch endReason {
         case nil:
-            return "Tap the mic to connect Just Speak. It opens briefly; come back here and start speaking."
+            return "Open Just Speak to start a keyboard session. Tap Setup for instructions."
         case .audioUnavailable:
-            return "Another app took the microphone. Tap the mic to reconnect Just Speak."
+            return "The microphone was interrupted. Tap Setup to reconnect."
         case .sessionWindowElapsed:
-            return "Instant Dictation ended after four hours. Tap the mic to reconnect Just Speak."
+            return "The keyboard session expired. Tap Setup to reconnect."
         case .storeUnavailable:
-            return "Just Speak disconnected. Tap the mic to reconnect."
+            return "Just Speak disconnected. Tap Setup to reconnect."
         }
     }
 

@@ -241,17 +241,13 @@ struct SpeakiOSApp: App {
             }
     }
 
-    /// Starts Instant Dictation for a keyboard that opened the app to connect
-    /// (`KeyboardConnectLink`), once the scene is active enough to take the
-    /// microphone.
+    /// Legacy links and a fresh setup tap can present instructions. Starting
+    /// the microphone always needs a separate tap inside the foreground app.
     private func runPendingKeyboardConnect() {
-        guard FeatureFlags.iOSKeyboardEnabled else {
-            deepLinkRouter.showsKeyboardConnect = false
-            return
-        }
-        guard scenePhase == .active, deepLinkRouter.consumePendingKeyboardConnect() else { return }
-        Task { @MainActor in
-            await keyboardInstantDictation.connectFromKeyboard()
+        guard FeatureFlags.iOSKeyboardEnabled, scenePhase == .active else { return }
+        let requested = KeyboardInstantDictationStore.shared.consumeSetupRequest()
+        if deepLinkRouter.consumePendingKeyboardConnect() || requested {
+            deepLinkRouter.showsKeyboardConnect = true
         }
     }
 

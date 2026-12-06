@@ -28,19 +28,15 @@ public struct KeyboardConnectSheet: View {
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                if !isConnected, instantDictation.errorMessage == nil {
-                    ProgressView()
-                        .accessibilityLabel("Connecting")
-                }
-                if instantDictation.errorMessage != nil {
+                if !isConnected {
                     Button {
-                        Task { await instantDictation.connectFromKeyboard() }
+                        Task { await instantDictation.startSession() }
                     } label: {
-                        Label("Try Again", systemImage: "arrow.clockwise")
+                        Label("Start Keyboard Session", systemImage: "mic")
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("keyboardConnectRetryButton")
+                    .accessibilityIdentifier("keyboardConnectStartButton")
                 }
             }
             .padding(24)
@@ -67,18 +63,15 @@ public struct KeyboardConnectSheet: View {
 
     private var title: String {
         if isConnected { return "Keyboard connected" }
-        return instantDictation.errorMessage == nil ? "Connecting the keyboard…" : "Couldn't connect the keyboard"
+        return "Keyboard session"
     }
 
     private var detail: String {
         if isConnected {
-            return "Go back to the app you were typing in: tap its name at the top left, "
-                + "or swipe right along the bottom edge. Recording starts when the keyboard reappears. "
-                + "Just Speak keeps the microphone ready for the keyboard; idle audio is discarded, "
-                + "never saved or sent."
+            return "Return to the text field, tap Speak, then tap Stop to insert your words."
         }
         return instantDictation.errorMessage
-            ?? "Just Speak is starting Instant Dictation so the keyboard can record."
+            ?? "Keep the microphone ready for five minutes. Idle audio is discarded. Only words spoken after you tap Speak go to your selected transcription provider."
     }
 }
 #endif

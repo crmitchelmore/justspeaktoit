@@ -107,7 +107,8 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
         let audio = KeyboardReadinessAudioSession(
             makeEngine: { engine }, installTap: { _, _ in tapped.fulfill() },
             removeTap: { _ in removed += 1 }, isForeground: { true },
-            verificationNow: { clock }, microphoneBusy: { owner.isOwned }, deactivateSession: { deactivated += 1 }
+            verificationNow: { clock }, recorder: { owner.isOwned ? .other : .none },
+            deactivateSession: { deactivated += 1 }
         )
         let recovery = Task { try await audio.startAndVerify() }
         await fulfillment(of: [tapped], timeout: 2)
@@ -122,7 +123,33 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
         XCTAssertEqual(deactivated, 0)
         owner.release(run)
         audio.stop(deactivateAudioSession: true)
-        XCTAssertEqual(deactivated, 1)
+        XCTAssertEqual(deactivated, 0, "The other recorder owns its release")
+    }
+
+    func testEndingReadinessSettlesBorrowedAudioSessionExactlyOnce() async throws {
+        for returnFirst in [false, true] {
+            for competing in [false, true] {
+                var recorder = KeyboardReadinessAudioSession.Recorder.none
+                var deactivations = 0
+                let audio = KeyboardReadinessAudioSession(
+                    makeEngine: { RunningEngine() }, installTap: { _, received in received() },
+                    removeTap: { _ in }, isForeground: { true }, recorder: { recorder },
+                    deactivateSession: { deactivations += 1 }
+                )
+                try await audio.startAndVerify()
+                let loan = try XCTUnwrap(audio.lendRunningEngine())
+                recorder = .keyboardBorrower
+                if returnFirst { loan.giveBack() }
+                if competing { recorder = .other }
+                audio.stop(deactivateAudioSession: true)
+                if !returnFirst {
+                    XCTAssertEqual(deactivations, 0, "Wait for the borrower to remove its own tap")
+                    loan.giveBack()
+                }
+                audio.stop(deactivateAudioSession: true)
+                XCTAssertEqual(deactivations, competing ? 0 : 1)
+            }
+        }
     }
 
     func testClaim_withoutLenderUsesOwnEngine() async throws {

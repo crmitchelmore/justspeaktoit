@@ -137,7 +137,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
             errorMessage = "Open Just Speak once to reconnect Instant Dictation."
             return
         }
-        guard !KeyboardReadinessAudioSession.microphoneOwnedByRecording else {
+        guard KeyboardReadinessAudioSession.currentRecorder == .none else {
             errorMessage = "Finish the current recording before enabling Instant Dictation."
             return
         }
@@ -314,7 +314,7 @@ extension KeyboardInstantDictationCoordinator {
             finishReadiness(.sessionWindowElapsed)
             return false
         }
-        guard handoff.activeRequestID == nil, !KeyboardReadinessAudioSession.microphoneOwnedByRecording else {
+        guard handoff.activeRequestID == nil, KeyboardReadinessAudioSession.currentRecorder == .none else {
             if refundIfBusy { bounds.refundUnattemptedResume() }
             return false
         }
@@ -366,7 +366,9 @@ extension KeyboardInstantDictationCoordinator: KeyboardHandoffReadinessHost {
     var isReadinessRunning: Bool { readinessAudio.isRunning }
 
     func lendReadinessEngine() -> LiveCaptureInput.EngineLease? {
-        readinessAudio.lendRunningEngine()
+        guard let lease = readinessAudio.lendRunningEngine() else { return nil }
+        TranscriptionRecordingService.shared.borrowedKeyboardEngine = true
+        return lease
     }
 
     private func admitRequest(_ id: UUID) -> Bool {

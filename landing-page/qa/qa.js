@@ -98,6 +98,7 @@ document.addEventListener('input', event => {
     choices.disabled = area.value.trim() !== itemsById[id].testflightBuild;
     if (choices.disabled && answers[id]) {
       delete answers[id];
+      document.getElementById(`note-${id}`).value = '';
       for (const radio of choices.querySelectorAll('input')) radio.checked = false;
       save();
       render();

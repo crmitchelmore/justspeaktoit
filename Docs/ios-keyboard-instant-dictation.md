@@ -57,9 +57,10 @@ the hand-off itself:
 4. `latePickup` auto-insertion is off by default and, when enabled, still
    requires the current document to be the exact one the capture started in.
    Nothing else ever inserts without a tap.
-5. Insertion happens before the claim is written, so a death in between leaves
-   the offer retryable rather than losing the transcript — the same trade the
-   hand-off consumer makes, and with the same exactly-once caveat.
+5. External offers insert before recording the claim. If the extension exits
+   between those operations, the offer is retryable and can insert twice.
+   Keyboard handoffs claim first to prevent duplicate insertion. If the extension
+   exits before inserting, the saved transcript can be recovered from History.
 6. After any insertion the keyboard calls `advanceToNextInputMode()` **only**
    when exactly two keyboards are enabled. iOS offers "next", never "previous",
    and with three or more that would land the user somewhere they did not

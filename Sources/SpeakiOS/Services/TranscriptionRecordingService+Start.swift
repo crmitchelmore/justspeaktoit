@@ -60,6 +60,7 @@ extension TranscriptionRecordingService {
     ) async throws {
         try foregroundOwnership.requireUnowned()
         guard let runID = lifecycle.beginStart() else { return }
+        borrowedKeyboardEngine = false
         startupWatchdogFailure = nil
         configurationRequest?.admittedRunID = runID
         presentation.begin(run: runID)

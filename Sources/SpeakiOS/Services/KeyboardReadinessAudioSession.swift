@@ -27,12 +27,17 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
     private let isForeground: @MainActor () -> Bool
 
     /// Both recorders claim ownership before provider or audio startup can suspend.
-    static var microphoneOwnedByRecording: Bool {
-        ForegroundRecordingOwnership.shared.isOwned || TranscriptionRecordingService.shared.state != .idle
+    enum Recorder { case none, keyboardBorrower, other }
+
+    static var currentRecorder: Recorder {
+        if ForegroundRecordingOwnership.shared.isOwned { return .other }
+        let service = TranscriptionRecordingService.shared
+        guard service.state != .idle else { return .none }
+        return service.borrowedKeyboardEngine ? .keyboardBorrower : .other
     }
 
     private let verificationNow: () -> ContinuousClock.Instant
-    private let microphoneBusy: @MainActor () -> Bool
+    private let recorder: @MainActor () -> Recorder
     private let deactivateSession: @MainActor () -> Void
 
     init(
@@ -47,7 +52,7 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
         removeTap: @escaping (AVAudioEngine) -> Void = { $0.inputNode.removeTap(onBus: 0) },
         isForeground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active },
         verificationNow: @escaping () -> ContinuousClock.Instant = { .now },
-        microphoneBusy: @escaping @MainActor () -> Bool = { KeyboardReadinessAudioSession.microphoneOwnedByRecording },
+        recorder: @escaping @MainActor () -> Recorder = { KeyboardReadinessAudioSession.currentRecorder },
         deactivateSession: @escaping @MainActor () -> Void = {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
@@ -57,12 +62,14 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
         self.removeTap = removeTap
         self.isForeground = isForeground
         self.verificationNow = verificationNow
-        self.microphoneBusy = microphoneBusy
+        self.recorder = recorder
         self.deactivateSession = deactivateSession
     }
 
     private var tapInstalled = false
     private var isLent = false
+    private var holdsAudioSession = false
+    private var deactivateOnReturn = false
     // Each tap owns its clock, so a late callback from an old input route
     // cannot make a replacement route look healthy.
     private var lastBuffer = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
@@ -75,7 +82,8 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
     }
 
     func startAndVerify() async throws {
-        guard !microphoneBusy() else { throw KeyboardReadinessAudioError.noInput }
+        guard recorder() == .none else { throw KeyboardReadinessAudioError.noInput }
+        if engine.isRunning, !isLent { holdsAudioSession = true }
         if hasLiveInput { return }
         guard !isLent else { throw KeyboardReadinessAudioError.noInput }
         if engine.isRunning, !tapInstalled {
@@ -96,7 +104,7 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
         let deadline = verificationNow() + .seconds(3)
         while true {
             try Task.checkCancellation()
-            guard engine.isRunning, verificationNow() < deadline, !microphoneBusy() else {
+            guard engine.isRunning, verificationNow() < deadline, recorder() == .none else {
                 // stop checks the current owner even if the deadline was the first condition to fail.
                 if !isLent { stop(deactivateAudioSession: true) }
                 throw KeyboardReadinessAudioError.noInput
@@ -123,6 +131,7 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
             options: AudioSessionManager.mixableRecordingOptions
         )
         try session.setActive(true)
+        holdsAudioSession = true
 
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
@@ -163,6 +172,11 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
 
     private func takeBackEngine() {
         isLent = false
+        if deactivateOnReturn {
+            deactivateOnReturn = false
+            releaseAudioSession()
+            return
+        }
         guard engine.isRunning, !tapInstalled else { return }
         try? installDiscardTap()
     }
@@ -180,8 +194,19 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
             removeTap(engine)
             tapInstalled = false
         }
-        // A foreground or headless recorder can claim the shared session during the first-buffer wait.
-        if deactivateAudioSession, !microphoneBusy() { deactivateSession() }
+        guard deactivateAudioSession else { return }
+        if isLent {
+            deactivateOnReturn = true
+        } else {
+            releaseAudioSession()
+        }
+    }
+
+    private func releaseAudioSession() {
+        guard holdsAudioSession else { return }
+        holdsAudioSession = false
+        // An unrelated recorder releases its own session. A keyboard borrower returns ours.
+        if recorder() != .other { deactivateSession() }
     }
 }
 

@@ -147,6 +147,8 @@ public final class TranscriptionRecordingService: ObservableObject {
     /// — finishes where the caller asked, not where the global setting says.
     /// `.none` is the pre-parameter behaviour in every respect.
     var currentRunParameters: CaptureRunParameters = .none
+    /// Set only after this admitted run actually borrows the keyboard’s readiness engine.
+    var borrowedKeyboardEngine = false
     var effectiveConfiguration: EffectiveCaptureConfiguration?
     var effectiveDestination: CaptureDestinationSelection?
     var lastCompletedDestination: CaptureDestinationSelection?

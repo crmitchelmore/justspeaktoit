@@ -71,7 +71,8 @@ public struct KeyboardConnectSheet: View {
             return "Return to the text field, tap Speak, then tap Stop to insert your words."
         }
         return instantDictation.errorMessage
-            ?? "Keep the microphone ready for five minutes. Idle audio is discarded. Only words spoken after you tap Speak go to your selected transcription provider."
+            ?? "Keep the microphone ready for five minutes. Idle audio is discarded. "
+            + "Only words spoken after you tap Speak go to your selected transcription provider."
     }
 }
 #endif

@@ -16,9 +16,10 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
     }
 
     private func claimBorrowedInput(_ input: LiveCaptureInput) async throws {
-        try await LiveCaptureInput.$engineLender.withValue({ [unowned self] in
+        let lend: @MainActor @Sendable () -> LiveCaptureInput.EngineLease? = { [unowned self] in
             LiveCaptureInput.EngineLease(engine: lentEngine) { [unowned self] in returns += 1 }
-        }) {
+        }
+        try await LiveCaptureInput.$engineLender.withValue(lend) {
             try await input.claimAudioSession()
         }
     }

@@ -217,6 +217,9 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         readinessHold = nil
     }
 
+}
+
+extension KeyboardInstantDictationCoordinator {
     private func armReadinessBounds(startedAt: Date) {
         bounds = InstantDictationReadinessMonitor()
         boundsStartedAt = startedAt

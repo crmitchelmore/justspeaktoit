@@ -118,24 +118,8 @@ final class KeyboardHandoffRecording {
         guard !Task.isCancelled, handoffStore.record(matching: requestID)?.phase == .requested else { return }
         claimRecording(for: record)
         host?.handoffDidBeginRecording()
-        AudioSessionManager.activeSessionHold = { [weak host] in host?.isReadinessRunning ?? false }
-        let lender: @MainActor @Sendable () -> LiveCaptureInput.EngineLease? = { [weak host] in
-            host?.lendReadinessEngine()
-        }
         do {
-            try await LiveCaptureInput.$engineLender.withValue(lender) {
-                try await recordingService.startRecording(
-                retainBatchRecording: false,
-                sharesLiveTranscript: false,
-                requiresLiveActivity: false,
-                keyboardProfile: profile,
-                destination: .historyOnly,
-                entry: StartupEntry(origin: .keyboardHandoff, observedAt: requestedAt),
-                onCaptureDisruption: { [weak self] in
-                    await self?.finishRecording(for: requestID)
-                }
-            )
-            }
+            try await startOnReadinessEngine(profile: profile, requestID: requestID, requestedAt: requestedAt)
             try await waitForInput(requestID: requestID)
             try handoffStore.markRecording(requestID: requestID)
             observePartialTranscript(for: requestID)
@@ -146,6 +130,26 @@ final class KeyboardHandoffRecording {
             failStart(requestID: requestID, stage: .recording, error: error)
             clearActiveRequest()
             await host?.resumeReadinessAfterRequest()
+        }
+    }
+
+    private func startOnReadinessEngine(
+        profile: KeyboardDictationProfileOption, requestID: UUID, requestedAt: Date
+    ) async throws {
+        AudioSessionManager.activeSessionHold = { [weak host] in host?.isReadinessRunning ?? false }
+        let lender: @MainActor @Sendable () -> LiveCaptureInput.EngineLease? = { [weak host] in
+            host?.lendReadinessEngine()
+        }
+        try await LiveCaptureInput.$engineLender.withValue(lender) {
+            try await recordingService.startRecording(
+                retainBatchRecording: false,
+                sharesLiveTranscript: false,
+                requiresLiveActivity: false,
+                keyboardProfile: profile,
+                destination: .historyOnly,
+                entry: StartupEntry(origin: .keyboardHandoff, observedAt: requestedAt),
+                onCaptureDisruption: { [weak self] in await self?.finishRecording(for: requestID) }
+            )
         }
     }
 

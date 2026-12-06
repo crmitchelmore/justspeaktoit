@@ -156,3 +156,6 @@ alive instead of pretending that limitation does not exist.
 ## Physical acceptance
 
 Use the owner keyboard-session entry in [manual checks](manual-checks.yml). Verify an unsent draft in another app, a second warm run, interruption, a missing permission and recovery after process death. Check that Stop inserts once and retries never insert an old result. Include the exact installed build and host app with the outcome.
+
+
+The owner device check uses the exact iOS version and build that Apple shows as available to the verified owner cohort. Record the installed TestFlight version and build with each fresh host observation and compare it with that receipt. The four keyboard checks in the QA catalogue use `testflight_build: "pending"` until an exact build is verified. A private Relay response can record this check without publishing the QA page. If the catalogue is used, set its four pins to the verified version and build before accepting those results. Saved answers and reports for a different build do not qualify.

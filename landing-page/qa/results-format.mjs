@@ -12,12 +12,19 @@ export const MAX_ISSUE_URL_LENGTH = 7500;
 export function encodeResultsBlock(catalogue, results, compact = false) {
   const block = { format: RESULTS_FORMAT, catalogue, results };
   if (compact) {
-    const ids = kind => results.filter(entry => entry.result === kind && !entry.note).map(entry => entry.id);
+    const ids = kind => results
+      .filter(entry => entry.result === kind && !entry.note)
+      .map(entry => entry.observedBuild ? `${entry.id}@${entry.observedBuild.replace(' (', '+').replace(')', '')}` : entry.id);
     block.results = results.filter(entry => !(entry.result === 'pass' || entry.result === 'skip') || entry.note);
     for (const kind of ['pass', 'skip']) if (ids(kind).length) block[kind] = ids(kind).join(' ');
   }
   const json = JSON.stringify(block).replace(/`/g, '\\u0060');
   return `\`\`\`${RESULTS_FENCE}\n${json}\n\`\`\``;
+}
+
+export function restoreCurrentAnswers(answers, items) {
+  return Object.fromEntries(Object.entries(answers || {}).filter(([id, answer]) =>
+    Object.hasOwn(items, id) && answer && !items[id].testflightBuild));
 }
 
 function quote(text) {

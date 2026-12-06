@@ -1,6 +1,7 @@
 #if os(iOS)
 import AVFoundation
 import XCTest
+import SpeakCore
 @testable import SpeakiOSLib
 
 @MainActor
@@ -95,6 +96,35 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
         XCTAssertEqual(installs, 3)
     }
 
+    func testFirstBufferTimeoutPreservesStartingForegroundRecorder() async throws {
+        let engine = RunningEngine()
+        let tapped = expectation(description: "Waiting for first buffer")
+        var removed = 0
+        var deactivated = 0
+        var clock = ContinuousClock.now
+        let owner = ForegroundRecordingOwnership()
+        let run = UUID()
+        let audio = KeyboardReadinessAudioSession(
+            makeEngine: { engine }, installTap: { _, _ in tapped.fulfill() },
+            removeTap: { _ in removed += 1 }, isForeground: { true },
+            verificationNow: { clock }, microphoneBusy: { owner.isOwned }, deactivateSession: { deactivated += 1 }
+        )
+        let recovery = Task { try await audio.startAndVerify() }
+        await fulfillment(of: [tapped], timeout: 2)
+        XCTAssertTrue(owner.claim(run))
+        clock += .seconds(4)
+        do {
+            try await recovery.value
+            XCTFail("A competing recording owns the microphone")
+        } catch KeyboardReadinessAudioError.noInput {}
+        XCTAssertEqual(removed, 1)
+        XCTAssertEqual(engine.stopCount, 1)
+        XCTAssertEqual(deactivated, 0)
+        owner.release(run)
+        audio.stop(deactivateAudioSession: true)
+        XCTAssertEqual(deactivated, 1)
+    }
+
     func testClaim_withoutLenderUsesOwnEngine() async throws {
         let input = makeInput()
         try await input.claimAudioSession()
@@ -105,6 +135,12 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
     }
 }
 private final class RunningEngine: AVAudioEngine {
-    override var isRunning: Bool { true }
+    private var reportsRunning = true
+    var stopCount = 0
+    override var isRunning: Bool { reportsRunning }
+    override func stop() {
+        reportsRunning = false
+        stopCount += 1
+    }
 }
 #endif

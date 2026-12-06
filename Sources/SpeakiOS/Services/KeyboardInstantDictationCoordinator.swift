@@ -21,7 +21,6 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
 
     private let sessionStore: KeyboardInstantDictationStore
     private let handoffStore: KeyboardHandoffStore
-    private lazy var recordingService = TranscriptionRecordingService.shared
     private let readinessAudio: any KeyboardReadinessAudio
     private let now: () -> ContinuousClock.Instant
     private let isForeground: @MainActor () -> Bool
@@ -138,7 +137,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
             errorMessage = "Open Just Speak once to reconnect Instant Dictation."
             return
         }
-        guard !recordingService.isRunning else {
+        guard !KeyboardReadinessAudioSession.microphoneOwnedByRecording else {
             errorMessage = "Finish the current recording before enabling Instant Dictation."
             return
         }
@@ -315,7 +314,7 @@ extension KeyboardInstantDictationCoordinator {
             finishReadiness(.sessionWindowElapsed)
             return false
         }
-        guard handoff.activeRequestID == nil, !recordingService.isRunning else {
+        guard handoff.activeRequestID == nil, !KeyboardReadinessAudioSession.microphoneOwnedByRecording else {
             if refundIfBusy { bounds.refundUnattemptedResume() }
             return false
         }

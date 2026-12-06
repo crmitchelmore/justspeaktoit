@@ -16,6 +16,14 @@ function renderCheck(item) {
   const prerequisites = item.prerequisites.length
     ? `<p class="qa-label">Before you start</p><ul class="qa-prereqs">${item.prerequisites.map(entry => `<li>${rich(entry)}</li>`).join('')}</ul>`
     : '';
+  let buildInput = '';
+  if (item.testflightBuild === 'pending') {
+    buildInput = '<p>Awaiting the verified owner TestFlight version and build.</p>';
+  } else if (item.testflightBuild) {
+    buildInput = `<label for="build-${escape(item.id)}">Test on ${escape(item.testflightBuild)}. Enter the version (build) shown in TestFlight after this run.</label>
+      <input type="text" id="build-${escape(item.id)}" data-build-for="${escape(item.id)}" autocomplete="off" maxlength="60">
+      <p>These device observations last for this visit.</p>`;
+  }
   const choices = ['pass', 'fail', 'skip'].map(result => `
           <label class="qa-choice qa-choice-${result}">
             <input type="radio" name="result-${escape(item.id)}" value="${result}">
@@ -30,7 +38,8 @@ function renderCheck(item) {
         ${prerequisites}
         <ol class="qa-steps">${item.steps.map(step => `<li>${rich(step)}</li>`).join('')}</ol>
         <p class="qa-expected"><strong>Expected:</strong> ${rich(item.expected)}</p>
-        <fieldset class="qa-choices">
+        ${buildInput}
+        <fieldset class="qa-choices"${item.testflightBuild ? ' disabled' : ''}>
           <legend class="visually-hidden">Result for ${escape(item.title)}</legend>${choices}
         </fieldset>
         <div class="qa-note" hidden>
@@ -87,7 +96,7 @@ function renderSession(session) {
 // keeps catalogue text from closing the script element.
 function pageData(catalogue) {
   const items = catalogue.sessions.flatMap(session => session.items.map(item => ({
-    id: item.id, kind: item.kind, title: item.title, issues: item.issues, minutes: item.minutes, core: item.core,
+    id: item.id, testflightBuild: item.testflightBuild, kind: item.kind, title: item.title, issues: item.issues, minutes: item.minutes, core: item.core,
     ...(item.kind === 'decision' ? { options: item.options.map(({ id, label }) => ({ id, label })) } : {}),
   })));
   return JSON.stringify({ catalogue: catalogue.hash, items }).replace(/</g, '\\u003c');

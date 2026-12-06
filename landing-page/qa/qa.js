@@ -1,4 +1,4 @@
-import { MAX_ISSUE_URL_LENGTH, formatResultsIssue, newIssueUrl } from './results-format.js';
+import { MAX_ISSUE_URL_LENGTH, formatResultsIssue, newIssueUrl, restoreCurrentAnswers } from './results-format.js';
 
 const STORAGE_KEY = 'jsti-manual-qa-v1';
 const data = JSON.parse(document.getElementById('qa-data').textContent);
@@ -12,7 +12,7 @@ const copy = document.getElementById('qa-copy');
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    return Object.fromEntries(Object.entries(saved.answers || {}).filter(([id]) => itemsById[id]));
+    return restoreCurrentAnswers(saved.answers, itemsById);
   } catch {
     return {};
   }
@@ -22,7 +22,7 @@ let answers = load();
 
 function save() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ answers }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ answers: restoreCurrentAnswers(answers, itemsById) }));
   } catch {
     status.textContent = 'Could not save answers on this device; submit before leaving the page.';
   }
@@ -33,7 +33,8 @@ function results() {
     const answer = answers[item.id];
     if (item.kind === 'decision') return { id: item.id, choice: answer.choice };
     const note = answer.result === 'fail' ? (answer.note || '').trim() : '';
-    return note ? { id: item.id, result: answer.result, note } : { id: item.id, result: answer.result };
+    return { id: item.id, result: answer.result, ...(note ? { note } : {}),
+      ...(answer.observedBuild ? { observedBuild: answer.observedBuild } : {}) };
   });
 }
 
@@ -80,7 +81,10 @@ document.addEventListener('change', event => {
   const id = input.name.slice('result-'.length);
   const item = itemsById[id];
   if (!item) return;
+  const observedBuild = document.getElementById(`build-${id}`)?.value.trim();
+  if (item.testflightBuild && (item.testflightBuild === 'pending' || observedBuild !== item.testflightBuild)) return;
   answers[id] = item.kind === 'decision' ? { choice: input.value } : { result: input.value, note: answers[id]?.note || '' };
+  if (observedBuild) answers[id].observedBuild = observedBuild;
   save();
   render();
   if (input.value === 'fail' && pointerChoice) document.getElementById(`note-${id}`)?.focus();
@@ -88,6 +92,18 @@ document.addEventListener('change', event => {
 
 document.addEventListener('input', event => {
   const area = event.target;
+  if (area instanceof HTMLInputElement && area.dataset.buildFor) {
+    const id = area.dataset.buildFor;
+    const choices = area.closest('.qa-item').querySelector('.qa-choices');
+    choices.disabled = area.value.trim() !== itemsById[id].testflightBuild;
+    if (choices.disabled && answers[id]) {
+      delete answers[id];
+      for (const radio of choices.querySelectorAll('input')) radio.checked = false;
+      save();
+      render();
+    }
+    return;
+  }
   if (!(area instanceof HTMLTextAreaElement) || !area.id.startsWith('note-')) return;
   const id = area.id.slice('note-'.length);
   if (answers[id]) {
@@ -139,6 +155,10 @@ document.getElementById('qa-clear').addEventListener('click', () => {
   if (!window.confirm('Clear every answer saved on this device?')) return;
   answers = {};
   save();
+  for (const field of document.querySelectorAll('input[data-build-for]')) {
+    field.value = '';
+    field.closest('.qa-item').querySelector('.qa-choices').disabled = true;
+  }
   for (const input of document.querySelectorAll('input[name^="result-"]')) input.checked = false;
   for (const area of document.querySelectorAll('.qa-note textarea')) area.value = '';
   status.textContent = 'Answers cleared.';

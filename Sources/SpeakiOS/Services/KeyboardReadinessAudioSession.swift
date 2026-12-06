@@ -26,6 +26,15 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
     private let removeTap: (AVAudioEngine) -> Void
     private let isForeground: @MainActor () -> Bool
 
+    /// Both recorders claim ownership before provider or audio startup can suspend.
+    static var microphoneOwnedByRecording: Bool {
+        ForegroundRecordingOwnership.shared.isOwned || TranscriptionRecordingService.shared.state != .idle
+    }
+
+    private let verificationNow: () -> ContinuousClock.Instant
+    private let microphoneBusy: @MainActor () -> Bool
+    private let deactivateSession: @MainActor () -> Void
+
     init(
         makeEngine: @escaping () -> AVAudioEngine = { AVAudioEngine() },
         installTap: @escaping InstallTap = { engine, received in
@@ -36,12 +45,20 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
             }
         },
         removeTap: @escaping (AVAudioEngine) -> Void = { $0.inputNode.removeTap(onBus: 0) },
-        isForeground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
+        isForeground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active },
+        verificationNow: @escaping () -> ContinuousClock.Instant = { .now },
+        microphoneBusy: @escaping @MainActor () -> Bool = { KeyboardReadinessAudioSession.microphoneOwnedByRecording },
+        deactivateSession: @escaping @MainActor () -> Void = {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     ) {
         self.makeEngine = makeEngine
         self.installTap = installTap
         self.removeTap = removeTap
         self.isForeground = isForeground
+        self.verificationNow = verificationNow
+        self.microphoneBusy = microphoneBusy
+        self.deactivateSession = deactivateSession
     }
 
     private var tapInstalled = false
@@ -58,6 +75,7 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
     }
 
     func startAndVerify() async throws {
+        guard !microphoneBusy() else { throw KeyboardReadinessAudioError.noInput }
         if hasLiveInput { return }
         guard !isLent else { throw KeyboardReadinessAudioError.noInput }
         if engine.isRunning, !tapInstalled {
@@ -71,12 +89,19 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
             }
             try start()
         }
-        let deadline = ContinuousClock.now + .seconds(3)
-        while !hasLiveInput {
-            guard engine.isRunning, ContinuousClock.now < deadline else {
-                if !Task.isCancelled, !isLent { stop(deactivateAudioSession: true) }
+        try await verifyFirstBuffer()
+    }
+
+    private func verifyFirstBuffer() async throws {
+        let deadline = verificationNow() + .seconds(3)
+        while true {
+            try Task.checkCancellation()
+            guard engine.isRunning, verificationNow() < deadline, !microphoneBusy() else {
+                // stop checks the current owner even if the deadline was the first condition to fail.
+                if !isLent { stop(deactivateAudioSession: true) }
                 throw KeyboardReadinessAudioError.noInput
             }
+            if hasLiveInput { return }
             try await Task.sleep(for: .milliseconds(50))
         }
     }
@@ -155,9 +180,8 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
             removeTap(engine)
             tapInstalled = false
         }
-        if deactivateAudioSession {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
+        // A foreground or headless recorder can claim the shared session during the first-buffer wait.
+        if deactivateAudioSession, !microphoneBusy() { deactivateSession() }
     }
 }
 

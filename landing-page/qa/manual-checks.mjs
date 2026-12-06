@@ -164,7 +164,11 @@ function validateItem(item, path, device) {
       question: text(item.question, `${path}.question`, 300), context: text(item.context, `${path}.context`, 900), options,
     };
   }
-  expectKeys(item, path, [...common, 'build', 'steps', 'expected', 'final_gate'], ['prerequisites']);
+  expectKeys(item, path, [...common, 'build', 'steps', 'expected', 'final_gate'], ['prerequisites', 'testflight_build']);
+  if (item.testflight_build !== undefined && item.testflight_build !== 'pending'
+      && (typeof item.testflight_build !== 'string' || !/^\d+(?:\.\d+){1,2} \(\d+(?:\.\d+){0,2}\)$/.test(item.testflight_build))) {
+    fail(`${path}.testflight_build`, 'expected pending or an exact TestFlight version (build)');
+  }
   if (typeof item.final_gate !== 'boolean') fail(`${path}.final_gate`, 'expected a boolean');
   return {
     kind: 'check', id: identifier(item.id, `${path}.id`), issues: issueList(item.issues, `${path}.issues`), core: item.core,
@@ -173,6 +177,7 @@ function validateItem(item, path, device) {
     prerequisites: item.prerequisites === undefined ? [] : strings(item.prerequisites, `${path}.prerequisites`, 0, 8),
     steps: strings(item.steps, `${path}.steps`, 3, 7), expected: text(item.expected, `${path}.expected`),
     finalGate: item.final_gate,
+    ...(item.testflight_build === undefined ? {} : { testflightBuild: item.testflight_build }),
   };
 }
 
@@ -237,13 +242,17 @@ export function parseResults(body, catalogue) {
     if (!Array.isArray(ids) || !ids.length || ids.includes('')) fail(kind, 'expected a non-empty list of ids');
     return ids.map((id, index) => {
       if (typeof id !== 'string') fail(`${kind}[${index}]`, 'expected an id');
-      return { id, result: kind };
+      const versioned = /^([^@]+)@([0-9.]+)\+([0-9.]+)$/.exec(id);
+      return versioned
+        ? { id: versioned[1], observedBuild: `${versioned[2]} (${versioned[3]})`, result: kind }
+        : { id, result: kind };
     });
   });
   const submitted = [...data.results, ...listed];
   if (!submitted.length) throw new Error('No results were submitted');
   const items = catalogueItems(catalogue);
   const seen = new Set();
+  const outdated = [];
   const results = submitted.map((entry, index) => {
     const path = `results[${index}]`;
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) fail(path, 'expected an object');
@@ -257,15 +266,19 @@ export function parseResults(body, catalogue) {
       if (!option) fail(path, `unknown choice ${JSON.stringify(entry.choice)} for "${entry.id}"`);
       return { item, option };
     }
-    expectKeys(entry, path, ['id', 'result'], ['note']);
+    expectKeys(entry, path, ['id', 'result'], ['note', 'observedBuild']);
     if (!['pass', 'fail', 'skip'].includes(entry.result)) fail(path, 'result must be pass, fail or skip');
     if (entry.note !== undefined && (typeof entry.note !== 'string' || entry.note.length > MAX_NOTE_LENGTH)) {
       fail(path, `note must be a string of at most ${MAX_NOTE_LENGTH} characters`);
     }
     if (entry.note !== undefined && entry.result !== 'fail') fail(path, 'only failures carry a note');
+    if (item.testflightBuild === 'pending' || entry.observedBuild !== item.testflightBuild) {
+      outdated.push(item.id);
+      return null;
+    }
     return { item, result: entry.result, note: entry.note?.trim() || '' };
   });
-  return { catalogue: data.catalogue, stale: data.catalogue !== catalogue.hash, results };
+  return { catalogue: data.catalogue, stale: data.catalogue !== catalogue.hash, results: results.filter(Boolean), outdated };
 }
 
 // Neutralise mentions and closing keywords so a note cannot ping people or close issues.
@@ -294,7 +307,7 @@ export function planActions(parsed, catalogue, resultsIssue) {
       if (entry.option) {
         lines.push(`- **Decision** — ${entry.item.question}`, `  Chosen: **${entry.option.label}**. ${entry.option.consequence}`);
       } else if (entry.result === 'pass') {
-        lines.push(`- **PASS** — ${entry.item.title}`, `  Build: ${entry.item.build}`, `  Observed as expected: ${entry.item.expected}`);
+        lines.push(`- **PASS** — ${entry.item.title}`, `  Build: ${entry.item.testflightBuild || entry.item.build}`, `  Observed as expected: ${entry.item.expected}`);
       } else if (entry.result === 'fail') {
         lines.push(`- **FAIL** — ${entry.item.title}`, `  Expected: ${entry.item.expected}`);
         if (entry.note) lines.push('', quoteNote(entry.note), '');
@@ -314,6 +327,7 @@ export function planActions(parsed, catalogue, resultsIssue) {
   const summary = [
     '<!-- manual-qa-processed -->',
     `Processed ${parsed.results.length} result${parsed.results.length === 1 ? '' : 's'}: ${count('pass')} pass, ${count('fail')} fail, ${count('skip')} skip, ${decisions} decision${decisions === 1 ? '' : 's'}.`,
+    parsed.outdated.length ? `Repeat these checks on the designated owner TestFlight version and build: ${parsed.outdated.join(', ')}.` : '',
     parsed.stale ? '\nNote: submitted against an older catalogue revision; ids were validated against the current catalogue.' : '',
     '',
     comments.length ? `Commented on ${comments.map(comment => `#${comment.issue}`).join(', ')}.` : 'No linked issues needed a comment.',

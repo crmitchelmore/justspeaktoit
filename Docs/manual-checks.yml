@@ -1132,6 +1132,7 @@ sessions:
         expected: "One banner with no transcript text each time; tapping opens the exact History item (unlock first when locked). No alert for the foreground recording."
         final_gate: false
       - id: "iphone-keyboard-v2"
+        testflight_build: "pending"
         issues:
           - 661
         title: "Keyboard: setup, insert once in Notes and WhatsApp, cancel"
@@ -1147,6 +1148,7 @@ sessions:
         expected: "Each dictation inserts exactly once with a leading space where needed; Cancel inserts nothing; no microphone prompt appears inside the keyboard. Still needs an iOS 17 iPhone and iPad to close #661."
         final_gate: false
       - id: "iphone-keyboard-other-apps"
+        testflight_build: "pending"
         issues:
           - 1469
         title: "Keyboard: dictation starts in Notes, Messages and Safari, not just in the app"
@@ -1162,6 +1164,7 @@ sessions:
         expected: "Each dictation inserts exactly once and music keeps playing. No attempt says to check the microphone permission. If iOS ever refuses, the keyboard says \"Open Just Speak and start a new keyboard session. Return here and tap Speak.\", and doing that makes the next attempt work."
         final_gate: true
       - id: "iphone-keyboard-connect"
+        testflight_build: "pending"
         issues:
           - 661
           - 1469
@@ -1177,6 +1180,7 @@ sessions:
         expected: "One insertion of each completed phrase, a visible recovery route after interruption, no recording just from opening the keyboard, and ordinary typing without Full Access. Report the exact build, host app, and pass or fail separately after force quit, while warm, and after interruption. For each, note the readiness message, whether you switched apps, and whether the phrase appeared once."
         final_gate: true
       - id: "iphone-keyboard-background-repeat"
+        testflight_build: "pending"
         issues:
           - 1469
           - 661

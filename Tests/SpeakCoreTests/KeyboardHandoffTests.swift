@@ -77,8 +77,9 @@ final class KeyboardHandoffTests: XCTestCase {
         instantStore.requestSetup(now: now)
         XCTAssertTrue(instantStore.consumeSetupRequest(now: now))
         XCTAssertFalse(instantStore.consumeSetupRequest(now: now))
-        instantStore.requestSetup(now: now)
-        XCTAssertFalse(instantStore.consumeSetupRequest(now: now.addingTimeInterval(121)))
+        let fresh = now.addingTimeInterval(1)
+        instantStore.requestSetup(now: fresh)
+        XCTAssertFalse(instantStore.consumeSetupRequest(now: fresh.addingTimeInterval(121)))
         XCTAssertFalse(instantStore.isEnabled)
     }
 
@@ -120,10 +121,15 @@ final class KeyboardHandoffTests: XCTestCase {
 
     func testClockRollbackDoesNotEraseTheOwnersHeartbeat() {
         let now = Date(timeIntervalSince1970: 4_200)
-        _ = instantStore.startTemporarySession(now: now)
-        XCTAssertNotNil(instantStore.activeSession(now: now.addingTimeInterval(-0.5), clearingStaleRecord: true))
-        XCTAssertNil(instantStore.activeSession(now: now.addingTimeInterval(-60), clearingStaleRecord: true))
-        XCTAssertEqual(instantStore.heartbeat(now: now)?.phase, .ready)
+        let writer = KeyboardInstantDictationStore(defaults: defaults, uptime: { 1_000 })
+        _ = writer.startTemporarySession(now: now)
+        _ = writer.heartbeat(phase: .recording, now: now)
+        let liveReader = KeyboardInstantDictationStore(defaults: defaults, uptime: { 1_003 })
+        let rolledBack = now.addingTimeInterval(-60)
+        XCTAssertEqual(liveReader.activeSession(now: rolledBack)?.phase, .recording)
+        let staleReader = KeyboardInstantDictationStore(defaults: defaults, uptime: { 1_005 })
+        XCTAssertNil(staleReader.activeSession(now: rolledBack, clearingStaleRecord: true))
+        XCTAssertEqual(writer.heartbeat(now: rolledBack)?.phase, .recording)
     }
 
     func testInstantDictationOwnerCanClearStaleSession() {

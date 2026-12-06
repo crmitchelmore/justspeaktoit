@@ -22,6 +22,7 @@ public struct KeyboardInstantDictationSession: Codable, Equatable, Sendable {
     public let startedAt: Date
     public let lastHeartbeatAt: Date
     public let phase: Phase
+    fileprivate var heartbeatUptime: TimeInterval?
     fileprivate var recoveryStartedAt: Date?
     public var isRecovering: Bool { recoveryStartedAt != nil }
 
@@ -58,6 +59,7 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
     // an ended session has to outlive the session it describes.
     private static let endReasonKey = "keyboardInstantDictation.lastEndReason.v1"
 
+    private let uptime: @Sendable () -> TimeInterval
     private let defaults: UserDefaults?
     private let lock = NSLock()
 
@@ -67,7 +69,12 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
 
     /// Injectable for deterministic tests. Passing `nil` models a missing or
     /// inaccessible App Group.
-    public init(defaults: UserDefaults?) {
+    public convenience init(defaults: UserDefaults?) {
+        self.init(defaults: defaults, uptime: { ProcessInfo.processInfo.systemUptime })
+    }
+
+    init(defaults: UserDefaults?, uptime: @escaping @Sendable () -> TimeInterval) {
+        self.uptime = uptime
         self.defaults = defaults
     }
 
@@ -133,7 +140,8 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
     }
 
     private func createSessionUnlocked(now: Date) -> KeyboardInstantDictationSession? {
-        let session = KeyboardInstantDictationSession(startedAt: now, lastHeartbeatAt: now, phase: .ready)
+        var session = KeyboardInstantDictationSession(startedAt: now, lastHeartbeatAt: now, phase: .ready)
+        session.heartbeatUptime = uptime()
         guard writeUnlocked(session) else { return nil }
         defaults?.removeObject(forKey: Self.endReasonKey)
         return session
@@ -182,6 +190,7 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
                 lastHeartbeatAt: now,
                 phase: phase ?? current.phase
             )
+            updated.heartbeatUptime = uptime()
             updated.recoveryStartedAt = recovering ? now : (phase == nil ? current.recoveryStartedAt : nil)
             return writeUnlocked(updated) ? updated : nil
         }
@@ -204,7 +213,13 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
         lock.withLock {
             guard let session = readUnlocked() else { return nil }
             let age = (now ?? Date()).timeIntervalSince(session.lastHeartbeatAt)
-            let heartbeatIsFresh = (-1...Self.heartbeatLifetime).contains(age)
+            // A wall-clock rollback cannot cancel a live recording. Both processes share system uptime.
+            let heartbeatIsFresh: Bool
+            if age < 0, let sample = session.heartbeatUptime {
+                heartbeatIsFresh = (0...Self.heartbeatLifetime).contains(uptime() - sample)
+            } else {
+                heartbeatIsFresh = (-1...Self.heartbeatLifetime).contains(age)
+            }
             guard heartbeatIsFresh else {
                 if clearingStaleRecord, age > Self.heartbeatLifetime {
                     clearUnlocked()

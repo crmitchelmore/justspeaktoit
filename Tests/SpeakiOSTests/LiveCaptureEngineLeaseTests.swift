@@ -48,6 +48,53 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
         XCTAssertEqual(returns, 1)
     }
 
+    func testForegroundRetryAfterFailedTapReturnRequiresANewBuffer() async throws {
+        let engine = RunningEngine()
+        var installs = 0
+        var foreground = true
+        var oldBuffer: (@Sendable () -> Void)?
+        var recoveredBuffer: (@Sendable () -> Void)?
+        let installed = expectation(description: "Installed on the recovered route")
+        let audio = KeyboardReadinessAudioSession(
+            makeEngine: { engine },
+            installTap: { _, receive in
+                installs += 1
+                switch installs {
+                case 1:
+                    oldBuffer = receive
+                    receive()
+                case 2:
+                    throw KeyboardReadinessAudioError.noInput
+                default:
+                    recoveredBuffer = receive
+                    installed.fulfill()
+                }
+            },
+            removeTap: { _ in },
+            isForeground: { foreground }
+        )
+        try await audio.startAndVerify()
+        let lease = try XCTUnwrap(audio.lendRunningEngine())
+        foreground = false
+        lease.giveBack()
+        XCTAssertFalse(audio.hasLiveInput)
+        do {
+            try await audio.startAndVerify()
+            XCTFail("A failed return needs foreground repair")
+        } catch KeyboardReadinessAudioError.noInput {}
+        XCTAssertEqual(installs, 2)
+
+        foreground = true
+        let repair = Task { try await audio.startAndVerify() }
+        await fulfillment(of: [installed], timeout: 2)
+        oldBuffer?()
+        XCTAssertFalse(audio.hasLiveInput)
+        recoveredBuffer?()
+        try await repair.value
+        XCTAssertTrue(audio.hasLiveInput)
+        XCTAssertEqual(installs, 3)
+    }
+
     func testClaim_withoutLenderUsesOwnEngine() async throws {
         let input = makeInput()
         try await input.claimAudioSession()
@@ -56,5 +103,8 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
         input.releaseAudioSession()
         XCTAssertEqual(returns, 0)
     }
+}
+private final class RunningEngine: AVAudioEngine {
+    override var isRunning: Bool { true }
 }
 #endif

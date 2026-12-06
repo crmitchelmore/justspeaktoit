@@ -103,6 +103,43 @@ final class KeyboardHandoffResultTests: XCTestCase {
         XCTAssertNil(store.activeRecord())
     }
 
+    func testOverlappingClaimAndCreationPreservesTheNewerIntent() throws {
+        let old = try completedRequest(transcript: "First result")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let gate = try XCTUnwrap(ClaimDefaults(suiteName: suiteName))
+        let claimed = KeyboardHandoffStore(
+            defaults: gate, role: .keyboardExtension, announceStatusChange: {}, coordinationURL: { url }
+        )
+        let createEntered = DispatchSemaphore(value: 0)
+        let creating = KeyboardHandoffStore(
+            defaults: try XCTUnwrap(UserDefaults(suiteName: suiteName)),
+            role: .keyboardExtension, announceStatusChange: {},
+            coordinationURL: {
+                createEntered.signal()
+                return url
+            }
+        )
+        let next = UUID()
+        let finished = DispatchGroup()
+        DispatchQueue.global().async(group: finished) {
+            XCTAssertEqual(claimed.consumeResult(requestID: old.requestID), "First result")
+        }
+        XCTAssertEqual(gate.removing.wait(timeout: .now() + 5), .success)
+        DispatchQueue.global().async(group: finished) {
+            XCTAssertEqual((try? creating.createRequest(id: next))?.requestID, next)
+        }
+        // Creation has entered its own file coordinator while the old claim still holds the URL.
+        XCTAssertEqual(createEntered.wait(timeout: .now() + 5), .success)
+        gate.proceed.signal()
+        XCTAssertEqual(finished.wait(timeout: .now() + 5), .success)
+        XCTAssertNil(claimed.consumeResult(requestID: old.requestID))
+        claimed.clear(requestID: old.requestID)
+        XCTAssertEqual(creating.activeRecord()?.requestID, next)
+        XCTAssertEqual(creating.activeRecord()?.phase, .requested)
+    }
+
     func testReadyResultLeavesTheRecordInPlace() throws {
         let request = try completedRequest(transcript: "Readable twice")
 
@@ -117,5 +154,18 @@ final class KeyboardHandoffResultTests: XCTestCase {
         try store.markRecording(requestID: request.requestID)
         try store.markTranscribing(requestID: request.requestID)
         return try store.complete(requestID: request.requestID, transcript: transcript)
+    }
+}
+
+private final class ClaimDefaults: UserDefaults, @unchecked Sendable {
+    let removing = DispatchSemaphore(value: 0)
+    let proceed = DispatchSemaphore(value: 0)
+
+    override func removeObject(forKey key: String) {
+        if key == KeyboardHandoffStore.intentKey {
+            removing.signal()
+            XCTAssertEqual(proceed.wait(timeout: .now() + 10), .success)
+        }
+        super.removeObject(forKey: key)
     }
 }

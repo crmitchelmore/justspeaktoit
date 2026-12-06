@@ -26,7 +26,6 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
     private let now: () -> ContinuousClock.Instant
     private let isForeground: @MainActor () -> Bool
     private(set) var recoveryTask: Task<Void, Never>?
-    /// The keyboard hand-off currently being dictated, if any.
     let handoff: KeyboardHandoffRecording
 
     private var signalObservation: KeyboardHandoffSignalObservation?
@@ -36,7 +35,6 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
     private var bounds = InstantDictationReadinessMonitor()
     private var boundsStartedAt: ContinuousClock.Instant?
 
-    /// Makes the bounded microphone session visible and stoppable in Status.
     private var readinessHold: SystemResourceToken?
 
     private func holdReadinessMicrophone() {
@@ -294,7 +292,7 @@ extension KeyboardInstantDictationCoordinator {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard let self, !Task.isCancelled, self.boundsStartedAt == start else { return }
             defer { if !Task.isCancelled, self.boundsStartedAt == start { self.recoveryTask = nil } }
-            guard self.ownsRecovery(start) else { return }
+            guard self.ownsRecovery(start, refundIfBusy: delay > 0) else { return }
             guard self.readinessAudio.isRunning || self.isForeground() else {
                 self.finishReadiness(.audioUnavailable)
                 return
@@ -311,13 +309,17 @@ extension KeyboardInstantDictationCoordinator {
         }
     }
 
-    private func ownsRecovery(_ start: ContinuousClock.Instant) -> Bool {
+    private func ownsRecovery(_ start: ContinuousClock.Instant, refundIfBusy: Bool = false) -> Bool {
         guard !Task.isCancelled, boundsStartedAt == start else { return false }
         guard windowIsOpen else {
             finishReadiness(.sessionWindowElapsed)
             return false
         }
-        return handoff.activeRequestID == nil && !recordingService.isRunning
+        guard handoff.activeRequestID == nil, !recordingService.isRunning else {
+            if refundIfBusy { bounds.refundUnattemptedResume() }
+            return false
+        }
+        return true
     }
 
     /// Persist the reason so the keyboard can explain why the session ended.

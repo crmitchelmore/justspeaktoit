@@ -330,7 +330,7 @@ final class KeyboardHandoffController: ObservableObject {
             return
         case let .mark(text):
             markedTextWrittenAt = now()
-            setMarkedText?(text)
+            setMarkedText?(spaced(text, separator: leadingSeparator))
         case let .finalise(text):
             markedTextWrittenAt = nil
             setMarkedText?(text)
@@ -394,7 +394,7 @@ final class KeyboardHandoffController: ObservableObject {
         case .requested:
             presentation = .starting
         case .recording:
-            applyMarkedText(markedText.interim(spaced(liveTranscript)))
+            applyMarkedText(markedText.interim(liveTranscript))
             presentation = .recording
         case .finishRequested, .transcribing:
             presentation = .transcribing
@@ -415,13 +415,16 @@ final class KeyboardHandoffController: ObservableObject {
                 // two happens, so the words can be neither doubled nor lost.
                 insert: { [weak self] text in
                     guard let self else { return }
-                    let insertion = self.spaced(text)
-                    insertedText = insertion
-                    switch self.markedText.finish(insertion) {
+                    switch self.markedText.finish(text) {
                     case let .finalise(final):
-                        self.applyMarkedText(.finalise(final))
+                        insertedText = self.spaced(final, separator: self.leadingSeparator)
+                        self.applyMarkedText(.finalise(insertedText))
                     default:
-                        insertText(insertion)
+                        let separator = KeyboardTranscriptStreamer.leadingSeparator(
+                            contextBeforeInput: self.contextBeforeInput()
+                        )
+                        insertedText = self.spaced(text, separator: separator)
+                        insertText(insertedText)
                     }
                 }
             ) {
@@ -441,9 +444,9 @@ final class KeyboardHandoffController: ObservableObject {
         }
     }
 
-    private func spaced(_ text: String) -> String {
+    private func spaced(_ text: String, separator: String?) -> String {
         guard let first = text.first, !first.isWhitespace, !".,;:!?)]}".contains(first) else { return text }
-        return (leadingSeparator ?? "") + text
+        return (separator ?? "") + text
     }
 
     private func refreshInstantSession() {

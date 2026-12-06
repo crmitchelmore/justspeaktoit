@@ -80,7 +80,7 @@ extension KeyboardHandoffStore {
         allowedFrom: Set<KeyboardHandoffRecord.Phase>,
         now: Date
     ) throws -> KeyboardHandoffRecord {
-        try lock.withLock {
+        try withIntentTransaction {
             guard let defaults else { throw KeyboardHandoffStoreError.unavailable }
             guard var intent = readIntentUnlocked() else {
                 throw KeyboardHandoffStoreError.noActiveRequest

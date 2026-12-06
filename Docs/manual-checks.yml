@@ -1137,10 +1137,10 @@ sessions:
         title: "Keyboard: setup, insert once in Notes and WhatsApp, cancel"
         minutes: 7
         core: false
-        build: "TestFlight Just Speak to It Alpha 3.2.0 (1000.0.45) or later"
+        build: "First owner TestFlight Alpha containing the app-owned keyboard session rebuild. Record the installed version and build."
         steps:
           - "iOS Settings \u203a General \u203a Keyboard \u203a Keyboards \u203a Add: Just Speak; turn Allow Full Access on."
-          - "Open Just Speak, tap Start Keyboard Session, and confirm the microphone is ready."
+          - "Open Just Speak › Settings › Recording & Shortcuts › Set Up Keyboard. Tap Start Keyboard Session and confirm ready."
           - "In Notes switch to the Just Speak keyboard, tap the mic, say \"keyboard notes\" and stop."
           - "Do the same in a WhatsApp chat with \"keyboard whatsapp\"."
           - "Start once more and tap Cancel."
@@ -1171,8 +1171,8 @@ sessions:
         build: "Owner iOS TestFlight Alpha containing the app-owned keyboard session rebuild"
         steps:
           - "Check the version and build in TestFlight. With Full Access off, type using the letters, space and delete keys and switch keyboards."
-          - "Enable Full Access. Force quit Just Speak, focus an unsent draft in another app, select its keyboard and tap Setup. Open Just Speak manually and tap Start Keyboard Session."
-          - "Return to the same field and tap Speak. After Listening appears, speak a short phrase and tap Stop. Repeat without reopening Just Speak."
+          - "Enable Full Access. Force quit Just Speak, focus an unsent draft in another app, select its keyboard and tap Setup. Open Just Speak manually and verify recording is off. Tap Start Keyboard Session and confirm ready."
+          - "Return to the same field and confirm the keyboard is ready and idle before tapping Speak. After Listening appears, speak a short phrase and tap Stop. Repeat without reopening Just Speak."
           - "Interrupt a recording with Siri or a headset change. Follow the recovery message and dictate a fresh phrase. Reopen the field and check for repeated text."
         expected: "One insertion of each completed phrase, a visible recovery route after interruption, no recording just from opening the keyboard, and ordinary typing without Full Access. Report the exact build, host app, and pass or fail separately after force quit, while warm, and after interruption. For each, note the readiness message, whether you switched apps, and whether the phrase appeared once."
         final_gate: true
@@ -1187,7 +1187,7 @@ sessions:
         steps:
           - "Keyboard enabled with Allow Full Access on. In Just Speak, start a keyboard session, confirm it is ready, then swipe home."
           - "In Notes, with the Just Speak keyboard, dictate \"first\", \"second\" and \"third\" one after another, stopping each time. Do not open Just Speak in between."
-          - "In Just Speak choose a batch (record then upload) transcription model, swipe home and dictate \"batch\" in Notes."
+          - "In Just Speak choose a batch (record then upload) transcription model. Confirm readiness or tap Start Keyboard Session again. Swipe home and dictate \"batch\" in Notes."
           - "If any attempt shows a message, note its exact wording."
         expected: "All four dictations insert exactly once. The keyboard never asks for microphone or Speech permission and never shows a microphone error."
         final_gate: true

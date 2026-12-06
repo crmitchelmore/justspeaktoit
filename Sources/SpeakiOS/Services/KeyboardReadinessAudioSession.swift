@@ -19,7 +19,31 @@ protocol KeyboardReadinessAudio: AnyObject {
 /// Instant Dictation is enabled, without sending or saving idle audio.
 @MainActor
 final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
-    private lazy var engine = AVAudioEngine()
+    typealias InstallTap = (AVAudioEngine, @escaping @Sendable () -> Void) throws -> Void
+    private let makeEngine: () -> AVAudioEngine
+    private lazy var engine = makeEngine()
+    private let installTap: InstallTap
+    private let removeTap: (AVAudioEngine) -> Void
+    private let isForeground: @MainActor () -> Bool
+
+    init(
+        makeEngine: @escaping () -> AVAudioEngine = { AVAudioEngine() },
+        installTap: @escaping InstallTap = { engine, received in
+            let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            try input.installTapSafely(onBus: 0, bufferSize: 4_096, format: format) { buffer, _ in
+                if buffer.frameLength > 0 { received() }
+            }
+        },
+        removeTap: @escaping (AVAudioEngine) -> Void = { $0.inputNode.removeTap(onBus: 0) },
+        isForeground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
+    ) {
+        self.makeEngine = makeEngine
+        self.installTap = installTap
+        self.removeTap = removeTap
+        self.isForeground = isForeground
+    }
+
     private var tapInstalled = false
     private var isLent = false
     // Each tap owns its clock, so a late callback from an old input route
@@ -27,21 +51,32 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
     private var lastBuffer = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
 
     var hasLiveInput: Bool {
-        engine.isRunning && (isLent || lastBuffer.withLock {
+        engine.isRunning && !isLent && tapInstalled && lastBuffer.withLock {
             guard let last = $0 else { return false }
             return last.duration(to: .now) < .seconds(2)
-        })
+        }
     }
 
     func startAndVerify() async throws {
         if hasLiveInput { return }
-        if engine.isRunning, tapInstalled, lastBuffer.withLock({ $0 != nil }) {
-            stop(deactivateAudioSession: true)
+        guard !isLent else { throw KeyboardReadinessAudioError.noInput }
+        if engine.isRunning, !tapInstalled {
+            // A lease may return on an invalid route. Repair it only after a foreground retry.
+            guard isForeground() else { throw KeyboardReadinessAudioError.noInput }
+            try installDiscardTap()
+        } else {
+            if engine.isRunning, lastBuffer.withLock({ $0 != nil }) {
+                guard isForeground() else { throw KeyboardReadinessAudioError.noInput }
+                stop(deactivateAudioSession: true)
+            }
+            try start()
         }
-        try start()
         let deadline = ContinuousClock.now + .seconds(3)
         while !hasLiveInput {
-            guard engine.isRunning, ContinuousClock.now < deadline else { throw KeyboardReadinessAudioError.noInput }
+            guard engine.isRunning, ContinuousClock.now < deadline else {
+                if !Task.isCancelled, !isLent { stop(deactivateAudioSession: true) }
+                throw KeyboardReadinessAudioError.noInput
+            }
             try await Task.sleep(for: .milliseconds(50))
         }
     }
@@ -52,7 +87,7 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
 
     private func start() throws {
         guard !engine.isRunning else { return }
-        guard UIApplication.shared.applicationState == .active else { throw KeyboardReadinessAudioError.noInput }
+        guard isForeground() else { throw KeyboardReadinessAudioError.noInput }
         let session = AVAudioSession.sharedInstance()
         // Same category, mode and options as a background recording start,
         // so a keyboard hand-off never reconfigures this active session from
@@ -92,7 +127,7 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
     func lendRunningEngine() -> LiveCaptureInput.EngineLease? {
         guard hasLiveInput, !isLent else { return nil }
         if tapInstalled {
-            engine.inputNode.removeTap(onBus: 0)
+            removeTap(engine)
             tapInstalled = false
         }
         isLent = true
@@ -108,19 +143,16 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
     }
 
     private func installDiscardTap() throws {
-        let input = engine.inputNode
         let clock = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
         lastBuffer = clock
-        try input.installTapSafely(onBus: 0, bufferSize: 4_096, format: input.outputFormat(forBus: 0)) { buffer, _ in
-            if buffer.frameLength > 0 { clock.withLock { $0 = .now } }
-        }
+        try installTap(engine) { clock.withLock { $0 = .now } }
         tapInstalled = true
     }
 
     func stop(deactivateAudioSession: Bool) {
         engine.stop()
         if tapInstalled {
-            engine.inputNode.removeTap(onBus: 0)
+            removeTap(engine)
             tapInstalled = false
         }
         if deactivateAudioSession {

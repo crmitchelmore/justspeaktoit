@@ -60,19 +60,36 @@ public final class KeyboardHandoffStore: @unchecked Sendable {
     /// Serialises this process's own writes; cross-process safety comes from
     /// per-key ownership, not from this lock.
     let lock = NSLock()
+    private let coordinationURL: @Sendable () -> URL?
+    private static let localIntentLock = NSLock()
 
     public convenience init() {
-        self.init(defaults: AppGroupAvailability.verifiedDefaults())
+        let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier)
+        let defaults = AppGroupAvailability.verifiedDefaults(containerURL: { _ in group })
+        self.init(defaults: defaults, role: .detected, announceStatusChange: KeyboardHandoffSignal.postStatusChanged) {
+            group?.appendingPathComponent("keyboard-insertion.lock")
+        }
     }
 
     /// Injectable for deterministic tests. Passing `nil` models a missing or
     /// inaccessible App Group. Tests pass explicit roles to model the two
     /// processes as two independent store instances.
-    public init(
+    public convenience init(
         defaults: UserDefaults?,
         role: Role = .detected,
         announceStatusChange: @escaping @Sendable () -> Void = KeyboardHandoffSignal.postStatusChanged
     ) {
+        self.init(defaults: defaults, role: role, announceStatusChange: announceStatusChange) {
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier)?
+                .appendingPathComponent("keyboard-insertion.lock")
+        }
+    }
+
+    init(
+        defaults: UserDefaults?, role: Role, announceStatusChange: @escaping @Sendable () -> Void,
+        coordinationURL: @escaping @Sendable () -> URL?
+    ) {
+        self.coordinationURL = coordinationURL
         self.defaults = defaults
         self.role = role
         self.announceStatusChange = announceStatusChange
@@ -121,7 +138,7 @@ public final class KeyboardHandoffStore: @unchecked Sendable {
         now: Date = Date(),
         lifetime: TimeInterval = requestLifetime
     ) throws -> KeyboardHandoffRecord {
-        try lock.withLock {
+        try withIntentTransaction {
             guard let defaults else { throw KeyboardHandoffStoreError.unavailable }
             let intent = IntentRecord(
                 requestID: id,
@@ -284,26 +301,10 @@ public final class KeyboardHandoffStore: @unchecked Sendable {
     }
 
     func claimResult(requestID: UUID, documentIdentifier: UUID?, now: Date?) -> String? {
-        // Two host apps may each have a keyboard process. Coordinate their
-        // claims across the App Group before touching either document proxy.
-        guard let group = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier
-        ) else { return takeReadyResult(requestID, documentIdentifier, now) }
-        var result: String?
-        var error: NSError?
-        NSFileCoordinator().coordinate(writingItemAt: group.appendingPathComponent("keyboard-insertion.lock"),
-                                       options: [], error: &error) { _ in
-            defaults?.synchronize()
-            result = takeReadyResult(requestID, documentIdentifier, now)
-        }
-        return result
-    }
-
-    private func takeReadyResult(_ id: UUID, _ document: UUID?, _ now: Date?) -> String? {
-        lock.withLock {
-            guard let transcript = readyResultUnlocked(requestID: id, documentIdentifier: document, now: now ?? Date())
-            else { return nil }
-            removeAllUnlocked()
+        try? withIntentTransaction {
+            guard let transcript = readyResultUnlocked(
+                requestID: requestID, documentIdentifier: documentIdentifier, now: now ?? Date()
+            ), removeRequestUnlocked(matching: requestID) else { return nil }
             return transcript
         }
     }
@@ -324,10 +325,7 @@ public final class KeyboardHandoffStore: @unchecked Sendable {
     /// Removes only the caller's request, so an old process cannot clear a
     /// newer request after suspension.
     public func clear(requestID: UUID) {
-        lock.withLock {
-            guard readIntentUnlocked()?.requestID == requestID else { return }
-            removeAllUnlocked()
-        }
+        _ = try? withIntentTransaction { removeRequestUnlocked(matching: requestID) }
     }
 
     public func recordExtensionObservation(hasFullAccess: Bool, now: Date = Date()) {
@@ -341,5 +339,36 @@ public final class KeyboardHandoffStore: @unchecked Sendable {
     public func extensionObservation() -> KeyboardExtensionObservation? {
         guard let data = defaults?.data(forKey: Self.observationKey) else { return nil }
         return try? JSONDecoder().decode(KeyboardExtensionObservation.self, from: data)
+    }
+}
+
+extension KeyboardHandoffStore {
+    /// A keyboard extension can run in two hosts at once. Serialize every writer of
+    /// the intent key, including clearing a claimed result, on the same App Group URL.
+    func withIntentTransaction<T>(_ operation: () throws -> T) throws -> T {
+        guard let url = coordinationURL() else {
+            // Injected defaults and hosts without an App Group have no shared file.
+            return try Self.localIntentLock.withLock { try lock.withLock(operation) }
+        }
+        var outcome: Result<T, Error>?
+        var error: NSError?
+        NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: &error) { _ in
+            outcome = Result {
+                try lock.withLock {
+                    defaults?.synchronize()
+                    return try operation()
+                }
+            }
+        }
+        if let outcome { return try outcome.get() }
+        if let error { throw error }
+        throw KeyboardHandoffStoreError.unavailable
+    }
+
+    @discardableResult
+    private func removeRequestUnlocked(matching id: UUID) -> Bool {
+        guard readIntentUnlocked()?.requestID == id else { return false }
+        removeAllUnlocked()
+        return true
     }
 }

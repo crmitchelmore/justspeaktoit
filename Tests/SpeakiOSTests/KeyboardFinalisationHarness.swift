@@ -70,6 +70,7 @@ final class KeyboardFinalisationHarness {
 
     init(
         unwritableHistory: Bool = false,
+        usesProductionHandoff: Bool = false,
         recordingService: @escaping @MainActor () -> TranscriptionRecordingService = { .shared },
         isForeground: @escaping @MainActor () -> Bool = { true }
     ) throws {
@@ -94,6 +95,7 @@ final class KeyboardFinalisationHarness {
             recordingService: recordingService, now: { [clock] in clock.time }, isForeground: isForeground
         )
         coordinator.armReadinessBounds()
+        if usesProductionHandoff { return }
         // Weak captures: `cleanUp()` releases the gates, so a drain or polish
         // can resume after the test has released this harness.
         coordinator.handoff.finalisation = .init(
@@ -124,6 +126,14 @@ final class KeyboardFinalisationHarness {
             },
             resumeReadiness: { [weak self] in self?.resumptions += 1 }
         )
+    }
+
+    func saveFinishedHandoffToTestHistory() {
+        coordinator.handoff.finalisation.save = { [history] text, result in
+            await history.recordTranscriptionAndWait(
+                text: text, model: result.modelIdentifier, duration: result.duration
+            ) != nil
+        }
     }
 
     private static func result(text: String) -> TranscriptionResult {

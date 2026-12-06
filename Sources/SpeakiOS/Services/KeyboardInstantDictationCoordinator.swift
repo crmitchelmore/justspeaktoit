@@ -34,7 +34,6 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
     private var startTask: Task<Void, Never>?
     private var bounds = InstantDictationReadinessMonitor()
     private var boundsStartedAt: ContinuousClock.Instant?
-
     private var readinessHold: SystemResourceToken?
 
     private func holdReadinessMicrophone() {
@@ -65,7 +64,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         self.isForeground = isForeground
         self.sessionStore = sessionStore
         self.handoffStore = handoffStore
-        handoff = KeyboardHandoffRecording(handoffStore: handoffStore)
+        handoff = KeyboardHandoffRecording(handoffStore: handoffStore, service: recordingService)
         handoff.host = self
     }
 
@@ -274,8 +273,7 @@ extension KeyboardInstantDictationCoordinator {
     }
 
     /// Keep the App Group heartbeat alive through the backoff and first-buffer wait.
-    /// Recheck ownership after each suspension before touching the microphone or phase.
-    private func scheduleRecovery(after delay: TimeInterval) {
+    private func scheduleRecovery(after delay: TimeInterval, retiringStartup: Task<Void, Never>? = nil) {
         guard let start = boundsStartedAt, recoveryTask == nil,
               handoff.activeRequestID == nil else { return }
         guard windowIsOpen else {
@@ -287,7 +285,7 @@ extension KeyboardInstantDictationCoordinator {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard let self, !Task.isCancelled, self.boundsStartedAt == start else { return }
             defer { if !Task.isCancelled, self.boundsStartedAt == start { self.recoveryTask = nil } }
-            await self.recordingService().waitForReturningKeyboardBorrower()
+            await self.recordingService().waitForReturningKeyboardBorrower(after: retiringStartup)
             guard self.ownsRecovery(start, refundIfBusy: delay > 0) else { return }
             guard self.readinessAudio.isRunning || self.isForeground() else {
                 self.finishReadiness(.audioUnavailable)
@@ -320,7 +318,6 @@ extension KeyboardInstantDictationCoordinator {
         return true
     }
 
-    /// Persist the reason so the keyboard can explain why the session ended.
     private func finishReadiness(_ reason: InstantDictationReadinessEndReason) {
         errorMessage = reason.readinessMessage
         SpeakLogger.transcription.info(
@@ -393,8 +390,9 @@ extension KeyboardInstantDictationCoordinator: KeyboardHandoffReadinessHost {
     }
 
     func resumeReadinessAfterRequest() {
-        scheduleRecovery(after: 0)
+        // A cancelled keyboard startup can still be unwinding before it ever borrowed the engine.
+        let retiringStartup = recordingService().state == .starting ? requestTask : nil
+        scheduleRecovery(after: 0, retiringStartup: retiringStartup)
     }
 }
-
 #endif

@@ -7,8 +7,8 @@ import SpeakCore
 /// the History record of a completed hand-off.
 @MainActor
 enum KeyboardHandoffProfileSupport {
-    static func isAvailable(_ profile: KeyboardDictationProfileOption) -> Bool {
-        AppSettings.shared.profileAvailability(
+    static func isAvailable(_ profile: KeyboardDictationProfileOption, in settings: AppSettings) -> Bool {
+        settings.profileAvailability(
             transcriptionModel: profile.transcriptionModelIdentifier,
             usesBatch: profile.transcriptionMode == .batch,
             postProcessingModel: profile.polishes ? profile.postProcessingModelIdentifier : nil

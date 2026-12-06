@@ -22,8 +22,9 @@ extension KeyboardReadinessAudio {
 }
 
 extension TranscriptionRecordingService {
-    func waitForReturningKeyboardBorrower() async {
-        guard borrowedKeyboardEngine, state != .idle else { return }
+    func waitForReturningKeyboardBorrower(after startup: Task<Void, Never>?) async {
+        await startup?.value
+        guard !Task.isCancelled, borrowedKeyboardEngine, state != .idle else { return }
         // The engine can return before the provider drains. The caller keeps publishing
         // the recovery heartbeat until the borrower settles or its session expires.
         for await phase in $state.values {

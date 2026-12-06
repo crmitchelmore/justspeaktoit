@@ -26,7 +26,8 @@ protocol KeyboardHandoffReadinessHost: AnyObject {
 final class KeyboardHandoffRecording {
     weak var host: KeyboardHandoffReadinessHost?
     private let handoffStore: KeyboardHandoffStore
-    private lazy var recordingService = TranscriptionRecordingService.shared
+    private let service: @MainActor () -> TranscriptionRecordingService
+    private var recordingService: TranscriptionRecordingService { service() }
     private(set) var activeRequestID: UUID?
     private var activeProfile: KeyboardDictationProfileOption?
     private var finalisingRequestIDs: Set<UUID> = []
@@ -63,8 +64,9 @@ final class KeyboardHandoffRecording {
         resumeReadiness: { [unowned self] in self.host?.resumeReadinessAfterRequest() }
     )
 
-    init(handoffStore: KeyboardHandoffStore) {
+    init(handoffStore: KeyboardHandoffStore, service: @escaping @MainActor () -> TranscriptionRecordingService) {
         self.handoffStore = handoffStore
+        self.service = service
     }
 
     func claimRecording(for record: KeyboardHandoffRecord) {
@@ -94,7 +96,7 @@ final class KeyboardHandoffRecording {
             failStart(requestID: requestID, stage: .busy)
             return
         }
-        let settings = AppSettings.shared
+        let settings = recordingService.settings
         await settings.ensureKeysLoaded()
         if let profile = record.profile {
             do {
@@ -107,7 +109,7 @@ final class KeyboardHandoffRecording {
                 return
             }
         }
-        guard let profile = record.profile, KeyboardHandoffProfileSupport.isAvailable(profile) else {
+        guard let profile = record.profile, KeyboardHandoffProfileSupport.isAvailable(profile, in: settings) else {
             failStart(requestID: requestID, stage: .profile)
             return
         }

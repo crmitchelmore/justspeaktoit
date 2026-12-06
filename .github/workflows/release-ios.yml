@@ -98,6 +98,10 @@ jobs:
             echo "WATCH_APP_GROUP=$WATCH_APP_GROUP"
           } >> "$GITHUB_ENV"
 
+      - name: Require app-owned keyboard audio for every private Alpha
+        if: inputs.internal-audience-pin != ''
+        run: echo 'TUIST_IOS_KEYBOARD_WEB_CAPTURE=0' >> "$GITHUB_ENV"
+
       - name: Stamp immutable app metadata
         run: python3 scripts/stamp-release-train.py ios
 
@@ -601,12 +605,16 @@ jobs:
               || { echo "iCloud container mismatch: expected '$container' in '${APP_ICLOUD_CONTAINERS:-missing}'"; exit 1; }
           done
 
+      - name: Check private release source immediately before export
+        if: inputs.internal-audience-pin != '' && steps.preflight.outputs.skip_upload != 'true'
+        run: |
+          main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          test "$main" = "$(jq -er .source "$RUNNER_TEMP/release-manifest.json")"
+
       - name: Recheck Apple's version floor immediately before upload
         if: env.RELEASE_TRAIN == 'alpha' && steps.preflight.outputs.skip_upload != 'true'
         env:
           INTERNAL_ALPHA_AUDIENCE_PIN: ${{ inputs.internal-audience-pin }}
-          IOS_INTERNAL_ALPHA_GROUP_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_GROUP_ID || '' }}
-          IOS_INTERNAL_ALPHA_OWNER_TESTER_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_OWNER_TESTER_ID || '' }}
           UPDATE_VERSION: ${{ inputs.alpha-update-version }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           POLICY_SHA: ${{ github.workflow_sha }}
@@ -623,8 +631,6 @@ jobs:
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          IOS_INTERNAL_ALPHA_GROUP_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_GROUP_ID || '' }}
-          IOS_INTERNAL_ALPHA_OWNER_TESTER_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_OWNER_TESTER_ID || '' }}
           INTERNAL_PIN: ${{ inputs.internal-audience-pin }}
         run: |
           APP_PROFILE_UUID=$(security cms -D -i "$HOME/Library/MobileDevice/Provisioning Profiles/ios-appstore.provisionprofile" | plutil -extract UUID raw -)
@@ -704,8 +710,6 @@ jobs:
 
       - name: Record upload and reconcile TestFlight
         env:
-          IOS_INTERNAL_ALPHA_GROUP_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_GROUP_ID || '' }}
-          IOS_INTERNAL_ALPHA_OWNER_TESTER_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_OWNER_TESTER_ID || '' }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_PATH: /Users/runner/.appstoreconnect/private_keys/AuthKey_S747NJ9DZY.p8
         run: |

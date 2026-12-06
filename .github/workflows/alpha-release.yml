@@ -177,8 +177,6 @@ jobs:
       - name: Read Apple's iOS Alpha version floor
         env:
           INTERNAL_ALPHA_AUDIENCE_PIN: ${{ inputs.internal_audience_pin }}
-          IOS_INTERNAL_ALPHA_GROUP_ID: ${{ inputs.ios_mode == 'internal' && secrets.IOS_INTERNAL_ALPHA_GROUP_ID || '' }}
-          IOS_INTERNAL_ALPHA_OWNER_TESTER_ID: ${{ inputs.ios_mode == 'internal' && secrets.IOS_INTERNAL_ALPHA_OWNER_TESTER_ID || '' }}
           MODE: ${{ inputs.ios_mode }}
           VERSION: ${{ inputs.ios_version }}
           KEY_DATA: ${{ secrets.APP_STORE_CONNECT_API_KEY }}

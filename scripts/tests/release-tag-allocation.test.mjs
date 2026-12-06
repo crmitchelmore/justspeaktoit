@@ -11,7 +11,7 @@ const source = '1'.repeat(40);
 const parent = '2'.repeat(40);
 const tagObjectSha = '3'.repeat(40);
 
-function fixture(t, {tagShaResponse = tagObjectSha, failRefCreate = false} = {}) {
+function fixture(t, {tagShaResponse = tagObjectSha, failRefCreate = false, mainHead = source} = {}) {
     const root = mkdtempSync(join(tmpdir(), 'alpha-tag-allocation-'));
     t.after(() => rmSync(root, {recursive: true, force: true}));
     const bin = join(root, 'bin');
@@ -73,6 +73,8 @@ if (tool === 'git') {
         const endpoint = methodIndex < 0 ? args[1] : args[methodIndex + 2];
         if (args.includes('--paginate')) {
             result([[]]);
+        } else if (endpoint === 'repos/owner/repo/git/ref/heads/main') {
+            result({object: {sha: process.env.MAIN_HEAD}});
         } else if (endpoint.includes('/actions/workflows/ci.yml/runs')) {
             result({
                 workflow_runs: [{
@@ -124,6 +126,7 @@ if (tool === 'git') {
                 ...process.env,
                 PATH: `${bin}:${process.env.PATH}`,
                 FIXTURE_ROOT: root,
+                MAIN_HEAD: mainHead,
                 GITHUB_REPOSITORY: 'owner/repo',
                 GITHUB_OUTPUT: outputFile,
                 RUNNER_TEMP: root,
@@ -202,4 +205,14 @@ test('private iOS allocation freezes audience and cannot reuse a public or diffe
     assert.notEqual(f.run('--internal-audience-pin','a'.repeat(64)).status, 0);
     assert.notEqual(f.run(...update,'--internal-audience-pin','malformed').status, 0);
     assert.notEqual(f.run(...update,'--internal-audience-pin','owner-auto.invalid').status, 0);
+});
+
+test('private allocation refuses a moved main even when the requested SHA has green CI', t => {
+    const f = fixture(t, {mainHead: parent});
+    for (const pin of ['a'.repeat(64), 'owner-auto.' + 'b'.repeat(64)]) {
+        const result = f.run('--ios-alpha-update-version', '8.0.0', '--internal-audience-pin', pin);
+        assert.match(result.stderr, /no longer the current main/);
+        assert.notEqual(result.status, 0);
+    }
+    assert.ok(f.commands().every(c => !c.args.includes('POST') && !c.args.includes('create')));
 });

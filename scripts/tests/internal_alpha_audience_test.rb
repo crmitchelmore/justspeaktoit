@@ -25,8 +25,6 @@ class InternalAlphaAudienceTest < Minitest::Test
   def setup
     @client = Reader.new
     @pin = Digest::SHA256.hexdigest([GROUP, OWNER].join("\n"))
-    @env = {'IOS_INTERNAL_ALPHA_GROUP_ID' => GROUP, 'IOS_INTERNAL_ALPHA_OWNER_TESTER_ID' => OWNER}
-    @audience = AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: @pin, env: @env)
     @target = {'id'=>GROUP, 'attributes'=>{'name'=>'Owner', 'isInternalGroup'=>true, 'hasAccessToAllBuilds'=>false, 'publicLinkEnabled'=>false}}
     @auto = {'id'=>AUTO, 'attributes'=>{'name'=>'App Store Connect Users', 'isInternalGroup'=>true, 'hasAccessToAllBuilds'=>false}}
     @groups = [@target, @auto, {'id'=>'public', 'attributes'=>{'isInternalGroup'=>false, 'publicLinkEnabled'=>true}}]
@@ -38,21 +36,23 @@ class InternalAlphaAudienceTest < Minitest::Test
     @detail = {'internalBuildState'=>'IN_BETA_TESTING'}
     @client.gets['/v1/builds/build/buildBetaDetail'] = {'data'=>{'attributes'=>@detail}}
     @build = {'id'=>'build', 'attributes'=>{'version'=>'1000.9.0', 'expired'=>false, 'buildAudienceType'=>'INTERNAL_ONLY', 'processingState'=>'VALID'}}
+    @holder = {'firstName'=>'Christopher', 'lastName'=>'Mitchelmore', 'username'=>'owner@example.invalid', 'roles'=>['ACCOUNT_HOLDER']}
+    @client.lists['/v1/users?filter%5Broles%5D=ACCOUNT_HOLDER&limit=50'] = [{'attributes'=>@holder}]
+    @members = @client.lists["/v1/betaGroups/#{GROUP}/betaTesters?limit=200"] =
+      [{'id'=>OWNER, 'attributes'=>{'email'=>'OWNER@example.invalid'}}]
+    @client.lists["/v1/betaGroups/#{AUTO}/betaTesters?limit=200"] = []
+    @audience = AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: @pin)
   end
 
   def configure_automatic_owner
     @groups.delete(@auto)
     @target['attributes'].merge!('name'=>'App Store Connect Users', 'hasAccessToAllBuilds'=>true)
     @client.gets["/v1/apps/#{APP}"] = {'data'=>{'attributes'=>{'bundleId'=>'com.justspeaktoit.ios.alpha'}}}
-    @holder = {'firstName'=>'Christopher', 'lastName'=>'Mitchelmore', 'username'=>'owner@example.invalid', 'roles'=>['ACCOUNT_HOLDER']}
-    @client.lists['/v1/users?filter%5Broles%5D=ACCOUNT_HOLDER&limit=50'] = [{'attributes'=>@holder}]
-    @members = @client.lists["/v1/betaGroups/#{GROUP}/betaTesters?limit=200"] =
-      [{'id'=>OWNER, 'attributes'=>{'email'=>'OWNER@example.invalid'}}]
     @auto_pin = 'owner-auto.' + Digest::SHA256.hexdigest(['com.justspeaktoit.ios.alpha', APP, GROUP, OWNER].join("\n"))
   end
 
   def automatic
-    AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: @auto_pin, env: {})
+    AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: @auto_pin)
   end
 
   def test_automatic_owner_uses_exact_apple_identity_and_existing_assignment
@@ -116,8 +116,13 @@ class InternalAlphaAudienceTest < Minitest::Test
     refute @audience.check!(build: @build)
   end
 
+  def test_manual_pin_does_not_authorize_a_tester_with_a_different_identity
+    @members.first['attributes']['email'] = 'different@example.invalid'
+    assert_raises(RuntimeError) { AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: @pin) }
+  end
+
   def test_target_and_identity_must_match
-    assert_raises(RuntimeError) { AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: 'a'*64, env: @env) }
+    assert_raises(RuntimeError) { AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: 'a'*64) }
     @target_members.replace([{'id'=>AUTO}])
     assert_raises(RuntimeError) { @audience.check! }
     @target_members << {'id'=>OWNER}

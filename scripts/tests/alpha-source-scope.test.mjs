@@ -68,6 +68,11 @@ test('internal export pins the manifest, restricts the IPA and checks audience b
     const internal = workflow.indexOf('Add :testFlightInternalTestingOnly bool true');
     assert.match(workflow.slice(match, internal), /Add :manageAppVersionAndBuildNumber bool false/);
     assert.match(workflow.slice(match, internal), /DTSDKName raw/);
+    const override = workflow.indexOf("run: echo 'TUIST_IOS_KEYBOARD_WEB_CAPTURE=0'");
+    assert.ok(workflow.indexOf('TUIST_IOS_KEYBOARD_WEB_CAPTURE=$web') < override && override < workflow.indexOf('Stamp immutable app metadata'));
+    const source = workflow.indexOf('Check private release source immediately before export');
+    assert.ok(source > 0 && source < internal);
+    assert.match(workflow.slice(source, internal), /git\/ref\/heads\/main/);
     const audit = workflow.indexOf('ruby scripts/release-apple.rb check-internal-audience');
     const upload = workflow.indexOf('xcodebuild -exportArchive');
     assert.ok(match > 0 && match < internal && internal < audit && audit < upload);

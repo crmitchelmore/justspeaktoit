@@ -2,8 +2,8 @@
 require 'digest'
 
 module AppleRelease
-  # Only relationship identifiers are read. The manifest carries a digest so it
-  # can pin the approved group and tester without publishing either identifier.
+  # Match Apple’s Account Holder and tester inside the worker. Only their audience
+  # fingerprint is needed outside it.
   class InternalAlphaAudience
     UUID = /\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/
 
@@ -31,17 +31,11 @@ module AppleRelease
         !attrs['publicLinkEnabled'] && attrs['publicLink'].nil?
       group_id = group.fetch('id')
       raise 'Unexpected internal group ID' unless UUID.match?(group_id)
-      users = client.list('/v1/users?filter%5Broles%5D=ACCOUNT_HOLDER&limit=50')
-      raise 'Expected one Account Holder' unless users.length == 1
-      user = users.first.fetch('attributes')
-      raise 'Account Holder identity differs' unless user.fetch('roles').include?('ACCOUNT_HOLDER') &&
-        user.fetch('lastName').casecmp?('Mitchelmore') && /\AChris(?:topher)?\z/i.match?(user.fetch('firstName'))
+      address = owner_address(client)
       members = client.list("/v1/betaGroups/#{group_id}/betaTesters?limit=200")
       raise 'Expected one internal tester' unless members.length == 1
       tester = members.first
-      address = user.fetch('username')
-      raise 'Tester is not the Account Holder' unless address.is_a?(String) && !address.strip.empty? &&
-        address.casecmp?(tester.fetch('attributes').fetch('email'))
+      raise 'Tester is not the Account Holder' unless address.casecmp?(tester.fetch('attributes').fetch('email'))
       tester_id = tester.fetch('id')
       raise 'Unexpected tester ID' unless UUID.match?(tester_id)
       [group_id, tester_id, OWNER_PREFIX + Digest::SHA256.hexdigest([OWNER_BUNDLE, app, group_id, tester_id].join("\n"))]
@@ -49,7 +43,39 @@ module AppleRelease
       raise 'Incomplete Apple owner audience information', cause: nil
     end
 
-    def initialize(client:, app:, pin:, env: ENV)
+    def self.owner_address(client)
+      users = client.list('/v1/users?filter%5Broles%5D=ACCOUNT_HOLDER&limit=50')
+      raise 'Expected one Account Holder' unless users.length == 1
+      user = users.first.fetch('attributes')
+      raise 'Account Holder identity differs' unless user.fetch('roles').include?('ACCOUNT_HOLDER') &&
+        user.fetch('lastName').casecmp?('Mitchelmore') && /\AChris(?:topher)?\z/i.match?(user.fetch('firstName'))
+      address = user.fetch('username')
+      raise 'Missing Account Holder address' unless address.is_a?(String) && !address.strip.empty?
+      address
+    end
+
+    # Resolve the existing manual pin from Apple rather than provisioning new
+    # credentials or publishing either UUID in a workflow input.
+    def self.manual_owner(client:, app:, pin:)
+      address = owner_address(client)
+      matches = client.list("/v1/apps/#{app}/betaGroups?limit=200").map do |group|
+        next unless group.fetch('attributes').fetch('isInternalGroup') == true
+        id = group.fetch('id')
+        raise 'Unexpected internal group ID' unless UUID.match?(id)
+        members = client.list("/v1/betaGroups/#{id}/betaTesters?limit=200")
+        next unless members.length == 1
+        tester = members.first
+        tester_id = tester.fetch('id')
+        next unless UUID.match?(tester_id) && address.casecmp?(tester.fetch('attributes').fetch('email'))
+        [id, tester_id] if Digest::SHA256.hexdigest([id, tester_id].join("\n")) == pin
+      end.compact
+      raise 'Manual owner audience differs from the frozen target' unless matches.length == 1
+      matches.first
+    rescue IOSProfileBootstrap::ApiError, KeyError, TypeError, NoMethodError
+      raise 'Incomplete Apple manual audience information', cause: nil
+    end
+
+    def initialize(client:, app:, pin:)
       @client, @app = client, app
       if pin.to_s.start_with?(OWNER_PREFIX)
         @group, @tester, expected = self.class.automatic_owner(client: client, app: app)
@@ -57,11 +83,7 @@ module AppleRelease
         @automatic_owner = true
         return
       end
-      @group = env.fetch('IOS_INTERNAL_ALPHA_GROUP_ID', '').downcase
-      @tester = env.fetch('IOS_INTERNAL_ALPHA_OWNER_TESTER_ID', '').downcase
-      raise 'Configure the verified internal group and owner tester IDs' unless UUID.match?(@group) && UUID.match?(@tester)
-      expected = Digest::SHA256.hexdigest([@group, @tester].join("\n"))
-      raise 'Internal Alpha audience differs from the frozen target' unless expected == pin
+      @group, @tester = self.class.manual_owner(client: client, app: app, pin: pin)
     end
 
     def check!(build: nil)

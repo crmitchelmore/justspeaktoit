@@ -66,6 +66,11 @@ function alphaSourceScope(source) {
     if (trailers.toLowerCase() === 'jsti-alpha-scope: ios-only') return 'ios-only';
     throw Error('Unknown or repeated JSTI-Alpha-Scope trailer; publication stopped');
 }
+function requireCurrentPrivateSource(source) {
+    if (api(`repos/${repo}/git/ref/heads/main`).object?.sha !== source) {
+        throw Error('Private iOS release source is no longer the current main head');
+    }
+}
 function ci(source) {
     if(!/^[a-f0-9]{40}$/.test(source)) throw Error('Full source SHA required');
     git('merge-base','--is-ancestor',source,'origin/main');
@@ -165,6 +170,7 @@ if (command === 'alpha-source-scope') {
         const same=manifests.filter(m=>m.source === source && Boolean(m.alphaIOSOnly) === alphaIOSOnly
             && m.internalAudiencePin === internalAudiencePin && (!alphaIOSOnly || m.surfaces.ios.version === iosUpdateVersion)).sort((a,b)=>b.ordinal-a.ordinal)[0];
         if(same && option('rebuild','false') !== 'true') {
+            if (internalAudiencePin) requireCurrentPrivateSource(source);
             ensureRelease(same,all); output('tag',same.tag); output('source',source); process.exit(0);
         }
     }
@@ -196,6 +202,7 @@ if (command === 'alpha-source-scope') {
     }
     validateManifest(manifest);
     if(train === 'stable' && selected.includes('mac-direct')) assertStableVersionAdvance(versions.mac, all.filter(r=>!r.draft && !r.prerelease && /^mac-v\d+\.\d+\.\d+$/.test(r.tag_name)).map(r=>r.tag_name.slice(5)));
+    if (internalAudiencePin) requireCurrentPrivateSource(source);
     createAnnotatedTag(tag, source, manifest);
     ensureRelease(manifest,all);
     output('tag',tag); output('source',source);

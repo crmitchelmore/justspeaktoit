@@ -24,9 +24,9 @@ final class KeyboardTypingTests: XCTestCase {
             let panel = try XCTUnwrap(window.rootViewController?.view)
             let space = try XCTUnwrap(button("keyboardSpace", in: panel))
             XCTAssertGreaterThan(space.bounds.width, CGFloat(width) / 2)
-            for x in [CGFloat(3), space.bounds.maxX - 3] {
-                let point = space.convert(CGPoint(x: x, y: space.bounds.midY), to: panel)
-                let hit = try XCTUnwrap(panel.hitTest(point, with: nil) as? UIButton, "Panel \(panel.bounds), space \(space.bounds), point \(point)")
+            for offset in [CGFloat(3), space.bounds.maxX - 3] {
+                let point = space.convert(CGPoint(x: offset, y: space.bounds.midY), to: panel)
+                let hit = try XCTUnwrap(panel.hitTest(point, with: nil) as? UIButton)
                 XCTAssertTrue(hit === space)
                 XCTAssertTrue(hit.accessibilityActivate())
             }

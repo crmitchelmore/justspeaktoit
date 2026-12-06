@@ -27,12 +27,12 @@ enum KeyboardHandoffProfileSupport {
         return polished
     }
 
-    static func saveToHistory(_ transcript: String, result: TranscriptionResult) async {
-        _ = await iOSHistoryManager.shared.recordTranscriptionAndWait(
+    static func saveToHistory(_ transcript: String, result: TranscriptionResult) async -> Bool {
+        await iOSHistoryManager.shared.recordTranscriptionAndWait(
             text: transcript,
             model: result.modelIdentifier,
             duration: result.duration
-        )
+        ) != nil
     }
 }
 #endif

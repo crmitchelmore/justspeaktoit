@@ -12,8 +12,8 @@ protocol KeyboardHandoffReadinessHost: AnyObject {
     /// Lends the running readiness engine to a background dictation, or nil.
     func lendReadinessEngine() -> LiveCaptureInput.EngineLease?
     /// Records that the readiness session is now recording.
-    func handoffDidBeginRecording()
-    func resumeReadinessAfterRequest() async
+    func handoffDidBeginRecording(_ id: UUID) -> Bool
+    func resumeReadinessAfterRequest()
 }
 
 /// The containing app's side of one keyboard hand-off at a time.
@@ -39,8 +39,8 @@ final class KeyboardHandoffRecording {
         var stop: @MainActor () async -> TranscriptionResult
         var cancel: @MainActor () -> Void
         var polish: @MainActor (String, KeyboardDictationProfileOption) async throws -> String
-        var save: @MainActor (String, TranscriptionResult) async -> Void
-        var resumeReadiness: @MainActor () async -> Void
+        var save: @MainActor (String, TranscriptionResult) async -> Bool
+        var resumeReadiness: @MainActor () -> Void
     }
 
     lazy var finalisation = FinalisationOperations(
@@ -60,7 +60,7 @@ final class KeyboardHandoffRecording {
         cancel: { [unowned self] in self.recordingService.cancelRecording() },
         polish: { try await KeyboardHandoffProfileSupport.polish($0, with: $1) },
         save: { await KeyboardHandoffProfileSupport.saveToHistory($0, result: $1) },
-        resumeReadiness: { [unowned self] in await self.host?.resumeReadinessAfterRequest() }
+        resumeReadiness: { [unowned self] in self.host?.resumeReadinessAfterRequest() }
     )
 
     init(handoffStore: KeyboardHandoffStore) {
@@ -116,8 +116,8 @@ final class KeyboardHandoffRecording {
         // Provider setup can take longer than one heartbeat; without this the
         // liveness loop would mistake a healthy engine swap for interruption.
         guard !Task.isCancelled, handoffStore.record(matching: requestID)?.phase == .requested else { return }
+        guard host?.handoffDidBeginRecording(requestID) == true else { return }
         claimRecording(for: record)
-        host?.handoffDidBeginRecording()
         do {
             try await startOnReadinessEngine(profile: profile, requestID: requestID, requestedAt: requestedAt)
             try await waitForInput(requestID: requestID)
@@ -129,7 +129,7 @@ final class KeyboardHandoffRecording {
             recordingService.cancelRecording()
             failStart(requestID: requestID, stage: .recording, error: error)
             clearActiveRequest()
-            await host?.resumeReadinessAfterRequest()
+            host?.resumeReadinessAfterRequest()
         }
     }
 
@@ -216,14 +216,14 @@ final class KeyboardHandoffRecording {
         } catch {
             finalisation.cancel()
             _ = try? handoffStore.fail(requestID: requestID, code: .invalidRequest)
-            await releaseRecording(for: requestID)
+            releaseRecording(for: requestID)
             return
         }
 
         let profile = activeProfile
         let result = await finalisation.stop()
         guard canComplete(requestID) else {
-            await releaseRecording(for: requestID)
+            releaseRecording(for: requestID)
             return
         }
         var transcript = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -234,12 +234,12 @@ final class KeyboardHandoffRecording {
                 if canComplete(requestID) {
                     await saveAndComplete(result.text, result: result, requestID: requestID, failedPolish: true)
                 }
-                await releaseRecording(for: requestID)
+                releaseRecording(for: requestID)
                 return
             }
         }
         guard canComplete(requestID) else {
-            await releaseRecording(for: requestID)
+            releaseRecording(for: requestID)
             return
         }
         if transcript.isEmpty {
@@ -247,16 +247,18 @@ final class KeyboardHandoffRecording {
         } else {
             await saveAndComplete(transcript, result: result, requestID: requestID, failedPolish: false)
         }
-        await releaseRecording(for: requestID)
+        releaseRecording(for: requestID)
     }
 
     private func saveAndComplete(
         _ transcript: String, result: TranscriptionResult, requestID: UUID, failedPolish: Bool
     ) async {
-        await finalisation.save(transcript, result)
+        let saved = await finalisation.save(transcript, result)
         // Persisting suspends; a cancelled/replaced request must not receive this result.
         guard canComplete(requestID) else { return }
-        if failedPolish {
+        if !saved {
+            _ = try? handoffStore.fail(requestID: requestID, code: .historyUnavailable)
+        } else if failedPolish {
             _ = try? handoffStore.fail(requestID: requestID, code: .profileUnavailable)
         } else {
             _ = try? handoffStore.complete(requestID: requestID, transcript: transcript)
@@ -268,10 +270,10 @@ final class KeyboardHandoffRecording {
             && handoffStore.record(matching: requestID)?.phase == .transcribing
     }
 
-    private func releaseRecording(for requestID: UUID) async {
+    private func releaseRecording(for requestID: UUID) {
         guard activeRequestID == requestID else { return }
         clearActiveRequest()
-        await finalisation.resumeReadiness()
+        finalisation.resumeReadiness()
     }
 
     func cancelRecording(for requestID: UUID) {
@@ -281,9 +283,7 @@ final class KeyboardHandoffRecording {
             finalisation.cancel()
         }
         clearActiveRequest()
-        Task {
-            await finalisation.resumeReadiness()
-        }
+        finalisation.resumeReadiness()
     }
 
     private func observePartialTranscript(for requestID: UUID) {

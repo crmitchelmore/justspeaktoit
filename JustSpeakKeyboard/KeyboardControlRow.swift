@@ -33,7 +33,8 @@ struct KeyboardControlRow: View {
             }
             .background(keyBackground)
             .disabled(model.isBusy)
-            .accessibilityLabel(typesManually ? "Show dictation" : "Show typing keys")
+            .accessibilityLabel("Keyboard mode")
+            .accessibilityValue(typesManually ? "Typing" : "Dictation")
             .accessibilityIdentifier("keyboardTypingToggle")
 
             if !typesManually, let chip = model.languageChipLabel, model.showsLanguageChip, !surface.isBlocked {

@@ -5,11 +5,20 @@ import os
 import SpeakCore
 import UIKit
 
+@MainActor
+protocol KeyboardReadinessAudio: AnyObject {
+    var hasLiveInput: Bool { get }
+    var isRunning: Bool { get }
+    func startAndVerify() async throws
+    func lendRunningEngine() -> LiveCaptureInput.EngineLease?
+    func stop(deactivateAudioSession: Bool)
+}
+
 /// Holds an explicit foreground-started recording session open while discarding
 /// idle buffers. This keeps iOS from suspending the containing app while
 /// Instant Dictation is enabled, without sending or saving idle audio.
 @MainActor
-final class KeyboardReadinessAudioSession {
+final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
     private let engine = AVAudioEngine()
     private var tapInstalled = false
     private var isLent = false

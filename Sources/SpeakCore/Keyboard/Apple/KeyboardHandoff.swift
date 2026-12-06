@@ -278,7 +278,7 @@ public final class KeyboardHandoffStore: @unchecked Sendable {
     public func consumeResult(
         requestID: UUID,
         documentIdentifier: UUID? = nil,
-        now: Date = Date()
+        now: Date? = nil
     ) -> String? {
         // Two host apps may each have a keyboard process. Coordinate their
         // claims across the App Group before touching either document proxy.
@@ -295,9 +295,9 @@ public final class KeyboardHandoffStore: @unchecked Sendable {
         return result
     }
 
-    private func takeReadyResult(_ id: UUID, _ document: UUID?, _ now: Date) -> String? {
+    private func takeReadyResult(_ id: UUID, _ document: UUID?, _ now: Date?) -> String? {
         lock.withLock {
-            guard let transcript = readyResultUnlocked(requestID: id, documentIdentifier: document, now: now)
+            guard let transcript = readyResultUnlocked(requestID: id, documentIdentifier: document, now: now ?? Date())
             else { return nil }
             removeAllUnlocked()
             return transcript

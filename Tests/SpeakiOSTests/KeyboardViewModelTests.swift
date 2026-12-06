@@ -233,7 +233,7 @@ final class KeyboardViewModelTests: XCTestCase {
         try harness.handoffStore.complete(requestID: id, transcript: "dictated")
         harness.model.handoff.refresh()
         harness.model.handoff.refresh()
-        XCTAssertEqual(document.text, "Hostdictated")
+        XCTAssertEqual(document.text, "Host dictated")
         harness.model.deactivate()
     }
 

@@ -8,14 +8,14 @@ import Foundation
 /// writes nonce-scoped handoff commands. The containing app refreshes the
 /// heartbeat while its foreground-started audio session is alive, preventing a
 /// stale preference from making the keyboard promise a microphone that iOS has
-/// already suspended. The heartbeat, rather than a fixed timer, is the source
-/// of truth: Instant Dictation remains ready until the user turns it off, the
-/// app is terminated, or iOS interrupts the audio session.
+/// already suspended. The app separately enforces the five-minute admission window
+/// against a continuous clock.
 public struct KeyboardInstantDictationSession: Codable, Equatable, Sendable {
     public static let schemaVersion = 1
 
     public enum Phase: String, Codable, Equatable, Sendable {
         case ready
+        case recovering
         case recording
     }
 
@@ -49,6 +49,7 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
     public static let heartbeatLifetime: TimeInterval = 4
 
     private static let setupKey = "keyboardInstantDictation.setupRequestedAt"
+    private static let consumedSetupKey = "keyboardInstantDictation.lastConsumedSetup"
     private static let sessionKey = "keyboardInstantDictation.session.v1"
     private static let enabledKey = "keyboardInstantDictation.enabled.v1"
     // Kept in its own key rather than inside the session record: the record is
@@ -147,7 +148,8 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
     public func consumeSetupRequest(now: Date = Date()) -> Bool {
         lock.withLock {
             guard let date = defaults?.object(forKey: Self.setupKey) as? Date else { return false }
-            defaults?.removeObject(forKey: Self.setupKey)
+            guard date != defaults?.object(forKey: Self.consumedSetupKey) as? Date else { return false }
+            defaults?.set(date, forKey: Self.consumedSetupKey)
             defaults?.synchronize()
             return (0...120).contains(now.timeIntervalSince(date))
         }
@@ -173,14 +175,15 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
     }
 
     public func activeSession(
-        now: Date = Date(),
+        now: Date? = nil,
         clearingStaleRecord: Bool = false
     ) -> KeyboardInstantDictationSession? {
         lock.withLock {
             guard let session = readUnlocked() else { return nil }
-            let heartbeatIsFresh = (0...Self.heartbeatLifetime).contains(now.timeIntervalSince(session.lastHeartbeatAt))
+            let age = (now ?? Date()).timeIntervalSince(session.lastHeartbeatAt)
+            let heartbeatIsFresh = (-1...Self.heartbeatLifetime).contains(age)
             guard heartbeatIsFresh else {
-                if clearingStaleRecord {
+                if clearingStaleRecord, age > Self.heartbeatLifetime {
                     clearUnlocked()
                 }
                 return nil

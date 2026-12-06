@@ -5,6 +5,105 @@ import XCTest
 
 @MainActor
 final class KeyboardInstantFinalisationTests: XCTestCase {
+    func testFailedHistoryWriteNeverHandsOutAnUnprotectedTranscript() async throws {
+        let harness = try Harness(unwritableHistory: true)
+        defer { harness.cleanUp() }
+        let request = try harness.startRequest()
+        harness.drain.release()
+        await harness.coordinator.handoff.finishRecording(for: request.requestID)
+        XCTAssertEqual(harness.app.activeRecord()?.failureCode, .historyUnavailable)
+        XCTAssertNil(harness.keyboard.consumeResult(requestID: request.requestID))
+        XCTAssertTrue(harness.history.items.isEmpty)
+    }
+
+    func testRecordingFinishesPastDeadlineWithoutRearmingOrLosingItsResult() async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        let request = try harness.startRequest()
+        let coordinator = harness.coordinator
+        coordinator.handoff.finalisation.resumeReadiness = { [weak coordinator] in
+            coordinator?.resumeReadinessAfterRequest()
+        }
+        harness.clock.advance(by: .seconds(310))
+        harness.drain.release()
+        await harness.coordinator.handoff.finishRecording(for: request.requestID)
+        XCTAssertNil(harness.sessions.activeSession())
+        XCTAssertEqual(harness.sessions.lastEndReason, .sessionWindowElapsed)
+        XCTAssertEqual(harness.audio.starts, 0)
+        XCTAssertEqual(harness.keyboard.consumeResult(requestID: request.requestID), "Captured words")
+    }
+
+    func testCancelledRecoveryCannotOverwriteReplacementRecording() async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        let verifying = expectation(description: "Old audio recovery suspended")
+        harness.audio.gate.onWait = { verifying.fulfill() }
+        harness.coordinator.resumeReadinessAfterRequest()
+        let oldRecovery = try XCTUnwrap(harness.coordinator.recoveryTask)
+        await fulfillment(of: [verifying], timeout: 2)
+        harness.coordinator.endSession()
+        harness.clock.advance(by: .seconds(1))
+        _ = harness.sessions.startTemporarySession()
+        harness.coordinator.armReadinessBounds()
+        harness.audio.hasLiveInput = true
+        let request = try harness.keyboard.createRequest()
+        XCTAssertTrue(harness.coordinator.handoffDidBeginRecording(request.requestID))
+        harness.audio.gate.release()
+        await oldRecovery.value
+        XCTAssertEqual(harness.sessions.activeSession()?.phase, .recording)
+    }
+
+    func testLateRequestBetweenHeartbeatTicksCannotStartRecording() throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        let request = try harness.keyboard.createRequest()
+        harness.clock.advance(by: .seconds(300))
+        harness.coordinator.handleRequestChange()
+        XCTAssertNil(harness.coordinator.requestTask)
+        XCTAssertEqual(harness.app.record(matching: request.requestID)?.failureCode, .appUnavailable)
+        XCTAssertEqual(harness.sessions.lastEndReason, .sessionWindowElapsed)
+    }
+
+    func testHeartbeatDuringBackoffAndSlowInputReturnsToReadyOnce() async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        let verifying = expectation(description: "Recovery reached input verification")
+        harness.audio.gate.onWait = { verifying.fulfill() }
+        XCTAssertTrue(harness.coordinator.heartbeatTick())
+        let recovery = try XCTUnwrap(harness.coordinator.recoveryTask)
+        await fulfillment(of: [verifying], timeout: 2)
+        let time = Date().addingTimeInterval(6)
+        harness.clock.advance(by: .seconds(6))
+        XCTAssertTrue(harness.coordinator.heartbeatTick(at: time))
+        XCTAssertEqual(harness.sessions.activeSession(now: time)?.phase, .recovering)
+        harness.audio.gate.release()
+        await recovery.value
+        XCTAssertEqual(harness.sessions.activeSession()?.phase, .ready)
+        XCTAssertEqual(harness.audio.starts, 1)
+    }
+
+    func testHeartbeatContinuesWhileWaitingForAudioAndExpiryWinsOverLateBuffer() async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        let verifying = expectation(description: "Waiting for a real buffer")
+        harness.audio.gate.onWait = { verifying.fulfill() }
+        harness.coordinator.resumeReadinessAfterRequest()
+        let recovery = try XCTUnwrap(harness.coordinator.recoveryTask)
+        await fulfillment(of: [verifying], timeout: 2)
+        let later = Date().addingTimeInterval(6)
+        harness.clock.advance(by: .seconds(6))
+        XCTAssertTrue(harness.coordinator.heartbeatTick(at: later))
+        let live = try XCTUnwrap(harness.sessions.activeSession(now: later))
+        XCTAssertEqual(live.phase, .recovering)
+        XCTAssertEqual(live.lastHeartbeatAt.timeIntervalSince(later), 0, accuracy: 0.001)
+        XCTAssertEqual(harness.audio.starts, 1)
+        harness.clock.advance(by: .seconds(294))
+        harness.audio.gate.release()
+        await recovery.value
+        XCTAssertNil(harness.sessions.activeSession())
+        XCTAssertEqual(harness.sessions.lastEndReason, .sessionWindowElapsed)
+    }
+
     func testQueuedFinish_disruptionClaimsFirstAndCompletesOnce() async throws {
         let harness = try Harness()
         defer { harness.cleanUp() }
@@ -187,6 +286,27 @@ private final class Gate {
 }
 
 @MainActor
+private final class TestClock {
+    var time = ContinuousClock.now
+    func advance(by duration: Duration) { time += duration }
+}
+
+@MainActor
+private final class TestAudio: KeyboardReadinessAudio {
+    let gate = Gate()
+    var starts = 0
+    var hasLiveInput = false
+    var isRunning = true
+    func startAndVerify() async throws {
+        starts += 1
+        await gate.wait()
+        hasLiveInput = true
+    }
+    func lendRunningEngine() -> LiveCaptureInput.EngineLease? { nil }
+    func stop(deactivateAudioSession: Bool) { isRunning = false }
+}
+
+@MainActor
 private final class Harness {
     let suite = "KeyboardInstantFinalisationTests.\(UUID())"
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -194,6 +314,9 @@ private final class Harness {
     let app: KeyboardHandoffStore
     let keyboard: KeyboardHandoffStore
     let history: iOSHistoryManager
+    let sessions: KeyboardInstantDictationStore
+    let clock = TestClock()
+    let audio = TestAudio()
     let coordinator: KeyboardInstantDictationCoordinator
     var drain = Gate()
     var polish = Gate()
@@ -205,17 +328,27 @@ private final class Harness {
     var resultText = "Captured words"
     var polishFails = false
 
-    init() throws {
+    init(unwritableHistory: Bool = false) throws {
         defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         app = KeyboardHandoffStore(defaults: defaults, role: .containingApp)
         keyboard = KeyboardHandoffStore(defaults: defaults, role: .keyboardExtension)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var historyFile = directory.appendingPathComponent("history.json")
+        if unwritableHistory {
+            // A file cannot become the parent directory of the History JSON.
+            try Data().write(to: historyFile)
+            historyFile.appendPathComponent("blocked.json")
+        }
         history = iOSHistoryManager(
-            fileURL: directory.appendingPathComponent("history.json"), syncEnabled: false, userDefaults: defaults
+            fileURL: historyFile, syncEnabled: false, userDefaults: defaults
         )
-        let sessions = KeyboardInstantDictationStore(defaults: defaults)
+        sessions = KeyboardInstantDictationStore(defaults: defaults)
         _ = sessions.start(enabling: true)
-        coordinator = KeyboardInstantDictationCoordinator(sessionStore: sessions, handoffStore: app)
+        coordinator = KeyboardInstantDictationCoordinator(
+            sessionStore: sessions, handoffStore: app, readinessAudio: audio,
+            now: { [clock] in clock.time }, isForeground: { true }
+        )
+        coordinator.armReadinessBounds()
         // Weak captures: `cleanUp()` releases the gates, so a drain or polish
         // can resume after the test has released this harness.
         coordinator.handoff.finalisation = .init(
@@ -238,9 +371,11 @@ private final class Harness {
                 return "Polished words"
             },
             save: { [weak self] text, result in
-                guard let self else { return }
+                guard let self else { return false }
                 self.savedTexts.append(text)
-                self.history.recordTranscription(text: text, model: result.modelIdentifier, duration: result.duration)
+                return await self.history.recordTranscriptionAndWait(
+                    text: text, model: result.modelIdentifier, duration: result.duration
+                ) != nil
             },
             resumeReadiness: { [weak self] in self?.resumptions += 1 }
         )

@@ -291,6 +291,7 @@ final class KeyboardViewModel: ObservableObject {
             streamsMarkedText: delivery.preferences.streamsMarkedText,
             isSecureField: isSecureField,
             insertText: proxyInsert,
+            contextBeforeInput: readContext?.before ?? { nil },
             setMarkedText: proxySetMarkedText,
             unmarkText: proxyUnmarkText
         )

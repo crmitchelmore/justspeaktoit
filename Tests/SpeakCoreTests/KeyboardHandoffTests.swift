@@ -110,6 +110,14 @@ final class KeyboardHandoffTests: XCTestCase {
         )
     }
 
+    func testClockRollbackDoesNotEraseTheOwnersHeartbeat() {
+        let now = Date(timeIntervalSince1970: 4_200)
+        _ = instantStore.startTemporarySession(now: now)
+        XCTAssertNotNil(instantStore.activeSession(now: now.addingTimeInterval(-0.5), clearingStaleRecord: true))
+        XCTAssertNil(instantStore.activeSession(now: now.addingTimeInterval(-60), clearingStaleRecord: true))
+        XCTAssertEqual(instantStore.heartbeat(now: now)?.phase, .ready)
+    }
+
     func testInstantDictationOwnerCanClearStaleSession() {
         let now = Date(timeIntervalSince1970: 4_500)
         instantStore.setEnabled(true)

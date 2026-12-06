@@ -201,7 +201,10 @@ struct SpeakiOSApp: App {
         ContentView()
             .tint(.brandAccent)
             .environmentObject(deepLinkRouter)
-            .sheet(isPresented: $deepLinkRouter.showsKeyboardConnect) {
+            .sheet(isPresented: Binding(
+                get: { FeatureFlags.iOSKeyboardEnabled && deepLinkRouter.showsKeyboardConnect },
+                set: { deepLinkRouter.showsKeyboardConnect = $0 }
+            )) {
                 KeyboardConnectSheet()
             }
             .environment(\.iOSKeyboardEnabled, FeatureFlags.iOSKeyboardEnabled)

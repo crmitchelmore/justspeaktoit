@@ -57,6 +57,8 @@ final class KeyboardHandoffController: ObservableObject {
     private var pollTask: Task<Void, Never>?
     private var statusObservation: KeyboardHandoffSignalObservation?
     private var insertText: ((String) -> Void)?
+    private var contextBeforeInput: () -> String? = { nil }
+    private var leadingSeparator: String?
     private var profile: KeyboardDictationProfileOption?
 
     /// Live streaming of the app's interims into the field (issue #1004). All
@@ -117,11 +119,14 @@ final class KeyboardHandoffController: ObservableObject {
         streamsMarkedText: Bool = false,
         isSecureField: Bool = true,
         insertText: @escaping (String) -> Void,
+        contextBeforeInput: @escaping () -> String? = { nil },
         setMarkedText: ((String) -> Void)? = nil,
         unmarkText: (() -> Void)? = nil
     ) {
         self.currentDocumentIdentifier = documentIdentifier
         self.profile = profile
+        self.contextBeforeInput = contextBeforeInput
+        self.leadingSeparator = KeyboardTranscriptStreamer.leadingSeparator(contextBeforeInput: contextBeforeInput())
         self.insertText = insertText
         self.setMarkedText = setMarkedText
         self.unmarkText = unmarkText
@@ -162,6 +167,7 @@ final class KeyboardHandoffController: ObservableObject {
         }
         // Stop has committed the app-owned finalisation. Keep its nonce for
         // recovery on return, but never retain an inactive document callback.
+        contextBeforeInput = { nil }
         insertText = nil
         setMarkedText = nil
         unmarkText = nil
@@ -218,6 +224,7 @@ final class KeyboardHandoffController: ObservableObject {
                 targetDocumentIdentifier: currentDocumentIdentifier,
                 profile: profile
             )
+            leadingSeparator = KeyboardTranscriptStreamer.leadingSeparator(contextBeforeInput: contextBeforeInput())
             requestID = request.requestID
             // A new run gets a new ledger. An earlier run in this appearance
             // may have abandoned streaming; that verdict belonged to it.
@@ -385,7 +392,7 @@ final class KeyboardHandoffController: ObservableObject {
         case .requested:
             presentation = .starting
         case .recording:
-            applyMarkedText(markedText.interim(liveTranscript))
+            applyMarkedText(markedText.interim(spaced(liveTranscript)))
             presentation = .recording
         case .finishRequested, .transcribing:
             presentation = .transcribing
@@ -406,12 +413,13 @@ final class KeyboardHandoffController: ObservableObject {
                 // two happens, so the words can be neither doubled nor lost.
                 insert: { [weak self] text in
                     guard let self else { return }
-                    insertedText = text
-                    switch self.markedText.finish(text) {
+                    let insertion = self.spaced(text)
+                    insertedText = insertion
+                    switch self.markedText.finish(insertion) {
                     case let .finalise(final):
                         self.applyMarkedText(.finalise(final))
                     default:
-                        insertText(text)
+                        insertText(insertion)
                     }
                 }
             ) {
@@ -431,9 +439,14 @@ final class KeyboardHandoffController: ObservableObject {
         }
     }
 
+    private func spaced(_ text: String) -> String {
+        guard let first = text.first, !first.isWhitespace, !".,;:!?)]}".contains(first) else { return text }
+        return (leadingSeparator ?? "") + text
+    }
+
     private func refreshInstantSession() {
         let session = instantSessionStore.activeSession()
-        isInstantReady = session != nil
+        isInstantReady = session != nil && session?.phase != .recovering
         instantEndReason = session == nil ? instantSessionStore.lastEndReason : nil
     }
 }

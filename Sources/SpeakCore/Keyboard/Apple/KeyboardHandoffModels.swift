@@ -27,6 +27,7 @@ public struct KeyboardHandoffRecord: Codable, Equatable, Sendable {
         case timedOut
         case invalidRequest
         case targetChanged
+        case historyUnavailable
         case profileUnavailable
         case unknown
     }
@@ -128,7 +129,7 @@ public struct KeyboardHandoffConsumer {
     public func insertReadyResult(
         requestID: UUID,
         documentIdentifier: UUID? = nil,
-        now: Date = Date(),
+        now: Date? = nil,
         insert: (String) -> Void
     ) -> Bool {
         guard let transcript = store.consumeResult(

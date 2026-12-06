@@ -19,6 +19,8 @@ function load() {
 }
 
 let answers = load();
+// Failure-note drafts stay in this visit, separate from selected results.
+const failureDrafts = new Map();
 
 function save() {
   try {
@@ -84,7 +86,14 @@ document.addEventListener('change', event => {
   const observedBuild = document.getElementById(`build-${id}`)?.value.trim();
   if (item.testflightBuild && (item.testflightBuild === 'pending' || observedBuild !== item.testflightBuild)) return;
   answers[id] = item.kind === 'decision' ? { choice: input.value } : { result: input.value, note: answers[id]?.note || '' };
-  if (observedBuild) answers[id].observedBuild = observedBuild;
+  if (observedBuild) {
+    answers[id].observedBuild = observedBuild;
+    const draft = failureDrafts.get(id);
+    if (input.value === 'fail' && draft?.build === observedBuild) {
+      answers[id].note = draft.note;
+      document.getElementById(`note-${id}`).value = draft.note;
+    }
+  }
   save();
   render();
   if (input.value === 'fail' && pointerChoice) document.getElementById(`note-${id}`)?.focus();
@@ -109,6 +118,7 @@ document.addEventListener('input', event => {
   const id = area.id.slice('note-'.length);
   if (answers[id]) {
     answers[id].note = area.value;
+    if (answers[id].observedBuild) failureDrafts.set(id, { build: answers[id].observedBuild, note: area.value });
     save();
   }
 });
@@ -155,6 +165,7 @@ copy.addEventListener('click', async () => {
 document.getElementById('qa-clear').addEventListener('click', () => {
   if (!window.confirm('Clear every answer saved on this device?')) return;
   answers = {};
+  failureDrafts.clear();
   save();
   for (const field of document.querySelectorAll('input[data-build-for]')) {
     field.value = '';

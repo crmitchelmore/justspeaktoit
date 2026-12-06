@@ -266,4 +266,45 @@ final class KeyboardInstantFinalisationTests: XCTestCase {
     }
 }
 
+#if DEBUG && targetEnvironment(simulator)
+extension KeyboardInstantFinalisationTests {
+    func testBackgroundReadinessWaitsForKeyboardBorrowerToFinishDraining() async throws {
+        for expire in [false, true] {
+            let serviceHarness = try DependencyHarness()
+            defer { serviceHarness.cleanUp() }
+            let service = serviceHarness.makeService()
+            service.borrowedKeyboardEngine = true
+            service.state = .stopping
+            let waiting = expectation(description: "Recovery checked the returning borrower")
+            var checked = false
+            let harness = try KeyboardFinalisationHarness(recordingService: {
+                if !checked { checked = true; waiting.fulfill() }
+                return service
+            }, isForeground: { false })
+            defer { harness.cleanUp() }
+            harness.audio.gate.release()
+            harness.coordinator.resumeReadinessAfterRequest()
+            let recovery = try XCTUnwrap(harness.coordinator.recoveryTask)
+            await fulfillment(of: [waiting], timeout: 2)
+            XCTAssertTrue(harness.coordinator.heartbeatTick())
+            XCTAssertEqual(harness.sessions.activeSession()?.isRecovering, true)
+            XCTAssertEqual(harness.audio.starts, 0)
+            if expire {
+                harness.clock.advance(by: .seconds(301))
+                XCTAssertFalse(harness.coordinator.heartbeatTick())
+            }
+            service.state = .idle
+            await recovery.value
+            if expire {
+                XCTAssertNil(harness.sessions.activeSession())
+                XCTAssertEqual(harness.audio.starts, 0)
+            } else {
+                XCTAssertEqual(harness.sessions.activeSession()?.phase, .ready)
+                XCTAssertEqual(harness.audio.starts, 1)
+            }
+        }
+    }
+}
+#endif
+
 #endif

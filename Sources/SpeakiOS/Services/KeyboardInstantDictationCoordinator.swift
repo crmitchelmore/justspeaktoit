@@ -21,6 +21,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
 
     private let sessionStore: KeyboardInstantDictationStore
     private let handoffStore: KeyboardHandoffStore
+    private let recordingService: @MainActor () -> TranscriptionRecordingService
     private let readinessAudio: any KeyboardReadinessAudio
     private let now: () -> ContinuousClock.Instant
     private let isForeground: @MainActor () -> Bool
@@ -54,9 +55,11 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
     init(
         sessionStore: KeyboardInstantDictationStore, handoffStore: KeyboardHandoffStore,
         readinessAudio: (any KeyboardReadinessAudio)? = nil,
+        recordingService: @escaping @MainActor () -> TranscriptionRecordingService = { .shared },
         now: @escaping () -> ContinuousClock.Instant = { .now },
         isForeground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
     ) {
+        self.recordingService = recordingService
         self.readinessAudio = readinessAudio ?? KeyboardReadinessAudioSession()
         self.now = now
         self.isForeground = isForeground
@@ -137,12 +140,12 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
             errorMessage = "Open Just Speak once to reconnect Instant Dictation."
             return
         }
-        guard KeyboardReadinessAudioSession.currentRecorder == .none else {
+        guard KeyboardReadinessAudioSession.currentRecorder(for: recordingService()) == .none else {
             errorMessage = "Finish the current recording before enabling Instant Dictation."
             return
         }
 
-        guard await hasMicrophoneAccess() else {
+        guard await KeyboardReadinessAudioSession.hasMicrophoneAccess() else {
             errorMessage = "Microphone access is required for Instant Dictation."
             return
         }
@@ -171,12 +174,6 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
             session = nil
             errorMessage = "Instant Dictation could not start the microphone: \(error.localizedDescription)"
         }
-    }
-
-    private func hasMicrophoneAccess() async -> Bool {
-        let manager = AudioSessionManager()
-        if manager.hasMicrophonePermission() { return true }
-        return await manager.requestMicrophonePermission()
     }
 
     /// A hardware press finishes the same nonce-scoped request in its original field.
@@ -214,7 +211,6 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         readinessHold?.end()
         readinessHold = nil
     }
-
 }
 
 extension KeyboardInstantDictationCoordinator {
@@ -291,6 +287,7 @@ extension KeyboardInstantDictationCoordinator {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard let self, !Task.isCancelled, self.boundsStartedAt == start else { return }
             defer { if !Task.isCancelled, self.boundsStartedAt == start { self.recoveryTask = nil } }
+            await self.recordingService().waitForReturningKeyboardBorrower()
             guard self.ownsRecovery(start, refundIfBusy: delay > 0) else { return }
             guard self.readinessAudio.isRunning || self.isForeground() else {
                 self.finishReadiness(.audioUnavailable)
@@ -299,6 +296,7 @@ extension KeyboardInstantDictationCoordinator {
             do {
                 try await self.readinessAudio.startAndVerify()
                 guard self.ownsRecovery(start) else { return }
+                try self.readinessAudio.requireLiveInput()
                 self.session = self.sessionStore.heartbeat(phase: .ready)
                 self.bounds.noteResume(succeeded: true, atSeconds: self.elapsedSeconds)
             } catch {
@@ -314,7 +312,8 @@ extension KeyboardInstantDictationCoordinator {
             finishReadiness(.sessionWindowElapsed)
             return false
         }
-        guard handoff.activeRequestID == nil, KeyboardReadinessAudioSession.currentRecorder == .none else {
+        guard handoff.activeRequestID == nil,
+              KeyboardReadinessAudioSession.currentRecorder(for: recordingService()) == .none else {
             if refundIfBusy { bounds.refundUnattemptedResume() }
             return false
         }
@@ -367,7 +366,7 @@ extension KeyboardInstantDictationCoordinator: KeyboardHandoffReadinessHost {
 
     func lendReadinessEngine() -> LiveCaptureInput.EngineLease? {
         guard let lease = readinessAudio.lendRunningEngine() else { return nil }
-        TranscriptionRecordingService.shared.borrowedKeyboardEngine = true
+        recordingService().borrowedKeyboardEngine = true
         return lease
     }
 
@@ -394,7 +393,6 @@ extension KeyboardInstantDictationCoordinator: KeyboardHandoffReadinessHost {
     func resumeReadinessAfterRequest() {
         scheduleRecovery(after: 0)
     }
-
 }
 
 #endif

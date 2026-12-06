@@ -68,7 +68,11 @@ final class KeyboardFinalisationHarness {
     var resultText = "Captured words"
     var polishFails = false
 
-    init(unwritableHistory: Bool = false) throws {
+    init(
+        unwritableHistory: Bool = false,
+        recordingService: @escaping @MainActor () -> TranscriptionRecordingService = { .shared },
+        isForeground: @escaping @MainActor () -> Bool = { true }
+    ) throws {
         defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         app = KeyboardHandoffStore(defaults: defaults, role: .containingApp)
         keyboard = KeyboardHandoffStore(defaults: defaults, role: .keyboardExtension)
@@ -87,7 +91,7 @@ final class KeyboardFinalisationHarness {
         _ = sessions.start(enabling: true)
         coordinator = KeyboardInstantDictationCoordinator(
             sessionStore: sessions, handoffStore: app, readinessAudio: audio,
-            now: { [clock] in clock.time }, isForeground: { true }
+            recordingService: recordingService, now: { [clock] in clock.time }, isForeground: isForeground
         )
         coordinator.armReadinessBounds()
         // Weak captures: `cleanUp()` releases the gates, so a drain or polish

@@ -15,6 +15,23 @@ protocol KeyboardReadinessAudio: AnyObject {
     func stop(deactivateAudioSession: Bool)
 }
 
+extension KeyboardReadinessAudio {
+    func requireLiveInput() throws {
+        guard hasLiveInput else { throw KeyboardReadinessAudioError.noInput }
+    }
+}
+
+extension TranscriptionRecordingService {
+    func waitForReturningKeyboardBorrower() async {
+        guard borrowedKeyboardEngine, state != .idle else { return }
+        // The engine can return before the provider drains. The caller keeps publishing
+        // the recovery heartbeat until the borrower settles or its session expires.
+        for await phase in $state.values {
+            if phase == .idle || !borrowedKeyboardEngine || Task.isCancelled { return }
+        }
+    }
+}
+
 /// Distinguishes a recorder relinquishing its claim from actually deactivating shared audio.
 @MainActor
 final class RecordingAudioSessionEvents {
@@ -43,11 +60,16 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
     /// Both recorders claim ownership before provider or audio startup can suspend.
     enum Recorder { case none, keyboardBorrower, other }
 
-    static var currentRecorder: Recorder {
+    static func currentRecorder(for service: TranscriptionRecordingService) -> Recorder {
         if ForegroundRecordingOwnership.shared.isOwned { return .other }
-        let service = TranscriptionRecordingService.shared
         guard service.state != .idle else { return .none }
         return service.borrowedKeyboardEngine ? .keyboardBorrower : .other
+    }
+
+    static func hasMicrophoneAccess() async -> Bool {
+        let manager = AudioSessionManager()
+        if manager.hasMicrophonePermission() { return true }
+        return await manager.requestMicrophonePermission()
     }
 
     private let audioEvents: RecordingAudioSessionEvents
@@ -69,7 +91,7 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
         isForeground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active },
         audioEvents: RecordingAudioSessionEvents = .shared,
         verificationNow: @escaping () -> ContinuousClock.Instant = { .now },
-        recorder: @escaping @MainActor () -> Recorder = { KeyboardReadinessAudioSession.currentRecorder },
+        recorder: @escaping @MainActor () -> Recorder = { KeyboardReadinessAudioSession.currentRecorder(for: .shared) },
         deactivateSession: @escaping @MainActor () -> Void = {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }

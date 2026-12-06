@@ -1163,6 +1163,21 @@ sessions:
           - "If any attempt shows a message, note its exact wording."
         expected: "Each dictation inserts exactly once and music keeps playing. No attempt says to check the microphone permission. If iOS ever refuses, the keyboard says \"Open Just Speak and start a new keyboard session. Return here and tap Speak.\", and doing that makes the next attempt work."
         final_gate: true
+      - id: "owner-ios-keyboard-backup-typing"
+        testflight_build: "pending"
+        issues:
+          - 661
+        title: "Type with both ends of the spacebar and see each key press"
+        minutes: 3
+        core: false
+        build: "First private iOS Alpha containing the native typing keys. Record the version, build, host and device."
+        steps:
+          - "With Full Access off, open an unsent draft in another app and switch to the Just Speak typing layout."
+          - "Use Shift to type Hi, tap the left end of space, type 2 on the numbers page, tap the right end of space, and type a question mark. Watch a letter while holding it down and release it."
+          - "Hold Delete, release, and type again. Check that deletion stops immediately. Use the globe to switch keyboards. If the device folds, also type with it unfolded and after folding it again."
+          - "With Full Access on, start a keyboard session in Just Speak, return to the draft, switch to Speak and dictate a short phrase."
+        expected: "The draft starts with Hi 2 ?. The held key darkens immediately and inserts one letter on release. Each space inserts once. The finished phrase appears once."
+        final_gate: false
       - id: "iphone-keyboard-connect"
         testflight_build: "pending"
         issues:

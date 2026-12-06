@@ -11,6 +11,7 @@ struct KeyboardRootView: View {
     let showInputModeList: (UIButton, UIEvent) -> Void
 
     @State private var typesManually = false
+    @State private var typingPage: KeyboardTypingPage = .letters
     let setTypingHeight: (Bool) -> Void
 
     var body: some View {
@@ -24,7 +25,7 @@ struct KeyboardRootView: View {
                 )
             }
             if typesManually {
-                KeyboardTypingRows(insert: insertText)
+                KeyboardTypingRows(page: $typingPage, insert: insertText, delete: deleteBackward)
             } else {
                 transcriptStrip(surface)
             }
@@ -32,6 +33,7 @@ struct KeyboardRootView: View {
                 model: model,
                 surface: surface,
                 typesManually: typesManually,
+                typingPage: $typingPage,
                 toggleTyping: {
                     typesManually.toggle()
                     setTypingHeight(typesManually)

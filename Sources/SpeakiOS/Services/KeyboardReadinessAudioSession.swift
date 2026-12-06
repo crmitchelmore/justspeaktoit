@@ -3,6 +3,7 @@ import AVFoundation
 import Foundation
 import os
 import SpeakCore
+import UIKit
 
 /// Holds an explicit foreground-started recording session open while discarding
 /// idle buffers. This keeps iOS from suspending the containing app while
@@ -42,6 +43,7 @@ final class KeyboardReadinessAudioSession {
 
     private func start() throws {
         guard !engine.isRunning else { return }
+        guard UIApplication.shared.applicationState == .active else { throw KeyboardReadinessAudioError.noInput }
         let session = AVAudioSession.sharedInstance()
         // Same category, mode and options as a background recording start,
         // so a keyboard hand-off never reconfigures this active session from

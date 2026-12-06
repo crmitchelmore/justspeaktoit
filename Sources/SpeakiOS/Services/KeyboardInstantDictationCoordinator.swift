@@ -92,7 +92,11 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
                [.requested, .recording, .finishRequested, .transcribing].contains(orphan.phase) {
                 _ = try? handoffStore.fail(requestID: orphan.requestID, code: .appUnavailable)
             }
-            sessionStore.setEnabled(false)
+            if sessionStore.isEnabled {
+                sessionStore.setEnabled(false)
+            } else {
+                sessionStore.end()
+            }
             session = nil
         }
     }
@@ -315,7 +319,7 @@ extension KeyboardInstantDictationCoordinator {
         )
     }
 
-    /// Ends readiness for a stated reason, leaving the user's preference on.
+    /// Ends the bounded session and records the recovery reason.
     ///
     /// The reason goes into the App Group as well as the app's own error
     /// message: the keyboard is a separate process and never sees the latter,

@@ -120,7 +120,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         ensureSignalObservation()
         errorMessage = nil
 
-        if readinessAudio.isRunning,
+        if readinessAudio.hasLiveInput,
            let active = sessionStore.activeSession(clearingStaleRecord: true) {
             session = active
             // A process that was relaunched into a live session still needs
@@ -154,7 +154,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
 
         guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
         do {
-            try readinessAudio.start()
+            try await readinessAudio.startAndVerify()
             guard let started = sessionStore.startTemporarySession() else {
                 readinessAudio.stop(deactivateAudioSession: true)
                 errorMessage = "Instant Dictation could not access the shared keyboard container."
@@ -257,7 +257,7 @@ extension KeyboardInstantDictationCoordinator {
             // window never expires a session mid-dictation.
             health = .recording
         } else {
-            health = readinessAudio.isRunning ? .running : .stopped
+            health = readinessAudio.hasLiveInput ? .running : .stopped
         }
         if health == .stopped, UIApplication.shared.applicationState != .active {
             finishReadiness(.audioUnavailable)
@@ -304,7 +304,7 @@ extension KeyboardInstantDictationCoordinator {
         }
         var succeeded = true
         do {
-            try readinessAudio.start()
+            try await readinessAudio.startAndVerify()
             session = sessionStore.heartbeat(phase: .ready)
         } catch {
             succeeded = false
@@ -380,7 +380,7 @@ extension KeyboardInstantDictationCoordinator: KeyboardHandoffReadinessHost {
             return
         }
         do {
-            try readinessAudio.start()
+            try await readinessAudio.startAndVerify()
             session = sessionStore.heartbeat(phase: .ready)
         } catch {
             // The same bounded outcome the liveness loop reaches, so a

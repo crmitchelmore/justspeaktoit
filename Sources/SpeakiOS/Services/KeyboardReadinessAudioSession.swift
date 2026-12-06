@@ -19,7 +19,7 @@ protocol KeyboardReadinessAudio: AnyObject {
 /// Instant Dictation is enabled, without sending or saving idle audio.
 @MainActor
 final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
-    private let engine = AVAudioEngine()
+    private lazy var engine = AVAudioEngine()
     private var tapInstalled = false
     private var isLent = false
     // Each tap owns its clock, so a late callback from an old input route

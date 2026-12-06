@@ -60,7 +60,8 @@ enum KeyboardStatusCopy {
             // The app persists the reason so the keyboard can explain the recovery step.
             return Self.connectPrompt(endReason)
         case .openAppManually:
-            return "Open Just Speak and tap Start Keyboard Session. If needed: Settings › Recording & Shortcuts › Set Up Keyboard."
+            return "Open Just Speak and tap Start Keyboard Session. "
+                + "If needed: Settings › Recording & Shortcuts › Set Up Keyboard."
         case .recording:
             return "Listening via Just Speak…"
         case .transcribing:

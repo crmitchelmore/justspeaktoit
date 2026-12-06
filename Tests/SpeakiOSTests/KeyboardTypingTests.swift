@@ -21,13 +21,14 @@ final class KeyboardTypingTests: XCTestCase {
         for width in [320, 402, 700] {
             let field = UITextView()
             let window = render(field: field, width: CGFloat(width))
-            let space = try XCTUnwrap(button("keyboardSpace", in: window))
+            let panel = try XCTUnwrap(window.rootViewController?.view)
+            let space = try XCTUnwrap(button("keyboardSpace", in: panel))
             XCTAssertGreaterThan(space.bounds.width, CGFloat(width) / 2)
             for x in [CGFloat(3), space.bounds.maxX - 3] {
-                let point = space.convert(CGPoint(x: x, y: space.bounds.midY), to: window)
-                let hit = try XCTUnwrap(window.hitTest(point, with: nil) as? UIButton)
+                let point = space.convert(CGPoint(x: x, y: space.bounds.midY), to: panel)
+                let hit = try XCTUnwrap(panel.hitTest(point, with: nil) as? UIButton, "Panel \(panel.bounds), space \(space.bounds), point \(point)")
                 XCTAssertTrue(hit === space)
-                hit.sendActions(for: .touchUpInside)
+                XCTAssertTrue(hit.accessibilityActivate())
             }
             XCTAssertEqual(field.text, "  ")
             let delete = try XCTUnwrap(button("keyboardDeleteButton", in: window))
@@ -49,14 +50,16 @@ final class KeyboardTypingTests: XCTestCase {
         key.isHighlighted = false
         XCTAssertEqual(field.text, "")
         XCTAssertEqual(key.backgroundColor, normalColor)
-        key.sendActions(for: .touchUpInside)
+        XCTAssertTrue(key.accessibilityActivate())
         XCTAssertEqual(field.text, "q")
     }
 
     private func render(field: UITextView, width: CGFloat) -> UIWindow {
         let host = UIHostingController(rootView: Panel(field: field).frame(width: width, height: 200))
+        host.safeAreaRegions = []
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: 200))
         window.rootViewController = host
+        host.view.frame = CGRect(x: 0, y: 0, width: width, height: 200)
         window.isHidden = false
         host.beginAppearanceTransition(true, animated: false)
         host.endAppearanceTransition()

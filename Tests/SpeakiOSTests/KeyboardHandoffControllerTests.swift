@@ -319,11 +319,10 @@ extension KeyboardHandoffControllerTests {
         let dependencies = try DependencyHarness()
         defer { dependencies.cleanUp() }
         let gate = DependencyKeyLoadGate(entered: expectation(description: "First startup reached credentials"))
-        var first = true
+        var credentialLoads = 0
         let service = dependencies.makeService(ensureKeysLoaded: {
-            guard first else { return }
-            first = false
-            await gate.wait()
+            credentialLoads += 1
+            if credentialLoads == 2 { await gate.wait() } // Inside the service, after handoff preflight.
         })
         dependencies.defaults.set("Fresh retry", forKey: "simulatorValidationTranscript")
         let harness = try KeyboardFinalisationHarness(

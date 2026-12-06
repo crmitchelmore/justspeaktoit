@@ -62,7 +62,7 @@ final class KeyboardReadinessAudioSession: KeyboardReadinessAudio {
     enum Recorder { case none, keyboardBorrower, other }
 
     static func currentRecorder(for service: TranscriptionRecordingService) -> Recorder {
-        if ForegroundRecordingOwnership.shared.isOwned { return .other }
+        if service.foregroundOwnership.isOwned { return .other }
         guard service.state != .idle else { return .none }
         return service.borrowedKeyboardEngine ? .keyboardBorrower : .other
     }

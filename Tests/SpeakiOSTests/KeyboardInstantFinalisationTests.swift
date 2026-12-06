@@ -268,6 +268,46 @@ final class KeyboardInstantFinalisationTests: XCTestCase {
 
 #if DEBUG && targetEnvironment(simulator)
 extension KeyboardInstantFinalisationTests {
+    func testForegroundClaimDuringHandoffPreflightKeepsRecordingStateAndActivity() async throws {
+        let deps = try DependencyHarness()
+        defer { deps.cleanUp() }
+        let credentials = DependencyKeyLoadGate(entered: expectation(description: "Handoff preflight suspended"))
+        var activityEnds = 0
+        let activity = RecordingServiceActivity(
+            start: { _, _ in true }, update: { _, _, _, _ in }, endActivity: { activityEnds += 1 },
+            reportError: { _ in }, complete: { _, _, _, _, _, _, _ in }
+        )
+        let service = deps.makeService(ensureKeysLoaded: { await credentials.wait() }, activity: activity)
+        let harness = try KeyboardFinalisationHarness(
+            usesProductionHandoff: true, recordingService: { service }, isForeground: { false }
+        )
+        defer { harness.cleanUp(); credentials.release() }
+        let profile = KeyboardDictationProfileCatalog.selection(for: KeyboardAppProfileConfiguration(
+            transcriptionMode: .streaming, transcriptionModelIdentifier: AppleLocalModels.legacySpeechModelID,
+            languageIdentifier: "en", postProcessingEnabled: false, postProcessingModelIdentifier: nil
+        )).selectedProfile
+        let request = try harness.keyboard.createRequest(profile: profile)
+        harness.audio.hasLiveInput = true
+        harness.coordinator.handleRequestChange()
+        await fulfillment(of: [credentials.entered], timeout: 3)
+        let foregroundRun = UUID()
+        XCTAssertTrue(service.foregroundOwnership.claim(foregroundRun))
+        defer { service.foregroundOwnership.release(foregroundRun) }
+        service.sharedState.isRecording = true
+        let started = Date(timeIntervalSince1970: 100)
+        service.sharedState.recordingStartTime = started
+        credentials.release()
+        await harness.coordinator.requestTask?.value
+        await harness.coordinator.recoveryTask?.value
+        XCTAssertEqual(harness.app.record(matching: request.requestID)?.phase, .failed)
+        XCTAssertNil(harness.coordinator.handoff.activeRequestID)
+        XCTAssertNil(service.currentRunID)
+        XCTAssertTrue(service.foregroundOwnership.isOwned)
+        XCTAssertTrue(service.sharedState.isRecording)
+        XCTAssertEqual(service.sharedState.recordingStartTime, started)
+        XCTAssertEqual(activityEnds, 0)
+    }
+
     func testBackgroundReadinessWaitsForKeyboardBorrowerToFinishDraining() async throws {
         for expire in [false, true] {
             let serviceHarness = try DependencyHarness()

@@ -29,6 +29,7 @@ final class KeyboardHandoffRecording {
     private let service: @MainActor () -> TranscriptionRecordingService
     private var recordingService: TranscriptionRecordingService { service() }
     private(set) var activeRequestID: UUID?
+    private var captureAdmission: CaptureConfigurationRequest?
     private var activeProfile: KeyboardDictationProfileOption?
     private var finalisingRequestIDs: Set<UUID> = []
     private var partialTranscriptObservation: AnyCancellable?
@@ -45,7 +46,7 @@ final class KeyboardHandoffRecording {
     }
 
     lazy var finalisation = FinalisationOperations(
-        isRunning: { [unowned self] in self.recordingService.isRunning },
+        isRunning: { [unowned self] in self.ownsServiceRun && self.recordingService.isRunning },
         partialText: { [unowned self] in self.recordingService.partialText },
         stop: { [unowned self] in
             await self.recordingService.stopRecording(
@@ -58,7 +59,7 @@ final class KeyboardHandoffRecording {
                 keyboardDeliverySource: nil
             )
         },
-        cancel: { [unowned self] in self.recordingService.cancelRecording() },
+        cancel: { [unowned self] in self.cancelOwnedRun() },
         polish: { try await KeyboardHandoffProfileSupport.polish($0, with: $1) },
         save: { await KeyboardHandoffProfileSupport.saveToHistory($0, result: $1) },
         resumeReadiness: { [unowned self] in self.host?.resumeReadinessAfterRequest() }
@@ -79,7 +80,7 @@ final class KeyboardHandoffRecording {
     func abandon() {
         partialTranscriptObservation = nil
         if let activeRequestID {
-            if recordingService.isRunning { recordingService.cancelRecording() }
+            finalisation.cancel()
             _ = try? handoffStore.cancel(requestID: activeRequestID)
         }
         clearActiveRequest()
@@ -88,6 +89,16 @@ final class KeyboardHandoffRecording {
     private func clearActiveRequest() {
         activeRequestID = nil
         activeProfile = nil
+        captureAdmission = nil
+    }
+
+    private var ownsServiceRun: Bool {
+        guard let id = captureAdmission?.admittedRunID else { return false }
+        return recordingService.currentRunID == id
+    }
+
+    private func cancelOwnedRun() {
+        if ownsServiceRun { recordingService.cancelRecording() }
     }
 
     func beginRecording(for record: KeyboardHandoffRecord, requestedAt: Date) async {
@@ -97,7 +108,7 @@ final class KeyboardHandoffRecording {
             return
         }
         let settings = recordingService.settings
-        await settings.ensureKeysLoaded()
+        await recordingService.ensureKeysLoaded()
         if let profile = record.profile {
             do {
                 try settings.requireAvailableCredentials(
@@ -120,15 +131,20 @@ final class KeyboardHandoffRecording {
         guard !Task.isCancelled, handoffStore.record(matching: requestID)?.phase == .requested else { return }
         guard host?.handoffDidBeginRecording(requestID) == true else { return }
         claimRecording(for: record)
+        let admission = CaptureConfigurationRequest()
+        captureAdmission = admission
         do {
-            try await startOnReadinessEngine(profile: profile, requestID: requestID, requestedAt: requestedAt)
+            try await startOnReadinessEngine(
+                profile: profile, requestID: requestID, requestedAt: requestedAt, admission: admission
+            )
+            guard ownsServiceRun else { throw KeyboardReadinessAudioError.noInput }
             try await waitForInput(requestID: requestID)
             try handoffStore.markRecording(requestID: requestID)
             observePartialTranscript(for: requestID)
         } catch {
             guard activeRequestID == requestID else { return }
             partialTranscriptObservation = nil
-            recordingService.cancelRecording()
+            cancelOwnedRun()
             failStart(requestID: requestID, stage: .recording, error: error)
             clearActiveRequest()
             host?.resumeReadinessAfterRequest()
@@ -136,7 +152,8 @@ final class KeyboardHandoffRecording {
     }
 
     private func startOnReadinessEngine(
-        profile: KeyboardDictationProfileOption, requestID: UUID, requestedAt: Date
+        profile: KeyboardDictationProfileOption, requestID: UUID, requestedAt: Date,
+        admission: CaptureConfigurationRequest
     ) async throws {
         AudioSessionManager.activeSessionHold = { [weak host] in host?.isReadinessRunning ?? false }
         let lender: @MainActor @Sendable () -> LiveCaptureInput.EngineLease? = { [weak host] in
@@ -150,6 +167,7 @@ final class KeyboardHandoffRecording {
                 keyboardProfile: profile,
                 destination: .historyOnly,
                 entry: StartupEntry(origin: .keyboardHandoff, observedAt: requestedAt),
+                configurationRequest: admission,
                 onCaptureDisruption: { [weak self] in await self?.finishRecording(for: requestID) }
             )
         }
@@ -160,7 +178,7 @@ final class KeyboardHandoffRecording {
     private func waitForInput(requestID: UUID) async throws {
         let deadline = ContinuousClock.now + .seconds(6)
         while !recordingService.presentation.isPresentingCapture {
-            guard activeRequestID == requestID, recordingService.isRunning,
+            guard activeRequestID == requestID, ownsServiceRun, recordingService.isRunning,
                   handoffStore.record(matching: requestID)?.phase == .requested,
                   ContinuousClock.now < deadline else { throw KeyboardReadinessAudioError.noInput }
             try await Task.sleep(for: .milliseconds(50))
@@ -201,6 +219,9 @@ final class KeyboardHandoffRecording {
         return cause
     }
 
+}
+
+extension KeyboardHandoffRecording {
     func finishRecording(for requestID: UUID) async {
         // Claim before the running guard: stop() clears isRunning while its provider drains.
         // A queued keyboard Finish must preserve the disruption's outcome, never write invalidRequest.

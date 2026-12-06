@@ -1,0 +1,119 @@
+# frozen_string_literal: true
+require 'minitest/autorun'
+require_relative '../release-apple'
+
+class InternalAlphaAudienceTest < Minitest::Test
+  GROUP = '00000000-0000-4000-8000-000000000001'
+  OWNER = '00000000-0000-4000-8000-000000000002'
+  AUTO = '00000000-0000-4000-8000-000000000003'
+  APP = '6810300888'
+
+  # No HTTP transport or mutation methods. An unexpected endpoint fails the test.
+  class Reader
+    attr_reader :lists, :gets
+    def initialize
+      @lists, @gets = {}, {}
+    end
+    def list(path)
+      @lists.fetch(path)
+    end
+    def get(path)
+      @gets.fetch(path)
+    end
+  end
+
+  def setup
+    @client = Reader.new
+    @pin = Digest::SHA256.hexdigest([GROUP, OWNER].join("\n"))
+    @env = {'IOS_INTERNAL_ALPHA_GROUP_ID' => GROUP, 'IOS_INTERNAL_ALPHA_OWNER_TESTER_ID' => OWNER}
+    @audience = AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: @pin, env: @env)
+    @target = {'id'=>GROUP, 'attributes'=>{'name'=>'Owner', 'isInternalGroup'=>true, 'hasAccessToAllBuilds'=>false, 'publicLinkEnabled'=>false}}
+    @auto = {'id'=>AUTO, 'attributes'=>{'name'=>'App Store Connect Users', 'isInternalGroup'=>true, 'hasAccessToAllBuilds'=>true}}
+    @groups = [@target, @auto, {'id'=>'public', 'attributes'=>{'isInternalGroup'=>false, 'publicLinkEnabled'=>true}}]
+    @client.lists["/v1/apps/#{APP}/betaGroups?limit=200"] = @groups
+    @target_members = @client.lists["/v1/betaGroups/#{GROUP}/relationships/betaTesters?limit=200"] = [{'id'=>OWNER}]
+    @auto_members = @client.lists["/v1/betaGroups/#{AUTO}/relationships/betaTesters?limit=200"] = []
+    @individual = @client.lists['/v1/builds/build/relationships/individualTesters?limit=200'] = []
+    @assigned = @client.lists['/v1/betaGroups?filter%5Bbuilds%5D=build&limit=200'] = [@auto]
+    @detail = {'internalBuildState'=>'IN_BETA_TESTING'}
+    @client.gets['/v1/builds/build/buildBetaDetail'] = {'data'=>{'attributes'=>@detail}}
+    @build = {'id'=>'build', 'attributes'=>{'expired'=>false, 'buildAudienceType'=>'INTERNAL_ONLY', 'processingState'=>'VALID'}}
+  end
+
+  def test_manual_assignment_then_readback
+    @audience.check!
+    refute @audience.check!(build: @build)
+    @assigned << @target
+    assert @audience.check!(build: @build)
+    @detail['internalBuildState'] = 'READY_FOR_BETA_TESTING'
+    refute @audience.check!(build: @build)
+  end
+
+  def test_target_and_identity_must_match
+    assert_raises(RuntimeError) { AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: 'a'*64, env: @env) }
+    @target_members.replace([{'id'=>AUTO}])
+    assert_raises(RuntimeError) { @audience.check! }
+    @target_members << {'id'=>OWNER}
+    assert_raises(RuntimeError) { @audience.check! }
+    @groups.delete(@target)
+    assert_raises(RuntimeError) { @audience.check! }
+  end
+
+  def test_no_automatic_delivery_even_to_the_owner
+    @auto_members << {'id'=>OWNER}
+    assert_raises(RuntimeError) { @audience.check! }
+    @auto['attributes']['hasAccessToAllBuilds'] = false
+    assert_raises(RuntimeError) { @audience.check! }
+    @auto_members.clear
+    @target['attributes']['hasAccessToAllBuilds'] = true
+    assert_raises(RuntimeError) { @audience.check! }
+  end
+
+  def test_incomplete_or_public_target_is_refused
+    @target['attributes']['publicLinkEnabled'] = true
+    assert_raises(RuntimeError) { @audience.check! }
+    @target['attributes']['publicLinkEnabled'] = false
+    @target['attributes'].delete('hasAccessToAllBuilds')
+    assert_raises(StandardError) { @audience.check! }
+  end
+
+  def test_default_group_must_be_accounted_for
+    @groups.delete(@auto)
+    assert_raises(RuntimeError) { @audience.check! }
+  end
+
+  def test_public_or_expired_binary_cannot_pass
+    @assigned << @target
+    @build['attributes']['expired'] = true
+    assert_raises(RuntimeError) { @audience.check!(build: @build) }
+    @build['attributes'].merge!('expired'=>false,'buildAudienceType'=>'APP_STORE_ELIGIBLE')
+    assert_raises(RuntimeError) { @audience.check!(build: @build) }
+  end
+
+  def test_other_group_or_individual_blocks_readback
+    @assigned << @target << {'id'=>'unexpected'}
+    assert_raises(RuntimeError) { @audience.check!(build: @build) }
+    @assigned.pop
+    @individual << {'id'=>OWNER}
+    assert_raises(RuntimeError) { @audience.check!(build: @build) }
+  end
+
+  def test_release_worker_uses_only_read_operations_after_processing
+    notes = 'Synthetic notes'
+    hash = Digest::SHA256.hexdigest(notes)
+    item = {'notes'=>notes,'storeNotes'=>notes,'notesHash'=>hash,'storeNotesHash'=>hash,'version'=>'5.0.0','build'=>'1000.9.0'}
+    manifest = {'train'=>'alpha','alphaIOSOnly'=>true,'internalAudiencePin'=>@pin,'surfaces'=>{'ios'=>item}}
+    @client.gets["/v1/apps/#{APP}"] = {'data'=>{'attributes'=>{'bundleId'=>'com.justspeaktoit.ios.alpha'}}}
+    params = URI.encode_www_form('filter[app]'=>APP,'filter[version]'=>item['build'],'filter[preReleaseVersion.version]'=>item['version'],'limit'=>20)
+    @client.lists["/v1/builds?#{params}"] = [@build]
+    delivery = AppleRelease::Delivery.new(client: @client, manifest: manifest, surface: 'ios')
+    delivery.define_singleton_method(:receipt) { |status, _build, **extra| [status, extra.fetch(:distribution)] }
+    delivery.stub(:internal_audience, @audience) do
+      assert_equal ['processing','internal_only'], delivery.distribute(wait_seconds: 0)
+      @assigned << @target
+      assert_equal ['verified','internal_only'], delivery.distribute(wait_seconds: 0)
+      @target_members << {'id'=>AUTO}
+      assert_raises(RuntimeError) { delivery.distribute(wait_seconds: 0) }
+    end
+  end
+end

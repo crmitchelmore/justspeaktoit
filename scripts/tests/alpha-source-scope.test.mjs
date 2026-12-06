@@ -61,3 +61,16 @@ test('the landing deploy requires an explicitly ordinary result for its own SHA'
     assert.ok(verify >= 0 && verify < scope && scope < upload);
     assert.match(workflow.slice(scope, upload), /steps\.publication\.outputs\.scope == 'ordinary'/);
 });
+
+test('internal export pins the manifest, restricts the IPA and checks audience before the only upload', () => {
+    const workflow = readFileSync(resolve('.github/workflows/release-ios.yml'), 'utf8');
+    const match = workflow.indexOf('(.internalAudiencePin // "") == $pin');
+    const internal = workflow.indexOf('Add :testFlightInternalTestingOnly bool true');
+    const audit = workflow.indexOf('ruby scripts/release-apple.rb check-internal-audience');
+    const upload = workflow.indexOf('xcodebuild -exportArchive');
+    assert.ok(match > 0 && match < internal && internal < audit && audit < upload);
+    assert.equal(workflow.indexOf('xcodebuild -exportArchive', upload + 1), -1);
+    const allocation = readFileSync(resolve('.github/workflows/alpha-release.yml'), 'utf8');
+    assert.match(allocation, /test "\$GITHUB_REF" = refs\/heads\/main\s+test "\$SOURCE" = "\$GITHUB_SHA"/);
+    assert.ok(allocation.indexOf('Check manual internal release inputs') < allocation.indexOf('Allocate the iOS-only update'));
+});

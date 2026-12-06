@@ -128,6 +128,10 @@ if (command === 'alpha-source-scope') {
         throw Error('An iOS-only Alpha update requires a numeric version and green main CI');
     }
     const alphaIOSOnly = iosUpdateVersion !== undefined;
+    const internalAudiencePin = args.includes('--internal-audience-pin') ? required('internal-audience-pin') : undefined;
+    if (internalAudiencePin !== undefined && (!alphaIOSOnly || !/^[a-f0-9]{64}$/.test(internalAudiencePin))) {
+        throw Error('Internal Alpha requires a frozen audience and an iOS-only update');
+    }
     const selected=publicationSurfaces({train, ...(scope === undefined ? {} : {publicationScope:scope}),
         ...(alphaIOSOnly ? {alphaIOSOnly} : {})});
     const alpha=train === 'stable' ? manifestFor(required('alpha')) : null;
@@ -135,6 +139,9 @@ if (command === 'alpha-source-scope') {
     // Only the Alpha fast phase may allocate before main CI passes; Stable
     // and every other path need the full green main run.
     const proof=train === 'alpha' && option('require-ci','true') === 'false' ? (ciNotFailed(source), null) : ci(source);
+    if (alphaIOSOnly && !internalAudiencePin && alphaSourceScope(source) === 'ios-only') {
+        throw Error('Scoped iOS source requires private internal Alpha distribution');
+    }
     if(alpha) {
         if(alpha.train !== 'alpha' || alpha.alphaIOSOnly) throw Error('Select an ordinary Alpha build');
         const release=all.find(r=>r.tag_name===alpha.tag);
@@ -156,7 +163,7 @@ if (command === 'alpha-source-scope') {
     const manifests=tagNames.map(tag=>manifestFor(tag));
     if(train === 'alpha') {
         const same=manifests.filter(m=>m.source === source && Boolean(m.alphaIOSOnly) === alphaIOSOnly
-            && (!alphaIOSOnly || m.surfaces.ios.version === iosUpdateVersion)).sort((a,b)=>b.ordinal-a.ordinal)[0];
+            && m.internalAudiencePin === internalAudiencePin && (!alphaIOSOnly || m.surfaces.ios.version === iosUpdateVersion)).sort((a,b)=>b.ordinal-a.ordinal)[0];
         if(same && option('rebuild','false') !== 'true') {
             ensureRelease(same,all); output('tag',same.tag); output('source',source); process.exit(0);
         }
@@ -170,6 +177,7 @@ if (command === 'alpha-source-scope') {
         ...(selected.includes('mac-direct') ? {desktopQualification:1} : {}),
         ...(alphaIOSOnly ? {alphaIOSOnly} : {}),
         ...(scope === undefined ? {} : {publicationScope:scope}),
+        ...(internalAudiencePin ? {internalAudiencePin} : {}),
         selectedAlpha:alpha?.tag ?? null,toolchain:`macOS: ${toolchains.mac}, iOS: ${toolchains.ios}`,dependenciesHash:digest(git('show',`${source}:Package.resolved`)),surfaces:{}};
     for(const surface of frozenSurfaces(alpha)) {
         if(scope === 'ios-only' && surface !== 'ios') {

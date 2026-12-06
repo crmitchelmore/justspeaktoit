@@ -9,6 +9,8 @@ require 'time'
 require 'tmpdir'
 require 'digest'
 
+require_relative 'internal-alpha-audience'
+
 module AppleRelease
   class Client < IOSProfileBootstrap::Client
     def initialize(env: ENV, op_reader: OpReader.new)
@@ -71,6 +73,11 @@ module AppleRelease
       raise 'Notes changed after approval' unless Digest::SHA256.hexdigest(@item.fetch('notes')) == @item.fetch('notesHash')
       raise 'Store notes changed after approval' unless Digest::SHA256.hexdigest(@item.fetch('storeNotes')) == @item.fetch('storeNotesHash')
       @train = manifest.fetch('train')
+      if manifest.key?('internalAudiencePin')
+        raise 'Invalid internal Alpha manifest' unless @train == 'alpha' && surface == 'ios' &&
+          manifest['alphaIOSOnly'] == true && manifest['internalAudiencePin'].is_a?(String) &&
+          manifest['internalAudiencePin'].match?(/\A[0-9a-f]{64}\z/)
+      end
       if manifest.key?('publicationScope')
         raise 'Invalid Stable publication scope' unless @train == 'stable' && %w[all ios-only].include?(manifest['publicationScope'])
         raise 'Apple surface is outside the approved publication scope' if manifest['publicationScope'] == 'ios-only' && surface != 'ios'
@@ -134,11 +141,21 @@ module AppleRelease
       puts "#{@surface}: #{status} (#{@item.fetch('version')} #{@item.fetch('build')})"
     end
 
+    def internal_audience
+      InternalAlphaAudience.new(client: @client, app: @app, pin: @manifest.fetch('internalAudiencePin'))
+    end
+
     def distribute(wait_seconds: 600)
       deadline = Time.now + wait_seconds
       loop do
         found = build
         if found && found.dig('attributes', 'processingState') == 'VALID'
+          if @manifest.key?('internalAudiencePin')
+            ready = internal_audience.check!(build: found)
+            puts 'Awaiting manual internal assignment or Apple readiness' unless ready
+            return receipt(ready ? 'verified' : 'processing', found, distribution: 'internal_only',
+              audiencePin: @manifest.fetch('internalAudiencePin'))
+          end
           raise 'Expired TestFlight build' if found.dig('attributes', 'expired')
           raise 'Internal-only archive cannot be publicly tested' if @train == 'alpha' && found.dig('attributes', 'buildAudienceType') == 'INTERNAL_ONLY'
           # Stable processing validates the candidate, never distributes a beta.
@@ -253,6 +270,7 @@ module AppleRelease
     end
 
     def assign(found)
+      raise 'Internal Alpha requires manual assignment' if @manifest.key?('internalAudiencePin')
       raise 'Only Alpha may be distributed through TestFlight' unless @train == 'alpha'
       id = found.fetch('id')
       locales = @client.list("/v1/builds/#{id}/betaBuildLocalizations")
@@ -433,6 +451,7 @@ if $PROGRAM_NAME == __FILE__
   case command
   when 'distribute' then delivery.distribute
   when 'reconcile' then delivery.distribute(wait_seconds: 0)
+  when 'check-internal-audience' then delivery.internal_audience.check!
   when 'upload-status'
     existing = delivery.build
     if existing && %w[INVALID FAILED].include?(existing.dig('attributes','processingState'))

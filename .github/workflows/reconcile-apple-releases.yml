@@ -38,6 +38,8 @@ jobs:
       - name: Reconcile beta processing and public Stable boundaries
         env:
           RECONCILE_TAG: ${{ inputs.tag }}
+          IOS_INTERNAL_ALPHA_GROUP_ID: ${{ inputs.tag != '' && secrets.IOS_INTERNAL_ALPHA_GROUP_ID || '' }}
+          IOS_INTERNAL_ALPHA_OWNER_TESTER_ID: ${{ inputs.tag != '' && secrets.IOS_INTERNAL_ALPHA_OWNER_TESTER_ID || '' }}
           GH_TOKEN: ${{ github.token }}
           APP_STORE_CONNECT_KEY_ID: S747NJ9DZY
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}

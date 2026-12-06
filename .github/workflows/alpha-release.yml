@@ -28,8 +28,11 @@ on:
       ios_mode:
         description: Use check to read Apple's version floor, or update to publish iOS Alpha only
         type: choice
-        options: [ordinary, check, update]
+        options: [ordinary, check, update, internal]
         default: ordinary
+      internal_audience_pin:
+        description: Verified group and owner tester fingerprint (internal mode only)
+        type: string
       ios_version:
         description: Approved iOS marketing version for update mode
         type: string
@@ -134,6 +137,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Check manual internal release inputs
+        env:
+          MODE: ${{ inputs.ios_mode }}
+          PIN: ${{ inputs.internal_audience_pin }}
+          SOURCE: ${{ inputs.source }}
+        run: |
+          if [ "$MODE" = internal ]; then
+            test "$GITHUB_REF" = refs/heads/main
+            test "$SOURCE" = "$GITHUB_SHA"
+            [[ "$PIN" =~ ^[0-9a-f]{64}$ ]]
+          else
+            test -z "$PIN"
+          fi
       - name: Verify release workflow review for the repair branch
         if: github.ref != 'refs/heads/main'
         env:
@@ -156,6 +172,9 @@ jobs:
             ' >/dev/null
       - name: Read Apple's iOS Alpha version floor
         env:
+          INTERNAL_ALPHA_AUDIENCE_PIN: ${{ inputs.internal_audience_pin }}
+          IOS_INTERNAL_ALPHA_GROUP_ID: ${{ inputs.ios_mode == 'internal' && secrets.IOS_INTERNAL_ALPHA_GROUP_ID || '' }}
+          IOS_INTERNAL_ALPHA_OWNER_TESTER_ID: ${{ inputs.ios_mode == 'internal' && secrets.IOS_INTERNAL_ALPHA_OWNER_TESTER_ID || '' }}
           MODE: ${{ inputs.ios_mode }}
           VERSION: ${{ inputs.ios_version }}
           KEY_DATA: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
@@ -175,12 +194,16 @@ jobs:
           fi
       - name: Allocate the iOS-only update from green main CI
         id: allocate
-        if: inputs.ios_mode == 'update'
+        if: inputs.ios_mode == 'update' || inputs.ios_mode == 'internal'
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ inputs.source }}
           VERSION: ${{ inputs.ios_version }}
-        run: node scripts/release-train.mjs allocate --source "$SOURCE" --ios-alpha-update-version "$VERSION"
+          PIN: ${{ inputs.internal_audience_pin }}
+        run: |
+          extra=()
+          if [ -n "$PIN" ]; then extra+=(--internal-audience-pin "$PIN"); fi
+          node scripts/release-train.mjs allocate --source "$SOURCE" --ios-alpha-update-version "$VERSION" "${extra[@]}"
   ios-update:
     needs: allocate-ios-update
     if: needs.allocate-ios-update.outputs.tag != ''
@@ -188,6 +211,7 @@ jobs:
     with:
       manifest: ${{ needs.allocate-ios-update.outputs.tag }}
       alpha-update-version: ${{ inputs.ios_version }}
+      internal-audience-pin: ${{ inputs.internal_audience_pin }}
     secrets: inherit
   mac-direct:
     needs: allocate

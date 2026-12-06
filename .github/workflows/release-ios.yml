@@ -6,6 +6,9 @@ on:
       manifest:
         required: true
         type: string
+      internal-audience-pin:
+        type: string
+        default: ''
       alpha-update-version:
         type: string
         default: ''
@@ -45,8 +48,10 @@ jobs:
 
       - name: Verify iOS-only Alpha release scope
         env:
+          INTERNAL_PIN: ${{ inputs.internal-audience-pin }}
           UPDATE_VERSION: ${{ inputs.alpha-update-version }}
         run: |
+          jq -e --arg pin "$INTERNAL_PIN" '(.internalAudiencePin // "") == $pin' "$RUNNER_TEMP/release-manifest.json" >/dev/null
           jq -e --arg update "$UPDATE_VERSION" '
             if .alphaIOSOnly == true then
               $update != "" and .train == "alpha" and .surfaces.ios.version == $update
@@ -599,6 +604,9 @@ jobs:
       - name: Recheck Apple's version floor immediately before upload
         if: env.RELEASE_TRAIN == 'alpha' && steps.preflight.outputs.skip_upload != 'true'
         env:
+          INTERNAL_ALPHA_AUDIENCE_PIN: ${{ inputs.internal-audience-pin }}
+          IOS_INTERNAL_ALPHA_GROUP_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_GROUP_ID || '' }}
+          IOS_INTERNAL_ALPHA_OWNER_TESTER_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_OWNER_TESTER_ID || '' }}
           UPDATE_VERSION: ${{ inputs.alpha-update-version }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           POLICY_SHA: ${{ github.workflow_sha }}
@@ -615,6 +623,9 @@ jobs:
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          IOS_INTERNAL_ALPHA_GROUP_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_GROUP_ID || '' }}
+          IOS_INTERNAL_ALPHA_OWNER_TESTER_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_OWNER_TESTER_ID || '' }}
+          INTERNAL_PIN: ${{ inputs.internal-audience-pin }}
         run: |
           APP_PROFILE_UUID=$(security cms -D -i "$HOME/Library/MobileDevice/Provisioning Profiles/ios-appstore.provisionprofile" | plutil -extract UUID raw -)
           WIDGET_PROFILE_UUID=$(security cms -D -i "$HOME/Library/MobileDevice/Provisioning Profiles/ios-widget-appstore.provisionprofile" | plutil -extract UUID raw -)
@@ -669,6 +680,13 @@ jobs:
             add_export_profile "$BUNDLE_ID.watchkitapp.widget" watch-widget-appstore
           fi
           
+          if [ -n "$INTERNAL_PIN" ]; then
+            test "$TUIST_IOS_KEYBOARD_DIRECT_CAPTURE" = 0
+            test "$TUIST_IOS_KEYBOARD_WEB_CAPTURE" = 0
+            /usr/libexec/PlistBuddy -c 'Set :method app-store-connect' ExportOptions.plist
+            /usr/libexec/PlistBuddy -c 'Add :testFlightInternalTestingOnly bool true' ExportOptions.plist
+            ruby scripts/release-apple.rb check-internal-audience "$RUNNER_TEMP/release-manifest.json" ios
+          fi
           xcodebuild -exportArchive \
             -archivePath build/SpeakiOS.xcarchive \
             -exportOptionsPlist ExportOptions.plist \
@@ -682,6 +700,8 @@ jobs:
 
       - name: Record upload and reconcile TestFlight
         env:
+          IOS_INTERNAL_ALPHA_GROUP_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_GROUP_ID || '' }}
+          IOS_INTERNAL_ALPHA_OWNER_TESTER_ID: ${{ inputs.internal-audience-pin != '' && secrets.IOS_INTERNAL_ALPHA_OWNER_TESTER_ID || '' }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_PATH: /Users/runner/.appstoreconnect/private_keys/AuthKey_S747NJ9DZY.p8
         run: |

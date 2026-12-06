@@ -14,6 +14,9 @@ manifests=tags.map do |tag|
   abort "Cannot read release manifest: #{tag}" unless result.success?
   JSON.parse(data)
 end
+# Internal builds are observed only on explicit tag reconciliation, after an
+# operator manually assigns the build. The ordinary worker never selects them.
+manifests.reject! { |manifest| manifest.key?('internalAudiencePin') } if tag.empty?
 begin
   now = Time.now
   state = AppleRelease.reconciliation_state(manifests, now: now) if tag.empty?

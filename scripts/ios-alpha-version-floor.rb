@@ -10,14 +10,18 @@ module IOSAlphaVersionFloor
     value.split('.').map(&:to_i).fill(0, value.count('.') + 1...3)
   end
 
-  def self.observe(client:, app:, bundle:)
+  def self.observe(client:, app:, bundle:, internal_pin: nil)
     actual = client.get("/v1/apps/#{app}").dig('data', 'attributes', 'bundleId')
     raise 'Alpha App Store Connect identity mismatch' unless actual == bundle
 
-    groups = client.list("/v1/apps/#{app}/betaGroups?limit=200").select do |group|
-      group.dig('attributes', 'name') == 'Public Alpha' && group.dig('attributes', 'isInternalGroup') == false
+    if internal_pin
+      AppleRelease::InternalAlphaAudience.new(client: client, app: app, pin: internal_pin).check!
+    else
+      groups = client.list("/v1/apps/#{app}/betaGroups?limit=200").select do |group|
+        group.dig('attributes', 'name') == 'Public Alpha' && group.dig('attributes', 'isInternalGroup') == false
+      end
+      raise 'Expected exactly one existing Public Alpha group' unless groups.length == 1
     end
-    raise 'Expected exactly one existing Public Alpha group' unless groups.length == 1
 
     versions = client.list("/v1/apps/#{app}/preReleaseVersions?limit=200")
     beta = versions.select { |item| item.dig('attributes', 'platform') == 'IOS' }
@@ -46,7 +50,9 @@ if $PROGRAM_NAME == __FILE__
   require File.expand_path('scripts/release-apple', Dir.pwd)
   app = JSON.parse(File.read('Config/ReleasePipeline.json')).fetch('apple').fetch('alpha').fetch('ios')
   bundle = JSON.parse(File.read('Sources/SpeakCore/Resources/ReleaseTrains.json')).fetch('alpha').fetch('iosBundleIdentifier')
-  floor = IOSAlphaVersionFloor.observe(client: AppleRelease::Client.new, app: app, bundle: bundle)
+  pin = ENV['INTERNAL_ALPHA_AUDIENCE_PIN']
+  floor = IOSAlphaVersionFloor.observe(client: AppleRelease::Client.new, app: app, bundle: bundle,
+    internal_pin: pin.to_s.empty? ? nil : pin)
   puts "Highest observed iOS Alpha marketing version: #{floor.join('.')}"
   puts "First higher patch: #{floor[0]}.#{floor[1]}.#{floor[2] + 1}"
   IOSAlphaVersionFloor.check!(ARGV.fetch(0), floor, allow_same: ARGV[1] == 'allow-same') unless ARGV.empty?

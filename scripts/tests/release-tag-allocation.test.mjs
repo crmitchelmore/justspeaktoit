@@ -114,9 +114,9 @@ if (tool === 'git') {
         writeFileSync(join(bin, tool), harness, {mode: 0o755});
     }
     const outputFile = join(root, 'github-output');
-    const run = () => spawnSync(
+    const run = (...extra) => spawnSync(
         process.execPath,
-        [script, 'allocate', '--source', source, '--rebuild', 'false', '--require-ci', 'true'],
+        [script, 'allocate', '--source', source, '--rebuild', 'false', '--require-ci', 'true', ...extra],
         {
             cwd: root,
             encoding: 'utf8',
@@ -185,4 +185,19 @@ test('alpha-release workflow allocates with GITHUB_TOKEN without elevated workfl
     const workflow = readFileSync(workflowPath, 'utf8');
     assert.match(workflow, /GH_TOKEN:\s+\$\{\{\s*github\.token\s*\}\}/);
     assert.ok(!workflow.includes('workflows: write'));
+});
+
+test('private iOS allocation freezes audience and cannot reuse a public or different target', t => {
+    const f = fixture(t);
+    const update = ['--ios-alpha-update-version', '8.0.0'];
+    for (const [pin, tag] of [[null, 1], ['a'.repeat(64), 2], ['a'.repeat(64), 2], ['b'.repeat(64), 3]]) {
+        const result = f.run(...update, ...(pin ? ['--internal-audience-pin', pin] : []));
+        assert.equal(result.status, 0, result.stderr);
+        const manifest = JSON.parse(readFileSync(join(f.root, 'created-release-manifest.json')));
+        assert.equal(manifest.tag, 'alpha-build-' + tag);
+        assert.equal(manifest.internalAudiencePin, pin ?? undefined);
+        assert.equal(manifest.alphaIOSOnly, true);
+    }
+    assert.notEqual(f.run('--internal-audience-pin','a'.repeat(64)).status, 0);
+    assert.notEqual(f.run(...update,'--internal-audience-pin','malformed').status, 0);
 });

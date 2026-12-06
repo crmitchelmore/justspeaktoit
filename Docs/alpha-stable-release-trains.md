@@ -105,7 +105,14 @@ Use the repository's normal review and CI gates. Verify the base is current, the
 
 The fast and green Alpha phases leave the ordinary manifest unallocated for this source. Scheduled reconciliation stops at a scoped newest green source. Landing-page tests and build can run, while the Cloudflare upload requires an ordinary source. Normal main CI, including any path-matched qualification artifacts, still runs. Later ordinary commits retain their existing release behavior.
 
-Check the merged SHA with `node scripts/release-train.mjs alpha-source-scope --source <full-main-sha>` and verify it reports `scope=ios-only`. After green main CI, use the existing version check and iOS update above. Verify the intended audience before dispatch. The current worker assigns to the existing external Public Alpha group, which can have a public join link. Private owner-only distribution requires an approved matching cohort and worker. Confirm Apple's processed build and group assignment before requesting device verification.
+Check the merged SHA with `node scripts/release-train.mjs alpha-source-scope --source <full-main-sha>`. A source reporting `scope=ios-only` requires the manual internal mode below. The scope applies to that exact commit. A subsequent ordinary main release includes its ancestors, so keep a private-only feature off main until its future distribution is agreed or separately isolated.
+
+### Private owner iOS Alpha
+
+1. In App Store Connect, verify the intended internal group and the owner tester's identity. The target group must use manual distribution and contain exactly that tester. Check the default App Store Connect Users group and each group with automatic distribution. If any has testers, an upload can deliver a build before manual assignment. Stop before uploading. Group creation or membership changes require separate authorization.
+2. Configure the verified UUIDs as `IOS_INTERNAL_ALPHA_GROUP_ID` and `IOS_INTERNAL_ALPHA_OWNER_TESTER_ID` in the release secrets. The dispatch target is the lowercase SHA-256 of the lowercase group UUID, one newline and the lowercase tester UUID, with no trailing newline. Publish only the fingerprint in the manifest. Keep the UUIDs and membership private.
+3. After independent review and passing main CI, choose **Alpha release → internal** on main. Supply the full current main SHA, the approved marketing version above Apple's floor, and the target fingerprint. Before allocation and export the worker reads the audience. Xcode exports with `testFlightInternalTestingOnly`. Use a window with no concurrent group or membership changes. Apple processes uploads asynchronously.
+4. After processing, an authorized operator can manually add the exact build to the verified group in App Store Connect. Run **Reconcile Apple release delivery** with that specific immutable tag to read back Apple's internal-only build, assigned groups, individual testers, current membership and internal test state. A verified receipt must match the manifest, build and audience fingerprint. The worker never assigns a tester or group in this mode. An unassigned or unready build remains pending.
 
 ## Alpha
 

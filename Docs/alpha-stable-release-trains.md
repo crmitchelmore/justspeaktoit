@@ -93,6 +93,32 @@ run. Use **Reconcile Apple release delivery** for the new immutable Alpha tag
 while processing or TestFlight beta review is pending. Confirm the update from
 the existing tester's TestFlight app after Apple reports it ready.
 
+### Protected merges for an iOS-only update
+
+When a reviewed change must reach green main CI before an iOS-only Alpha, put this exact Git trailer at the end of the **squash commit body**, separated from any prose by a blank line:
+
+```text
+JSTI-Alpha-Scope: ios-only
+```
+
+Use the repository's normal review and CI gates. Verify the base is current, the approved head SHA matches the PR, and the changed paths do not trigger another independent publication workflow. Supply the trailer explicitly with `gh pr merge --squash --match-head-commit <reviewed-sha> --body-file <message-file>`. This applies to the merge that introduces the routing policy as well. A label, PR description, or branch commit message alone does not set the scope of the resulting squash commit.
+
+The fast and green Alpha phases leave the ordinary manifest unallocated for this source. Scheduled reconciliation stops at a scoped newest green source. Landing-page tests and build can run, while the Cloudflare upload requires an ordinary source. Normal main CI, including any path-matched qualification artifacts, still runs. Later ordinary commits retain their existing release behavior.
+
+Check the merged SHA with `node scripts/release-train.mjs alpha-source-scope --source <full-main-sha>`. A source reporting `scope=ios-only` requires the manual internal mode below. The scope applies to that exact commit. A subsequent ordinary main release includes its ancestors, so keep a private-only feature off main until its future distribution is agreed or separately isolated.
+
+### Private owner iOS Alpha
+
+Manual assignment is the default private mode. For an explicitly authorised automatic delivery, run **Alpha Release → owner-check** on the exact current main SHA. The worker reads the Alpha app, its groups and members, and the Account Holder from Apple. It requires exactly one internal group with automatic delivery, whose sole tester matches Chris’s Account Holder account. The check prints an app-, group- and tester-bound fingerprint and the next marketing version. It allocates no manifest and changes no Apple records.
+
+Select **owner-auto** only for that verified fingerprint, source SHA and version. The allocator, signing worker and build readback each recheck the live audience. The build must be internal-only and assigned exclusively to the pinned group with zero individual assignments. A different group or tester, an additional internal group, or a changed distribution setting stops delivery. This mode makes no assignment or membership changes. The manual route uses the following steps.
+
+
+1. In App Store Connect, verify the intended internal group and the owner tester's identity. The target group must use manual distribution and contain exactly that tester. Read every page of the app’s group list. Verify that the default App Store Connect Users group, if present, is empty and that no internal group has automatic distribution. An upload could otherwise be assigned before the operator selects the target. Stop before uploading. Group creation or membership changes require separate authorization.
+2. Compute the manual target fingerprint from the independently verified UUIDs. The worker matches it against current Apple membership and Account Holder identity. The dispatch target is the lowercase SHA-256 of the lowercase group UUID, one newline and the lowercase tester UUID, with no trailing newline. Publish only the fingerprint in the manifest. Keep the UUIDs and membership private.
+3. After independent review and passing main CI, choose **Alpha release → internal** on main. Supply the full current main SHA, the approved marketing version above Apple's floor, and the target fingerprint. Before allocation and export the worker reads the audience. Xcode exports with `testFlightInternalTestingOnly`. Use a window with no concurrent group or membership changes. Apple processes uploads asynchronously.
+4. After processing, an authorized operator can manually add the exact build to the verified group in App Store Connect. Run **Reconcile Apple release delivery** with that specific immutable tag to read back Apple's internal-only build, assigned groups, individual testers, current membership and internal test state. A verified receipt must match the manifest, build and audience fingerprint. The worker never assigns a tester or group in this mode. An unassigned or unready build remains pending.
+
 ## Alpha
 
 Alpha runs in two phases per main commit. Alpha may be broken up to 10% of

@@ -56,6 +56,21 @@ function upload(tag, name, value, clobber=false) {
     gh('release','upload',tag,save(name,value),'--repo',repo,...(clobber?['--clobber']:[]));
 }
 function output(name,value) { if(process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT,`${name}=${value}\n`,{flag:'a'}); else console.log(`${name}=${value}`); }
+// Read the protected squash commit itself. Jobs may check out a newer main
+// while reconciling an older source. PR titles, labels and workflow inputs
+// cannot grant publication authority.
+function alphaSourceScope(source) {
+    if (!/^[a-f0-9]{40}$/.test(source)) throw Error('Full source SHA required');
+    const trailers = git('show', '-s', '--no-notes', '--format=%(trailers:key=JSTI-Alpha-Scope)', source, '--');
+    if (!trailers) return 'ordinary';
+    if (trailers.toLowerCase() === 'jsti-alpha-scope: ios-only') return 'ios-only';
+    throw Error('Unknown or repeated JSTI-Alpha-Scope trailer; publication stopped');
+}
+function requireCurrentPrivateSource(source) {
+    if (api(`repos/${repo}/git/ref/heads/main`).object?.sha !== source) {
+        throw Error('Private iOS release source is no longer the current main head');
+    }
+}
 function ci(source) {
     if(!/^[a-f0-9]{40}$/.test(source)) throw Error('Full source SHA required');
     git('merge-base','--is-ancestor',source,'origin/main');
@@ -99,7 +114,16 @@ function ensureRelease(manifest, all) {
     const body=`${manifest.tag}\n\nSource: ${manifest.source}\n\nPublication scope: ${manifest.alphaIOSOnly ? 'iOS Alpha only' : manifest.publicationScope ?? 'all'}\n\nManifest SHA-256: ${digest(bytes)}\n\n${publicationSurfaces(manifest).map(s=>`## ${s} ${manifest.surfaces[s].version} (${manifest.surfaces[s].build})\n${manifest.surfaces[s].notes}`).join('\n')}`;
     gh('release','create',manifest.tag,save('release-manifest.json',bytes),'--repo',repo,'--draft','--prerelease','--latest=false','--title',manifest.tag,'--notes-file',save('review.md',body));
 }
-if(command === 'allocate' || command === 'prepare') {
+if (command === 'alpha-source-scope') {
+    output('scope', alphaSourceScope(required('source')));
+} else if(command === 'allocate' || command === 'prepare') {
+    // Restrict both automatic phases and explicitly dispatched ordinary builds.
+    // No tag output means no downstream release workers are eligible.
+    if (command === 'allocate' && !args.includes('--ios-alpha-update-version')
+        && alphaSourceScope(required('source')) === 'ios-only') {
+        console.log('iOS-only source: use the version-checked iOS Alpha update after green main CI.');
+        process.exit(0);
+    }
     const all=releases();
     const train=command === 'allocate' ? 'alpha' : 'stable';
     const scope=train === 'stable' ? option('scope', 'all') : undefined;
@@ -109,6 +133,10 @@ if(command === 'allocate' || command === 'prepare') {
         throw Error('An iOS-only Alpha update requires a numeric version and green main CI');
     }
     const alphaIOSOnly = iosUpdateVersion !== undefined;
+    const internalAudiencePin = args.includes('--internal-audience-pin') ? required('internal-audience-pin') : undefined;
+    if (internalAudiencePin !== undefined && (!alphaIOSOnly || !/^(?:owner-auto\.)?[a-f0-9]{64}$/.test(internalAudiencePin))) {
+        throw Error('Internal Alpha requires a frozen audience and an iOS-only update');
+    }
     const selected=publicationSurfaces({train, ...(scope === undefined ? {} : {publicationScope:scope}),
         ...(alphaIOSOnly ? {alphaIOSOnly} : {})});
     const alpha=train === 'stable' ? manifestFor(required('alpha')) : null;
@@ -116,6 +144,9 @@ if(command === 'allocate' || command === 'prepare') {
     // Only the Alpha fast phase may allocate before main CI passes; Stable
     // and every other path need the full green main run.
     const proof=train === 'alpha' && option('require-ci','true') === 'false' ? (ciNotFailed(source), null) : ci(source);
+    if (alphaIOSOnly && !internalAudiencePin && alphaSourceScope(source) === 'ios-only') {
+        throw Error('Scoped iOS source requires private internal Alpha distribution');
+    }
     if(alpha) {
         if(alpha.train !== 'alpha' || alpha.alphaIOSOnly) throw Error('Select an ordinary Alpha build');
         const release=all.find(r=>r.tag_name===alpha.tag);
@@ -137,8 +168,9 @@ if(command === 'allocate' || command === 'prepare') {
     const manifests=tagNames.map(tag=>manifestFor(tag));
     if(train === 'alpha') {
         const same=manifests.filter(m=>m.source === source && Boolean(m.alphaIOSOnly) === alphaIOSOnly
-            && (!alphaIOSOnly || m.surfaces.ios.version === iosUpdateVersion)).sort((a,b)=>b.ordinal-a.ordinal)[0];
+            && m.internalAudiencePin === internalAudiencePin && (!alphaIOSOnly || m.surfaces.ios.version === iosUpdateVersion)).sort((a,b)=>b.ordinal-a.ordinal)[0];
         if(same && option('rebuild','false') !== 'true') {
+            if (internalAudiencePin) requireCurrentPrivateSource(source);
             ensureRelease(same,all); output('tag',same.tag); output('source',source); process.exit(0);
         }
     }
@@ -151,6 +183,7 @@ if(command === 'allocate' || command === 'prepare') {
         ...(selected.includes('mac-direct') ? {desktopQualification:1} : {}),
         ...(alphaIOSOnly ? {alphaIOSOnly} : {}),
         ...(scope === undefined ? {} : {publicationScope:scope}),
+        ...(internalAudiencePin ? {internalAudiencePin} : {}),
         selectedAlpha:alpha?.tag ?? null,toolchain:`macOS: ${toolchains.mac}, iOS: ${toolchains.ios}`,dependenciesHash:digest(git('show',`${source}:Package.resolved`)),surfaces:{}};
     for(const surface of frozenSurfaces(alpha)) {
         if(scope === 'ios-only' && surface !== 'ios') {
@@ -169,6 +202,7 @@ if(command === 'allocate' || command === 'prepare') {
     }
     validateManifest(manifest);
     if(train === 'stable' && selected.includes('mac-direct')) assertStableVersionAdvance(versions.mac, all.filter(r=>!r.draft && !r.prerelease && /^mac-v\d+\.\d+\.\d+$/.test(r.tag_name)).map(r=>r.tag_name.slice(5)));
+    if (internalAudiencePin) requireCurrentPrivateSource(source);
     createAnnotatedTag(tag, source, manifest);
     ensureRelease(manifest,all);
     output('tag',tag); output('source',source);
@@ -332,6 +366,8 @@ if(command === 'allocate' || command === 'prepare') {
     // workflow_dispatch with a source still builds any commit on demand.
     for(const r of runs.sort((a,b)=>b.run_number-a.run_number)) {
         try {git('merge-base','--is-ancestor',adoption,r.head_sha);} catch {continue;}
+        // Do not redispatch a held source hourly or publish an older source in its place.
+        if (alphaSourceScope(r.head_sha) === 'ios-only') break;
         if(active.some(a=>a.display_title === `Alpha ${r.head_sha}`)) break;
         const allocatedRelease=allocated.get(r.head_sha);
         if(allocatedRelease) {

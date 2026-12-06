@@ -52,6 +52,7 @@ final class KeyboardFinalisationHarness {
     let defaults: UserDefaults
     let app: KeyboardHandoffStore
     let keyboard: KeyboardHandoffStore
+    let historyFile: URL
     let history: iOSHistoryManager
     let sessions: KeyboardInstantDictationStore
     let clock = TestClock()
@@ -72,12 +73,13 @@ final class KeyboardFinalisationHarness {
         app = KeyboardHandoffStore(defaults: defaults, role: .containingApp)
         keyboard = KeyboardHandoffStore(defaults: defaults, role: .keyboardExtension)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        var historyFile = directory.appendingPathComponent("history.json")
+        var file = directory.appendingPathComponent("history.json")
         if unwritableHistory {
             // A file cannot become the parent directory of the History JSON.
-            try Data().write(to: historyFile)
-            historyFile.appendPathComponent("blocked.json")
+            try Data().write(to: file)
+            file.appendPathComponent("blocked.json")
         }
+        historyFile = file
         history = iOSHistoryManager(
             fileURL: historyFile, syncEnabled: false, userDefaults: defaults
         )

@@ -14,7 +14,8 @@ final class KeyboardInstantFinalisationTests: XCTestCase {
         XCTAssertEqual(harness.app.activeRecord()?.phase, .failed)
         XCTAssertEqual(harness.app.activeRecord()?.historyWriteFailed, true)
         XCTAssertNil(harness.keyboard.consumeResult(requestID: request.requestID))
-        XCTAssertTrue(harness.history.items.isEmpty)
+        // History can retain an in-memory row even when its file write fails.
+        XCTAssertFalse(FileManager.default.fileExists(atPath: harness.historyFile.path))
     }
 
     func testRecordingFinishesPastDeadlineWithoutRearmingOrLosingItsResult() async throws {

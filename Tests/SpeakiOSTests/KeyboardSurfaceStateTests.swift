@@ -30,7 +30,7 @@ final class KeyboardSurfaceStateTests: XCTestCase {
         )
         XCTAssertEqual(
             surface(.handoff(.openAppManually, endReason: nil)).stripText,
-            "Open Just Speak › Settings › Set Up Keyboard. Tap Start Keyboard Session, return here, then tap Speak."
+            "Open Just Speak and tap Start Keyboard Session. If needed: Settings › Recording & Shortcuts › Set Up Keyboard."
         )
     }
 

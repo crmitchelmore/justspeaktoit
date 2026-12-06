@@ -1158,7 +1158,7 @@ sessions:
           - "Repeat in a Messages chat with \"keyboard in messages\" and in Safari's address bar with \"keyboard in safari\"."
           - "Play music in another app and repeat once in Notes."
           - "If any attempt shows a message, note its exact wording."
-        expected: "Each dictation inserts exactly once and music keeps playing. No attempt says to check the microphone permission. If iOS ever refuses, the keyboard says \"iOS paused Just Speak's microphone. Open Just Speak, then return here and tap the mic.\", and doing that makes the next attempt work."
+        expected: "Each dictation inserts exactly once and music keeps playing. No attempt says to check the microphone permission. If iOS ever refuses, the keyboard says \"Open Just Speak and start a new keyboard session. Return here and tap Speak.\", and doing that makes the next attempt work."
         final_gate: true
       - id: "owner-iphone-keyboard-host-session"
         issues:

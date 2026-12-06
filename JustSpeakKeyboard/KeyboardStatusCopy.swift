@@ -57,13 +57,10 @@ enum KeyboardStatusCopy {
         case .starting:
             return "Connecting to Just Speak…"
         case .waitingForApp:
-            // The mic opens Just Speak to connect, so the prompt says to tap
-            // it. A recorded terminal reason still says which of microphone
-            // exhaustion, session-window expiry or store failure ended
-            // readiness (issue #995).
+            // The app persists the reason so the keyboard can explain the recovery step.
             return Self.connectPrompt(endReason)
         case .openAppManually:
-            return "Open Just Speak › Settings › Set Up Keyboard. Tap Start Keyboard Session, return here, then tap Speak."
+            return "Open Just Speak and tap Start Keyboard Session. If needed: Settings › Recording & Shortcuts › Set Up Keyboard."
         case .recording:
             return "Listening via Just Speak…"
         case .transcribing:
@@ -102,7 +99,7 @@ enum KeyboardStatusCopy {
             // Also how a background microphone refusal arrives (issue #1469):
             // iOS only lets Just Speak take the microphone again once it has
             // been opened.
-            return "iOS paused Just Speak's microphone. Open Just Speak, then return here and tap the mic."
+            return "Open Just Speak and start a new keyboard session. Return here and tap Speak."
         case .recordingUnavailable:
             return "Just Speak couldn't start recording. Tap the mic to retry."
         case .noSpeech:

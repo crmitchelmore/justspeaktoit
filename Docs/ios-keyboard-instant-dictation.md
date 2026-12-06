@@ -2,7 +2,7 @@
 
 Start a keyboard session in Just Speak. The app requests microphone permission and keeps its foreground-started input available for five minutes, with the system mic indicator visible. Only a tap on Speak in the keyboard starts a dictation. The app discards idle buffers. Opening the app after expiry or process death requires a fresh Start.
 
-In a third-party field, the keyboard uses the App Group to reach the running app. Without a live session, Setup records a two-minute navigation request. Manually open Just Speak, confirm Start Keyboard Session, return to the field and tap Speak. Settings › Set Up Keyboard also works after the navigation request expires. The extension can type, delete, return and switch input modes without Full Access.
+In a third-party field, the keyboard uses the App Group to reach the running app. Without a live session, Setup records a two-minute navigation request. Manually open Just Speak, confirm Start Keyboard Session, return to the field and tap Speak. Settings › Recording & Shortcuts › Set Up Keyboard also works after the navigation request expires. The extension can type, delete, return and switch input modes without Full Access.
 
 ## Audio and delivery
 

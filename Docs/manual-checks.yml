@@ -1176,6 +1176,7 @@ sessions:
           - "Check the version and build in TestFlight. With Full Access off, type using the letters, space and delete keys and switch keyboards."
           - "Enable Full Access. Force quit Just Speak, focus an unsent draft in another app, select its keyboard and tap Setup. Open Just Speak manually and verify recording is off. Tap Start Keyboard Session and confirm ready."
           - "Return to the same field and confirm the keyboard is ready and idle before tapping Speak. After Listening appears, speak a short phrase and tap Stop. Repeat without reopening Just Speak."
+          - "Cancel a recording and check the field stays unchanged. As soon as Speak returns, dictate a different phrase and stop. Reopen the field and check only the second phrase appeared once. The session still ends five minutes after it was started."
           - "Interrupt a recording with Siri or a headset change. Follow the recovery message and dictate a fresh phrase. Reopen the field and check for repeated text."
         expected: "One insertion of each completed phrase, a visible recovery route after interruption, no recording just from opening the keyboard, and ordinary typing without Full Access. Report the exact build, host app, and pass or fail separately after force quit, while warm, and after interruption. For each, note the readiness message, whether you switched apps, and whether the phrase appeared once."
         final_gate: true

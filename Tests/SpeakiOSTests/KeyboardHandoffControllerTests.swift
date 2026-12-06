@@ -3,6 +3,11 @@ import Foundation
 import SpeakCore
 import XCTest
 
+#if os(iOS) && DEBUG && targetEnvironment(simulator)
+import UIKit
+@testable import SpeakiOSLib
+#endif
+
 /// Exercise keyboard lifecycle callbacks against independent app/extension
 /// store roles. App finalisation is driven explicitly to reproduce suspension
 /// at each boundary without using a microphone or a provider.
@@ -254,4 +259,62 @@ final class KeyboardHandoffControllerTests: XCTestCase {
         return requestID
     }
 }
+
+#if os(iOS) && DEBUG && targetEnvironment(simulator)
+extension KeyboardHandoffControllerTests {
+    func testBackgroundCancelThenRepeatDeliversOnceWithinOriginalWindow() async throws {
+        let dependencies = try DependencyHarness()
+        defer { dependencies.cleanUp() }
+        let service = dependencies.makeService()
+        let harness = try KeyboardFinalisationHarness(recordingService: { service }, isForeground: { false })
+        defer { harness.cleanUp() }
+        controller = KeyboardHandoffController(store: harness.keyboard, instantSessionStore: harness.sessions)
+        let field = UITextField()
+        let activateField = { self.activate(insert: { field.insertText($0) }) }
+        let owner = harness.coordinator
+        harness.audio.hasLiveInput = true
+        harness.audio.gate.release()
+        harness.clock.advance(by: .seconds(290))
+        activateField()
+        controller.start()
+        let first = try admitKeyboardRequest(harness)
+        service.borrowedKeyboardEngine = true
+        service.state = .stopping
+        owner.handoff.finalisation.resumeReadiness = { [weak owner] in owner?.resumeReadinessAfterRequest() }
+        controller.cancel()
+        owner.handleRequestChange()
+        let recovery = try XCTUnwrap(owner.recoveryTask)
+        XCTAssertTrue(owner.heartbeatTick())
+        XCTAssertEqual(harness.app.record(matching: first)?.phase, .cancelled)
+        XCTAssertTrue((field.text ?? "").isEmpty)
+        service.state = .idle
+        await recovery.value
+        controller.start()
+        let second = try admitKeyboardRequest(harness)
+        XCTAssertNotEqual(first, second)
+        controller.finish()
+        harness.drain.release()
+        owner.handleRequestChange()
+        await owner.requestTask?.value
+        activateField()
+        activateField()
+        XCTAssertEqual(field.text, "Captured words")
+        XCTAssertEqual(harness.savedTexts, ["Captured words"])
+        await owner.recoveryTask?.value
+        harness.clock.advance(by: .seconds(10))
+        XCTAssertFalse(owner.heartbeatTick())
+        XCTAssertEqual(harness.sessions.lastEndReason, .sessionWindowElapsed)
+    }
+
+    private func admitKeyboardRequest(_ harness: KeyboardFinalisationHarness) throws -> UUID {
+        let request = try XCTUnwrap(harness.keyboard.activeRecord())
+        XCTAssertEqual(request.phase, .requested)
+        XCTAssertTrue(harness.coordinator.handoffDidBeginRecording(request.requestID))
+        try harness.app.markRecording(requestID: request.requestID)
+        harness.coordinator.handoff.claimRecording(for: request)
+        harness.running = true
+        return request.requestID
+    }
+}
+#endif
 #endif

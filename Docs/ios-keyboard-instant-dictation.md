@@ -10,6 +10,12 @@ The app starts the selected provider and lends it the running input engine behin
 
 The App Group carries the request ID, target document ID, profile, phase and final result. The keyboard claims a matching final before calling the text document proxy. A crash between claim and insertion leaves the transcript in app History for manual recovery. The OS provides no atomic transaction across these two operations. Permission prompts, provider credentials and audio belong to the app. There is no automatic keyboard launch of the app.
 
+## What shipped in Alpha 204
+
+The successful [archive and upload job](https://github.com/crmitchelmore/justspeaktoit/actions/runs/47519783175/job/145673432865) built 3.4.901 (1000.2.4) from `b65c5cee` with the Alpha WebKit experiment enabled. Its [handoff implementation](https://github.com/crmitchelmore/justspeaktoit/blob/b65c5ceeb6781077d9d752d8af0a35c436aec86f/Sources/SpeakiOS/Services/KeyboardHandoffRecording.swift#L148-L176) already lent the existing readiness engine when the app was backgrounded and readiness was running. Other states, including the transition through inactive, could pause readiness and start a separate engine. The borrower also configured the audio session before checking for a loan. Neither the installed build nor the path taken on the reporting phone has been verified.
+
+[Dictus's audio design](https://github.com/getdictus/dictus-ios/blob/256a030d02d81a5fd34c3d489465b1f132dc3218/DEVELOPMENT_AUDIO.md) uses one app-owned engine across idle and recording. JSTI now requires an existing input lease for the keyboard request, confirms actual buffers before acknowledgement and retains its own provider selection. If the lease is lost in the background, the user can start a new bounded session in the app.
+
 ## Release-source comparison
 
 | Reference | Shipped evidence | Design reviewed |

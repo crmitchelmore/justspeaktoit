@@ -1172,11 +1172,13 @@ sessions:
         core: false
         build: "First private iOS Alpha containing the native typing keys. Record the version, build, host and device."
         steps:
-          - "With Full Access off, open an unsent draft in another app and switch to the Just Speak typing layout."
-          - "Use Shift to type Hi, tap the left end of space, type 2 on the numbers page, tap the right end of space, and type a question mark. Watch a letter while holding it down and release it."
-          - "Hold Delete, release, and type again. Check that deletion stops immediately. Use the globe to switch keyboards. If the device folds, also type with it unfolded and after folding it again."
-          - "With Full Access on, start a keyboard session in Just Speak, return to the draft, switch to Speak and dictate a short phrase."
-        expected: "The draft starts with Hi 2 ?. The held key darkens immediately and inserts one letter on release. Each space inserts once. The finished phrase appears once."
+          - "With Full Access off, open an unsent draft in another app and switch to Just Speak typing. On a Duo repeat the checks on its cover screen and open screen. Record the host, display and result for each."
+          - "Type a, tap the left end of space, type b, tap the right end of space and type c. Check the draft reads a b c."
+          - "In a fresh draft use Shift to type Hi, tap space, type 2 on the numbers page, tap space and type a question mark. Check the draft reads Hi 2 ? before changing it."
+          - "Hold Q, observe the highlight, then release and check for one q. Drag another press outside the key before releasing and verify the text stays unchanged."
+          - "Hold Delete until several characters disappear. Release, type a letter, and verify deletion stops and the letter remains. Use the globe to switch keyboards."
+          - "With Full Access on, start a keyboard session in Just Speak, return to the draft, switch to Speak and dictate a short phrase. Verify the phrase appears exactly once on each display tested."
+        expected: "Record pass or fail for the spaces, key feedback, cancelled drag, held Delete, globe and dictation on each display of this build."
         final_gate: false
       - id: "iphone-keyboard-connect"
         testflight_build: "pending"

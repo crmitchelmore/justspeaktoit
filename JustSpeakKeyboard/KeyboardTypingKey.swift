@@ -15,7 +15,8 @@ struct KeyboardTypingKey: UIViewRepresentable {
 
     func updateUIView(_ button: TypingButton, context: Context) {
         button.setTitle(title, for: .normal)
-        button.titleLabel?.font = .systemFont(ofSize: modifier ? 16 : 21)
+        button.titleLabel?.font = .preferredFont(forTextStyle: modifier ? .callout : .title3,
+                                                 compatibleWith: button.traitCollection)
         button.accessibilityLabel = label
         button.accessibilityIdentifier = identifier
         button.accessibilityTraits = selected ? [.keyboardKey, .selected] : [.keyboardKey]
@@ -47,6 +48,8 @@ final class TypingButton: UIButton {
         super.init(frame: frame)
         layer.cornerRadius = 5
         backgroundColor = restColor
+        titleLabel?.adjustsFontForContentSizeCategory = true
+        maximumContentSizeCategory = .accessibilityMedium
         titleLabel?.adjustsFontSizeToFitWidth = true
         titleLabel?.minimumScaleFactor = 0.72
         addTarget(self, action: #selector(startPress), for: .touchDown)

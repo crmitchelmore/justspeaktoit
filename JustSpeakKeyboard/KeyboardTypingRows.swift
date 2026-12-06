@@ -29,7 +29,7 @@ struct KeyboardTypingRows: View {
                         if row == 2 {
                             let shift = page == .letters
                             KeyboardTypingKey(title: shift ? "⇧" : (page == .numbers ? "#+=" : "123"),
-                                              label: shift ? "Shift" : "More symbols",
+                                              label: shift ? "Shift" : (page == .numbers ? "More symbols" : "Numbers"),
                                               identifier: shift ? "keyboardKey-shift" : "keyboardKey-symbols",
                                               modifier: true, selected: shift && uppercase) {
                                 if shift { uppercase.toggle() } else { page = page == .numbers ? .punctuation : .numbers }

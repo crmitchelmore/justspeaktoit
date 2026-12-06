@@ -1,7 +1,9 @@
 #if os(iOS)
 import AVFoundation
 import Foundation
+import os
 import SpeakCore
+import UIKit
 
 /// Holds an explicit foreground-started recording session open while discarding
 /// idle buffers. This keeps iOS from suspending the containing app while
@@ -11,13 +13,37 @@ final class KeyboardReadinessAudioSession {
     private let engine = AVAudioEngine()
     private var tapInstalled = false
     private var isLent = false
+    // Each tap owns its clock, so a late callback from an old input route
+    // cannot make a replacement route look healthy.
+    private var lastBuffer = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
+
+    var hasLiveInput: Bool {
+        engine.isRunning && (isLent || lastBuffer.withLock {
+            guard let last = $0 else { return false }
+            return last.duration(to: .now) < .seconds(2)
+        })
+    }
+
+    func startAndVerify() async throws {
+        if hasLiveInput { return }
+        if engine.isRunning, tapInstalled, lastBuffer.withLock({ $0 != nil }) {
+            stop(deactivateAudioSession: true)
+        }
+        try start()
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !hasLiveInput {
+            guard engine.isRunning, ContinuousClock.now < deadline else { throw KeyboardReadinessAudioError.noInput }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
 
     var isRunning: Bool {
         engine.isRunning
     }
 
-    func start() throws {
+    private func start() throws {
         guard !engine.isRunning else { return }
+        guard UIApplication.shared.applicationState == .active else { throw KeyboardReadinessAudioError.noInput }
         let session = AVAudioSession.sharedInstance()
         // Same category, mode and options as a background recording start,
         // so a keyboard hand-off never reconfigures this active session from
@@ -55,7 +81,7 @@ final class KeyboardReadinessAudioSession {
     /// own. The idle discard tap is removed so the dictation can install its
     /// tap on the same input bus; it is put back when the engine is returned.
     func lendRunningEngine() -> LiveCaptureInput.EngineLease? {
-        guard engine.isRunning, !isLent else { return nil }
+        guard hasLiveInput, !isLent else { return nil }
         if tapInstalled {
             engine.inputNode.removeTap(onBus: 0)
             tapInstalled = false
@@ -74,8 +100,10 @@ final class KeyboardReadinessAudioSession {
 
     private func installDiscardTap() throws {
         let input = engine.inputNode
-        try input.installTapSafely(onBus: 0, bufferSize: 4_096, format: input.outputFormat(forBus: 0)) { _, _ in
-            // Deliberately discard idle audio. No persistence or network IO.
+        let clock = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
+        lastBuffer = clock
+        try input.installTapSafely(onBus: 0, bufferSize: 4_096, format: input.outputFormat(forBus: 0)) { buffer, _ in
+            if buffer.frameLength > 0 { clock.withLock { $0 = .now } }
         }
         tapInstalled = true
     }

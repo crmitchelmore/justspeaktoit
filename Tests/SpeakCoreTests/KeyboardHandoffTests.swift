@@ -72,6 +72,25 @@ final class KeyboardHandoffTests: XCTestCase {
         XCTAssertEqual(try store.markTranscribing(requestID: request.requestID).phase, .transcribing)
     }
 
+    func testSetupRequestExpiresAndCanOnlyNavigateOnce() {
+        let now = Date(timeIntervalSince1970: 4000)
+        instantStore.requestSetup(now: now)
+        XCTAssertTrue(instantStore.consumeSetupRequest(now: now))
+        XCTAssertFalse(instantStore.consumeSetupRequest(now: now))
+        instantStore.requestSetup(now: now)
+        XCTAssertFalse(instantStore.consumeSetupRequest(now: now.addingTimeInterval(121)))
+        XCTAssertFalse(instantStore.isEnabled)
+    }
+
+    func testTemporarySessionRetiresLegacyAutoStartOnUpgrade() {
+        instantStore.setEnabled(true)
+        XCTAssertNotNil(instantStore.startTemporarySession())
+        XCTAssertFalse(instantStore.isEnabled)
+        XCTAssertNotNil(instantStore.activeSession())
+        instantStore.end()
+        XCTAssertNil(instantStore.start())
+    }
+
     func testInstantDictationRequiresFreshHeartbeat() {
         let now = Date(timeIntervalSince1970: 4_000)
         instantStore.setEnabled(true)

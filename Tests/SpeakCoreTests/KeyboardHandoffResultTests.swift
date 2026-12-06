@@ -88,17 +88,17 @@ final class KeyboardHandoffResultTests: XCTestCase {
         XCTAssertEqual(inserted, ["One-time result"])
     }
 
-    func testConsumerClearsTheResultOnlyAfterInsertingIt() throws {
+    func testConsumerClaimsBeforeTheHostCanReenter() throws {
         let request = try completedRequest(transcript: "Keep until inserted")
         let consumer = KeyboardHandoffConsumer(store: store)
-        var transcriptStillStoredDuringInsert: String?
+        var secondDelivery: String?
 
         XCTAssertTrue(consumer.insertReadyResult(requestID: request.requestID) { _ in
-            // If the extension died here, the next launch must still find it.
-            transcriptStillStoredDuringInsert = store.readyResult(requestID: request.requestID)
+            // A nested host callback or a relaunched keyboard cannot insert again.
+            secondDelivery = store.consumeResult(requestID: request.requestID)
         })
 
-        XCTAssertEqual(transcriptStillStoredDuringInsert, "Keep until inserted")
+        XCTAssertNil(secondDelivery)
         XCTAssertNil(store.readyResult(requestID: request.requestID))
         XCTAssertNil(store.activeRecord())
     }

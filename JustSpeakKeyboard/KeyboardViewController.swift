@@ -8,24 +8,10 @@ import UIKit
 /// SpeakCore; this controller only bridges UIKit lifecycle and the
 /// `textDocumentProxy`.
 final class KeyboardViewController: UIInputViewController {
-    private lazy var model = makeModel()
+    private lazy var model = KeyboardViewModel()
     private var host: UIHostingController<KeyboardRootView>?
+    private var showsTypingRows = false
     private var heightConstraint: NSLayoutConstraint?
-
-    private func makeModel() -> KeyboardViewModel {
-        #if (DEBUG && IOS_KEYBOARD_DIRECT_CAPTURE) || IOS_KEYBOARD_WEB_CAPTURE
-        if #available(iOS 26.0, *) {
-            return KeyboardViewModel(engine: KeyboardWebDictationEngine(host: { [weak self] in self?.view })) {
-                KeyboardViewModel.DirectCaptureCapabilities(
-                    microphonePermission: KeyboardWebDictationEngine.hasMicrophonePermission ? .granted : .denied,
-                    speechRecognitionPermission: .granted,
-                    speechRecognizerAvailable: { _ in true }
-                )
-            }
-        }
-        #endif
-        return KeyboardViewModel()
-    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -42,6 +28,10 @@ final class KeyboardViewController: UIInputViewController {
             },
             showInputModeList: { [weak self] button, event in
                 self?.handleInputModeList(from: button, with: event)
+            },
+            setTypingHeight: { [weak self] typing in
+                self?.showsTypingRows = typing
+                self?.updatePreferredHeight()
             }
         )
         let host = UIHostingController(rootView: root)
@@ -72,13 +62,6 @@ final class KeyboardViewController: UIInputViewController {
             activeInputModeCount: UITextInputMode.activeInputModes.count,
             handBack: { [weak self] in
                 self?.advanceToNextInputMode()
-            },
-            openContainingApp: { [weak self] url, completion in
-                guard let self else {
-                    completion(false)
-                    return
-                }
-                ContainingAppOpener.open(url, from: self, completion: completion)
             },
             insertText: { [weak self] text in
                 self?.textDocumentProxy.insertText(text)
@@ -161,6 +144,7 @@ final class KeyboardViewController: UIInputViewController {
         let shortWindow = traitCollection.verticalSizeClass == .compact
         let wideWindow = traitCollection.horizontalSizeClass == .regular
         var height: CGFloat = shortWindow ? 145 : 170
+        if showsTypingRows { height += shortWindow ? 38 : 50 }
         if wideWindow {
             height += 15
         }

@@ -8,10 +8,7 @@ the worker does not accept manual version, keyboard-inclusion, or direct-capture
 inputs.
 
 The worker always sets `TUIST_IOS_KEYBOARD=1` and keeps the legacy native capture
-flag `TUIST_IOS_KEYBOARD_DIRECT_CAPTURE=0`. Compatible Alpha sources additionally
-enable the iOS 26+ [WebKit Local preview](ios-keyboard-instant-dictation.md#no-switch-alpha-preview-ios-26).
-Stable, the App profile and older systems use Instant Dictation handoff.
-Neither path asks for permissions inside the keyboard.
+flag `TUIST_IOS_KEYBOARD_DIRECT_CAPTURE=0`. Current Alpha and Stable sources use the app-owned microphone session. The keyboard does not request audio permissions.
 
 Alpha builds also carry two preview targets for owner review: the Apple Watch
 app with its complication (`TUIST_WATCH_APP=1`) and the Share extension

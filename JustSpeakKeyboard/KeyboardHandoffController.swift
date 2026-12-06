@@ -6,8 +6,7 @@ import SpeakCore
 /// records. Used for an explicitly selected App profile and as the fallback
 /// when the extension cannot run Apple Speech.
 ///
-/// Behaviour is unchanged from keyboard v1: recording starts automatically
-/// when the keyboard appears while Instant Dictation is ready, interim text is
+/// A tap starts a request while a foreground-started session is ready. Interim text is
 /// mirrored from the App Group record, and the final transcript is inserted
 /// exactly once after Stop.
 @MainActor
@@ -59,7 +58,6 @@ final class KeyboardHandoffController: ObservableObject {
     private var statusObservation: KeyboardHandoffSignalObservation?
     private var insertText: ((String) -> Void)?
     private var profile: KeyboardDictationProfileOption?
-    private var autoStartWhenReady = false
 
     /// Live streaming of the app's interims into the field (issue #1004). All
     /// of the "when to mark, when to finalise, when to clear" reasoning lives
@@ -116,7 +114,6 @@ final class KeyboardHandoffController: ObservableObject {
     func activate(
         documentIdentifier: UUID,
         profile: KeyboardDictationProfileOption,
-        autoStart: Bool,
         streamsMarkedText: Bool = false,
         isSecureField: Bool = true,
         insertText: @escaping (String) -> Void,
@@ -136,7 +133,6 @@ final class KeyboardHandoffController: ObservableObject {
         if requestID == nil {
             requestID = store.activeRecord()?.requestID
         }
-        autoStartWhenReady = autoStart && requestID == nil
         if requestID == nil {
             presentation = .idle
         }
@@ -144,9 +140,7 @@ final class KeyboardHandoffController: ObservableObject {
         refresh()
         startPolling()
         observeStatusChanges()
-        if autoStartWhenReady, requestID == nil, isInstantReady {
-            start()
-        } else if requestID == nil, !isInstantReady {
+        if requestID == nil, !isInstantReady {
             presentation = .waitingForApp
         }
     }
@@ -178,12 +172,12 @@ final class KeyboardHandoffController: ObservableObject {
         statusObservation = nil
         pollTask?.cancel()
         pollTask = nil
-        autoStartWhenReady = false
         liveTranscript = ""
         presentation = .idle
     }
 
-    func updateDocumentContext(documentIdentifier: UUID, selectionChanged: Bool) {
+    func updateDocumentContext(documentIdentifier: UUID, selectionChanged: Bool, isSecureField: Bool? = nil) {
+        if let isSecureField { self.isSecureField = isSecureField }
         if currentDocumentIdentifier != documentIdentifier {
             // A different field. `textDocumentProxy` already points at it, so
             // the session forgets its ledger without issuing any proxy call —
@@ -214,7 +208,7 @@ final class KeyboardHandoffController: ObservableObject {
     }
 
     func start() {
-        autoStartWhenReady = false
+        refreshInstantSession()
         do {
             guard isInstantReady, let currentDocumentIdentifier else {
                 presentation = .waitingForApp
@@ -237,9 +231,10 @@ final class KeyboardHandoffController: ObservableObject {
         }
     }
 
-    /// The mic tried to open the app to connect and nothing answered.
-    func noteAppCouldNotBeOpened() {
+    /// Cold start requires a foreground action in the containing app.
+    func showConnectionInstructions() {
         guard requestID == nil, !isInstantReady else { return }
+        instantSessionStore.requestSetup()
         presentation = .openAppManually
     }
 
@@ -345,11 +340,7 @@ final class KeyboardHandoffController: ObservableObject {
     func refresh() {
         refreshInstantSession()
         guard let requestID else {
-            let isDisconnected = presentation == .waitingForApp || presentation == .openAppManually
-            if autoStartWhenReady, isInstantReady, isDisconnected {
-                start()
-                return
-            }
+            if case .error = presentation { return }
             if presentation == .openAppManually, !isInstantReady {
                 return
             }
@@ -381,15 +372,25 @@ final class KeyboardHandoffController: ObservableObject {
             return
         }
 
+        if !isInstantReady, record.phase == .requested || record.phase == .recording {
+            _ = try? store.cancel(requestID: requestID)
+            KeyboardHandoffSignal.postRequestChanged()
+            applyMarkedText(markedText.abandon())
+            self.requestID = nil
+            liveTranscript = ""
+            presentation = .waitingForApp
+            return
+        }
         switch record.phase {
         case .requested:
-            presentation = isInstantReady ? .starting : .waitingForApp
+            presentation = .starting
         case .recording:
             applyMarkedText(markedText.interim(liveTranscript))
             presentation = .recording
         case .finishRequested, .transcribing:
             presentation = .transcribing
         case .completed:
+            guard !isSecureField else { return }
             guard let insertText else {
                 presentation = .error(.unknown)
                 return

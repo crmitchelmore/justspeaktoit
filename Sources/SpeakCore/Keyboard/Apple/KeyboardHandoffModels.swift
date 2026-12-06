@@ -122,10 +122,8 @@ public struct KeyboardHandoffConsumer {
         self.store = store
     }
 
-    /// Inserts only a matching result, then clears it — in that order, so the
-    /// shared record still holds the transcript if the extension dies or the
-    /// text document proxy refuses the insertion; the next launch retries
-    /// rather than losing what the user said.
+    /// Claim before the proxy callback, which can re-enter or kill the extension.
+    /// History preserves the result when the host disappears during delivery.
     @discardableResult
     public func insertReadyResult(
         requestID: UUID,
@@ -133,7 +131,7 @@ public struct KeyboardHandoffConsumer {
         now: Date = Date(),
         insert: (String) -> Void
     ) -> Bool {
-        guard let transcript = store.readyResult(
+        guard let transcript = store.consumeResult(
             requestID: requestID,
             documentIdentifier: documentIdentifier,
             now: now
@@ -141,7 +139,6 @@ public struct KeyboardHandoffConsumer {
             return false
         }
         insert(transcript)
-        store.clear(requestID: requestID)
         return true
     }
 }

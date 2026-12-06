@@ -139,7 +139,7 @@ struct KeyboardSurfaceState {
     }
 
     var micAccessibilityLabel: String {
-        if micConnectsApp { return "Connect Just Speak" }
+        if micConnectsApp { return "Show keyboard setup instructions" }
         return isActivelyCapturing ? "Stop dictation" : "Start dictation"
     }
 
@@ -154,7 +154,7 @@ struct KeyboardSurfaceState {
             return "Stop"
         }
         if micConnectsApp {
-            return "Connect"
+            return "Setup"
         }
         return isBlocked ? nil : "Speak"
     }

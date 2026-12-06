@@ -241,7 +241,7 @@ final class KeyboardHandoffControllerTests: XCTestCase {
                     postProcessingModelIdentifier: nil
                 )
             ).selectedProfile,
-            autoStart: false,
+            isSecureField: false,
             insertText: insert ?? { [weak self] in self?.inserted.append($0) }
         )
     }

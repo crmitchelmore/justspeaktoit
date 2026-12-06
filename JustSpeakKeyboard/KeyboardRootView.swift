@@ -2,18 +2,16 @@ import SpeakCore
 import SwiftUI
 import UIKit
 
-/// Compact dictation-first keyboard surface.
-///
-/// Layout is a live transcript strip above one control row
-/// (``KeyboardControlRow``), with the insert-pending chip above both when the
-/// app has left a transcript waiting. There is deliberately no QWERTY layer —
-/// the globe key returns to the system keyboard for typing.
+/// The typing keys use only the host document proxy.
 struct KeyboardRootView: View {
     @ObservedObject var model: KeyboardViewModel
     let showsInputModeSwitch: Bool
     let insertText: (String) -> Void
     let deleteBackward: () -> Void
     let showInputModeList: (UIButton, UIEvent) -> Void
+
+    @State private var typesManually = false
+    let setTypingHeight: (Bool) -> Void
 
     var body: some View {
         let surface = model.surface
@@ -25,10 +23,19 @@ struct KeyboardRootView: View {
                     dismiss: { model.dismissPendingPickup() }
                 )
             }
-            transcriptStrip(surface)
+            if typesManually {
+                KeyboardTypingRows(insert: insertText)
+            } else {
+                transcriptStrip(surface)
+            }
             KeyboardControlRow(
                 model: model,
                 surface: surface,
+                typesManually: typesManually,
+                toggleTyping: {
+                    typesManually.toggle()
+                    setTypingHeight(typesManually)
+                },
                 showsInputModeSwitch: showsInputModeSwitch,
                 insertText: insertText,
                 deleteBackward: deleteBackward,

@@ -1,7 +1,6 @@
 require 'minitest/autorun'
 require_relative '../release-apple'
 require_relative '../ios-alpha-version-floor'
-require_relative 'internal_alpha_audience_test'
 
 class ReleaseAppleTest < Minitest::Test
   class FakeClient

@@ -299,6 +299,7 @@ extension TranscriptionRecordingService {
             // it allocated. `transcriptionSession` is untouched — it is only
             // ever assigned after successful activation.
             startedSession?.cancel()
+            await startedSession?.awaitCancellationSettled()
             let watchdogFailure = startupWatchdogFailure.flatMap { $0.runID == runID ? $0.error : nil }
             let failure: Error = (watchdogFailure as Error?) ?? error
             let ownsCleanup = currentRunID == runID && lifecycle.state == .starting

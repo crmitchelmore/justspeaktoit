@@ -14,6 +14,14 @@ final class ForegroundCaptureHandle {
 // MARK: - Settling cancellation (issue #943)
 
 extension IOSTranscriptionSession {
+    var cancellationIsSettled: Bool {
+        switch backend {
+        case .apple(let transcriber): return transcriber.cancellationIsSettled
+        case .shared(let transcriber): return transcriber.cancellationIsSettled
+        case .batch, .openAI: return true
+        }
+    }
+
     /// Cancellation stops capture immediately, but some providers drain queued
     /// work afterwards. An owner holds its claim until this returns, so a
     /// replacement can never overlap a microphone that is still being released.

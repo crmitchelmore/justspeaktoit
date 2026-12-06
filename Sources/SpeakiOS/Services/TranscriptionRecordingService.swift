@@ -330,7 +330,10 @@ public final class TranscriptionRecordingService: ObservableObject {
         // an empty outcome is what a cancel produced, and a waiter must not be
         // left reading the previous recording's result instead.
         self.publishFinishedCapture(text: "", failure: nil)
-        transcriptionSession?.cancel()
+        let cancelledSession = transcriptionSession
+        let settling = lifecycle.beginStopping()
+        state = lifecycle.state
+        cancelledSession?.cancel()
         transcriptionSession = nil
         currentRunParameters = .none
         effectiveConfiguration = nil
@@ -348,6 +351,18 @@ public final class TranscriptionRecordingService: ObservableObject {
         // A cancelled capture completes empty for its own run, so a waiter
         // returns nothing rather than an earlier capture's transcript.
         completeRun(with: "")
+        if settling, let cancelledSession, !cancelledSession.cancellationIsSettled {
+            // A shared client stops its tap synchronously but releases the audio session after its drain.
+            Task { @MainActor in
+                await cancelledSession.awaitCancellationSettled()
+                self.finishCancellation()
+            }
+        } else {
+            finishCancellation()
+        }
+    }
+
+    private func finishCancellation() {
         lifecycle.finishStopping()
         state = lifecycle.state
     }

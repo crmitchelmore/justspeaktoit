@@ -368,6 +368,7 @@ final class InterruptionSession: IOSRecordingSession {
     }
     func cancel() { observer.stop() }
     /// This double drains nothing after cancellation, so it settles at once.
+    var cancellationIsSettled: Bool { true }
     func awaitCancellationSettled() async {}
     func resetInputLevel() {}
     @discardableResult

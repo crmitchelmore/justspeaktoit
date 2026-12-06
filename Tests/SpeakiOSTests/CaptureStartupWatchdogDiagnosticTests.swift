@@ -254,6 +254,7 @@ private final class StartupDiagnosticSession: IOSRecordingSession {
 
     func resetInputLevel() {}
     func discardTemporaryRecording() -> Bool { false }
+    var cancellationIsSettled: Bool { true }
     func awaitCancellationSettled() async {}
     func start(preRollBuffers: [AVAudioPCMBuffer], analyzerFallbackAllowed: Bool) async throws {
         try await self.start()

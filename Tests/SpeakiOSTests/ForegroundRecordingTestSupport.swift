@@ -49,6 +49,7 @@ final class ForegroundTestSession: IOSRecordingSession {
         return try await stopOperation()
     }
 
+    var cancellationIsSettled: Bool { false }
     func awaitCancellationSettled() async { await cancellationSettlement() }
     func cancel() { cancellations += 1 }
     func resetInputLevel() {}

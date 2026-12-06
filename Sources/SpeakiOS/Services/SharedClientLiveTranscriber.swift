@@ -267,6 +267,8 @@ public final class SharedClientLiveTranscriber: ObservableObject {
         _ = cleanupCapture()
     }
 
+    var cancellationIsSettled: Bool { cleanupTask == nil }
+
     func awaitCancellationSettled() async {
         await cleanupTask?.value
     }

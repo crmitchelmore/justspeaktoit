@@ -11,7 +11,16 @@ test('reconciliation dispatches only the newest successful main source', t=>{
  const bin=join(root,'bin');mkdirSync(bin);mkdirSync(join(root,'Config'));
  writeFileSync(join(root,'Config/ReleasePipeline.json'),JSON.stringify({enabled:true}));
  const log=join(root,'calls');
- writeFileSync(join(bin,'git'),'#!/bin/sh\nif [ "$1" = log ]; then echo adoption; elif [ "$1" = show ] && [ -n "$SCOPE" ]; then echo "$SCOPE"; fi\n',{mode:0o755});
+ const newestSource='5'.repeat(40);
+ writeFileSync(join(bin,'git'),`#!/bin/sh
+if [ "$1" = log ]; then
+ echo adoption
+elif [ "$1" = show ]; then
+ for arg in "$@"; do
+  if [ "$arg" = "$HELD_SOURCE" ]; then echo 'JSTI-Alpha-Scope: ios-only'; fi
+ done
+fi
+`,{mode:0o755});
  writeFileSync(join(bin,'gh'),`#!/usr/bin/env node
 const fs=require('node:fs');const a=process.argv.slice(2);
 fs.appendFileSync(process.env.CALL_LOG,JSON.stringify(a)+'\\n');
@@ -28,15 +37,15 @@ else if(path.includes('/alpha-release.yml/')) {
   cwd:root,env:{...process.env,PATH:bin+':'+process.env.PATH,CALL_LOG:log},stdio:'pipe'});
  const calls=readFileSync(log,'utf8').trim().split('\n').map(JSON.parse);
  const dispatches=calls.filter(a=>a[0]==='workflow').map(a=>a.at(-1));
- assert.deepEqual(dispatches,['source='+'5'.repeat(40)]);
+ assert.deepEqual(dispatches,['source='+newestSource]);
  rmSync(log);
  execFileSync(process.execPath,[resolve('scripts/release-train.mjs'),'reconcile'],{
-  cwd:root,env:{...process.env,PATH:bin+':'+process.env.PATH,CALL_LOG:log,ACTIVE:'Alpha '+'5'.repeat(40)},stdio:'pipe'});
+  cwd:root,env:{...process.env,PATH:bin+':'+process.env.PATH,CALL_LOG:log,ACTIVE:'Alpha '+newestSource},stdio:'pipe'});
  const active=readFileSync(log,'utf8').trim().split('\n').map(JSON.parse);
  assert.deepEqual(active.filter(a=>a[0]==='workflow'),[],'an active newest build is not duplicated or bypassed');
  rmSync(log);
  execFileSync(process.execPath,[resolve('scripts/release-train.mjs'),'reconcile'],{
-  cwd:root,env:{...process.env,PATH:bin+':'+process.env.PATH,CALL_LOG:log,SCOPE:'JSTI-Alpha-Scope: ios-only'},stdio:'pipe'});
+  cwd:root,env:{...process.env,PATH:bin+':'+process.env.PATH,CALL_LOG:log,HELD_SOURCE:newestSource},stdio:'pipe'});
  const held=readFileSync(log,'utf8').trim().split('\n').map(JSON.parse);
  assert.equal(held.filter(a=>a[0]==='workflow').length,0,'no ordinary dispatch for the held source or an older one');
  assert.equal(calls.filter(a=>a[0]==='release').length,0,'undispatched sources are not marked delivered');

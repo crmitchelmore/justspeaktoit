@@ -110,6 +110,14 @@ final class KeyboardHandoffTests: XCTestCase {
         )
     }
 
+    func testRecoveringHeartbeatRemainsBusyUntilVerified() throws {
+        _ = instantStore.startTemporarySession()
+        XCTAssertTrue(try XCTUnwrap(instantStore.beginAudioRecovery()).isRecovering)
+        XCTAssertTrue(try XCTUnwrap(instantStore.heartbeat()).isRecovering)
+        XCTAssertEqual(instantStore.activeSession()?.phase, .recording)
+        XCTAssertFalse(try XCTUnwrap(instantStore.heartbeat(phase: .ready)).isRecovering)
+    }
+
     func testClockRollbackDoesNotEraseTheOwnersHeartbeat() {
         let now = Date(timeIntervalSince1970: 4_200)
         _ = instantStore.startTemporarySession(now: now)

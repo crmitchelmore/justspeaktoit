@@ -11,7 +11,8 @@ final class KeyboardInstantFinalisationTests: XCTestCase {
         let request = try harness.startRequest()
         harness.drain.release()
         await harness.coordinator.handoff.finishRecording(for: request.requestID)
-        XCTAssertEqual(harness.app.activeRecord()?.failureCode, .historyUnavailable)
+        XCTAssertEqual(harness.app.activeRecord()?.phase, .failed)
+        XCTAssertEqual(harness.app.activeRecord()?.historyWriteFailed, true)
         XCTAssertNil(harness.keyboard.consumeResult(requestID: request.requestID))
         XCTAssertTrue(harness.history.items.isEmpty)
     }
@@ -75,7 +76,7 @@ final class KeyboardInstantFinalisationTests: XCTestCase {
         let time = Date().addingTimeInterval(6)
         harness.clock.advance(by: .seconds(6))
         XCTAssertTrue(harness.coordinator.heartbeatTick(at: time))
-        XCTAssertEqual(harness.sessions.activeSession(now: time)?.phase, .recovering)
+        XCTAssertEqual(harness.sessions.activeSession(now: time)?.isRecovering, true)
         harness.audio.gate.release()
         await recovery.value
         XCTAssertEqual(harness.sessions.activeSession()?.phase, .ready)
@@ -94,7 +95,7 @@ final class KeyboardInstantFinalisationTests: XCTestCase {
         harness.clock.advance(by: .seconds(6))
         XCTAssertTrue(harness.coordinator.heartbeatTick(at: later))
         let live = try XCTUnwrap(harness.sessions.activeSession(now: later))
-        XCTAssertEqual(live.phase, .recovering)
+        XCTAssertTrue(live.isRecovering)
         XCTAssertEqual(live.lastHeartbeatAt.timeIntervalSince(later), 0, accuracy: 0.001)
         XCTAssertEqual(harness.audio.starts, 1)
         harness.clock.advance(by: .seconds(294))

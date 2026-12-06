@@ -27,7 +27,6 @@ public struct KeyboardHandoffRecord: Codable, Equatable, Sendable {
         case timedOut
         case invalidRequest
         case targetChanged
-        case historyUnavailable
         case profileUnavailable
         case unknown
     }
@@ -44,6 +43,8 @@ public struct KeyboardHandoffRecord: Codable, Equatable, Sendable {
     public let interimTranscript: String?
     public let transcript: String?
     public let failureCode: FailureCode?
+    // Optional for records written before durable History acknowledgement.
+    public internal(set) var historyWriteFailed: Bool?
 
     public init(
         schemaVersion: Int = Self.schemaVersion,
@@ -127,12 +128,22 @@ public struct KeyboardHandoffConsumer {
     /// History preserves the result when the host disappears during delivery.
     @discardableResult
     public func insertReadyResult(
-        requestID: UUID,
-        documentIdentifier: UUID? = nil,
-        now: Date? = nil,
-        insert: (String) -> Void
+        requestID: UUID, documentIdentifier: UUID? = nil, insert: (String) -> Void
     ) -> Bool {
-        guard let transcript = store.consumeResult(
+        insertClaim(requestID: requestID, documentIdentifier: documentIdentifier, now: nil, insert: insert)
+    }
+
+    @discardableResult
+    public func insertReadyResult(
+        requestID: UUID, documentIdentifier: UUID? = nil, now: Date = Date(), insert: (String) -> Void
+    ) -> Bool {
+        insertClaim(requestID: requestID, documentIdentifier: documentIdentifier, now: now, insert: insert)
+    }
+
+    private func insertClaim(
+        requestID: UUID, documentIdentifier: UUID?, now: Date?, insert: (String) -> Void
+    ) -> Bool {
+        guard let transcript = store.claimResult(
             requestID: requestID,
             documentIdentifier: documentIdentifier,
             now: now

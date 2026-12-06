@@ -181,7 +181,7 @@ public struct KeyboardSetupView: View {
     }
 
     private var instantDictationStatus: String {
-        if instantDictation.session?.phase == .recovering { return "Reconnecting microphone" }
+        if instantDictation.session?.isRecovering == true { return "Reconnecting microphone" }
         guard let session = instantDictation.session,
               instantDictation.isReady || instantDictation.isRecording else {
             return instantDictation.isEnabled ? "Needs reconnect" : "Off"

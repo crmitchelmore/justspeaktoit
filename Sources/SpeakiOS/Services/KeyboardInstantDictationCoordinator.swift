@@ -78,7 +78,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
     }
 
     public var isRecording: Bool {
-        session?.phase == .recording
+        session?.phase == .recording && session?.isRecovering == false
     }
 
     public func activate() {
@@ -255,12 +255,13 @@ extension KeyboardInstantDictationCoordinator {
             return false
         }
         session = updated
-        if updated.phase != .recording, !windowIsOpen {
+        let recording = updated.phase == .recording && !updated.isRecovering
+        if !recording, !windowIsOpen {
             finishReadiness(.sessionWindowElapsed)
             return false
         }
         if recoveryTask == nil {
-            let health: InstantDictationReadinessHealth = updated.phase == .recording
+            let health: InstantDictationReadinessHealth = recording
                 ? .recording : (updated.phase == .ready && readinessAudio.hasLiveInput ? .running : .stopped)
             if health == .stopped, !isForeground() {
                 finishReadiness(.audioUnavailable)
@@ -288,7 +289,7 @@ extension KeyboardInstantDictationCoordinator {
             finishReadiness(.sessionWindowElapsed)
             return
         }
-        session = sessionStore.heartbeat(phase: .recovering)
+        session = sessionStore.beginAudioRecovery()
         recoveryTask = Task { [weak self] in
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard let self, !Task.isCancelled, self.boundsStartedAt == start else { return }
@@ -368,7 +369,7 @@ extension KeyboardInstantDictationCoordinator: KeyboardHandoffReadinessHost {
     }
 
     private func admitRequest(_ id: UUID) -> Bool {
-        guard windowIsOpen, recoveryTask == nil, readinessAudio.hasLiveInput else {
+        guard windowIsOpen, recoveryTask == nil, session?.isRecovering != true, readinessAudio.hasLiveInput else {
             _ = try? handoffStore.fail(requestID: id, code: .appUnavailable)
             if !windowIsOpen, handoff.activeRequestID == nil { finishReadiness(.sessionWindowElapsed) }
             return false

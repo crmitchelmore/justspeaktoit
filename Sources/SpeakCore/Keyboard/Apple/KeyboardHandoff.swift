@@ -275,11 +275,15 @@ public final class KeyboardHandoffStore: @unchecked Sendable {
     }
 
     /// Returns and then promptly removes only the matching, unexpired result.
-    public func consumeResult(
-        requestID: UUID,
-        documentIdentifier: UUID? = nil,
-        now: Date? = nil
-    ) -> String? {
+    public func consumeResult(requestID: UUID, documentIdentifier: UUID? = nil) -> String? {
+        claimResult(requestID: requestID, documentIdentifier: documentIdentifier, now: nil)
+    }
+
+    public func consumeResult(requestID: UUID, documentIdentifier: UUID? = nil, now: Date = Date()) -> String? {
+        claimResult(requestID: requestID, documentIdentifier: documentIdentifier, now: now)
+    }
+
+    func claimResult(requestID: UUID, documentIdentifier: UUID?, now: Date?) -> String? {
         // Two host apps may each have a keyboard process. Coordinate their
         // claims across the App Group before touching either document proxy.
         guard let group = FileManager.default.containerURL(

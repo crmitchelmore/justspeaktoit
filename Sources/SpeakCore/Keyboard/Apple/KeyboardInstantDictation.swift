@@ -15,7 +15,6 @@ public struct KeyboardInstantDictationSession: Codable, Equatable, Sendable {
 
     public enum Phase: String, Codable, Equatable, Sendable {
         case ready
-        case recovering
         case recording
     }
 
@@ -23,6 +22,8 @@ public struct KeyboardInstantDictationSession: Codable, Equatable, Sendable {
     public let startedAt: Date
     public let lastHeartbeatAt: Date
     public let phase: Phase
+    fileprivate var recoveryStartedAt: Date?
+    public var isRecovering: Bool { recoveryStartedAt != nil }
 
     public init(
         schemaVersion: Int = Self.schemaVersion,
@@ -160,22 +161,44 @@ public final class KeyboardInstantDictationStore: @unchecked Sendable {
         phase: KeyboardInstantDictationSession.Phase? = nil,
         now: Date = Date()
     ) -> KeyboardInstantDictationSession? {
+        updateHeartbeat(phase: phase, recovering: false, now: now)
+    }
+
+    public func beginAudioRecovery(now: Date = Date()) -> KeyboardInstantDictationSession? {
+        // Older readers understand the busy phase. New readers also see why the mic is busy.
+        updateHeartbeat(phase: .recording, recovering: true, now: now)
+    }
+
+    private func updateHeartbeat(
+        phase: KeyboardInstantDictationSession.Phase?, recovering: Bool, now: Date
+    ) -> KeyboardInstantDictationSession? {
         lock.withLock {
             guard let current = readUnlocked() else {
                 clearUnlocked()
                 return nil
             }
-            let updated = KeyboardInstantDictationSession(
+            var updated = KeyboardInstantDictationSession(
                 startedAt: current.startedAt,
                 lastHeartbeatAt: now,
                 phase: phase ?? current.phase
             )
+            updated.recoveryStartedAt = recovering ? now : (phase == nil ? current.recoveryStartedAt : nil)
             return writeUnlocked(updated) ? updated : nil
         }
     }
 
+    public func activeSession(clearingStaleRecord: Bool = false) -> KeyboardInstantDictationSession? {
+        readActiveSession(at: nil, clearingStaleRecord: clearingStaleRecord)
+    }
+
     public func activeSession(
-        now: Date? = nil,
+        now: Date = Date(), clearingStaleRecord: Bool = false
+    ) -> KeyboardInstantDictationSession? {
+        readActiveSession(at: now, clearingStaleRecord: clearingStaleRecord)
+    }
+
+    private func readActiveSession(
+        at now: Date?,
         clearingStaleRecord: Bool = false
     ) -> KeyboardInstantDictationSession? {
         lock.withLock {

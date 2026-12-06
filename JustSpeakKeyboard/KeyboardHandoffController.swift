@@ -23,6 +23,7 @@ final class KeyboardHandoffController: ObservableObject {
         case unavailable
         case cancelled
         case targetChanged
+        case historyUnavailable
         case error(KeyboardHandoffRecord.FailureCode)
     }
 
@@ -348,6 +349,7 @@ final class KeyboardHandoffController: ObservableObject {
         refreshInstantSession()
         guard let requestID else {
             if case .error = presentation { return }
+            if presentation == .historyUnavailable { return }
             if presentation == .openAppManually, !isInstantReady {
                 return
             }
@@ -435,7 +437,7 @@ final class KeyboardHandoffController: ObservableObject {
         case .failed:
             applyMarkedText(markedText.abandon())
             self.requestID = nil
-            presentation = .error(record.failureCode ?? .unknown)
+            presentation = record.historyWriteFailed == true ? .historyUnavailable : .error(record.failureCode ?? .unknown)
         }
     }
 
@@ -446,7 +448,7 @@ final class KeyboardHandoffController: ObservableObject {
 
     private func refreshInstantSession() {
         let session = instantSessionStore.activeSession()
-        isInstantReady = session != nil && session?.phase != .recovering
+        isInstantReady = session?.isRecovering == false
         instantEndReason = session == nil ? instantSessionStore.lastEndReason : nil
     }
 }

@@ -388,7 +388,7 @@ final class KeyboardViewModel: ObservableObject {
                 if handoff.presentation == .waitingForApp {
                     handoff.showConnectionInstructions()
                 }
-            case .unavailable, .targetChanged, .error:
+            case .unavailable, .targetChanged, .historyUnavailable, .error:
                 handoff.retry()
             case .waitingForApp:
                 handoff.showConnectionInstructions()

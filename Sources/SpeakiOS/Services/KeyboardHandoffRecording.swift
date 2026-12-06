@@ -257,7 +257,7 @@ final class KeyboardHandoffRecording {
         // Persisting suspends; a cancelled/replaced request must not receive this result.
         guard canComplete(requestID) else { return }
         if !saved {
-            _ = try? handoffStore.fail(requestID: requestID, code: .historyUnavailable)
+            _ = try? handoffStore.failHistoryWrite(requestID: requestID)
         } else if failedPolish {
             _ = try? handoffStore.fail(requestID: requestID, code: .profileUnavailable)
         } else {

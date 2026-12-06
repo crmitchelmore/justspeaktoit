@@ -74,6 +74,8 @@ enum KeyboardStatusCopy {
             return "Cancelled. Nothing was inserted."
         case .targetChanged:
             return "The text field changed, so nothing was inserted. Tap the mic to retry."
+        case .historyUnavailable:
+            return "History couldn't save this dictation. Check storage in Just Speak and try again."
         case let .error(code):
             return Self.handoffError(code)
         }
@@ -111,8 +113,6 @@ enum KeyboardStatusCopy {
             return "The handoff ended safely. Tap the mic to retry."
         case .targetChanged:
             return "The destination changed, so nothing was inserted. Tap the mic to retry."
-        case .historyUnavailable:
-            return "History couldn't save this dictation. Check storage in Just Speak and try again."
         case .profileUnavailable:
             // Reported both before recording (missing model or credentials,
             // nothing recorded) and after a failed polish (raw transcript saved

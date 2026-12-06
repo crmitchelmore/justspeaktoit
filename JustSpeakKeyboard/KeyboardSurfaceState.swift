@@ -87,7 +87,7 @@ struct KeyboardSurfaceState {
             case .recording, .transcribing: return "waveform"
             case .inserted: return "checkmark.circle.fill"
             case .waitingForApp, .openAppManually: return "arrow.up.forward.app"
-            case .unavailable, .targetChanged, .error: return "exclamationmark.triangle.fill"
+            case .unavailable, .targetChanged, .historyUnavailable, .error: return "exclamationmark.triangle.fill"
             default: return "mic"
             }
         case .blocked:

@@ -11,6 +11,7 @@ struct KeyboardControlRow: View {
     @ObservedObject var model: KeyboardViewModel
     let surface: KeyboardSurfaceState
     let typesManually: Bool
+    @Binding var typingPage: KeyboardTypingPage
     let toggleTyping: () -> Void
     let showsInputModeSwitch: Bool
     let insertText: (String) -> Void
@@ -51,37 +52,34 @@ struct KeyboardControlRow: View {
             }
 
             if typesManually {
-                Button("Space") { insertText(" ") }
-                    .frame(maxWidth: .infinity, minHeight: 46)
-                    .background(keyBackground)
-                    .accessibilityIdentifier("keyboardSpace")
+                KeyboardTypingBottomRow(page: $typingPage, insert: insertText)
             } else {
                 micButton
-            }
 
-            Button {
-                deleteBackward()
-            } label: {
-                Image(systemName: "delete.left")
-                    .font(.body.weight(.medium))
-                    .frame(width: 46, height: 46)
-            }
-            .background(keyBackground)
-            .disabled(surface.controlsDisabled)
-            .accessibilityLabel("Delete backward")
-            .accessibilityIdentifier("keyboardDeleteButton")
+                Button {
+                    deleteBackward()
+                } label: {
+                    Image(systemName: "delete.left")
+                        .font(.body.weight(.medium))
+                        .frame(width: 46, height: 46)
+                }
+                .background(keyBackground)
+                .disabled(surface.controlsDisabled)
+                .accessibilityLabel("Delete backward")
+                .accessibilityIdentifier("keyboardDeleteButton")
 
-            Button {
-                insertText("\n")
-            } label: {
-                Image(systemName: "return")
-                    .font(.body.weight(.medium))
-                    .frame(width: 46, height: 46)
+                Button {
+                    insertText("\n")
+                } label: {
+                    Image(systemName: "return")
+                        .font(.body.weight(.medium))
+                        .frame(width: 46, height: 46)
+                }
+                .background(keyBackground)
+                .disabled(surface.controlsDisabled)
+                .accessibilityLabel("Return")
+                .accessibilityIdentifier("keyboardReturnButton")
             }
-            .background(keyBackground)
-            .disabled(surface.controlsDisabled)
-            .accessibilityLabel("Return")
-            .accessibilityIdentifier("keyboardReturnButton")
         }
         .foregroundStyle(.primary)
     }

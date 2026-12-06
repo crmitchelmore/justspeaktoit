@@ -548,7 +548,7 @@ let keyboardTarget: Target = .target(
     deploymentTargets: .iOS("17.0"),
     infoPlist: iosKeyboardInfoPlist,
     sources: ["JustSpeakKeyboard/**/*.swift"],
-    resources: ["JustSpeakKeyboard/PrivacyInfo.xcprivacy"],
+    resources: ["JustSpeakKeyboard/PrivacyInfo.xcprivacy", "JustSpeakKeyboard/Notices/Ortholinear.txt"],
     entitlements: .file(path: .relativeToRoot(trainPlistPath("JustSpeakKeyboard/JustSpeakKeyboard.entitlements"))),
     dependencies: [
         .package(product: "SpeakCore")
@@ -642,6 +642,9 @@ let iosTestsTarget: Target = .target(
     sources: isIOSKeyboardEnabled
         ? [
             "Tests/SpeakiOSTests/**",
+            "JustSpeakKeyboard/DeleteRepeat.swift",
+            "JustSpeakKeyboard/KeyboardTypingKey.swift",
+            "JustSpeakKeyboard/KeyboardTypingRows.swift",
             "JustSpeakKeyboard/KeyboardDeliveryCoordinator.swift",
             "JustSpeakKeyboard/KeyboardDictationEngine.swift",
             "JustSpeakKeyboard/KeyboardDirectCaptureSession.swift",

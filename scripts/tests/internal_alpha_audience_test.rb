@@ -28,13 +28,13 @@ class InternalAlphaAudienceTest < Minitest::Test
     @env = {'IOS_INTERNAL_ALPHA_GROUP_ID' => GROUP, 'IOS_INTERNAL_ALPHA_OWNER_TESTER_ID' => OWNER}
     @audience = AppleRelease::InternalAlphaAudience.new(client: @client, app: APP, pin: @pin, env: @env)
     @target = {'id'=>GROUP, 'attributes'=>{'name'=>'Owner', 'isInternalGroup'=>true, 'hasAccessToAllBuilds'=>false, 'publicLinkEnabled'=>false}}
-    @auto = {'id'=>AUTO, 'attributes'=>{'name'=>'App Store Connect Users', 'isInternalGroup'=>true, 'hasAccessToAllBuilds'=>true}}
+    @auto = {'id'=>AUTO, 'attributes'=>{'name'=>'App Store Connect Users', 'isInternalGroup'=>true, 'hasAccessToAllBuilds'=>false}}
     @groups = [@target, @auto, {'id'=>'public', 'attributes'=>{'isInternalGroup'=>false, 'publicLinkEnabled'=>true}}]
     @client.lists["/v1/apps/#{APP}/betaGroups?limit=200"] = @groups
     @target_members = @client.lists["/v1/betaGroups/#{GROUP}/relationships/betaTesters?limit=200"] = [{'id'=>OWNER}]
     @auto_members = @client.lists["/v1/betaGroups/#{AUTO}/relationships/betaTesters?limit=200"] = []
     @individual = @client.lists['/v1/builds/build/relationships/individualTesters?limit=200'] = []
-    @assigned = @client.lists['/v1/betaGroups?filter%5Bbuilds%5D=build&limit=200'] = [@auto]
+    @assigned = @client.lists['/v1/betaGroups?filter%5Bbuilds%5D=build&limit=200'] = []
     @detail = {'internalBuildState'=>'IN_BETA_TESTING'}
     @client.gets['/v1/builds/build/buildBetaDetail'] = {'data'=>{'attributes'=>@detail}}
     @build = {'id'=>'build', 'attributes'=>{'version'=>'1000.9.0', 'expired'=>false, 'buildAudienceType'=>'INTERNAL_ONLY', 'processingState'=>'VALID'}}
@@ -62,9 +62,10 @@ class InternalAlphaAudienceTest < Minitest::Test
   def test_no_automatic_delivery_even_to_the_owner
     @auto_members << {'id'=>OWNER}
     assert_raises(RuntimeError) { @audience.check! }
-    @auto['attributes']['hasAccessToAllBuilds'] = false
-    assert_raises(RuntimeError) { @audience.check! }
     @auto_members.clear
+    @auto['attributes']['hasAccessToAllBuilds'] = true
+    assert_raises(RuntimeError) { @audience.check! }
+    @auto['attributes']['hasAccessToAllBuilds'] = false
     @target['attributes']['hasAccessToAllBuilds'] = true
     assert_raises(RuntimeError) { @audience.check! }
   end

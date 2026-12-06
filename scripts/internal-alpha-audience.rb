@@ -18,7 +18,6 @@ module AppleRelease
 
     def check!(build: nil)
       groups = @client.list("/v1/apps/#{@app}/betaGroups?limit=200")
-      automatic = []
       target_found = false
       default_groups = 0
       groups.each do |group|
@@ -29,19 +28,16 @@ module AppleRelease
         id = group.fetch('id').downcase
         all_builds = attrs.fetch('hasAccessToAllBuilds')
         raise 'Unknown automatic distribution setting' unless [true, false].include?(all_builds)
-        # Apple's default group receives eligible builds regardless of manual assignments.
+        raise 'An internal group would automatically receive this build' if all_builds
+        # Apple's default group may confer access even when the flag is false.
         if attrs['name'] == 'App Store Connect Users'
           default_groups += 1
-          all_builds = true
+          raise 'Apple default group would deliver before manual assignment' unless testers(id).empty?
         end
         if id == @group
-          raise 'Target must require manual assignment' if all_builds
           raise 'Target has a public link' if attrs['publicLinkEnabled'] || attrs['publicLink']
           raise 'Target must contain exactly the verified owner' unless testers(id) == [@tester]
           target_found = true
-        elsif all_builds
-          raise 'An automatic group would receive this build before manual assignment' unless testers(id).empty?
-          automatic << id
         end
       end
       raise 'Apple default tester group could not be verified' unless default_groups == 1
@@ -55,8 +51,8 @@ module AppleRelease
       individual = @client.list("/v1/builds/#{id}/relationships/individualTesters?limit=200")
       raise 'Build has an individual tester assignment' unless individual.empty?
       assigned = @client.list("/v1/betaGroups?filter%5Bbuilds%5D=#{id}&limit=200").map { |g| g.fetch('id').downcase }
-      raise 'Build has an unexpected group assignment' unless (assigned - automatic - [@group]).empty?
-      return false unless assigned.include?(@group)
+      return false if assigned.empty?
+      raise 'Build must be assigned exclusively to the pinned group' unless assigned == [@group]
 
       state = @client.get("/v1/builds/#{id}/buildBetaDetail").dig('data', 'attributes', 'internalBuildState')
       state == 'IN_BETA_TESTING'

@@ -33,12 +33,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
     private var heartbeatTask: Task<Void, Never>?
     private(set) var requestTask: Task<Void, Never>?
     private var startTask: Task<Void, Never>?
-    /// The bounds this readiness session runs to (issue #995). Every rule —
-    /// the window, the resume back-off and the attempt budget that stops an
-    /// auto-resume looping — lives in SpeakCore and is proved on the host.
     private var bounds = InstantDictationReadinessMonitor()
-    /// When the readiness session the bounds belong to started. Cleared with
-    /// the session, so a retired session's tick can never act.
     private var boundsStartedAt: ContinuousClock.Instant?
 
     /// Makes the bounded microphone session visible and stoppable in Status.
@@ -150,12 +145,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
             return
         }
 
-        let audioSessionManager = AudioSessionManager()
-        var hasMicrophonePermission = audioSessionManager.hasMicrophonePermission()
-        if !hasMicrophonePermission {
-            hasMicrophonePermission = await audioSessionManager.requestMicrophonePermission()
-        }
-        guard hasMicrophonePermission else {
+        guard await hasMicrophoneAccess() else {
             errorMessage = "Microphone access is required for Instant Dictation."
             return
         }
@@ -186,13 +176,13 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         }
     }
 
-    /// Finishes the keyboard's in-flight dictation on behalf of a hardware
-    /// trigger (issue #1002), so a physical press lands the transcript in the
-    /// field the keyboard opened it for instead of colliding with it.
-    ///
-    /// Nothing about the destination changes: the result travels the existing
-    /// nonce-scoped hand-off, which refuses to insert unless the keyboard is
-    /// still in the same document.
+    private func hasMicrophoneAccess() async -> Bool {
+        let manager = AudioSessionManager()
+        if manager.hasMicrophonePermission() { return true }
+        return await manager.requestMicrophonePermission()
+    }
+
+    /// A hardware press finishes the same nonce-scoped request in its original field.
     @discardableResult
     public func finishKeyboardSession(requestID: UUID) -> Bool {
         guard handoff.activeRequestID == requestID || handoffStore.activeRecord()?.requestID == requestID else {
@@ -329,11 +319,7 @@ extension KeyboardInstantDictationCoordinator {
         return handoff.activeRequestID == nil && !recordingService.isRunning
     }
 
-    /// Ends the bounded session and records the recovery reason.
-    ///
-    /// The reason goes into the App Group as well as the app's own error
-    /// message: the keyboard is a separate process and never sees the latter,
-    /// so without the record it can only offer a generic reconnect prompt.
+    /// Persist the reason so the keyboard can explain why the session ended.
     private func finishReadiness(_ reason: InstantDictationReadinessEndReason) {
         errorMessage = reason.readinessMessage
         SpeakLogger.transcription.info(
@@ -351,10 +337,7 @@ extension KeyboardInstantDictationCoordinator {
         switch record.phase {
         case .requested:
             guard admitRequest(record.requestID) else { return }
-            // The containing app begins handling the request here — before
-            // credential loading and before readiness teardown — so this is
-            // the earliest app-code entry the keyboard path can observe
-            // (issue #972).
+            // Measure startup from the first app-side handling of this request (#972).
             let requestedAt = Date()
             requestTask = Task { [weak self] in
                 await self?.handoff.beginRecording(for: record, requestedAt: requestedAt)

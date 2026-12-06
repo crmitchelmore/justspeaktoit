@@ -83,9 +83,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
 
     public func activate() {
         ensureSignalObservation()
-        // Keep the keyboard's quick-switch chips in sync with the app's spoken
-        // language and post-processing preferences on every foreground
-        // activation.
+        // Mirror the app's language and profile preferences on foreground activation.
         KeyboardDictationPreferencesStore.shared.mirrorAppPreference(
             selectedIdentifier: AppSettings.shared.preferredLocaleIdentifier
         )
@@ -182,8 +180,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         guard handoff.activeRequestID == requestID || handoffStore.activeRecord()?.requestID == requestID else {
             return false
         }
-        // `requestFinish` is idempotent, so a second press while the app is
-        // already finalising is a safe no-op rather than a second stop.
+        // A repeated Finish is idempotent while finalisation is in flight.
         guard (try? handoffStore.requestFinish(requestID: requestID)) != nil else { return false }
         KeyboardHandoffSignal.postRequestChanged()
         handleRequestChange()
@@ -191,6 +188,9 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
     }
 
     public func endSession(disable: Bool = true) {
+        if let queued = handoffStore.activeRecord(), queued.phase == .requested {
+            _ = try? handoffStore.fail(requestID: queued.requestID, code: .appUnavailable)
+        }
         recoveryTask?.cancel()
         recoveryTask = nil
         startTask?.cancel()
@@ -331,13 +331,17 @@ extension KeyboardInstantDictationCoordinator {
     }
 
     func handleRequestChange() {
-        guard requestTask == nil else { return }
         guard sessionStore.activeSession(clearingStaleRecord: true) != nil,
               let record = handoffStore.activeRecord() else { return }
-
+        // Darwin wakes may coalesce. A replacement nonce also retires the old
+        // capture, even when the app never saw its intervening Cancel command.
+        if let owned = handoff.activeRequestID, owned != record.requestID || record.phase == .cancelled {
+            handoff.cancelRecording(for: owned)
+        }
+        guard requestTask == nil else { return }
         switch record.phase {
         case .requested:
-            guard admitRequest(record.requestID) else { return }
+            guard recoveryTask == nil, admitRequest(record.requestID) else { return }
             // Measure startup from the first app-side handling of this request (#972).
             let requestedAt = Date()
             requestTask = Task { [weak self] in
@@ -353,9 +357,7 @@ extension KeyboardInstantDictationCoordinator {
                 self?.requestTask = nil
                 self?.handleRequestChange()
             }
-        case .cancelled:
-            handoff.cancelRecording(for: record.requestID)
-        case .recording, .transcribing, .completed, .failed:
+        case .recording, .transcribing, .completed, .cancelled, .failed:
             break
         }
     }

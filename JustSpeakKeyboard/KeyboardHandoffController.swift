@@ -346,7 +346,7 @@ final class KeyboardHandoffController: ObservableObject {
     /// tick, the Darwin wake from #990, and the tests that drive both.
     // swiftlint:disable:next function_body_length cyclomatic_complexity
     func refresh() {
-        refreshInstantSession()
+        let instantSession = refreshInstantSession()
         guard let requestID else {
             if case .error = presentation { return }
             if presentation == .historyUnavailable { return }
@@ -381,6 +381,11 @@ final class KeyboardHandoffController: ObservableObject {
             return
         }
 
+        if instantSession?.isRecovering == true, record.phase == .requested {
+            // A rapid retry waits while the app settles the previous capture.
+            presentation = .starting
+            return
+        }
         if !isInstantReady, record.phase == .requested || record.phase == .recording {
             _ = try? store.cancel(requestID: requestID)
             KeyboardHandoffSignal.postRequestChanged()
@@ -449,9 +454,11 @@ final class KeyboardHandoffController: ObservableObject {
         return (separator ?? "") + text
     }
 
-    private func refreshInstantSession() {
+    @discardableResult
+    private func refreshInstantSession() -> KeyboardInstantDictationSession? {
         let session = instantSessionStore.activeSession()
         isInstantReady = session?.isRecovering == false
         instantEndReason = session == nil ? instantSessionStore.lastEndReason : nil
+        return session
     }
 }

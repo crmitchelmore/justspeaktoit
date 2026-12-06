@@ -282,14 +282,19 @@ extension KeyboardHandoffControllerTests {
         service.state = .stopping
         owner.handoff.finalisation.resumeReadiness = { [weak owner] in owner?.resumeReadinessAfterRequest() }
         controller.cancel()
+        controller.start() // Both keyboard commands arrive before the app's next wake.
+        let queued = try XCTUnwrap(harness.keyboard.activeRecord())
+        XCTAssertNotEqual(queued.requestID, first)
         owner.handleRequestChange()
         let recovery = try XCTUnwrap(owner.recoveryTask)
+        XCTAssertFalse(harness.running)
+        XCTAssertNil(owner.handoff.activeRequestID)
         XCTAssertTrue(owner.heartbeatTick())
-        XCTAssertEqual(harness.app.record(matching: first)?.phase, .cancelled)
+        controller.refresh()
+        XCTAssertEqual(harness.app.record(matching: queued.requestID)?.phase, .requested)
         XCTAssertTrue((field.text ?? "").isEmpty)
         service.state = .idle
         await recovery.value
-        controller.start()
         let second = try admitKeyboardRequest(harness)
         XCTAssertNotEqual(first, second)
         controller.finish()

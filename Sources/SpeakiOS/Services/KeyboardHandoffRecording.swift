@@ -279,9 +279,9 @@ final class KeyboardHandoffRecording {
     func cancelRecording(for requestID: UUID) {
         guard activeRequestID == requestID else { return }
         partialTranscriptObservation = nil
-        if finalisation.isRunning() {
-            finalisation.cancel()
-        }
+        // Startup also belongs to this nonce before it publishes isRunning.
+        // A finaliser already owns its drain, and can no longer publish for a retired nonce.
+        if !finalisingRequestIDs.contains(requestID) { finalisation.cancel() }
         clearActiveRequest()
         finalisation.resumeReadiness()
     }

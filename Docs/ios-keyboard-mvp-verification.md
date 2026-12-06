@@ -135,8 +135,8 @@ Stable identifier.
 3. Confirm History identifies the chosen app model and contains the completed
    handoff.
 4. In the same third-party draft, cancel the recording while Just Speak remains
-   in the background. Confirm the field stays unchanged. As soon as Speak
-   returns, dictate a different phrase and stop. Reopen the keyboard and check
+   in the background. Confirm the field stays unchanged. Tap Speak again immediately. When
+   Listening appears, dictate a different phrase and stop. Reopen the keyboard and check
    that only this second phrase appeared, exactly once. The five-minute window
    still ends at the deadline set when you started the session.
 5. Force quit the containing app, restart the device, and trigger an audio

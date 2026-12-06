@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const train = resolve('scripts/release-train.mjs');
+const trailer = 'JSTI-Alpha-Scope: ios-only';
+
+test('release routing uses the selected commit and fails closed on ambiguous intent', t => {
+    const cwd = mkdtempSync(join(tmpdir(), 'jsti-scope-'));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    git('init', '--quiet');
+    git('config', 'user.name', 'Fixture');
+    git('config', 'user.email', 'fixture@example.test');
+    const commit = (body) => {
+        git('-c', 'commit.gpgSign=false', 'commit', '--allow-empty', '-qm', 'Fixture', '-m', body);
+        return git('rev-parse', 'HEAD');
+    };
+    const ordinary = commit('This commit has no release instruction.');
+    git('update-ref', 'refs/remotes/origin/main', ordinary);
+    const scoped = commit(trailer);
+    const invalid = commit('JSTI-Alpha-Scope: unknown');
+    const repeated = commit(trailer + '\n' + trailer);
+    const bin = join(cwd, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh
+if [ "$1" = api ] && [ "$2" = --paginate ] && [ "$3" = --slurp ]; then
+    echo '[[]]'
+    exit 0
+fi
+echo 'Unexpected GitHub call' >&2
+exit 87
+`, { mode: 0o755 });
+    const env = { ...process.env, PATH: bin + ':' + process.env.PATH };
+    delete env.GITHUB_OUTPUT;
+    const run = (command, sha, ...args) => spawnSync(process.execPath,
+        [train, command, '--source', sha, ...args], { cwd, env, encoding: 'utf8' });
+    assert.equal(run('alpha-source-scope', ordinary).stdout.trim(), 'scope=ordinary');
+    assert.equal(run('alpha-source-scope', scoped).stdout.trim(), 'scope=ios-only');
+    for (const sha of [invalid, repeated, 'not-a-sha', 'f'.repeat(40)]) {
+        assert.notEqual(run('alpha-source-scope', sha).status, 0);
+    }
+    const unmerged = run('allocate', scoped, '--ios-alpha-update-version', '9.0.0');
+    assert.notEqual(unmerged.status, 0);
+    assert.match(unmerged.stderr, /merge-base --is-ancestor/);
+    for (const ci of ['true', 'false']) {
+        const result = run('allocate', scoped, '--require-ci', ci, '--rebuild', 'true');
+        assert.equal(result.status, 0, result.stderr);
+        assert.doesNotMatch(result.stdout, /^tag=/m);
+    }
+});
+
+test('the landing deploy requires an explicitly ordinary result for its own SHA', () => {
+    const workflow = readFileSync(resolve('.github/workflows/deploy-landing-page.yml'), 'utf8');
+    const verify = workflow.indexOf('npm test');
+    const scope = workflow.indexOf('alpha-source-scope --source "$GITHUB_SHA"');
+    const upload = workflow.indexOf('uses: cloudflare/wrangler-action@');
+    assert.ok(verify >= 0 && verify < scope && scope < upload);
+    assert.match(workflow.slice(scope, upload), /steps\.publication\.outputs\.scope == 'ordinary'/);
+});

@@ -56,6 +56,16 @@ function upload(tag, name, value, clobber=false) {
     gh('release','upload',tag,save(name,value),'--repo',repo,...(clobber?['--clobber']:[]));
 }
 function output(name,value) { if(process.env.GITHUB_OUTPUT) writeFileSync(process.env.GITHUB_OUTPUT,`${name}=${value}\n`,{flag:'a'}); else console.log(`${name}=${value}`); }
+// Read the protected squash commit itself. Jobs may check out a newer main
+// while reconciling an older source. PR titles, labels and workflow inputs
+// cannot grant publication authority.
+function alphaSourceScope(source) {
+    if (!/^[a-f0-9]{40}$/.test(source)) throw Error('Full source SHA required');
+    const trailers = git('show', '-s', '--no-notes', '--format=%(trailers:key=JSTI-Alpha-Scope)', source, '--');
+    if (!trailers) return 'ordinary';
+    if (trailers.toLowerCase() === 'jsti-alpha-scope: ios-only') return 'ios-only';
+    throw Error('Unknown or repeated JSTI-Alpha-Scope trailer; publication stopped');
+}
 function ci(source) {
     if(!/^[a-f0-9]{40}$/.test(source)) throw Error('Full source SHA required');
     git('merge-base','--is-ancestor',source,'origin/main');
@@ -99,7 +109,16 @@ function ensureRelease(manifest, all) {
     const body=`${manifest.tag}\n\nSource: ${manifest.source}\n\nPublication scope: ${manifest.alphaIOSOnly ? 'iOS Alpha only' : manifest.publicationScope ?? 'all'}\n\nManifest SHA-256: ${digest(bytes)}\n\n${publicationSurfaces(manifest).map(s=>`## ${s} ${manifest.surfaces[s].version} (${manifest.surfaces[s].build})\n${manifest.surfaces[s].notes}`).join('\n')}`;
     gh('release','create',manifest.tag,save('release-manifest.json',bytes),'--repo',repo,'--draft','--prerelease','--latest=false','--title',manifest.tag,'--notes-file',save('review.md',body));
 }
-if(command === 'allocate' || command === 'prepare') {
+if (command === 'alpha-source-scope') {
+    output('scope', alphaSourceScope(required('source')));
+} else if(command === 'allocate' || command === 'prepare') {
+    // Restrict both automatic phases and explicitly dispatched ordinary builds.
+    // No tag output means no downstream release workers are eligible.
+    if (command === 'allocate' && !args.includes('--ios-alpha-update-version')
+        && alphaSourceScope(required('source')) === 'ios-only') {
+        console.log('iOS-only source: use the version-checked iOS Alpha update after green main CI.');
+        process.exit(0);
+    }
     const all=releases();
     const train=command === 'allocate' ? 'alpha' : 'stable';
     const scope=train === 'stable' ? option('scope', 'all') : undefined;
@@ -332,6 +351,8 @@ if(command === 'allocate' || command === 'prepare') {
     // workflow_dispatch with a source still builds any commit on demand.
     for(const r of runs.sort((a,b)=>b.run_number-a.run_number)) {
         try {git('merge-base','--is-ancestor',adoption,r.head_sha);} catch {continue;}
+        // Do not redispatch a held source hourly or publish an older source in its place.
+        if (alphaSourceScope(r.head_sha) === 'ios-only') break;
         if(active.some(a=>a.display_title === `Alpha ${r.head_sha}`)) break;
         const allocatedRelease=allocated.get(r.head_sha);
         if(allocatedRelease) {

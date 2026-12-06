@@ -43,7 +43,7 @@ if (tool === 'git') {
     } else if (args[0] === 'merge-base') {
         // Ancestor check succeeds cleanly.
     } else if (args[0] === 'show') {
-        result('lock');
+        result(args.includes('--format=%(trailers:key=JSTI-Alpha-Scope)') ? '' : 'lock');
     } else if (args[0] === 'log') {
         result('${source}\\x1ffix(ci): allocate via git data api\\x1f\\x1e');
     } else if (args[0] === 'ls-tree') {

@@ -214,6 +214,7 @@ public final class AudioSessionManager: ObservableObject {
     public func deactivate() {
         if let deactivateRecording {
             deactivateRecording()
+            RecordingAudioSessionEvents.shared.didDeactivate()
             isConfigured = false
             return
         }
@@ -227,6 +228,7 @@ public final class AudioSessionManager: ObservableObject {
         }
         do {
             try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            RecordingAudioSessionEvents.shared.didDeactivate()
             isConfigured = false
             logger.info("Deactivated")
         } catch {

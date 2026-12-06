@@ -248,6 +248,7 @@ final class ForegroundRunOwner {
         if let ownedRunID {
             onRelease(ownedRunID)
             ownership.release(ownedRunID)
+            RecordingAudioSessionEvents.shared.changes.send()
         }
         ownedRunID = nil
         let waiters = releaseWaiters

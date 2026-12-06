@@ -102,12 +102,13 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
         var removed = 0
         var deactivated = 0
         var clock = ContinuousClock.now
+        let events = RecordingAudioSessionEvents()
         let owner = ForegroundRecordingOwnership()
         let run = UUID()
         let audio = KeyboardReadinessAudioSession(
             makeEngine: { engine }, installTap: { _, _ in tapped.fulfill() },
             removeTap: { _ in removed += 1 }, isForeground: { true },
-            verificationNow: { clock }, recorder: { owner.isOwned ? .other : .none },
+            audioEvents: events, verificationNow: { clock }, recorder: { owner.isOwned ? .other : .none },
             deactivateSession: { deactivated += 1 }
         )
         let recovery = Task { try await audio.startAndVerify() }
@@ -121,9 +122,31 @@ final class LiveCaptureEngineLeaseTests: XCTestCase {
         XCTAssertEqual(removed, 1)
         XCTAssertEqual(engine.stopCount, 1)
         XCTAssertEqual(deactivated, 0)
-        owner.release(run)
+        owner.release(run) // Startup failed before acquiring audio.
+        events.changes.send()
+        XCTAssertEqual(deactivated, 1)
         audio.stop(deactivateAudioSession: true)
-        XCTAssertEqual(deactivated, 0, "The other recorder owns its release")
+        XCTAssertEqual(deactivated, 1)
+    }
+
+    func testCompetingRecorderThatDeactivatedDoesNotReleaseTwice() async throws {
+        let events = RecordingAudioSessionEvents()
+        var recorder = KeyboardReadinessAudioSession.Recorder.none
+        var releases = 0
+        let audio = KeyboardReadinessAudioSession(
+            makeEngine: { RunningEngine() }, installTap: { _, receive in receive() },
+            removeTap: { _ in }, isForeground: { true }, audioEvents: events, recorder: { recorder },
+            deactivateSession: { releases += 1 }
+        )
+        try await audio.startAndVerify()
+        recorder = .other
+        audio.stop(deactivateAudioSession: true)
+        events.changes.send() // A separate claim settled; the competing recorder is still active.
+        XCTAssertEqual(releases, 0)
+        events.didDeactivate()
+        recorder = .none
+        events.changes.send()
+        XCTAssertEqual(releases, 0)
     }
 
     func testEndingReadinessSettlesBorrowedAudioSessionExactlyOnce() async throws {

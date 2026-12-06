@@ -12,7 +12,11 @@ public final class TranscriptionRecordingService: ObservableObject {
     /// The service's lifecycle state, mirrored from the run-identity
     /// coordinator after every transition. `isRunning` remains as the
     /// published `recording`-only view for existing observers.
-    @Published public internal(set) var state: RecordingServiceState = .idle
+    @Published public internal(set) var state: RecordingServiceState = .idle {
+        didSet {
+            if oldValue != .idle, state == .idle { RecordingAudioSessionEvents.shared.changes.send() }
+        }
+    }
 
     /// Whether a stop/toggle has an operation to act on: a live recording or
     /// a startup still in flight (which stop will cancel).

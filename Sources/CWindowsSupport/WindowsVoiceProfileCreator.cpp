@@ -85,8 +85,10 @@ void applyResult(HWND window, Form &form) {
             prompt += L"\n\nYes remembers a request to delete the remote clones."
                 L"\nNo deletes only the copy on this device.\nCancel keeps the profile.";
         }
+        // Yes/No/Cancel: button 3 is Cancel. Yes/No: button 2 is No, which keeps the profile.
+        const UINT defaultButton = offersRemote ? MB_DEFBUTTON3 : MB_DEFBUTTON2;
         const int choice = MessageBoxW(window, prompt.c_str(), L"Delete voice profile?",
-            buttons | MB_DEFBUTTON2 | MB_ICONWARNING);
+            buttons | defaultButton | MB_ICONWARNING);
         const bool confirmed = offersRemote ? choice == IDYES || choice == IDNO : choice == IDYES;
         form.pending = confirmed;
         refresh(window, form);

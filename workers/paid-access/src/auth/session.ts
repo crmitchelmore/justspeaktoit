@@ -10,6 +10,7 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { randomToken, sha256Hex } from '../crypto.js';
 
+// This is a stable token identifier, never a network destination. Keep it across hostname changes.
 export const SESSION_ISSUER = 'https://justspeaktoit.com/paid-access';
 export const SESSION_AUDIENCE = 'justspeaktoit-app';
 

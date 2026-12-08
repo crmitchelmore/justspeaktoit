@@ -43,7 +43,7 @@ pair the iPhone or iPad sender. `WireUp+SendToMac.swift` pastes each received
 final transcript at the cursor through `SmartTextOutput` (the same path as a
 finished Mac dictation, so it needs Accessibility permission) and starts the
 listener only when its preference is enabled. The receiver ships only in the
-direct (justspeaktoit.com) Mac build; the Mac App Store build has none. Listener failure turns
+direct (just-speak-to-it.thinkplay.chatgpt.site) Mac build; the Mac App Store build has none. Listener failure turns
 that preference off. Automation has its own preference and listener lifecycle.
 
 Both receiver and client use `SpeakTransportWire` in
@@ -153,7 +153,7 @@ derivation, sealed frames and every message's JSON byte for byte, and
 
 Android has no Alpha build of its own, so it sends `releaseTrain: stable` and
 browses only `_speaktransport._tcp`: it pairs with the Stable Mac from
-justspeaktoit.com, and an Alpha Mac refuses it. At target SDK 36 it needs only
+just-speak-to-it.thinkplay.chatgpt.site, and an Alpha Mac refuses it. At target SDK 36 it needs only
 the `INTERNET` permission; targeting SDK 37 will add `ACCESS_LOCAL_NETWORK`.
 
 ## Existing coverage and remaining qualification

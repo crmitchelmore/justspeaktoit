@@ -1,6 +1,6 @@
 import { env, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { issueAccessToken } from '../src/auth/session.js';
+import { createRefreshToken, issueAccessToken } from '../src/auth/session.js';
 import { SignJWT } from 'jose';
 
 const SIGNING_KEY = 'test-session-signing-key-that-is-long-enough';
@@ -43,6 +43,35 @@ async function tokenFor(userId: string, role: 'user' | 'admin' = 'user'): Promis
 }
 
 describe('authentication', () => {
+  it('keeps an existing synthetic account and rotates its session on a replacement API origin', async () => {
+    const userId = await seedUser();
+    const sessionId = await seedAuthSession(userId);
+    const before = await createRefreshToken();
+    await env.DB.prepare('UPDATE auth_sessions SET refresh_token_hash = ? WHERE id = ?')
+      .bind(before.hash, sessionId).run();
+    const access = await issueAccessToken(SIGNING_KEY, { userId, sessionId, role: 'user' }, 3600,
+      Math.floor(Date.now() / 1000));
+    const base = 'https://replacement.example.invalid';
+    const initial = await SELF.fetch(base + '/v1/entitlement', {
+      headers: { authorization: 'Bearer ' + access.token },
+    });
+    expect(initial.status).toBe(200);
+    const refresh = () => SELF.fetch(base + '/v1/auth/refresh', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: before.token }),
+    });
+    const updated = await refresh();
+    expect(updated.status).toBe(200);
+    const next = await updated.json() as { user_id: string; access_token: string; refresh_token: string };
+    expect(next.user_id).toBe(userId);
+    expect(next.refresh_token === before.token).toBe(false);
+    expect((await refresh()).status).toBe(401);
+    const reopened = await SELF.fetch(base + '/v1/entitlement', {
+      headers: { authorization: 'Bearer ' + next.access_token },
+    });
+    expect(reopened.status).toBe(200);
+  });
+
   it('rejects a request with no Authorization header', async () => {
     const response = await SELF.fetch('https://api.test/v1/entitlement');
     expect(response.status).toBe(401);

@@ -11,15 +11,21 @@ import SpeakCore
 /// is never offered where it could not run. Any other configured feed (a test
 /// feed, for instance) is left untouched.
 enum UpdateFeedSelection {
-    static let legacyFeedURL = "https://justspeaktoit.com/appcast.xml"
-    static let appleSiliconFeedURL = "https://justspeaktoit.com/appcast-arm64.xml"
+    static let legacyFeedURL = "https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml"
+    static let appleSiliconFeedURL = "https://just-speak-to-it.thinkplay.chatgpt.site/appcast-arm64.xml"
 
     static func feedURL(
         configuredFeedURL: String?,
         machineArchitecture: String,
         isTranslated: Bool
     ) -> String? {
-        guard let train = ReleaseTrain.allCases.first(where: { $0.feedURL == configuredFeedURL }) else {
+        let configured: String?
+        switch configuredFeedURL {
+        case "https://justspeaktoit.com/appcast.xml": configured = ReleaseTrain.stable.feedURL
+        case "https://justspeaktoit.com/alpha/appcast.xml": configured = ReleaseTrain.alpha.feedURL
+        default: configured = configuredFeedURL
+        }
+        guard let train = ReleaseTrain.allCases.first(where: { $0.feedURL == configured }) else {
             return configuredFeedURL
         }
         guard machineArchitecture == "arm64", !isTranslated else { return train.feedURL }

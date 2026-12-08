@@ -1,7 +1,7 @@
 name: Windows installer
 # Signed beta installer: one .msixbundle (x64 + ARM64) installed and updated
 # through a .appinstaller file served at
-# https://justspeaktoit.com/alpha/windows/JustSpeakToIt.appinstaller.
+# https://just-speak-to-it.thinkplay.chatgpt.site/alpha/windows/JustSpeakToIt.appinstaller.
 #
 # Every run rehearses the whole route with an ephemeral certificate on
 # disposable x64 and ARM64 runners. A manifest run (from alpha-release.yml or a
@@ -38,7 +38,7 @@ concurrency:
   group: windows-installer-${{ inputs.manifest || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
-  APPINSTALLER_URI: https://justspeaktoit.com/alpha/windows/JustSpeakToIt.appinstaller
+  APPINSTALLER_URI: https://just-speak-to-it.thinkplay.chatgpt.site/alpha/windows/JustSpeakToIt.appinstaller
 
 jobs:
   sources:

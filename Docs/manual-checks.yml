@@ -2,7 +2,7 @@
 # and the Manual QA results workflow. See Docs/manual-qa.md for the format.
 # Strict YAML subset: 2-space indents, double-quoted strings, integers, booleans.
 version: 1
-updated: "2026-11-27"
+updated: "2026-12-08"
 sessions:
   - id: "mac"
     device: "Mac"
@@ -12,6 +12,20 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
+      - id: "owner-host-migration-signed-upgrade"
+        issues:
+          - 1955
+        title: "Signed app upgrade preserves history, identity and independent updates"
+        minutes: 15
+        core: false
+        build: "An owner-qualified signed migration build on the same train as the installed app"
+        steps:
+          - "Use a disposable test account and made-up History text. Note the installed architecture, bundle ID and train. Preserve an independent recovery copy."
+          - "Install the signed update through the previous feed. Confirm the bundle ID and train stayed the same and the test History, settings and existing sign-in survived."
+          - "Block the previous domain and its subdomains on the test device. Check the next update, CLI manifest signature, privacy and support links. On a separately registered synthetic identity check sign-in, sync, sign-out, return sign-in and recovery."
+          - "Record platform, build, architecture and pass or fail without including account data or tokens. Remove the local block when done."
+        expected: "The signed update and subsequent checks work with the previous domain blocked. The same user, data and recovery path remain available. An unregistered callback or unavailable installer is a pending gate."
+        final_gate: false
       - id: "mac-system-audio-capture"
         issues:
           - 1854

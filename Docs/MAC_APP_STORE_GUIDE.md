@@ -178,12 +178,12 @@ transcription,voice,speech-to-text,dictation,AI,whisper,deepgram,recording,produ
 
 ### Support URL
 ```
-https://justspeaktoit.com/support
+https://just-speak-to-it.thinkplay.chatgpt.site/support
 ```
 
 ### Privacy Policy URL
 ```
-https://justspeaktoit.com/privacy
+https://just-speak-to-it.thinkplay.chatgpt.site/privacy
 ```
 
 ## Step 5: Build and Archive

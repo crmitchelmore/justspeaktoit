@@ -99,7 +99,7 @@ no host-process broker (`flatpak-spawn --host`) is added.
 
 Each Alpha whose desktop qualification passed publishes the CI bundle as
 `JustSpeakToIt-linux-x86_64.flatpak`, served at
-<https://justspeaktoit.com/alpha/download/linux-x86_64>. The bundle is built with
+<https://just-speak-to-it.thinkplay.chatgpt.site/alpha/download/linux-x86_64>. The bundle is built with
 `--runtime-repo` pointing at Flathub, so on any distribution with Flatpak
 installed:
 
@@ -124,7 +124,7 @@ the old one keeps the app's data. It remains the fallback download.
 The recommended install is the project's own GPG-signed Flatpak repository:
 
 ```sh
-flatpak install --user https://justspeaktoit.com/linux/flatpak
+flatpak install --user https://just-speak-to-it.thinkplay.chatgpt.site/linux/flatpak
 ```
 
 (or open that `.flatpakref` in GNOME Software or KDE Discover). This adds the
@@ -132,7 +132,7 @@ flatpak install --user https://justspeaktoit.com/linux/flatpak
 from Flathub, and from then on `flatpak update` and the software centres pick
 up each new qualified Alpha. Someone who installed the single-file bundle runs
 the same command once to switch to the updating remote; their data is kept.
-`https://justspeaktoit.com/linux/justspeaktoit.flatpakrepo` adds just the
+`https://just-speak-to-it.thinkplay.chatgpt.site/linux/justspeaktoit.flatpakrepo` adds just the
 remote. Both URLs fall back to the single-file bundle until a repository has
 been published.
 
@@ -167,7 +167,7 @@ updates; its costs are a signing key and a static site.
    ```sh
    export GNUPGHOME="$(mktemp -d)"
    gpg --batch --passphrase '' --quick-gen-key \
-     "Just Speak to It Flatpak <flatpak@justspeaktoit.com>" ed25519 sign never
+     "Just Speak to It Flatpak <flatpak@just-speak-to-it.thinkplay.chatgpt.site>" ed25519 sign never
    gpg --armor --export-secret-keys > justspeaktoit-flatpak-signing.asc
    ```
 

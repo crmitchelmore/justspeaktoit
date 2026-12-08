@@ -87,7 +87,7 @@ def still(names, caption, spoken=None, seconds=2.5):
             "spoken": spoken}
 
 
-SITE = "justspeaktoit.com"
+SITE = "just-speak-to-it.thinkplay.chatgpt.site"
 SITE_SPOKEN = "just speak to it dot com"
 MAC_END = card("Just Speak to It", f"Download for Mac at {SITE}", f"Download it for Mac at {SITE}.",
                f"Download it for Mac at {SITE_SPOKEN}.")

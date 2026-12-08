@@ -3,9 +3,9 @@
 # Usage: ./scripts/generate-appcast.sh <version> <build-number> <dmg-path> <private-key-base64> [release-notes-html] [feed-url]
 #
 # Two feeds are generated per release (issue #774): the legacy feed
-# (https://justspeaktoit.com/appcast.xml, universal DMG, which every Mac and
+# (https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml, universal DMG, which every Mac and
 # every existing install can run) and the Apple Silicon feed
-# (https://justspeaktoit.com/appcast-arm64.xml, arm64-only DMG). The enclosure
+# (https://just-speak-to-it.thinkplay.chatgpt.site/appcast-arm64.xml, arm64-only DMG). The enclosure
 # URL is derived from the DMG's file name, so each feed points at its own asset.
 
 set -e
@@ -15,7 +15,7 @@ BUILD_NUMBER="$2"
 DMG_PATH="$3"
 PRIVATE_KEY_BASE64="$4"
 RELEASE_NOTES_HTML_PATH="${5:-}"
-FEED_URL="${6:-https://justspeaktoit.com/appcast.xml}"
+FEED_URL="${6:-https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml}"
 
 if [ -z "$VERSION" ] || [ -z "$BUILD_NUMBER" ] || [ -z "$DMG_PATH" ] || [ -z "$PRIVATE_KEY_BASE64" ]; then
     echo "Usage: $0 <version> <build-number> <dmg-path> <private-key-base64>"

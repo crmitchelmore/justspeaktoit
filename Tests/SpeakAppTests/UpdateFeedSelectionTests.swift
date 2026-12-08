@@ -1,3 +1,4 @@
+import SpeakCore
 import XCTest
 
 @testable import SpeakApp
@@ -29,6 +30,22 @@ final class UpdateFeedSelectionTests: XCTestCase {
             UpdateFeedSelection.feedURL(configuredFeedURL: legacy, machineArchitecture: "arm64", isTranslated: true),
             legacy
         )
+    }
+
+    func testPreviousPublisherFeedsStayOnTheirTrainAndArchitecture() {
+        for (url, train) in [
+            ("https://justspeaktoit.com/appcast.xml", ReleaseTrain.stable),
+            ("https://justspeaktoit.com/alpha/appcast.xml", ReleaseTrain.alpha),
+        ] {
+            XCTAssertEqual(
+                UpdateFeedSelection.feedURL(configuredFeedURL: url, machineArchitecture: "arm64", isTranslated: false),
+                train.arm64FeedURL
+            )
+            XCTAssertEqual(
+                UpdateFeedSelection.feedURL(configuredFeedURL: url, machineArchitecture: "arm64", isTranslated: true),
+                train.feedURL
+            )
+        }
     }
 
     func testCustomOrMissingFeed_isLeftUntouched() {

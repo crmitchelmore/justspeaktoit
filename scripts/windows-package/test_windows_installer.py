@@ -145,7 +145,7 @@ class AppInstallerTests(unittest.TestCase):
     def test_published_file_states_the_bundle_and_update_policy(self):
         data = self.render()
         self.assertEqual(windows_installer.check_appinstaller(data, NAME, PUBLISHER, VERSION), BUNDLE_URI)
-        self.assertIn(b'Uri="https://justspeaktoit.com/alpha/windows/JustSpeakToIt.appinstaller"', data)
+        self.assertIn(b'Uri="https://just-speak-to-it.thinkplay.chatgpt.site/alpha/windows/JustSpeakToIt.appinstaller"', data)
         self.assertIn(b"<AutomaticBackgroundTask/>", data)
 
     def test_publisher_is_escaped(self):
@@ -156,7 +156,7 @@ class AppInstallerTests(unittest.TestCase):
     def test_published_files_refuse_other_locations(self):
         for overrides in (
                 {"self_uri": "https://example.com/JustSpeakToIt.appinstaller"},
-                {"self_uri": "http://justspeaktoit.com/alpha/windows/JustSpeakToIt.appinstaller"},
+                {"self_uri": "http://just-speak-to-it.thinkplay.chatgpt.site/alpha/windows/JustSpeakToIt.appinstaller"},
                 {"bundle_uri": BUNDLE_URI.replace("alpha-build-44", "alpha-latest")},
                 {"bundle_uri": BUNDLE_URI.replace("crmitchelmore", "someone")},
                 {"bundle_uri": BUNDLE_URI + "?x=1"},

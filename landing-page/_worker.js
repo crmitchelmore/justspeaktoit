@@ -2,6 +2,7 @@
 // continue to resolve GitHub Latest. A single pointer prevents mixed feed/CLI releases.
 const release = 'https://github.com/crmitchelmore/justspeaktoit/releases/download';
 const appInstallerPath = '/alpha/windows/JustSpeakToIt.appinstaller';
+const siteOrigin = 'https://just-speak-to-it.thinkplay.chatgpt.site';
 const appInstallerAsset = 'JustSpeakToIt.appinstaller';
 const alphaTag = /^alpha-build-[1-9][0-9]*$/;
 // Every upstream fetch and its body read share one deadline, so a stalled
@@ -133,7 +134,7 @@ const windowsInstallerRoutes = {
     } catch {
       return new Response('Windows installer not yet available', {status: 503});
     }
-    if (body === tooLarge || !body.includes(`Uri="https://justspeaktoit.com${appInstallerPath}"`)) {
+    if (body === tooLarge || !['https://justspeaktoit.com', siteOrigin].some(origin => body.includes(`Uri="${origin}${appInstallerPath}"`))) {
       return new Response('Invalid Windows installer', {status: 503});
     }
     return new Response(body, {headers: {
@@ -152,7 +153,7 @@ const windowsInstallerRoutes = {
   },
   '/alpha/windows/installer.json': async installer => Response.json(installer ? {
     available: true, channel: 'beta', tag: installer.tag, build: installer.build, version: installer.version,
-    publisher: installer.publisher, appInstaller: `https://justspeaktoit.com${appInstallerPath}`,
+    publisher: installer.publisher, appInstaller: `${siteOrigin}${appInstallerPath}`,
   } : {available: false, channel: 'beta'}, {headers: {'Cache-Control': 'public, max-age=30'}}),
 };
 
@@ -256,7 +257,7 @@ function cloudKitWebAuthToken(search) {
   return tokens.length === 1 && cloudKitTokenPattern.test(tokens[0]) ? tokens[0] : null;
 }
 
-function cloudKitSignIn(request, url) {
+export function cloudKitSignIn(request, url) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, {status: 405, headers: {...cloudKitHeaders, Allow: 'GET, HEAD'}});
   }

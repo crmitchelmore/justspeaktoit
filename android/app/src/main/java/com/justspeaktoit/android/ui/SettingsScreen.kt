@@ -172,7 +172,7 @@ class SettingsActions(
 /** The app-wide theme choice: light, dark or the phone's, and wallpaper colours where supported. */
 data class AppearanceChoice(val appearance: AppAppearance = AppAppearance.System, val dynamicColor: Boolean = false)
 
-const val PRIVACY_POLICY_URL = "https://justspeaktoit.com/privacy"
+const val PRIVACY_POLICY_URL = "https://just-speak-to-it.thinkplay.chatgpt.site/privacy"
 
 private const val API_KEYS_ANCHOR = "android.apiKeys"
 

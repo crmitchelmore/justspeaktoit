@@ -95,7 +95,7 @@ export class OpenRouterProxy {
     return {
       authorization: `Bearer ${this.secrets('OPENROUTER_API_KEY')}`,
       'content-type': 'application/json',
-      'http-referer': 'https://justspeaktoit.com',
+      'http-referer': 'https://just-speak-to-it.thinkplay.chatgpt.site',
       'x-title': 'Just Speak to It',
     };
   }

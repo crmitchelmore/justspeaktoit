@@ -15,9 +15,9 @@ This page covers three packages:
 
 | URL | Purpose |
 |---|---|
-| <https://justspeaktoit.com/alpha/download/windows> | Website CTA. Redirects to the App Installer file once a signed installer is qualified; until then to the developer ZIP (`?arch=arm64` for ARM64, x64 otherwise) |
-| <https://justspeaktoit.com/alpha/windows/JustSpeakToIt.appinstaller> | The App Installer file (`application/appinstaller`, served as a download). Windows' App Installer opens it, picks the package for the PC's architecture and rechecks the same URL for updates. 503 until a signed installer is qualified |
-| <https://justspeaktoit.com/alpha/windows/installer.json> | `{available, channel, tag, build, version, publisher, appInstaller}` for the qualified installer, or `{available: false}` |
+| <https://just-speak-to-it.thinkplay.chatgpt.site/alpha/download/windows> | Website CTA. Redirects to the App Installer file once a signed installer is qualified; until then to the developer ZIP (`?arch=arm64` for ARM64, x64 otherwise) |
+| <https://just-speak-to-it.thinkplay.chatgpt.site/alpha/windows/JustSpeakToIt.appinstaller> | The App Installer file (`application/appinstaller`, served as a download). Windows' App Installer opens it, picks the package for the PC's architecture and rechecks the same URL for updates. 503 until a signed installer is qualified |
+| <https://just-speak-to-it.thinkplay.chatgpt.site/alpha/windows/installer.json> | `{available, channel, tag, build, version, publisher, appInstaller}` for the qualified installer, or `{available: false}` |
 
 The file is a download rather than an `ms-appinstaller:` link because Microsoft
 [disabled that protocol by default](https://learn.microsoft.com/windows/msix/app-installer/installing-windows10-apps-web)
@@ -438,8 +438,8 @@ Done by the owner only; each step creates an account or accepts terms.
 4. **First submission, by hand** (`owner-microsoft-store-first-submission`).
    Submission 1 is in draft. Done (16 November 2026): pricing (free, all
    markets), properties (Productivity, privacy policy
-   <https://justspeaktoit.com/privacy>, support
-   <https://justspeaktoit.com/support>, generative AI declaration, microphone
+   <https://just-speak-to-it.thinkplay.chatgpt.site/privacy>, support
+   <https://just-speak-to-it.thinkplay.chatgpt.site/support>, generative AI declaration, microphone
    required), age rating (IARC 3+ / ESRB Everyone), the English (United
    Kingdom) Store listing with four 1920x1080 screenshots, and the
    certification notes (Additional Testing Information) that explain the

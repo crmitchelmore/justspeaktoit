@@ -18,7 +18,7 @@ Production macOS builds currently configure:
 - Automatic session tracking: enabled, 30-second background interval
 - Automatic breadcrumbs: enabled, network breadcrumbs included, 100 kept
 - Network performance tracking: enabled
-- Failed HTTP-request capture: enabled for `justspeaktoit.com` only
+- Failed HTTP-request capture: enabled for `just-speak-to-it.thinkplay.chatgpt.site` only
 - Credential redaction: `beforeSend` and `beforeBreadcrumb` scrub every event
 - Default PII collection: disabled
 

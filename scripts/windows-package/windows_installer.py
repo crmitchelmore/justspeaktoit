@@ -35,7 +35,7 @@ BUNDLE_NAMESPACE = "http://schemas.microsoft.com/appx/2013/bundle"
 BUNDLE_MANIFEST = "AppxMetadata/AppxBundleManifest.xml"
 BUILD_PATTERN = re.compile(r"[0-9]{12}")
 HOURS_BETWEEN_UPDATE_CHECKS = 12
-SITE = "https://justspeaktoit.com"
+SITE = "https://just-speak-to-it.thinkplay.chatgpt.site"
 APPINSTALLER_URI = SITE + "/alpha/windows/JustSpeakToIt.appinstaller"
 RELEASE_DOWNLOAD = re.compile(r"https://github\.com/crmitchelmore/justspeaktoit/releases/download/"
                               r"(alpha-build|stable-candidate)-[1-9][0-9]*/[A-Za-z0-9._-]+\.msixbundle")

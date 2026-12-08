@@ -8,7 +8,7 @@ final class ReleaseTrainTests: XCTestCase {
         XCTAssertEqual(
             ReleaseTrain.stable.namespace("com.github.speakapp.credentials"), "com.github.speakapp.credentials"
         )
-        XCTAssertEqual(ReleaseTrain.stable.feedURL, "https://justspeaktoit.com/appcast.xml")
+        XCTAssertEqual(ReleaseTrain.stable.feedURL, "https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml")
     }
 
     func testAlphaSeparatesEveryCatalogueNamespace() throws {

@@ -118,35 +118,41 @@ public enum VoiceStudioAPI {
             baseURLString: configuration.resolvedBaseURLString,
             apiKey: apiKey
         )
+        if configuration.kind == .gptSoVITS, let configError = configuration.gptSoVITSValidationError() {
+            throw configError
+        }
         let context = VoiceStudioRequestContext(
             kind: configuration.kind,
             endpoint: endpoint,
             apiKey: apiKey,
             session: session
         )
-
-        switch configuration.kind {
-        case .voicebox:
-            return try await synthesizeVoicebox(
-                text: text,
-                voice: voice,
-                language: language,
-                context: context
-            )
-        case .voiceStudio:
-            return try await synthesizeVoiceStudio(
-                text: text,
-                voice: voice,
-                language: language,
-                context: context
-            )
-        case .gptSoVITS:
-            return try await synthesizeGPTSoVITS(
-                text: text,
-                configuration: configuration,
-                language: language,
-                context: context
-            )
+        // One record per request, opened only after the endpoint and key are accepted.
+        let capture = VoiceSynthesisUsage.capture
+        let ticket = capture?.begin(
+            voice: .studio(voice), inputCharacters: text.unicodeScalars.count, usesSSML: false)
+        do {
+            let audio: VoiceStudioWAV.NormalizedAudio
+            switch configuration.kind {
+            case .voicebox:
+                audio = try await synthesizeVoicebox(
+                    text: text, voice: voice, language: language, context: context)
+            case .voiceStudio:
+                audio = try await synthesizeVoiceStudio(
+                    text: text, voice: voice, language: language, context: context)
+            case .gptSoVITS:
+                audio = try await synthesizeGPTSoVITS(
+                    text: text, configuration: configuration, language: language, context: context)
+            }
+            if let ticket {
+                capture?.finish(ticket, outcome: .completed, audioDuration: audio.duration)
+            }
+            return audio
+        } catch {
+            if let ticket {
+                capture?.finish(ticket, outcome: error is CancellationError ? .cancelled : .failed)
+            }
+            throw error
         }
     }
 

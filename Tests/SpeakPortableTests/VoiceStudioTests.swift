@@ -3,6 +3,12 @@ import XCTest
 @testable import SpeakCore
 
 final class VoiceStudioTests: XCTestCase {
+    func testVoiceStudioDefaultOriginIsTheDocumentedLoopbackPort() {
+        XCTAssertEqual(VoiceStudioKind.voiceStudio.defaultBaseURLString, "http://localhost:3900")
+        XCTAssertEqual(VoiceStudioKind.voicebox.defaultBaseURLString, "http://127.0.0.1:17493")
+        XCTAssertEqual(VoiceStudioKind.gptSoVITS.defaultBaseURLString, "http://127.0.0.1:9880")
+    }
+
     // MARK: - Endpoint Security Policy
 
     func testCredentialsFollowStudioAndValidatedOrigin() throws {

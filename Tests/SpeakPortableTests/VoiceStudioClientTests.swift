@@ -134,21 +134,42 @@ final class VoiceStudioClientTests: XCTestCase {
         XCTAssertNil(usage.estimatedCostUSD)
     }
 
-    func testVoiceStudioFallsBackOnNotFound() async throws {
+    func testVoiceStudioSharePINUsesThePINHeader() async throws {
         let config = VoiceStudioConfiguration(enabled: true, kind: .voiceStudio)
         StubURLProtocol.handler = { request in
             let url = try XCTUnwrap(request.url)
-            switch url.path {
-            case "/v1/audio/voices", "/v1/voices":
-                return try Self.jsonResponse(url: url, object: [:], statusCode: 404)
-            case "/voices":
-                return try Self.jsonResponse(url: url, object: [["voice_id": "legacy-voice"]])
-            default:
-                return .fail(URLError(.badURL))
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-OmniVoice-Pin"), "123456")
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+            if url.path == "/health" {
+                return try Self.jsonResponse(url: url, object: ["version": "0.5.6"])
+            }
+            return try Self.jsonResponse(url: url, object: [:], statusCode: 404)
+        }
+        do {
+            _ = try await VoiceStudioAPI.testConnection(configuration: config, apiKey: "123456", session: session)
+            XCTFail("The voice list failure must surface")
+        } catch let error as VoiceStudioError {
+            guard case .httpError(_, 404, _) = error else {
+                return XCTFail("Expected HTTP 404, got \(error)")
             }
         }
-        let inventory = try await VoiceStudioAPI.listVoices(configuration: config, apiKey: nil, session: session)
-        XCTAssertEqual(inventory.voices.map(\.remoteVoiceID), ["legacy-voice"])
+    }
+
+    func testVoiceStudioDoesNotFallBackWhenTheVoiceListIsMissing() async throws {
+        let config = VoiceStudioConfiguration(enabled: true, kind: .voiceStudio)
+        StubURLProtocol.handler = { request in
+            let url = try XCTUnwrap(request.url)
+            XCTAssertEqual(url.path, "/v1/audio/voices")
+            return try Self.jsonResponse(url: url, object: [:], statusCode: 404)
+        }
+        do {
+            _ = try await VoiceStudioAPI.listVoices(configuration: config, apiKey: nil, session: session)
+            XCTFail("A missing voice list must fail")
+        } catch let error as VoiceStudioError {
+            guard case .httpError(_, 404, _) = error else {
+                return XCTFail("Expected HTTP 404, got \(error)")
+            }
+        }
     }
 
     func testGPTSoVITSLanguageUsesSupportedCatalogSelections() {

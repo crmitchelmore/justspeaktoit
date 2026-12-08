@@ -16,7 +16,7 @@ extension VoiceStudioAPI {
         }
         var status = makeRequest(
             url: context.endpoint.endpointURL(path: "generate/\(id)/status"),
-            method: "GET", apiKey: context.apiKey, timeout: 180
+            method: "GET", apiKey: context.apiKey, timeout: 180, kind: context.kind
         )
         status.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         // Voicebox closes the stream after the terminal event. The bounded transport
@@ -33,7 +33,8 @@ extension VoiceStudioAPI {
         }
 
         let audio = makeRequest(
-            url: context.endpoint.endpointURL(path: "audio/\(id)"), method: "GET", apiKey: context.apiKey, timeout: 60
+            url: context.endpoint.endpointURL(path: "audio/\(id)"),
+            method: "GET", apiKey: context.apiKey, timeout: 60, kind: context.kind
         )
         let result = try await performValidated(
             audio, context: context,

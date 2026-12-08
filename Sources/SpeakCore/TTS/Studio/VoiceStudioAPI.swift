@@ -150,6 +150,54 @@ public enum VoiceStudioAPI {
         }
     }
 
+    /// Speaks a whole Read Aloud through the configured studio and returns one canonical WAV.
+    ///
+    /// Chunking, each studio request, and joining stay here so macOS, Windows and Linux
+    /// only supply settings, the key, and playback. Every failure is a `VoiceStudioError`.
+    public static func synthesizeReading(
+        text: String,
+        voice: VoiceStudioVoice,
+        configuration: VoiceStudioConfiguration,
+        apiKey: String?,
+        language: String? = nil,
+        session: URLSession = .shared
+    ) async throws -> Data {
+        guard configuration.enabled else { throw VoiceStudioError.disabled }
+        guard voice.studioKind == configuration.kind else {
+            throw VoiceStudioError.unsupportedCapability(
+                kind: configuration.kind, capability: "voice '\(voice.name)'")
+        }
+        if let gptError = configuration.gptSoVITSValidationError() { throw gptError }
+        let segments = TTSTextChunker.chunks(text, maximumCharacters: maxInputCharacters)
+        guard !segments.isEmpty else {
+            throw VoiceStudioError.invalidResponse(
+                kind: configuration.kind, detail: "There is no text to speak.")
+        }
+        let trimmedKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let key = trimmedKey.isEmpty ? nil : trimmedKey
+        do {
+            return try await DesktopSpeechHTTP.joinedWAV(
+                segments, sampleRate: VoiceStudioWAV.canonicalSampleRate
+            ) { segment in
+                let normalized = try await synthesize(
+                    text: segment, voice: voice, configuration: configuration,
+                    apiKey: key, language: language, session: session)
+                return DeepgramSpeechAudio(
+                    wav: normalized.wavData,
+                    sampleRate: normalized.sampleRate,
+                    frameCount: normalized.frameCount
+                )
+            }
+        } catch let error as VoiceStudioError {
+            throw error
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw VoiceStudioError.invalidResponse(
+                kind: configuration.kind, detail: error.localizedDescription)
+        }
+    }
+
     /// Optional #1821 seam: pushes a confirmed local reference recording into Voicebox.
     public static func pushProfile(
         _ request: VoiceStudioProfilePushRequest,
@@ -186,7 +234,8 @@ public enum VoiceStudioAPI {
             url: endpoint.endpointURL(path: "profiles"),
             method: "POST",
             apiKey: apiKey,
-            timeout: 60
+            timeout: 60,
+            kind: .voicebox
         )
         urlRequest.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         urlRequest.httpBody = multipartBody

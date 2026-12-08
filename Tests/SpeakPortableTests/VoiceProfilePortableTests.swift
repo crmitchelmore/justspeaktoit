@@ -165,6 +165,35 @@ final class VoiceProfilePortableTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
     }
 
+    func testVoiceProfileStore_SavesRemoteDeletionRequestWithoutContactingAProvider() throws {
+        let store = VoiceProfileStore(directory: VoiceProfileStore.defaultDirectory(in: temporaryRoot))
+        let created = try createTwoClipProfile(in: store)
+        _ = try store.upsertEngineBinding(
+            VoiceProfileEngineBinding(
+                engineID: "elevenlabs",
+                engineDisplayName: "ElevenLabs",
+                target: .remoteVoice(voiceID: "voice-abc", providerDisplayName: "ElevenLabs")
+            ),
+            for: created.id
+        )
+        let profile = try XCTUnwrap(try store.profile(id: created.id))
+        let prompt = VoiceProfileDeletionCopy.confirmation(name: profile.name, remotes: profile.remoteBindings)
+        XCTAssertTrue(prompt.contains(VoiceProfileDeletionCopy.remoteOfferMarker))
+
+        let requestedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let result = try store.deleteProfile(
+            id: created.id, alsoRequestRemoteDeletion: true, now: requestedAt
+        )
+        XCTAssertTrue(result.remoteDeletionRequested)
+        XCTAssertEqual(result.remoteBindings.map(\.remoteVoiceID), ["voice-abc"])
+        let saved = try store.remoteDeletionRequests()
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertEqual(saved[0].profileID, created.id)
+        XCTAssertEqual(saved[0].clones.map(\.remoteVoiceID), ["voice-abc"])
+        XCTAssertEqual(saved[0].requestedAt, requestedAt)
+        XCTAssertTrue(try store.listProfiles().isEmpty)
+    }
+
     static func makeSpeechBuffer(
         duration: Double,
         sampleRate: Int,

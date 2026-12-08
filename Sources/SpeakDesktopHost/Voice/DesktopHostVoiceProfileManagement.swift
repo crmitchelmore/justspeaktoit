@@ -21,18 +21,15 @@ extension DesktopHostController where Platform: DesktopNativeWindowPlatform {
         }
         if command.operation == .inspectDeletion {
             draft.deletion = profile
-            let remote = profile.remoteBindings.map { "\($0.providerDisplayName): \($0.remoteVoiceID)" }
-            var summary = "Delete “\(profile.name)” and its local reference clips, embeddings and bindings?"
-            if !remote.isEmpty {
-                summary += "\nThese remote voices remain at their providers:\n" + remote.joined(separator: "\n")
-            }
+            let summary = VoiceProfileDeletionCopy.confirmation(name: profile.name, remotes: profile.remoteBindings)
             showVoiceProfile(draft, phase: 8, status: summary, transcript: id.uuidString)
         } else {
             guard draft.deletion == profile else { throw DesktopHostError(message: "Review this profile again.") }
             draft.deletion = nil
-            _ = try deleteVoiceProfile(id: id)
+            let requested = command.text == "remote"
+            let result = try deleteVoiceProfile(id: id, alsoRequestRemoteDeletion: requested)
             presentProfileList(draft)
-            showVoiceProfile(draft, status: "Deleted “\(profile.name)” from this device.")
+            showVoiceProfile(draft, status: VoiceProfileDeletionCopy.notice(for: result))
         }
     }
 }

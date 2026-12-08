@@ -10,6 +10,7 @@ struct VoiceProfilesSettingsCard: View {
     @State private var editingProfile: VoiceProfile?
     @State private var deletingProfile: VoiceProfile?
     @State private var errorMessage: String?
+    @State private var notice: String?
 
     var body: some View {
         SettingsCard(title: "My Voices", systemImage: "person.wave.2.fill", tint: Color.brandAccent) {
@@ -31,6 +32,13 @@ struct VoiceProfilesSettingsCard: View {
                     ForEach(voiceProfiles.profiles) { profile in
                         profileRow(profile)
                     }
+                }
+
+                if let notice {
+                    Text(notice)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("voiceProfileDeletionNotice")
                 }
 
                 if let errorMessage = errorMessage ?? voiceProfiles.lastError {
@@ -58,8 +66,8 @@ struct VoiceProfilesSettingsCard: View {
             VoiceProfileDetailSheet(profile: profile)
         }
         .sheet(item: $deletingProfile) { profile in
-            VoiceProfileDeleteConfirmationSheet(profile: profile) {
-                deleteProfile(profile)
+            VoiceProfileDeleteConfirmationSheet(profile: profile) { requestRemoteDeletion in
+                deleteProfile(profile, requestRemoteDeletion: requestRemoteDeletion)
             }
         }
     }
@@ -107,10 +115,15 @@ struct VoiceProfilesSettingsCard: View {
         return "\(clipLabel) · \(profile.language) · \(engineLabel)"
     }
 
-    private func deleteProfile(_ profile: VoiceProfile) {
+    private func deleteProfile(_ profile: VoiceProfile, requestRemoteDeletion: Bool) {
         errorMessage = nil
+        notice = nil
         do {
-            _ = try voiceProfiles.deleteProfile(id: profile.id)
+            let result = try voiceProfiles.deleteProfile(
+                id: profile.id,
+                alsoRequestRemoteDeletion: requestRemoteDeletion && !profile.remoteBindings.isEmpty
+            )
+            notice = VoiceProfileDeletionCopy.notice(for: result)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -272,7 +285,7 @@ struct VoiceProfileDeleteConfirmationSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let profile: VoiceProfile
-    let onConfirmDelete: () -> Void
+    let onConfirmDelete: (Bool) -> Void
     @State private var requestRemoteDeletion = true
 
     var body: some View {
@@ -314,7 +327,7 @@ struct VoiceProfileDeleteConfirmationSheet: View {
                     .accessibilityIdentifier("voiceProfileDeleteCancelButton")
                 Spacer()
                 Button("Delete Profile", role: .destructive) {
-                    onConfirmDelete()
+                    onConfirmDelete(requestRemoteDeletion && !profile.remoteBindings.isEmpty)
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)

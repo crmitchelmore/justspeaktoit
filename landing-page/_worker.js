@@ -257,7 +257,7 @@ function cloudKitWebAuthToken(search) {
   return tokens.length === 1 && cloudKitTokenPattern.test(tokens[0]) ? tokens[0] : null;
 }
 
-export function cloudKitSignIn(request, url) {
+function cloudKitSignIn(request, url) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, {status: 405, headers: {...cloudKitHeaders, Allow: 'GET, HEAD'}});
   }

@@ -35,7 +35,7 @@ final class UpdateFeedSelectionTests: XCTestCase {
     func testPreviousPublisherFeedsStayOnTheirTrainAndArchitecture() {
         for (url, train) in [
             ("https://justspeaktoit.com/appcast.xml", ReleaseTrain.stable),
-            ("https://justspeaktoit.com/alpha/appcast.xml", ReleaseTrain.alpha),
+            ("https://justspeaktoit.com/alpha/appcast.xml", ReleaseTrain.alpha)
         ] {
             XCTAssertEqual(
                 UpdateFeedSelection.feedURL(configuredFeedURL: url, machineArchitecture: "arm64", isTranslated: false),

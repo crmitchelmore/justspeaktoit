@@ -120,7 +120,8 @@ final class FluidAudioBatchModelRuntime {
             return manager
         }
         try Task.checkCancellation()
-        let result = try await manager.transcribe(url, source: .microphone)
+        var decoderState = try TdtDecoderState(decoderLayers: 2)
+        let result = try await manager.transcribe(url, decoderState: &decoderState)
         return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 

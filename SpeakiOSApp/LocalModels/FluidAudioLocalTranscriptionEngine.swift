@@ -128,7 +128,8 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
                 return manager
             }
             try Task.checkCancellation()
-            let result = try await manager.transcribe(url, source: .microphone)
+            var decoderState = try TdtDecoderState(decoderLayers: 2)
+            let result = try await manager.transcribe(url, decoderState: &decoderState)
             return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
         case .cohereTranscribe:
             let modelDir = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)

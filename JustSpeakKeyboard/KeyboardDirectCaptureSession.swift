@@ -16,6 +16,9 @@ final class KeyboardDirectCaptureSession {
     /// Locale for the next capture, resolved from the selected profile when the
     /// run starts.
     var localeIdentifier: @MainActor () -> String = { "" }
+    /// Optional final-transcript transform (for example deterministic spoken
+    /// punctuation and style presets) applied before inserting the final text.
+    var transformFinalTranscript: (@MainActor (String) -> String)?
     /// Called after every machine transition, before its effects run.
     var onStateChange: (@MainActor (KeyboardDictationMachine.State, String) -> Void)?
     /// Called after a capture is cancelled, once the machine has settled.
@@ -38,6 +41,10 @@ final class KeyboardDirectCaptureSession {
 
     var isCapturing: Bool {
         machine.isCapturing
+    }
+
+    var insertedTextForUndo: String {
+        documentSession?.insertedTextForUndo ?? liveText
     }
 
     /// Starts a fresh machine for a new direct-capture appearance.
@@ -85,8 +92,14 @@ final class KeyboardDirectCaptureSession {
 
     private func receiveEngineEvent(runID: UUID, event: KeyboardDictationMachine.Event) {
         guard activeRunID == runID else { return }
-        dispatch(event)
-        switch event {
+        let effectiveEvent: KeyboardDictationMachine.Event
+        if case let .finalized(text) = event, let transformFinalTranscript {
+            effectiveEvent = .finalized(transformFinalTranscript(text))
+        } else {
+            effectiveEvent = event
+        }
+        dispatch(effectiveEvent)
+        switch effectiveEvent {
         case .captureFailed, .finalized:
             if activeRunID == runID {
                 activeRunID = nil

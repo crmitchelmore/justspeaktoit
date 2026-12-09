@@ -82,6 +82,29 @@ protocol KeyboardVersionedSelection: Codable {
 
 extension KeyboardLanguageSelection: KeyboardVersionedSelection {}
 extension KeyboardProfileSelection: KeyboardVersionedSelection {}
+extension KeyboardGesturePreferences: KeyboardVersionedSelection {}
+
+private struct KeyboardStoredSpokenFormatting: KeyboardVersionedSelection {
+    static let schemaVersion = 1
+    let schemaVersion: Int
+    let options: SpokenTextFormatterOptions
+
+    init(options: SpokenTextFormatterOptions, schemaVersion: Int = Self.schemaVersion) {
+        self.schemaVersion = schemaVersion
+        self.options = options
+    }
+}
+
+private struct KeyboardStoredAudioPreferences: KeyboardVersionedSelection {
+    static let schemaVersion = 1
+    let schemaVersion: Int
+    let preferences: KeyboardAudioPreferences
+
+    init(preferences: KeyboardAudioPreferences, schemaVersion: Int = Self.schemaVersion) {
+        self.schemaVersion = schemaVersion
+        self.preferences = preferences
+    }
+}
 
 private struct KeyboardStoredProfileIdentifier: KeyboardVersionedSelection {
     static let schemaVersion = 1
@@ -104,6 +127,9 @@ public final class KeyboardDictationPreferencesStore {
     private static let selectionKey = "keyboardDictation.language.v1"
     private static let profileCatalogueKey = "keyboardDictation.profileCatalogue.v2"
     private static let profileSelectionKey = "keyboardDictation.profileSelection.v1"
+    private static let gesturePreferencesKey = "keyboardDictation.gestures.v1"
+    private static let spokenFormattingKey = "keyboardDictation.spokenFormatting.v1"
+    private static let audioPreferencesKey = "keyboardDictation.audioPreferences.v1"
 
     private let defaults: UserDefaults?
     private let encoder = JSONEncoder()
@@ -167,6 +193,62 @@ public final class KeyboardDictationPreferencesStore {
                 key: Self.profileSelectionKey
             )
             return updated
+        }
+    }
+
+    // MARK: - Gesture preferences
+
+    public func gesturePreferences() -> KeyboardGesturePreferences {
+        lock.withLock {
+            readUnlocked(KeyboardGesturePreferences.self, key: Self.gesturePreferencesKey) ?? .default
+        }
+    }
+
+    @discardableResult
+    public func publishGesturePreferences(
+        _ preferences: KeyboardGesturePreferences
+    ) -> KeyboardGesturePreferences {
+        lock.withLock {
+            writeUnlocked(preferences, key: Self.gesturePreferencesKey)
+            return preferences
+        }
+    }
+
+    // MARK: - Spoken formatting & style
+
+    public func spokenFormattingOptions() -> SpokenTextFormatterOptions {
+        lock.withLock {
+            readUnlocked(KeyboardStoredSpokenFormatting.self, key: Self.spokenFormattingKey)?.options
+                ?? SpokenTextFormatterOptions()
+        }
+    }
+
+    @discardableResult
+    public func publishSpokenFormattingOptions(
+        _ options: SpokenTextFormatterOptions
+    ) -> SpokenTextFormatterOptions {
+        lock.withLock {
+            writeUnlocked(KeyboardStoredSpokenFormatting(options: options), key: Self.spokenFormattingKey)
+            return options
+        }
+    }
+
+    // MARK: - Audio & on-device cleanup preferences
+
+    public func audioPreferences() -> KeyboardAudioPreferences {
+        lock.withLock {
+            readUnlocked(KeyboardStoredAudioPreferences.self, key: Self.audioPreferencesKey)?.preferences
+                ?? .default
+        }
+    }
+
+    @discardableResult
+    public func publishAudioPreferences(
+        _ preferences: KeyboardAudioPreferences
+    ) -> KeyboardAudioPreferences {
+        lock.withLock {
+            writeUnlocked(KeyboardStoredAudioPreferences(preferences: preferences), key: Self.audioPreferencesKey)
+            return preferences
         }
     }
 

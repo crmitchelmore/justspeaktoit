@@ -11,7 +11,28 @@ struct KeyboardDeliveryContext {
     let captureInFlight: Bool
     let activeInputModeCount: Int
     let insertText: ((String) -> Void)?
+    let contextBeforeInput: () -> String?
     let handBack: (() -> Void)?
+
+    init(
+        isBlocked: Bool,
+        documentIdentifier: UUID?,
+        isSecureField: Bool,
+        captureInFlight: Bool,
+        activeInputModeCount: Int,
+        insertText: ((String) -> Void)?,
+        contextBeforeInput: @escaping () -> String? = { nil },
+        handBack: (() -> Void)?
+    ) {
+        self.isBlocked = isBlocked
+        self.documentIdentifier = documentIdentifier
+        self.isSecureField = isSecureField
+        self.captureInFlight = captureInFlight
+        self.activeInputModeCount = activeInputModeCount
+        self.insertText = insertText
+        self.contextBeforeInput = contextBeforeInput
+        self.handBack = handBack
+    }
 }
 
 /// Delivery of app-owned transcripts into the open field (issues #1002, #1003,
@@ -203,13 +224,18 @@ final class KeyboardDeliveryCoordinator {
         // The insertion makes the host call back into `updateDocumentContext`.
         // Claiming happens after the proxy accepts the text, so guard the
         // window in between rather than letting a re-entrant pass insert twice.
-        guard let insertText = context()?.insertText, !isDelivering else { return }
+        guard let context = context(), let insertText = context.insertText, !isDelivering else { return }
         isDelivering = true
         defer { isDelivering = false }
-        insertText(text)
+        let formatted = KeyboardTextInsertionFormatter.formatForInsertion(
+            text,
+            contextBeforeInput: context.contextBeforeInput(),
+            isProperNoun: { KeyboardProperNounChecker.isProperNoun($0) }
+        )
+        insertText(formatted)
         store.claimOffer(offerID)
         offering = .none
-        onDidDeliver?(text)
+        onDidDeliver?(formatted)
         handBackAfterInsertIfPermitted()
     }
 

@@ -11,6 +11,8 @@ public struct LocalModelRuntime: RawRepresentable, Hashable, Sendable {
 
     /// WhisperKit, executing Whisper compiled to Core ML in process.
     public static let whisperKit = LocalModelRuntime(rawValue: "whisperkit")
+    /// FluidAudio, executing Parakeet TDT and Cohere Transcribe Core ML models in process.
+    public static let fluidAudio = LocalModelRuntime(rawValue: "fluidaudio")
     /// sherpa-onnx transducer recognisers.
     public static let sherpaOnnx = LocalModelRuntime(rawValue: "sherpa-onnx")
     /// llama.cpp language models.
@@ -54,6 +56,7 @@ public struct LocalModelBackend: Hashable, Sendable {
     }
 
     public static let whisperKitCoreML = LocalModelBackend(runtime: .whisperKit, artifactFormat: .coreML)
+    public static let fluidAudioCoreML = LocalModelBackend(runtime: .fluidAudio, artifactFormat: .coreML)
     public static let sherpaOnnx = LocalModelBackend(runtime: .sherpaOnnx, artifactFormat: .onnx)
     public static let llamaCppGGUF = LocalModelBackend(runtime: .llamaCpp, artifactFormat: .gguf)
     public static let whisperCppGGML = LocalModelBackend(runtime: .whisperCpp, artifactFormat: .ggml)
@@ -81,6 +84,7 @@ extension LocalTranscriptionModel: DownloadedLocalModel {
     public var backend: LocalModelBackend? {
         switch engine {
         case .whisperKit: return .whisperKitCoreML
+        case .fluidAudio: return .fluidAudioCoreML
         case .phonon: return .phononFermion
         default: return nil
         }
@@ -140,7 +144,7 @@ public struct LocalModelHostSupport: Equatable, Sendable {
     /// the app, and Fermion spawns an executable, so none of them run here.
     /// Larger models also need a recent device with enough memory, which the
     /// host reports as advice rather than hiding the entry.
-    public static let iOS = LocalModelHostSupport(backends: [.whisperKitCoreML])
+    public static let iOS = LocalModelHostSupport(backends: [.whisperKitCoreML, .fluidAudioCoreML])
 
     /// macOS runs WhisperKit's Core ML models in process on every channel.
     /// sherpa-onnx, llama.cpp and Fermion install or spawn executables, which only
@@ -159,6 +163,7 @@ public struct LocalModelHostSupport: Equatable, Sendable {
         var backends: Set<LocalModelBackend> = []
         if channel.supportsDownloadedCoreMLModels {
             backends.insert(.whisperKitCoreML)
+            backends.insert(.fluidAudioCoreML)
         }
         if channel.supportsExternalLocalModelRuntime {
             backends.insert(.sherpaOnnx)

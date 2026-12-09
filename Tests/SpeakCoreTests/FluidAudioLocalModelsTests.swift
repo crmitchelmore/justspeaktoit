@@ -1,0 +1,55 @@
+import SpeakCore
+import XCTest
+
+final class FluidAudioLocalModelsTests: XCTestCase {
+    func testParakeetModels_appearInIOSAndMacOSCatalogues() {
+        let iOSIDs = Set(ModelCatalog.iOSLocalTranscription.map(\.id))
+        XCTAssertTrue(iOSIDs.contains(FluidAudioLocalModels.parakeetTDTv2ID))
+        XCTAssertTrue(iOSIDs.contains(FluidAudioLocalModels.parakeetTDTv3ID))
+
+        let macSupport = LocalModelHostSupport.macOS(channel: .direct, isAppleSilicon: true)
+        let macIDs = Set(macSupport.executableModels(in: ModelCatalog.localTranscription).map(\.id))
+        XCTAssertTrue(macIDs.contains(FluidAudioLocalModels.parakeetTDTv2ID))
+        XCTAssertTrue(macIDs.contains(FluidAudioLocalModels.parakeetTDTv3ID))
+    }
+
+    func testParakeetModels_excludedFromWindowsAndLinux() {
+        let winIDs = Set(LocalModelHostSupport.windows.executableModels(in: ModelCatalog.localTranscription).map(\.id))
+        let linuxIDs = Set(LocalModelHostSupport.linux.executableModels(in: ModelCatalog.localTranscription).map(\.id))
+        XCTAssertFalse(winIDs.contains(FluidAudioLocalModels.parakeetTDTv2ID))
+        XCTAssertFalse(linuxIDs.contains(FluidAudioLocalModels.parakeetTDTv2ID))
+    }
+
+    func testModelRouting_classifiesFluidAudioAsDownloadedLocal() {
+        XCTAssertEqual(
+            ModelRouting.family(for: FluidAudioLocalModels.parakeetTDTv2ID),
+            .downloadedLocal(engine: .fluidAudio)
+        )
+        XCTAssertEqual(
+            FluidAudioLocalModels.kind(for: FluidAudioLocalModels.parakeetTDTv2ID),
+            .parakeetTDTv2
+        )
+        XCTAssertEqual(
+            FluidAudioLocalModels.kind(for: FluidAudioLocalModels.parakeetTDTv3ID),
+            .parakeetTDTv3
+        )
+        XCTAssertEqual(
+            FluidAudioLocalModels.kind(for: FluidAudioLocalModels.cohereTranscribeID),
+            .cohereTranscribe
+        )
+    }
+
+    func testCohereTranscribe_appearsInIOSAndMacOSCataloguesAndResolvesLanguages() {
+        let iOSIDs = Set(ModelCatalog.iOSLocalTranscription.map(\.id))
+        XCTAssertTrue(iOSIDs.contains(FluidAudioLocalModels.cohereTranscribeID))
+
+        let macSupport = LocalModelHostSupport.macOS(channel: .direct, isAppleSilicon: true)
+        let macIDs = Set(macSupport.executableModels(in: ModelCatalog.localTranscription).map(\.id))
+        XCTAssertTrue(macIDs.contains(FluidAudioLocalModels.cohereTranscribeID))
+
+        XCTAssertEqual(FluidAudioLocalModels.resolvedCohereLanguageCode(for: "fr-CA"), "fr")
+        XCTAssertEqual(FluidAudioLocalModels.resolvedCohereLanguageCode(for: "zh_Hans"), "zh")
+        XCTAssertEqual(FluidAudioLocalModels.resolvedCohereLanguageCode(for: "sv-SE"), "en")
+        XCTAssertEqual(FluidAudioLocalModels.resolvedCohereLanguageCode(for: nil), "en")
+    }
+}

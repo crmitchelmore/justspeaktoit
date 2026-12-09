@@ -1,0 +1,51 @@
+import Foundation
+import SpeakCore
+import SpeakiOSLib
+
+/// Dispatches downloaded local transcription models on iOS to the runtime that
+/// owns their `LocalTranscriptionEngine` (WhisperKit or FluidAudio).
+final class CompositeIOSLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @unchecked Sendable {
+    private let whisperKit: IOSLocalTranscriptionEngine
+    private let fluidAudio: IOSLocalTranscriptionEngine
+
+    init(
+        whisperKit: IOSLocalTranscriptionEngine = WhisperKitLocalTranscriptionEngine(),
+        fluidAudio: IOSLocalTranscriptionEngine = FluidAudioLocalTranscriptionEngine()
+    ) {
+        self.whisperKit = whisperKit
+        self.fluidAudio = fluidAudio
+    }
+
+    private func engine(for model: LocalTranscriptionModel) -> IOSLocalTranscriptionEngine {
+        switch model.engine {
+        case .fluidAudio:
+            return fluidAudio
+        default:
+            return whisperKit
+        }
+    }
+
+    func isInstalled(_ model: LocalTranscriptionModel) -> Bool {
+        engine(for: model).isInstalled(model)
+    }
+
+    func installedSizeBytes(_ model: LocalTranscriptionModel) -> Int64? {
+        engine(for: model).installedSizeBytes(model)
+    }
+
+    func isRecommendedOnThisDevice(_ model: LocalTranscriptionModel) -> Bool {
+        engine(for: model).isRecommendedOnThisDevice(model)
+    }
+
+    func install(_ model: LocalTranscriptionModel, progress: @escaping @Sendable (Double) -> Void) async throws {
+        try await engine(for: model).install(model, progress: progress)
+    }
+
+    func remove(_ model: LocalTranscriptionModel) throws {
+        try engine(for: model).remove(model)
+    }
+
+    func transcribe(fileAt url: URL, model: LocalTranscriptionModel, language: String?) async throws -> String {
+        try await engine(for: model).transcribe(fileAt: url, model: model, language: language)
+    }
+}

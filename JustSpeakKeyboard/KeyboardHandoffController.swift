@@ -450,8 +450,16 @@ final class KeyboardHandoffController: ObservableObject {
     }
 
     private func spaced(_ text: String, separator: String?) -> String {
-        guard let first = text.first, !first.isWhitespace, !".,;:!?)]}".contains(first) else { return text }
-        return (separator ?? "") + text
+        let context = contextBeforeInput()
+        let adjusted = KeyboardTextInsertionFormatter.lowercasingLeadingWordIfMidSentence(
+            text,
+            contextBeforeInput: context,
+            isProperNoun: { KeyboardProperNounChecker.isProperNoun($0) }
+        )
+        guard let first = adjusted.first, !first.isWhitespace, !".,;:!?)]}".contains(first) else {
+            return adjusted
+        }
+        return (separator ?? "") + adjusted
     }
 
     @discardableResult

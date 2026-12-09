@@ -30,6 +30,7 @@ final class KeyboardViewModel: ObservableObject {
     /// (issues #1002, #1003). Recomputed on appearance, on every document
     /// change, and on each poll tick.
     @Published private(set) var pickupOffering: KeyboardPickupPolicy.Offering = .none
+    @Published private(set) var canUndoLastDictation = false
 
     let handoff: KeyboardHandoffController
 
@@ -41,11 +42,14 @@ final class KeyboardViewModel: ObservableObject {
     private let directCaptureCapabilities: @MainActor () -> DirectCaptureCapabilities
     private var languageSelection = KeyboardLanguageSelection.automaticOnly
     private var profileSelection = KeyboardProfileSelection.directOnly
+    private var gesturePreferences: KeyboardGesturePreferences = .default
+    private var micGesture = KeyboardMicGestureMachine()
     private var handoffForwarder: AnyCancellable?
     private var hasFullAccess = false
 
     private var currentDocumentIdentifier: UUID?
     private var proxyInsert: ((String) -> Void)?
+    private var proxyDeleteBackward: (() -> Void)?
     private var proxySetMarkedText: ((String) -> Void)?
     private var proxyUnmarkText: (() -> Void)?
     private var isSecureField = false
@@ -53,26 +57,51 @@ final class KeyboardViewModel: ObservableObject {
     private var handBack: (() -> Void)?
     private var readContext: KeyboardProxyReader?
     private let corrections: KeyboardCorrectionObserver
+    private var undoTracker = KeyboardUndoTracker()
+    private var spokenFormattingOptions = SpokenTextFormatterOptions()
+    private var audioPreferences = KeyboardAudioPreferences.default
+    private let engineReference: any KeyboardDictationEngineProtocol
+    private let recovery = KeyboardInterruptedRecoveryCoordinator()
+    private let deliveryStore: KeyboardDeliveryStore
 
     convenience init(
         engine: (any KeyboardDictationEngineProtocol)? = nil,
         capabilities: (@MainActor () -> DirectCaptureCapabilities)? = nil
     ) {
         self.init(
-            engine: engine ?? KeyboardDictationEngine(),
+            engine: engine ?? Self.makeDefaultEngine(),
             handoff: KeyboardHandoffController(),
             handoffStore: .shared,
             preferences: .shared,
             deliveryStore: .shared,
             directCapturePolicy: Self.buildDirectCapturePolicy,
-            directCaptureCapabilities: capabilities ?? {
-                DirectCaptureCapabilities(
-                    microphonePermission: KeyboardDictationEngine.microphonePermission(),
-                    speechRecognitionPermission: KeyboardDictationEngine.speechRecognitionPermission(),
-                    speechRecognizerAvailable: {
-                        KeyboardDictationEngine.recognizerAvailable(localeIdentifier: $0)
-                    }
-                )
+            directCaptureCapabilities: capabilities ?? Self.makeDefaultCapabilities
+        )
+    }
+
+    private static func makeDefaultEngine() -> any KeyboardDictationEngineProtocol {
+        if #available(macOS 26.0, iOS 26.0, *) {
+            return KeyboardWebSpeechEngine()
+        }
+        return KeyboardDictationEngine()
+    }
+
+    private static func makeDefaultCapabilities() -> DirectCaptureCapabilities {
+        if #available(macOS 26.0, iOS 26.0, *), KeyboardMemoryBudget.hasDirectCaptureHeadroom {
+            // SpeechAnalyzer runs out-of-process without SFSpeechRecognizer auth;
+            // if its locale asset is not yet installed, KeyboardWebSpeechEngine
+            // fails gracefully and KeyboardViewModel falls back to handoff.
+            return DirectCaptureCapabilities(
+                microphonePermission: KeyboardDictationEngine.microphonePermission(),
+                speechRecognitionPermission: .granted,
+                speechRecognizerAvailable: { _ in true }
+            )
+        }
+        return DirectCaptureCapabilities(
+            microphonePermission: KeyboardDictationEngine.microphonePermission(),
+            speechRecognitionPermission: KeyboardDictationEngine.speechRecognitionPermission(),
+            speechRecognizerAvailable: {
+                KeyboardDictationEngine.recognizerAvailable(localeIdentifier: $0)
             }
         )
     }
@@ -88,13 +117,30 @@ final class KeyboardViewModel: ObservableObject {
         corrections: KeyboardCorrectionObserver? = nil
     ) {
         self.corrections = corrections ?? .shared
+        self.engineReference = engine
         self.direct = KeyboardDirectCaptureSession(engine: engine)
         self.handoff = handoff
         self.handoffStore = handoffStore
         self.preferences = preferences
         self.directCapturePolicy = directCapturePolicy
         self.directCaptureCapabilities = directCaptureCapabilities
+        self.deliveryStore = deliveryStore
         self.delivery = KeyboardDeliveryCoordinator(store: deliveryStore)
+        if #available(macOS 26.0, iOS 26.0, *),
+           let webEngine = engine as? KeyboardWebSpeechEngine {
+            webEngine.onPCMChunk = { [weak self] samples, rate in
+                guard let self else { return }
+                self.recovery.appendPCM(
+                    samples: samples,
+                    sampleRate: rate,
+                    localeIdentifier: self.activeLocaleIdentifier,
+                    documentIdentifier: self.currentDocumentIdentifier
+                )
+            }
+            webEngine.onInterruptedCapture = { [weak self] _ in
+                self?.recovery.saveInterruptedIfActive()
+            }
+        }
         delivery.context = { [weak self] in
             self?.deliveryContext
         }
@@ -104,9 +150,22 @@ final class KeyboardViewModel: ObservableObject {
         direct.localeIdentifier = { [weak self] in
             self?.activeLocaleIdentifier ?? ""
         }
+        direct.transformFinalTranscript = { [weak self] text in
+            guard let self else { return text }
+            return SpokenTextFormatter.format(text, options: self.spokenFormattingOptions)
+        }
         direct.onStateChange = { [weak self] state, liveText in
-            self?.directState = state
-            self?.liveText = liveText
+            guard let self else { return }
+            self.directState = state
+            self.liveText = liveText
+            if state == .finished, !liveText.isEmpty {
+                self.recovery.discardActive()
+                self.recordUndoableInsertion(self.direct.insertedTextForUndo)
+            } else if state == .starting || state == .recording {
+                self.clearUndo()
+            } else if state == .idle {
+                self.recovery.discardActive()
+            }
         }
         direct.onCaptureCancelled = { [weak self] in
             self?.fallBackToHandoffIfDirectCaptureIsImpossible()
@@ -116,16 +175,21 @@ final class KeyboardViewModel: ObservableObject {
             self?.objectWillChange.send()
         }
         handoff.onDidInsert = { [weak self] text in
+            self?.recordUndoableInsertion(text)
             self?.watchForCorrections(of: text)
             self?.delivery.handBackAfterInsertIfPermitted()
         }
         delivery.onDidDeliver = { [weak self] text in
+            self?.recordUndoableInsertion(text)
             self?.watchForCorrections(of: text)
         }
     }
 
     private static var buildDirectCapturePolicy: KeyboardCapturePlanner.DirectCapturePolicy {
-        .disabled
+        if #available(macOS 26.0, iOS 26.0, *), KeyboardMemoryBudget.hasDirectCaptureHeadroom {
+            return .enabled
+        }
+        return .disabled
     }
 
     var isCapturing: Bool {
@@ -200,6 +264,7 @@ final class KeyboardViewModel: ObservableObject {
         self.activeInputModeCount = activeInputModeCount
         self.handBack = handBack
         self.proxyInsert = insertText
+        self.proxyDeleteBackward = deleteBackward
         self.proxySetMarkedText = setMarkedText
         self.proxyUnmarkText = unmarkText
         self.readContext = KeyboardProxyReader(
@@ -218,6 +283,14 @@ final class KeyboardViewModel: ObservableObject {
 
         languageSelection = preferences.selection()
         profileSelection = preferences.profileSelection()
+        gesturePreferences = preferences.gesturePreferences()
+        spokenFormattingOptions = preferences.spokenFormattingOptions()
+        audioPreferences = preferences.audioPreferences()
+        if #available(macOS 26.0, iOS 26.0, *),
+           let webEngine = engineReference as? KeyboardWebSpeechEngine {
+            webEngine.voiceIsolationEnabled = audioPreferences.voiceIsolationEnabled
+        }
+        micGesture.reset()
         delivery.reloadPreferences()
         refreshChips()
 
@@ -225,6 +298,41 @@ final class KeyboardViewModel: ObservableObject {
         configureCaptureMode()
         delivery.refresh()
         delivery.startObserving()
+        recoverInterruptedDictationIfNeeded(documentIdentifier: documentIdentifier)
+        autoStartIfPreferred()
+    }
+
+    private func recoverInterruptedDictationIfNeeded(documentIdentifier: UUID) {
+        recovery.recoverPendingIfNeeded(
+            currentDocumentIdentifier: documentIdentifier
+        ) { [weak self] text, shouldAutoInsert in
+            guard let self else { return }
+            if shouldAutoInsert,
+               !self.isSecureField,
+               self.currentDocumentIdentifier == documentIdentifier,
+               let insertText = self.proxyInsert {
+                let formatted = KeyboardTextInsertionFormatter.formatForInsertion(
+                    text,
+                    contextBeforeInput: self.readContext?.before(),
+                    isProperNoun: KeyboardProperNounChecker.isProperNoun
+                )
+                insertText(formatted)
+                self.recordUndoableInsertion(formatted)
+                self.watchForCorrections(of: formatted)
+                return
+            }
+            let now = Date()
+            let offer = KeyboardPickupOffer(
+                text: text,
+                source: .app,
+                mode: .latePickup,
+                createdAt: now,
+                expiresAt: now.addingTimeInterval(KeyboardPickupOffer.latePickupLifetime),
+                originDocumentIdentifier: documentIdentifier
+            )
+            _ = self.deliveryStore.publishOffer(offer)
+            self.delivery.refresh()
+        }
     }
 
     private var deliveryContext: KeyboardDeliveryContext {
@@ -241,6 +349,7 @@ final class KeyboardViewModel: ObservableObject {
             captureInFlight: handoff.isInFlight || direct.isCapturing,
             activeInputModeCount: activeInputModeCount,
             insertText: proxyInsert,
+            contextBeforeInput: readContext?.before ?? { nil },
             handBack: handBack
         )
     }
@@ -300,14 +409,17 @@ final class KeyboardViewModel: ObservableObject {
     func deactivate() {
         // First, so nothing the teardown below triggers can advertise a target
         // or evaluate an offer for this appearance.
+        micGesture.reset()
         delivery.deactivate()
         direct.dispatch(.dismissed)
         handoff.deactivate()
         proxyInsert = nil
+        proxyDeleteBackward = nil
         proxySetMarkedText = nil
         proxyUnmarkText = nil
         handBack = nil
         readContext = nil
+        clearUndo()
         corrections.keyboardDidDisappear()
         // No document is open to this keyboard any more, so nothing can be
         // advertised or aimed at even if a late callback does arrive.
@@ -328,6 +440,7 @@ final class KeyboardViewModel: ObservableObject {
         let becameSecure = isSecureField && !self.isSecureField
         currentDocumentIdentifier = documentIdentifier
         self.isSecureField = isSecureField
+        refreshUndoAvailability()
         noteDocumentChangeForCorrections()
         if becameSecure {
             // Nothing may keep aiming at a field that is now collecting a
@@ -372,6 +485,64 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     // MARK: - User intents
+
+    func micTouchDown(at timestamp: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard !isSecureField else { return }
+        let supportsPreRoll: Bool
+        let isIdle: Bool
+        switch mode {
+        case .direct:
+            supportsPreRoll = true
+            isIdle = !direct.isCapturing
+        case .handoff:
+            supportsPreRoll = handoff.isInstantReady
+            isIdle = !handoff.isInFlight && handoff.presentation != .starting && handoff.presentation != .transcribing
+        case .blocked:
+            return
+        }
+        applyMicGestureAction(
+            micGesture.touchDown(at: timestamp, isIdle: isIdle, supportsPreRoll: supportsPreRoll)
+        )
+    }
+
+    func micDragMoved(distance: Double) {
+        applyMicGestureAction(micGesture.dragMoved(distance: distance))
+    }
+
+    func micTouchUp(at timestamp: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        applyMicGestureAction(micGesture.touchUp(at: timestamp, preferences: gesturePreferences))
+    }
+
+    private func applyMicGestureAction(_ action: KeyboardMicGestureMachine.Action) {
+        switch action {
+        case .none:
+            break
+        case .startCapture:
+            if !isBusy {
+                micTapped()
+            }
+        case .stopCapture:
+            if isBusy {
+                micTapped()
+            }
+        case .cancelPreArmedCapture:
+            cancelTapped()
+        case .toggleCapture:
+            micTapped()
+        }
+    }
+
+    private func autoStartIfPreferred() {
+        guard gesturePreferences.autoStartOnSwitch, !isSecureField, !isBusy else { return }
+        switch mode {
+        case .direct:
+            micTapped()
+        case .handoff where handoff.isInstantReady:
+            micTapped()
+        default:
+            break
+        }
+    }
 
     func micTapped() {
         guard !isSecureField else { return }
@@ -420,6 +591,41 @@ final class KeyboardViewModel: ObservableObject {
         case .blocked:
             break
         }
+    }
+
+    /// Deletes the most recently inserted dictation in one tap after verifying
+    /// that the text immediately before the caret still matches.
+    func undoLastDictation() {
+        guard !isBusy, let proxyDeleteBackward else { return }
+        let contextBefore = readContext?.before()
+        guard let deleteCount = undoTracker.consumeUndoDeleteCount(
+            in: currentDocumentIdentifier,
+            contextBeforeInput: contextBefore
+        ) else {
+            canUndoLastDictation = false
+            return
+        }
+        for _ in 0..<deleteCount {
+            proxyDeleteBackward()
+        }
+        canUndoLastDictation = false
+    }
+
+    private func recordUndoableInsertion(_ text: String) {
+        undoTracker.recordInsertion(text, in: currentDocumentIdentifier)
+        refreshUndoAvailability()
+    }
+
+    private func clearUndo() {
+        undoTracker.clear()
+        canUndoLastDictation = false
+    }
+
+    private func refreshUndoAvailability() {
+        canUndoLastDictation = !isSecureField && undoTracker.canUndo(
+            in: currentDocumentIdentifier,
+            contextBeforeInput: readContext?.before()
+        )
     }
 
     func cycleLanguage() {

@@ -813,6 +813,33 @@ sessions:
       - "iOS Settings \u203a Action Button \u203a Controls: choose Transcribe Voice (Just Speak to It Alpha)."
       - "Have Notes open on a scratch note, AirPods in their case, and your Mac (same Apple ID, Handoff on) nearby."
     items:
+      - id: "iphone-keyboard-hex-improvements"
+        issues:
+          - 1961
+        title: "iOS keyboard: Push-to-Talk, Undo, spoken formatting & direct capture"
+        minutes: 5
+        core: false
+        build: "The first iPhone Alpha with the iOS keyboard improvements"
+        steps:
+          - "Open Notes, type \"Meet me at\" (no period), switch to the Just Speak keyboard, and hold Speak for 1 second while saying \"London tomorrow\" then release."
+          - "Verify \"London\" stays capitalised while a non-proper mid-sentence dictation (e.g., \"the park\") is lowercased, then tap the Undo chip."
+          - "Start a hold-to-talk recording and slide your finger away from Speak before releasing to verify cancel."
+          - "In Settings \u203a Set Up Keyboard, test Dictation Style (Polished / Notes with spoken \"new line\" and \"bullet point\"), Warm Mic duration, Voice Isolation, and Auto-Start on Switch."
+        expected: "Mid-sentence lowercasing preserves proper nouns, Undo deletes the last dictated text in one tap, slide-off cancels without inserting, spoken formatting commands format text cleanly, and direct keyboard capture runs without bouncing back to the main app on iOS 26+."
+        final_gate: false
+      - id: "ios-fluidaudio-parakeet-cohere"
+        issues:
+          - 1961
+        title: "Downloaded local models: FluidAudio Parakeet TDT & Cohere Transcribe"
+        minutes: 4
+        core: false
+        build: "The first iPhone Alpha with FluidAudio Parakeet and Cohere Transcribe local models"
+        steps:
+          - "Open Settings \u203a Transcription \u203a Local \u203a Downloaded Models."
+          - "Download Parakeet TDT v2 (English), select it, and record a short test sentence."
+          - "Optionally on a 6 GB+ device, download Cohere Transcribe (2B, 14 Languages), select it, and record a short test sentence."
+        expected: "Both Parakeet TDT v2/v3 and Cohere Transcribe appear in Downloaded Models, download cleanly, and transcribe on-device with no network upload."
+        final_gate: false
       - id: "iphone-soniox-stream-authentication"
         issues:
           - 1931

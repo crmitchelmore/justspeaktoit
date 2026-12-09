@@ -75,6 +75,15 @@ struct KeyboardRootView: View {
                 }
                 .font(.footnote.weight(.semibold))
                 .accessibilityIdentifier("keyboardCancelButton")
+            } else if model.canUndoLastDictation {
+                Button {
+                    model.undoLastDictation()
+                } label: {
+                    Label("Undo", systemImage: "arrow.uturn.backward")
+                        .font(.footnote.weight(.semibold))
+                }
+                .accessibilityLabel("Undo dictation")
+                .accessibilityIdentifier("keyboardUndoButton")
             }
         }
         .padding(.horizontal, 12)

@@ -241,6 +241,7 @@ final class KeyboardViewModel: ObservableObject {
             captureInFlight: handoff.isInFlight || direct.isCapturing,
             activeInputModeCount: activeInputModeCount,
             insertText: proxyInsert,
+            contextBeforeInput: readContext?.before ?? { nil },
             handBack: handBack
         )
     }

@@ -180,9 +180,13 @@ public final class KeyboardInterruptedRecordingStore {
         appGroupIdentifier: String = "group.com.justspeaktoit.ios",
         fileManager: FileManager = .default
     ) -> URL? {
+        #if canImport(Darwin)
         fileManager
             .containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier)?
             .appendingPathComponent("KeyboardRecovery", isDirectory: true)
+        #else
+        nil
+        #endif
     }
 
     public func beginRecording(

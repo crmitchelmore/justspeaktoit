@@ -1,0 +1,132 @@
+@preconcurrency import CoreML
+import FluidAudio
+import Foundation
+import SpeakCore
+
+/// Runs downloaded FluidAudio Core ML batch models (Parakeet TDT v2/v3) on macOS.
+@MainActor
+final class FluidAudioBatchModelRuntime {
+    private struct Marker: Codable {
+        let version: Int
+        let modelID: String
+    }
+
+    private let root: URL
+    private let fileManager: FileManager
+    private let cache = MacFluidAudioASRCache()
+
+    init(
+        root: URL = LocalModelsDirectory.root().appendingPathComponent("FluidAudioBatch", isDirectory: true),
+        fileManager: FileManager = .default
+    ) {
+        self.root = root
+        self.fileManager = fileManager
+    }
+
+    func isInstalled(_ model: LocalTranscriptionModel) -> Bool {
+        guard FluidAudioLocalModels.kind(for: model.id) != nil else { return false }
+        return fileManager.fileExists(atPath: markerURL(for: model).path)
+    }
+
+    func hasDownload(_ model: LocalTranscriptionModel) -> Bool {
+        fileManager.fileExists(atPath: slot(for: model).path)
+    }
+
+    func install(_ model: LocalTranscriptionModel) async throws {
+        guard let kind = FluidAudioLocalModels.kind(for: model.id) else {
+            throw LocalModelError.unknownModel(model.id)
+        }
+        let dir = slot(for: model)
+        try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        switch kind {
+        case .parakeetTDTv2, .parakeetTDTv3:
+            let version: AsrModelVersion = kind == .parakeetTDTv2 ? .v2 : .v3
+            let downloaded = try await AsrModels.download(to: dir, version: version)
+            try Task.checkCancellation()
+            _ = try await AsrModels.load(from: downloaded, version: version)
+        }
+        try Task.checkCancellation()
+        let data = try JSONEncoder().encode(Marker(version: 1, modelID: model.id))
+        try data.write(to: markerURL(for: model), options: .atomic)
+    }
+
+    func delete(_ model: LocalTranscriptionModel) throws {
+        Task { await cache.evict(modelID: model.id) }
+        let dir = slot(for: model)
+        guard fileManager.fileExists(atPath: dir.path) else { return }
+        try? fileManager.removeItem(at: markerURL(for: model))
+        try fileManager.removeItem(at: dir)
+    }
+
+    func transcribe(
+        fileAt url: URL,
+        model: LocalTranscriptionModel,
+        language: String?
+    ) async throws -> TranscriptionResult {
+        guard let kind = FluidAudioLocalModels.kind(for: model.id) else {
+            throw LocalModelError.unknownModel(model.id)
+        }
+        guard isInstalled(model) else {
+            throw LocalModelError.notInstalled(model.displayName)
+        }
+        let start = Date()
+        let dir = slot(for: model)
+        let text: String
+        switch kind {
+        case .parakeetTDTv2, .parakeetTDTv3:
+            let version: AsrModelVersion = kind == .parakeetTDTv2 ? .v2 : .v3
+            let manager = try await cache.parakeetManager(for: model.id) {
+                let models = try await AsrModels.load(from: dir, version: version)
+                let manager = AsrManager(config: .default)
+                try await manager.loadModels(models)
+                return manager
+            }
+            try Task.checkCancellation()
+            let result = try await manager.transcribe(url, source: .microphone)
+            text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard !text.isEmpty else {
+            throw LocalModelError.emptyTranscript(model.displayName)
+        }
+        return TranscriptionResult(
+            text: text,
+            segments: [],
+            confidence: nil,
+            duration: Date().timeIntervalSince(start),
+            modelIdentifier: model.id,
+            cost: nil,
+            rawPayload: nil,
+            debugInfo: nil
+        )
+    }
+
+    private func slot(for model: LocalTranscriptionModel) -> URL {
+        root.appendingPathComponent(model.modelName, isDirectory: true)
+    }
+
+    private func markerURL(for model: LocalTranscriptionModel) -> URL {
+        slot(for: model).appendingPathComponent("installed.json")
+    }
+}
+
+private actor MacFluidAudioASRCache {
+    private var parakeetManagers: [String: AsrManager] = [:]
+
+    func parakeetManager(
+        for modelID: String,
+        loader: () async throws -> AsrManager
+    ) async throws -> AsrManager {
+        if let existing = parakeetManagers[modelID] {
+            return existing
+        }
+        let loaded = try await loader()
+        parakeetManagers[modelID] = loaded
+        return loaded
+    }
+
+    func evict(modelID: String) async {
+        if let manager = parakeetManagers.removeValue(forKey: modelID) {
+            await manager.cleanup()
+        }
+    }
+}

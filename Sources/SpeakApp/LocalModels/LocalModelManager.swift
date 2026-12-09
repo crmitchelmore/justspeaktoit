@@ -33,6 +33,7 @@ final class LocalModelManager: ObservableObject {
   private let modelStorage: WhisperKitModelStorage
   private let markers: WhisperKitInstallMarkers
   private let pipelines: WhisperKitPipelineCache
+  private let fluidAudioBatch: FluidAudioBatchModelRuntime
   private let sourceStore: LocalTranscriptionSourceStore
   private let fileTranscriber: @MainActor (WhisperKit, String) async throws -> String
   private var storageError: Error?
@@ -62,6 +63,10 @@ final class LocalModelManager: ObservableObject {
     self.modelStorage = modelStorage
     markers = WhisperKitInstallMarkers(directory: markerDirectory, fileManager: fileManager, modelStorage: modelStorage)
     pipelines = WhisperKitPipelineCache(modelStorage: modelStorage, pipelineLoader: pipelineLoader)
+    fluidAudioBatch = FluidAudioBatchModelRuntime(
+      root: markerDirectory.appendingPathComponent("FluidAudioBatch", isDirectory: true),
+      fileManager: fileManager
+    )
     sourceStore = LocalTranscriptionSourceStore(directory: markerDirectory, fileManager: fileManager)
     do {
       try fileManager.createDirectory(at: markerDirectory, withIntermediateDirectories: true)
@@ -145,6 +150,11 @@ final class LocalModelManager: ObservableObject {
         return
       }
       #endif
+      if model.engine == .fluidAudio {
+        try await fluidAudioBatch.install(model)
+        installStates[model.id] = .installed
+        return
+      }
       _ = try await pipelines.pipeline(for: model, useManagedStorage: true)
       try markers.recordManagedInstall(for: model)
       installStates[model.id] = .installed
@@ -167,6 +177,11 @@ final class LocalModelManager: ObservableObject {
         return true
       }
       #endif
+      if model.engine == .fluidAudio {
+        try fluidAudioBatch.delete(model)
+        installStates[model.id] = .notInstalled
+        return true
+      }
       pipelines.evict(model.id)
       try modelStorage.removeDownload(for: model.id)
       try markers.remove(for: model)
@@ -197,6 +212,9 @@ final class LocalModelManager: ObservableObject {
       return try await phonon.transcribe(url, language: language)
     }
     #endif
+    if model.engine == .fluidAudio {
+      return try await fluidAudioBatch.transcribe(fileAt: url, model: model, language: language)
+    }
     let start = Date()
     let pipe = try await pipelines.pipeline(for: model)
     try Task.checkCancellation()
@@ -254,6 +272,7 @@ final class LocalModelManager: ObservableObject {
     #if !APP_STORE
     if model.engine == .phonon { return !isModelBusy(model.id) && phonon.hasDownload }
     #endif
+    if model.engine == .fluidAudio { return !isModelBusy(model.id) && fluidAudioBatch.hasDownload(model) }
     return !isModelBusy(model.id)
       && (markers.exists(for: model) || (try? modelStorage.hasDownload(for: model.id)) == true)
   }
@@ -286,6 +305,10 @@ final class LocalModelManager: ObservableObject {
       return
     }
     #endif
+    if model.engine == .fluidAudio {
+      installStates[model.id] = fluidAudioBatch.isInstalled(model) ? .installed : .notInstalled
+      return
+    }
     installStates[model.id] = markers.installState(for: model)
   }
 

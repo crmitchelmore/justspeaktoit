@@ -343,6 +343,8 @@ var iosAppDependencies: [TargetDependency] = [
     .package(product: "Sentry"),
     // Downloaded local transcription models (issue #1650); runs Core ML in process.
     .package(product: "WhisperKit"),
+    // Downloaded FluidAudio Core ML models (Parakeet TDT v2/v3, Cohere Transcribe).
+    .package(product: "FluidAudio"),
     // Downloaded local cleanup models (issue #1650); llama.cpp compiled in, never downloaded code.
     .package(product: "SpeakiOSLlama"),
     .target(name: "JustSpeakToItWidgetExtension")

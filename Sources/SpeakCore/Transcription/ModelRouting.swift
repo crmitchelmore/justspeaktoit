@@ -2,6 +2,7 @@ import Foundation
 
 public enum LocalTranscriptionEngine: Hashable, Sendable {
     case whisperKit
+    case fluidAudio
     case phonon
     case transcribeCpp
     case streaming
@@ -11,6 +12,7 @@ public enum LocalTranscriptionEngine: Hashable, Sendable {
         switch identifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "phonon": self = .phonon
         case "whisperkit": self = .whisperKit
+        case "fluidaudio": self = .fluidAudio
         case "transcribe.cpp", "transcribe-cpp": self = .transcribeCpp
         case "streaming": self = .streaming
         case let identifier: self = .unknown(identifier)
@@ -21,6 +23,7 @@ public enum LocalTranscriptionEngine: Hashable, Sendable {
         switch self {
         case .phonon: return "phonon"
         case .whisperKit: return "whisperkit"
+        case .fluidAudio: return "fluidaudio"
         case .transcribeCpp: return "transcribe.cpp"
         case .streaming: return "streaming"
         case .unknown(let identifier): return identifier
@@ -31,6 +34,7 @@ public enum LocalTranscriptionEngine: Hashable, Sendable {
         switch self {
         case .phonon: return "Phonon / MLX"
         case .whisperKit: return "WhisperKit"
+        case .fluidAudio: return "FluidAudio / Core ML"
         case .transcribeCpp: return "transcribe.cpp"
         case .streaming: return "Streaming"
         case .unknown(let identifier): return identifier.capitalized

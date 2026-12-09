@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 27e645fb8b15e6c23da6198902d0fe9ad8d85ada
+          ref: edc211aaa4c6daea5ee9746f73403136617347a7
           fetch-depth: 0
           persist-credentials: false
       - name: Restore pinned hosted lint tools
@@ -23,7 +23,9 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-hosted-${{ github.workspace }}-tooling-${{ hashFiles('Tooling/Package.resolved', 'Tooling/quality-requirements.txt', 'scripts/quality') }}
       - name: Run repository pre-PR checks on the proposed head
         run: |
-          test "$(git rev-parse HEAD)" = 27e645fb8b15e6c23da6198902d0fe9ad8d85ada
+          test "$(git rev-parse HEAD)" = edc211aaa4c6daea5ee9746f73403136617347a7
+          test "$(git diff --name-only 27e645fb8b15e6c23da6198902d0fe9ad8d85ada HEAD)" = Docs/feature-map.md
+          python3 scripts/check-feature-map.py
           scripts/pre-pr --markdown
           git diff --exit-code
       - name: Record check output
@@ -32,36 +34,3 @@ jobs:
           if test -s .build/pre-pr/summary.md; then cat .build/pre-pr/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
           git diff --no-ext-diff
           for log in .build/pre-pr/logs/*.log; do if test -f "$log"; then grep -E -A12 'not ok|^FAIL:|^ERROR:|error:|##\[error\]' "$log" || true; tail -50 "$log"; fi; done
-  keyboard:
-    runs-on: macos-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 27e645fb8b15e6c23da6198902d0fe9ad8d85ada
-          persist-credentials: false
-      - uses: ./.github/actions/setup-apple-toolchain
-        with:
-          install-tuist: 'true'
-      - name: Test archive verifier on real Mach-O fixtures
-        run: python3 -B -m unittest discover -s scripts/tests -p test_keyboard_capture_archive.py -v
-      - name: Build and inspect the unsigned Alpha keyboard
-        env:
-          TUIST_IOS_KEYBOARD: '1'
-          TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: '0'
-          TUIST_IOS_KEYBOARD_WEB_CAPTURE: '0'
-          TUIST_RELEASE_TRAIN: alpha
-        run: |
-          test "$(git rev-parse HEAD)" = 27e645fb8b15e6c23da6198902d0fe9ad8d85ada
-          scripts/ci/xcode-unsigned-build.sh JustSpeakKeyboard generic/platform=iOS
-          settings=$(xcodebuild -workspace "Just Speak to It.xcworkspace" -scheme JustSpeakKeyboard -destination generic/platform=iOS -showBuildSettings -json)
-          keyboard=$(jq -er '.[] | select(.target == "JustSpeakKeyboard") | .buildSettings | .TARGET_BUILD_DIR + "/" + .FULL_PRODUCT_NAME' <<< "$settings")
-          python3 scripts/verify-keyboard-capture.py "$keyboard"
-      - name: Compile keyboard-enabled iOS simulator test targets
-        env:
-          TUIST_IOS_KEYBOARD: '1'
-          TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: '0'
-          TUIST_IOS_KEYBOARD_WEB_CAPTURE: '0'
-        run: |
-          scripts/ci/retry-network.sh tuist generate --no-open
-          xcodebuild build-for-testing -workspace "Just Speak to It.xcworkspace" -scheme SpeakiOS -destination "generic/platform=iOS Simulator" -only-testing:SpeakiOSTests -only-testing:SpeakiOSUITests ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=NO -testProductsPath "$RUNNER_TEMP/keyboard.xctestproducts" -skipPackagePluginValidation -quiet

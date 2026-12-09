@@ -1,0 +1,52 @@
+name: Validate private keyboard packaging
+on:
+  push:
+    branches: ['verify/661-keyboard-capture-e7df44ab']
+permissions:
+  contents: read
+jobs:
+  pre-pr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: e7df44ab5fd1f3328b564994813cecc67699fc2e
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run repository pre-PR checks on the proposed head
+        run: |
+          test "$(git rev-parse HEAD)" = e7df44ab5fd1f3328b564994813cecc67699fc2e
+          scripts/pre-pr --markdown
+          git diff --exit-code
+      - name: Record check output
+        if: always()
+        run: |
+          if test -s .build/pre-pr/summary.md; then cat .build/pre-pr/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+          git diff --no-ext-diff
+          for log in .build/pre-pr/logs/*.log; do if test -f "$log"; then tail -60 "$log"; fi; done
+  keyboard:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: e7df44ab5fd1f3328b564994813cecc67699fc2e
+          persist-credentials: false
+      - uses: ./.github/actions/setup-apple-toolchain
+        with:
+          install-tuist: 'true'
+      - name: Test archive verifier on real Mach-O fixtures
+        run: python3 -B -m unittest discover -s scripts/tests -p test_keyboard_capture_archive.py -v
+      - name: Build and inspect the unsigned Alpha keyboard
+        env:
+          TUIST_IOS_KEYBOARD: '1'
+          TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: '0'
+          TUIST_IOS_KEYBOARD_WEB_CAPTURE: '0'
+          TUIST_RELEASE_TRAIN: alpha
+        run: |
+          test "$(git rev-parse HEAD)" = e7df44ab5fd1f3328b564994813cecc67699fc2e
+          scripts/ci/xcode-unsigned-build.sh JustSpeakKeyboard generic/platform=iOS
+          settings=$(xcodebuild -workspace "Just Speak to It.xcworkspace" -scheme JustSpeakKeyboard -destination generic/platform=iOS -showBuildSettings -json)
+          keyboard=$(jq -er '.[] | select(.target == "JustSpeakKeyboard") | .buildSettings | .TARGET_BUILD_DIR + "/" + .FULL_PRODUCT_NAME' <<< "$settings")
+          python3 scripts/verify-keyboard-capture.py "$keyboard"

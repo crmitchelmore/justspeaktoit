@@ -433,10 +433,12 @@ final class KeyboardViewModelTests: XCTestCase {
             session.apply(KeyboardTranscriptEdit(deleteCount: 0, insertion: " ")),
             .applied
         )
+        XCTAssertEqual(document.before, "Host ")
         document.after = " external text"
+        let textBeforeRemoval = document.text
 
         XCTAssertEqual(session.removeSeparatorIfTranscriptIsEmpty(), .anchorLost)
-        XCTAssertEqual(document.before, "Host  ")
+        XCTAssertEqual(document.text, textBeforeRemoval)
     }
 
     func testFieldChange_neverRemovesSeparatorWhitespaceFromTheNewField() throws {

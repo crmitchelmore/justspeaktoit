@@ -106,6 +106,7 @@ public final class KeyboardDictationPreferencesStore {
     private static let profileCatalogueKey = "keyboardDictation.profileCatalogue.v2"
     private static let profileSelectionKey = "keyboardDictation.profileSelection.v1"
     private static let gesturePreferencesKey = "keyboardDictation.gestures.v1"
+    private static let spokenFormattingKey = "keyboardDictation.spokenFormatting.v1"
 
     private let defaults: UserDefaults?
     private let encoder = JSONEncoder()
@@ -187,6 +188,25 @@ public final class KeyboardDictationPreferencesStore {
         lock.withLock {
             writeUnlocked(preferences, key: Self.gesturePreferencesKey)
             return preferences
+        }
+    }
+
+    // MARK: - Spoken formatting & style
+
+    public func spokenFormattingOptions() -> SpokenTextFormatterOptions {
+        lock.withLock {
+            readUnlocked(SpokenTextFormatterOptions.self, key: Self.spokenFormattingKey)
+                ?? SpokenTextFormatterOptions()
+        }
+    }
+
+    @discardableResult
+    public func publishSpokenFormattingOptions(
+        _ options: SpokenTextFormatterOptions
+    ) -> SpokenTextFormatterOptions {
+        lock.withLock {
+            writeUnlocked(options, key: Self.spokenFormattingKey)
+            return options
         }
     }
 

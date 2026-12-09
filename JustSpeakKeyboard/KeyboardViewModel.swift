@@ -58,6 +58,7 @@ final class KeyboardViewModel: ObservableObject {
     private var readContext: KeyboardProxyReader?
     private let corrections: KeyboardCorrectionObserver
     private var undoTracker = KeyboardUndoTracker()
+    private var spokenFormattingOptions = SpokenTextFormatterOptions()
     private let recovery = KeyboardInterruptedRecoveryCoordinator()
     private let deliveryStore: KeyboardDeliveryStore
 
@@ -145,6 +146,10 @@ final class KeyboardViewModel: ObservableObject {
         }
         direct.localeIdentifier = { [weak self] in
             self?.activeLocaleIdentifier ?? ""
+        }
+        direct.transformFinalTranscript = { [weak self] text in
+            guard let self else { return text }
+            return SpokenTextFormatter.format(text, options: self.spokenFormattingOptions)
         }
         direct.onStateChange = { [weak self] state, liveText in
             guard let self else { return }
@@ -276,6 +281,7 @@ final class KeyboardViewModel: ObservableObject {
         languageSelection = preferences.selection()
         profileSelection = preferences.profileSelection()
         gesturePreferences = preferences.gesturePreferences()
+        spokenFormattingOptions = preferences.spokenFormattingOptions()
         micGesture.reset()
         delivery.reloadPreferences()
         refreshChips()

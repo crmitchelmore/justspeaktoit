@@ -10,6 +10,7 @@ public struct KeyboardSetupView: View {
     @State private var observation: KeyboardExtensionObservation?
     @State private var deliveryPreferences = KeyboardDeliveryStore.shared.preferences()
     @State private var gesturePreferences = KeyboardDictationPreferencesStore.shared.gesturePreferences()
+    @State private var spokenFormatting = KeyboardDictationPreferencesStore.shared.spokenFormattingOptions()
     @State private var activeInputModeCount = UITextInputMode.activeInputModes.count
     @ObservedObject private var instantDictation = KeyboardInstantDictationCoordinator.shared
 
@@ -239,6 +240,7 @@ public struct KeyboardSetupView: View {
         observation = KeyboardHandoffStore.shared.extensionObservation()
         deliveryPreferences = KeyboardDeliveryStore.shared.preferences()
         gesturePreferences = KeyboardDictationPreferencesStore.shared.gesturePreferences()
+        spokenFormatting = KeyboardDictationPreferencesStore.shared.spokenFormattingOptions()
         activeInputModeCount = UITextInputMode.activeInputModes.count
         // Keep the keyboard's chips in sync with the app preferences.
         KeyboardDictationPreferencesStore.shared.mirrorAppPreference(
@@ -258,6 +260,16 @@ private extension KeyboardSetupView {
                 .accessibilityIdentifier("keyboardPushToTalkToggle")
             Toggle("Start dictating on keyboard switch", isOn: autoStartOnSwitch)
                 .accessibilityIdentifier("keyboardAutoStartToggle")
+            Toggle("Spoken punctuation and lists", isOn: spokenFormattingEnabled)
+                .accessibilityIdentifier("keyboardSpokenFormattingToggle")
+            if spokenFormatting.enabled {
+                Picker("Dictation style", selection: dictationStylePreset) {
+                    ForEach(DictationStylePreset.allCases) { preset in
+                        Text(preset.displayName).tag(preset)
+                    }
+                }
+                .accessibilityIdentifier("keyboardDictationStylePicker")
+            }
             Toggle("Hand the keyboard back", isOn: handsBackAfterInsert)
                 .accessibilityIdentifier("keyboardHandBackToggle")
             Toggle("Insert a waiting transcript automatically", isOn: autoInsertsMatchingPickup)
@@ -318,6 +330,30 @@ private extension KeyboardSetupView {
                         autoStartOnSwitch: $0
                     )
                 )
+            }
+        )
+    }
+
+    var spokenFormattingEnabled: Binding<Bool> {
+        Binding(
+            get: { spokenFormatting.enabled },
+            set: {
+                var updated = spokenFormatting
+                updated.enabled = $0
+                spokenFormatting = KeyboardDictationPreferencesStore.shared
+                    .publishSpokenFormattingOptions(updated)
+            }
+        )
+    }
+
+    var dictationStylePreset: Binding<DictationStylePreset> {
+        Binding(
+            get: { spokenFormatting.stylePreset },
+            set: {
+                var updated = spokenFormatting
+                updated.stylePreset = $0
+                spokenFormatting = KeyboardDictationPreferencesStore.shared
+                    .publishSpokenFormattingOptions(updated)
             }
         )
     }

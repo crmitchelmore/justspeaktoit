@@ -66,7 +66,8 @@ extension SettingsSearchCatalog {
             summary: "Set up the dictation keyboard, push-to-talk, auto-start, and Full Access.",
             keywords: [
                 "set up keyboard", "full access", "keyboard extension", "dictate in any app",
-                "push to talk", "auto start", "undo dictation"
+                "push to talk", "auto start", "undo dictation",
+                "spoken punctuation", "spoken lists", "dictation style", "verbatim", "casual", "polished", "notes"
             ],
             platforms: .iOS
         ),

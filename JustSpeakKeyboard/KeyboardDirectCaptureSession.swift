@@ -40,6 +40,10 @@ final class KeyboardDirectCaptureSession {
         machine.isCapturing
     }
 
+    var insertedTextForUndo: String {
+        documentSession?.insertedTextForUndo ?? liveText
+    }
+
     /// Starts a fresh machine for a new direct-capture appearance.
     func reset() {
         machine = KeyboardDictationMachine()

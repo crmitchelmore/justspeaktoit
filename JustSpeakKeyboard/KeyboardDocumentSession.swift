@@ -142,6 +142,12 @@ final class KeyboardDocumentSession {
         return .applied
     }
 
+    /// Exact characters inserted into the host document during this run,
+    /// including any leading separator, so one-tap Undo restores the field.
+    var insertedTextForUndo: String {
+        (separatorInserted ? (pendingSeparator ?? "") : "") + authoredText
+    }
+
     func invalidate() {
         expectedSnapshot = nil
         initialContextBeforeInput = nil

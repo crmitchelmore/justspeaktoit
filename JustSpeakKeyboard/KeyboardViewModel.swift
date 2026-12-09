@@ -30,6 +30,7 @@ final class KeyboardViewModel: ObservableObject {
     /// (issues #1002, #1003). Recomputed on appearance, on every document
     /// change, and on each poll tick.
     @Published private(set) var pickupOffering: KeyboardPickupPolicy.Offering = .none
+    @Published private(set) var canUndoLastDictation = false
 
     let handoff: KeyboardHandoffController
 
@@ -46,6 +47,7 @@ final class KeyboardViewModel: ObservableObject {
 
     private var currentDocumentIdentifier: UUID?
     private var proxyInsert: ((String) -> Void)?
+    private var proxyDeleteBackward: (() -> Void)?
     private var proxySetMarkedText: ((String) -> Void)?
     private var proxyUnmarkText: (() -> Void)?
     private var isSecureField = false
@@ -53,6 +55,7 @@ final class KeyboardViewModel: ObservableObject {
     private var handBack: (() -> Void)?
     private var readContext: KeyboardProxyReader?
     private let corrections: KeyboardCorrectionObserver
+    private var undoTracker = KeyboardUndoTracker()
 
     convenience init(
         engine: (any KeyboardDictationEngineProtocol)? = nil,
@@ -105,8 +108,14 @@ final class KeyboardViewModel: ObservableObject {
             self?.activeLocaleIdentifier ?? ""
         }
         direct.onStateChange = { [weak self] state, liveText in
-            self?.directState = state
-            self?.liveText = liveText
+            guard let self else { return }
+            self.directState = state
+            self.liveText = liveText
+            if state == .finished, !liveText.isEmpty {
+                self.recordUndoableInsertion(self.direct.insertedTextForUndo)
+            } else if state == .starting || state == .recording {
+                self.clearUndo()
+            }
         }
         direct.onCaptureCancelled = { [weak self] in
             self?.fallBackToHandoffIfDirectCaptureIsImpossible()
@@ -116,10 +125,12 @@ final class KeyboardViewModel: ObservableObject {
             self?.objectWillChange.send()
         }
         handoff.onDidInsert = { [weak self] text in
+            self?.recordUndoableInsertion(text)
             self?.watchForCorrections(of: text)
             self?.delivery.handBackAfterInsertIfPermitted()
         }
         delivery.onDidDeliver = { [weak self] text in
+            self?.recordUndoableInsertion(text)
             self?.watchForCorrections(of: text)
         }
     }
@@ -200,6 +211,7 @@ final class KeyboardViewModel: ObservableObject {
         self.activeInputModeCount = activeInputModeCount
         self.handBack = handBack
         self.proxyInsert = insertText
+        self.proxyDeleteBackward = deleteBackward
         self.proxySetMarkedText = setMarkedText
         self.proxyUnmarkText = unmarkText
         self.readContext = KeyboardProxyReader(
@@ -305,10 +317,12 @@ final class KeyboardViewModel: ObservableObject {
         direct.dispatch(.dismissed)
         handoff.deactivate()
         proxyInsert = nil
+        proxyDeleteBackward = nil
         proxySetMarkedText = nil
         proxyUnmarkText = nil
         handBack = nil
         readContext = nil
+        clearUndo()
         corrections.keyboardDidDisappear()
         // No document is open to this keyboard any more, so nothing can be
         // advertised or aimed at even if a late callback does arrive.
@@ -329,6 +343,7 @@ final class KeyboardViewModel: ObservableObject {
         let becameSecure = isSecureField && !self.isSecureField
         currentDocumentIdentifier = documentIdentifier
         self.isSecureField = isSecureField
+        refreshUndoAvailability()
         noteDocumentChangeForCorrections()
         if becameSecure {
             // Nothing may keep aiming at a field that is now collecting a
@@ -421,6 +436,41 @@ final class KeyboardViewModel: ObservableObject {
         case .blocked:
             break
         }
+    }
+
+    /// Deletes the most recently inserted dictation in one tap after verifying
+    /// that the text immediately before the caret still matches.
+    func undoLastDictation() {
+        guard !isBusy, let proxyDeleteBackward else { return }
+        let contextBefore = readContext?.before()
+        guard let deleteCount = undoTracker.consumeUndoDeleteCount(
+            in: currentDocumentIdentifier,
+            contextBeforeInput: contextBefore
+        ) else {
+            canUndoLastDictation = false
+            return
+        }
+        for _ in 0..<deleteCount {
+            proxyDeleteBackward()
+        }
+        canUndoLastDictation = false
+    }
+
+    private func recordUndoableInsertion(_ text: String) {
+        undoTracker.recordInsertion(text, in: currentDocumentIdentifier)
+        refreshUndoAvailability()
+    }
+
+    private func clearUndo() {
+        undoTracker.clear()
+        canUndoLastDictation = false
+    }
+
+    private func refreshUndoAvailability() {
+        canUndoLastDictation = !isSecureField && undoTracker.canUndo(
+            in: currentDocumentIdentifier,
+            contextBeforeInput: readContext?.before()
+        )
     }
 
     func cycleLanguage() {

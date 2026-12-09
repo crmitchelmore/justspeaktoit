@@ -107,6 +107,7 @@ public final class KeyboardDictationPreferencesStore {
     private static let profileSelectionKey = "keyboardDictation.profileSelection.v1"
     private static let gesturePreferencesKey = "keyboardDictation.gestures.v1"
     private static let spokenFormattingKey = "keyboardDictation.spokenFormatting.v1"
+    private static let audioPreferencesKey = "keyboardDictation.audioPreferences.v1"
 
     private let defaults: UserDefaults?
     private let encoder = JSONEncoder()
@@ -207,6 +208,24 @@ public final class KeyboardDictationPreferencesStore {
         lock.withLock {
             writeUnlocked(options, key: Self.spokenFormattingKey)
             return options
+        }
+    }
+
+    // MARK: - Audio & on-device cleanup preferences
+
+    public func audioPreferences() -> KeyboardAudioPreferences {
+        lock.withLock {
+            readUnlocked(KeyboardAudioPreferences.self, key: Self.audioPreferencesKey) ?? .default
+        }
+    }
+
+    @discardableResult
+    public func publishAudioPreferences(
+        _ preferences: KeyboardAudioPreferences
+    ) -> KeyboardAudioPreferences {
+        lock.withLock {
+            writeUnlocked(preferences, key: Self.audioPreferencesKey)
+            return preferences
         }
     }
 

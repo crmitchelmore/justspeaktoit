@@ -67,7 +67,8 @@ extension SettingsSearchCatalog {
             keywords: [
                 "set up keyboard", "full access", "keyboard extension", "dictate in any app",
                 "push to talk", "auto start", "undo dictation",
-                "spoken punctuation", "spoken lists", "dictation style", "verbatim", "casual", "polished", "notes"
+                "spoken punctuation", "spoken lists", "dictation style", "verbatim", "casual", "polished", "notes",
+                "warm mic", "voice isolation", "apple intelligence", "foundation models"
             ],
             platforms: .iOS
         ),

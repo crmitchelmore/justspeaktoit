@@ -11,6 +11,7 @@ public struct KeyboardSetupView: View {
     @State private var deliveryPreferences = KeyboardDeliveryStore.shared.preferences()
     @State private var gesturePreferences = KeyboardDictationPreferencesStore.shared.gesturePreferences()
     @State private var spokenFormatting = KeyboardDictationPreferencesStore.shared.spokenFormattingOptions()
+    @State private var audioPreferences = KeyboardDictationPreferencesStore.shared.audioPreferences()
     @State private var activeInputModeCount = UITextInputMode.activeInputModes.count
     @ObservedObject private var instantDictation = KeyboardInstantDictationCoordinator.shared
 
@@ -241,6 +242,7 @@ public struct KeyboardSetupView: View {
         deliveryPreferences = KeyboardDeliveryStore.shared.preferences()
         gesturePreferences = KeyboardDictationPreferencesStore.shared.gesturePreferences()
         spokenFormatting = KeyboardDictationPreferencesStore.shared.spokenFormattingOptions()
+        audioPreferences = KeyboardDictationPreferencesStore.shared.audioPreferences()
         activeInputModeCount = UITextInputMode.activeInputModes.count
         // Keep the keyboard's chips in sync with the app preferences.
         KeyboardDictationPreferencesStore.shared.mirrorAppPreference(
@@ -269,6 +271,18 @@ private extension KeyboardSetupView {
                     }
                 }
                 .accessibilityIdentifier("keyboardDictationStylePicker")
+            }
+            Picker("Keep microphone warm", selection: warmMicDuration) {
+                ForEach(KeyboardWarmMicDuration.allCases) { duration in
+                    Text(duration.displayName).tag(duration)
+                }
+            }
+            .accessibilityIdentifier("keyboardWarmMicDurationPicker")
+            Toggle("Voice isolation", isOn: voiceIsolationEnabled)
+                .accessibilityIdentifier("keyboardVoiceIsolationToggle")
+            if AppleFoundationCleanupService.isAvailable {
+                Toggle("Apple Intelligence cleanup", isOn: foundationCleanupEnabled)
+                    .accessibilityIdentifier("keyboardFoundationCleanupToggle")
             }
             Toggle("Hand the keyboard back", isOn: handsBackAfterInsert)
                 .accessibilityIdentifier("keyboardHandBackToggle")
@@ -354,6 +368,42 @@ private extension KeyboardSetupView {
                 updated.stylePreset = $0
                 spokenFormatting = KeyboardDictationPreferencesStore.shared
                     .publishSpokenFormattingOptions(updated)
+            }
+        )
+    }
+
+    var warmMicDuration: Binding<KeyboardWarmMicDuration> {
+        Binding(
+            get: { audioPreferences.warmMicDuration },
+            set: {
+                var updated = audioPreferences
+                updated.warmMicDuration = $0
+                audioPreferences = KeyboardDictationPreferencesStore.shared
+                    .publishAudioPreferences(updated)
+            }
+        )
+    }
+
+    var voiceIsolationEnabled: Binding<Bool> {
+        Binding(
+            get: { audioPreferences.voiceIsolationEnabled },
+            set: {
+                var updated = audioPreferences
+                updated.voiceIsolationEnabled = $0
+                audioPreferences = KeyboardDictationPreferencesStore.shared
+                    .publishAudioPreferences(updated)
+            }
+        )
+    }
+
+    var foundationCleanupEnabled: Binding<Bool> {
+        Binding(
+            get: { audioPreferences.onDeviceFoundationCleanupEnabled },
+            set: {
+                var updated = audioPreferences
+                updated.onDeviceFoundationCleanupEnabled = $0
+                audioPreferences = KeyboardDictationPreferencesStore.shared
+                    .publishAudioPreferences(updated)
             }
         )
     }

@@ -59,6 +59,8 @@ final class KeyboardViewModel: ObservableObject {
     private let corrections: KeyboardCorrectionObserver
     private var undoTracker = KeyboardUndoTracker()
     private var spokenFormattingOptions = SpokenTextFormatterOptions()
+    private var audioPreferences = KeyboardAudioPreferences.default
+    private let engineReference: any KeyboardDictationEngineProtocol
     private let recovery = KeyboardInterruptedRecoveryCoordinator()
     private let deliveryStore: KeyboardDeliveryStore
 
@@ -115,6 +117,7 @@ final class KeyboardViewModel: ObservableObject {
         corrections: KeyboardCorrectionObserver? = nil
     ) {
         self.corrections = corrections ?? .shared
+        self.engineReference = engine
         self.direct = KeyboardDirectCaptureSession(engine: engine)
         self.handoff = handoff
         self.handoffStore = handoffStore
@@ -282,6 +285,11 @@ final class KeyboardViewModel: ObservableObject {
         profileSelection = preferences.profileSelection()
         gesturePreferences = preferences.gesturePreferences()
         spokenFormattingOptions = preferences.spokenFormattingOptions()
+        audioPreferences = preferences.audioPreferences()
+        if #available(macOS 26.0, iOS 26.0, *),
+           let webEngine = engineReference as? KeyboardWebSpeechEngine {
+            webEngine.voiceIsolationEnabled = audioPreferences.voiceIsolationEnabled
+        }
         micGesture.reset()
         delivery.reloadPreferences()
         refreshChips()

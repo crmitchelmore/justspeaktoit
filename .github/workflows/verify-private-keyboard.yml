@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 17e597597a4e987b4590c7484571a60300eec69c
+          ref: 27e645fb8b15e6c23da6198902d0fe9ad8d85ada
           fetch-depth: 0
           persist-credentials: false
       - name: Restore pinned hosted lint tools
@@ -23,7 +23,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-hosted-${{ github.workspace }}-tooling-${{ hashFiles('Tooling/Package.resolved', 'Tooling/quality-requirements.txt', 'scripts/quality') }}
       - name: Run repository pre-PR checks on the proposed head
         run: |
-          test "$(git rev-parse HEAD)" = 17e597597a4e987b4590c7484571a60300eec69c
+          test "$(git rev-parse HEAD)" = 27e645fb8b15e6c23da6198902d0fe9ad8d85ada
           scripts/pre-pr --markdown
           git diff --exit-code
       - name: Record check output
@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 17e597597a4e987b4590c7484571a60300eec69c
+          ref: 27e645fb8b15e6c23da6198902d0fe9ad8d85ada
           persist-credentials: false
       - uses: ./.github/actions/setup-apple-toolchain
         with:
@@ -52,7 +52,7 @@ jobs:
           TUIST_IOS_KEYBOARD_WEB_CAPTURE: '0'
           TUIST_RELEASE_TRAIN: alpha
         run: |
-          test "$(git rev-parse HEAD)" = 17e597597a4e987b4590c7484571a60300eec69c
+          test "$(git rev-parse HEAD)" = 27e645fb8b15e6c23da6198902d0fe9ad8d85ada
           scripts/ci/xcode-unsigned-build.sh JustSpeakKeyboard generic/platform=iOS
           settings=$(xcodebuild -workspace "Just Speak to It.xcworkspace" -scheme JustSpeakKeyboard -destination generic/platform=iOS -showBuildSettings -json)
           keyboard=$(jq -er '.[] | select(.target == "JustSpeakKeyboard") | .buildSettings | .TARGET_BUILD_DIR + "/" + .FULL_PRODUCT_NAME' <<< "$settings")

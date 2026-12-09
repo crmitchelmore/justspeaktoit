@@ -83,7 +83,6 @@ protocol KeyboardVersionedSelection: Codable {
 extension KeyboardLanguageSelection: KeyboardVersionedSelection {}
 extension KeyboardProfileSelection: KeyboardVersionedSelection {}
 extension KeyboardGesturePreferences: KeyboardVersionedSelection {}
-extension KeyboardAudioPreferences: KeyboardVersionedSelection {}
 
 private struct KeyboardStoredSpokenFormatting: KeyboardVersionedSelection {
     static let schemaVersion = 1
@@ -93,6 +92,17 @@ private struct KeyboardStoredSpokenFormatting: KeyboardVersionedSelection {
     init(options: SpokenTextFormatterOptions, schemaVersion: Int = Self.schemaVersion) {
         self.schemaVersion = schemaVersion
         self.options = options
+    }
+}
+
+private struct KeyboardStoredAudioPreferences: KeyboardVersionedSelection {
+    static let schemaVersion = 1
+    let schemaVersion: Int
+    let preferences: KeyboardAudioPreferences
+
+    init(preferences: KeyboardAudioPreferences, schemaVersion: Int = Self.schemaVersion) {
+        self.schemaVersion = schemaVersion
+        self.preferences = preferences
     }
 }
 
@@ -227,7 +237,8 @@ public final class KeyboardDictationPreferencesStore {
 
     public func audioPreferences() -> KeyboardAudioPreferences {
         lock.withLock {
-            readUnlocked(KeyboardAudioPreferences.self, key: Self.audioPreferencesKey) ?? .default
+            readUnlocked(KeyboardStoredAudioPreferences.self, key: Self.audioPreferencesKey)?.preferences
+                ?? .default
         }
     }
 
@@ -236,7 +247,7 @@ public final class KeyboardDictationPreferencesStore {
         _ preferences: KeyboardAudioPreferences
     ) -> KeyboardAudioPreferences {
         lock.withLock {
-            writeUnlocked(preferences, key: Self.audioPreferencesKey)
+            writeUnlocked(KeyboardStoredAudioPreferences(preferences: preferences), key: Self.audioPreferencesKey)
             return preferences
         }
     }

@@ -83,6 +83,18 @@ protocol KeyboardVersionedSelection: Codable {
 extension KeyboardLanguageSelection: KeyboardVersionedSelection {}
 extension KeyboardProfileSelection: KeyboardVersionedSelection {}
 extension KeyboardGesturePreferences: KeyboardVersionedSelection {}
+extension KeyboardAudioPreferences: KeyboardVersionedSelection {}
+
+private struct KeyboardStoredSpokenFormatting: KeyboardVersionedSelection {
+    static let schemaVersion = 1
+    let schemaVersion: Int
+    let options: SpokenTextFormatterOptions
+
+    init(options: SpokenTextFormatterOptions, schemaVersion: Int = Self.schemaVersion) {
+        self.schemaVersion = schemaVersion
+        self.options = options
+    }
+}
 
 private struct KeyboardStoredProfileIdentifier: KeyboardVersionedSelection {
     static let schemaVersion = 1
@@ -196,7 +208,7 @@ public final class KeyboardDictationPreferencesStore {
 
     public func spokenFormattingOptions() -> SpokenTextFormatterOptions {
         lock.withLock {
-            readUnlocked(SpokenTextFormatterOptions.self, key: Self.spokenFormattingKey)
+            readUnlocked(KeyboardStoredSpokenFormatting.self, key: Self.spokenFormattingKey)?.options
                 ?? SpokenTextFormatterOptions()
         }
     }
@@ -206,7 +218,7 @@ public final class KeyboardDictationPreferencesStore {
         _ options: SpokenTextFormatterOptions
     ) -> SpokenTextFormatterOptions {
         lock.withLock {
-            writeUnlocked(options, key: Self.spokenFormattingKey)
+            writeUnlocked(KeyboardStoredSpokenFormatting(options: options), key: Self.spokenFormattingKey)
             return options
         }
     }

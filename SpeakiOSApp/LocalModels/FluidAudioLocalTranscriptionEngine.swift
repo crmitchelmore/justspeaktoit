@@ -59,8 +59,12 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
     }
 
     func isRecommendedOnThisDevice(_ model: LocalTranscriptionModel) -> Bool {
+        if FluidAudioLocalModels.kind(for: model.id) == .cohereTranscribe {
+            // 2B INT8 hybrid model runs best on 6 GB+ devices (iPhone 15 Pro / newer iPads).
+            return ProcessInfo.processInfo.physicalMemory >= 5_500_000_000
+        }
         // Parakeet TDT models run well on all modern Apple Neural Engine iPhones/iPads.
-        ProcessInfo.processInfo.physicalMemory >= 3_500_000_000
+        return ProcessInfo.processInfo.physicalMemory >= 3_500_000_000
     }
 
     func install(_ model: LocalTranscriptionModel, progress: @escaping @Sendable (Double) -> Void) async throws {
@@ -79,6 +83,19 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
             try Task.checkCancellation()
             // Compile and validate the Core ML ensemble once at install time.
             _ = try await AsrModels.load(from: downloaded, version: version)
+        case .cohereTranscribe:
+            try await ModelHub.download(
+                .cohereTranscribeCoreml,
+                to: dir,
+                progressHandler: { progress(min(max($0.fractionCompleted, 0), 1)) }
+            )
+            try Task.checkCancellation()
+            let modelDir = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)
+            _ = try await CoherePipeline.loadModels(
+                encoderDir: modelDir,
+                decoderDir: modelDir,
+                vocabDir: modelDir
+            )
         }
         try Task.checkCancellation()
         try writeMarker(Marker(version: 1, modelID: model.id), for: model)
@@ -113,6 +130,25 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
             try Task.checkCancellation()
             let result = try await manager.transcribe(url, source: .microphone)
             return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .cohereTranscribe:
+            let modelDir = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)
+            let loaded = try await cache.cohereModels(for: model.id) {
+                try await CoherePipeline.loadModels(
+                    encoderDir: modelDir,
+                    decoderDir: modelDir,
+                    vocabDir: modelDir
+                )
+            }
+            try Task.checkCancellation()
+            let samples = try AudioConverter().resampleAudioFile(url)
+            let code = FluidAudioLocalModels.resolvedCohereLanguageCode(for: language)
+            let cohereLanguage = CohereAsrConfig.Language(rawValue: code) ?? .english
+            let result = try await CoherePipeline().transcribeLong(
+                audio: samples,
+                models: loaded,
+                language: cohereLanguage
+            )
+            return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
     }
 
@@ -139,6 +175,7 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
 
 private actor FluidAudioASRCache {
     private var parakeetManagers: [String: AsrManager] = [:]
+    private var cohereLoaded: [String: CoherePipeline.LoadedModels] = [:]
 
     func parakeetManager(
         for modelID: String,
@@ -154,13 +191,28 @@ private actor FluidAudioASRCache {
         return loaded
     }
 
+    func cohereModels(
+        for modelID: String,
+        loader: () async throws -> CoherePipeline.LoadedModels
+    ) async throws -> CoherePipeline.LoadedModels {
+        if let existing = cohereLoaded[modelID] {
+            return existing
+        }
+        await evictAll()
+        let loaded = try await loader()
+        cohereLoaded[modelID] = loaded
+        return loaded
+    }
+
     func evict(modelID: String) async {
+        cohereLoaded.removeValue(forKey: modelID)
         if let manager = parakeetManagers.removeValue(forKey: modelID) {
             await manager.cleanup()
         }
     }
 
     func evictAll() async {
+        cohereLoaded.removeAll()
         let managers = parakeetManagers.values
         parakeetManagers.removeAll()
         for manager in managers {

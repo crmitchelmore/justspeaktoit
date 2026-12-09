@@ -44,6 +44,15 @@ final class FluidAudioBatchModelRuntime {
             let downloaded = try await AsrModels.download(to: dir, version: version)
             try Task.checkCancellation()
             _ = try await AsrModels.load(from: downloaded, version: version)
+        case .cohereTranscribe:
+            try await ModelHub.download(.cohereTranscribeCoreml, to: dir)
+            try Task.checkCancellation()
+            let modelDir = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)
+            _ = try await CoherePipeline.loadModels(
+                encoderDir: modelDir,
+                decoderDir: modelDir,
+                vocabDir: modelDir
+            )
         }
         try Task.checkCancellation()
         let data = try JSONEncoder().encode(Marker(version: 1, modelID: model.id))
@@ -84,6 +93,25 @@ final class FluidAudioBatchModelRuntime {
             try Task.checkCancellation()
             let result = try await manager.transcribe(url, source: .microphone)
             text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .cohereTranscribe:
+            let modelDir = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)
+            let loaded = try await cache.cohereModels(for: model.id) {
+                try await CoherePipeline.loadModels(
+                    encoderDir: modelDir,
+                    decoderDir: modelDir,
+                    vocabDir: modelDir
+                )
+            }
+            try Task.checkCancellation()
+            let samples = try AudioConverter().resampleAudioFile(url)
+            let code = FluidAudioLocalModels.resolvedCohereLanguageCode(for: language)
+            let cohereLanguage = CohereAsrConfig.Language(rawValue: code) ?? .english
+            let result = try await CoherePipeline().transcribeLong(
+                audio: samples,
+                models: loaded,
+                language: cohereLanguage
+            )
+            text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         guard !text.isEmpty else {
             throw LocalModelError.emptyTranscript(model.displayName)
@@ -111,6 +139,7 @@ final class FluidAudioBatchModelRuntime {
 
 private actor MacFluidAudioASRCache {
     private var parakeetManagers: [String: AsrManager] = [:]
+    private var cohereLoaded: [String: CoherePipeline.LoadedModels] = [:]
 
     func parakeetManager(
         for modelID: String,
@@ -124,7 +153,20 @@ private actor MacFluidAudioASRCache {
         return loaded
     }
 
+    func cohereModels(
+        for modelID: String,
+        loader: () async throws -> CoherePipeline.LoadedModels
+    ) async throws -> CoherePipeline.LoadedModels {
+        if let existing = cohereLoaded[modelID] {
+            return existing
+        }
+        let loaded = try await loader()
+        cohereLoaded[modelID] = loaded
+        return loaded
+    }
+
     func evict(modelID: String) async {
+        cohereLoaded.removeValue(forKey: modelID)
         if let manager = parakeetManagers.removeValue(forKey: modelID) {
             await manager.cleanup()
         }

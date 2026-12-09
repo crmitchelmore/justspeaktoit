@@ -64,20 +64,39 @@ final class KeyboardViewModel: ObservableObject {
         capabilities: (@MainActor () -> DirectCaptureCapabilities)? = nil
     ) {
         self.init(
-            engine: engine ?? KeyboardDictationEngine(),
+            engine: engine ?? Self.makeDefaultEngine(),
             handoff: KeyboardHandoffController(),
             handoffStore: .shared,
             preferences: .shared,
             deliveryStore: .shared,
             directCapturePolicy: Self.buildDirectCapturePolicy,
-            directCaptureCapabilities: capabilities ?? {
-                DirectCaptureCapabilities(
-                    microphonePermission: KeyboardDictationEngine.microphonePermission(),
-                    speechRecognitionPermission: KeyboardDictationEngine.speechRecognitionPermission(),
-                    speechRecognizerAvailable: {
-                        KeyboardDictationEngine.recognizerAvailable(localeIdentifier: $0)
-                    }
-                )
+            directCaptureCapabilities: capabilities ?? Self.makeDefaultCapabilities
+        )
+    }
+
+    private static func makeDefaultEngine() -> any KeyboardDictationEngineProtocol {
+        if #available(macOS 26.0, iOS 26.0, *) {
+            return KeyboardWebSpeechEngine()
+        }
+        return KeyboardDictationEngine()
+    }
+
+    private static func makeDefaultCapabilities() -> DirectCaptureCapabilities {
+        if #available(macOS 26.0, iOS 26.0, *), KeyboardMemoryBudget.hasDirectCaptureHeadroom {
+            // SpeechAnalyzer runs out-of-process without SFSpeechRecognizer auth;
+            // if its locale asset is not yet installed, KeyboardWebSpeechEngine
+            // fails gracefully and KeyboardViewModel falls back to handoff.
+            return DirectCaptureCapabilities(
+                microphonePermission: KeyboardDictationEngine.microphonePermission(),
+                speechRecognitionPermission: .granted,
+                speechRecognizerAvailable: { _ in true }
+            )
+        }
+        return DirectCaptureCapabilities(
+            microphonePermission: KeyboardDictationEngine.microphonePermission(),
+            speechRecognitionPermission: KeyboardDictationEngine.speechRecognitionPermission(),
+            speechRecognizerAvailable: {
+                KeyboardDictationEngine.recognizerAvailable(localeIdentifier: $0)
             }
         )
     }
@@ -138,7 +157,10 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     private static var buildDirectCapturePolicy: KeyboardCapturePlanner.DirectCapturePolicy {
-        .disabled
+        if #available(macOS 26.0, iOS 26.0, *), KeyboardMemoryBudget.hasDirectCaptureHeadroom {
+            return .enabled
+        }
+        return .disabled
     }
 
     var isCapturing: Bool {

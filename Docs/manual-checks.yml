@@ -814,8 +814,9 @@ sessions:
       - "Have Notes open on a scratch note, AirPods in their case, and your Mac (same Apple ID, Handoff on) nearby."
     items:
       - id: "iphone-keyboard-hex-improvements"
-        issues: []
-        title: "iOS keyboard: Push-to-Talk, mid-sentence case, Undo chip, spoken formatting, and direct capture"
+        issues:
+          - 1961
+        title: "iOS keyboard: Push-to-Talk, Undo, spoken formatting & direct capture"
         minutes: 5
         core: false
         build: "The first iPhone Alpha with the iOS keyboard improvements"
@@ -827,8 +828,9 @@ sessions:
         expected: "Mid-sentence lowercasing preserves proper nouns, Undo deletes the last dictated text in one tap, slide-off cancels without inserting, spoken formatting commands format text cleanly, and direct keyboard capture runs without bouncing back to the main app on iOS 26+."
         final_gate: false
       - id: "ios-fluidaudio-parakeet-cohere"
-        issues: []
-        title: "Downloaded local models: FluidAudio Parakeet TDT v2/v3 and Cohere Transcribe"
+        issues:
+          - 1961
+        title: "Downloaded local models: FluidAudio Parakeet TDT & Cohere Transcribe"
         minutes: 4
         core: false
         build: "The first iPhone Alpha with FluidAudio Parakeet and Cohere Transcribe local models"

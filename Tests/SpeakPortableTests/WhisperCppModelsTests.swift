@@ -62,6 +62,11 @@ final class WhisperCppModelsTests: XCTestCase {
             case .whisperKit:
                 XCTAssertEqual(entry.backend, .whisperKitCoreML, "The Whisper primary backend is unchanged")
                 XCTAssertEqual(mac.preferredBackend(for: entry), .whisperKitCoreML)
+            case .fluidAudio:
+                XCTAssertFalse(pinned, "FluidAudio Core ML models do not use whisper.cpp")
+                XCTAssertEqual(entry.backend, .fluidAudioCoreML)
+                XCTAssertEqual(entry.backends, [.fluidAudioCoreML])
+                XCTAssertEqual(mac.preferredBackend(for: entry), .fluidAudioCoreML)
             case .phonon:
                 XCTAssertFalse(pinned, "Phonon cannot gain a whisper.cpp route")
                 XCTAssertEqual(entry.backend, .phononFermion)

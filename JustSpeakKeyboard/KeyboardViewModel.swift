@@ -58,6 +58,8 @@ final class KeyboardViewModel: ObservableObject {
     private var readContext: KeyboardProxyReader?
     private let corrections: KeyboardCorrectionObserver
     private var undoTracker = KeyboardUndoTracker()
+    private let recovery = KeyboardInterruptedRecoveryCoordinator()
+    private let deliveryStore: KeyboardDeliveryStore
 
     convenience init(
         engine: (any KeyboardDictationEngineProtocol)? = nil,
@@ -118,7 +120,23 @@ final class KeyboardViewModel: ObservableObject {
         self.preferences = preferences
         self.directCapturePolicy = directCapturePolicy
         self.directCaptureCapabilities = directCaptureCapabilities
+        self.deliveryStore = deliveryStore
         self.delivery = KeyboardDeliveryCoordinator(store: deliveryStore)
+        if #available(macOS 26.0, iOS 26.0, *),
+           let webEngine = engine as? KeyboardWebSpeechEngine {
+            webEngine.onPCMChunk = { [weak self] samples, rate in
+                guard let self else { return }
+                self.recovery.appendPCM(
+                    samples: samples,
+                    sampleRate: rate,
+                    localeIdentifier: self.activeLocaleIdentifier,
+                    documentIdentifier: self.currentDocumentIdentifier
+                )
+            }
+            webEngine.onInterruptedCapture = { [weak self] _ in
+                self?.recovery.saveInterruptedIfActive()
+            }
+        }
         delivery.context = { [weak self] in
             self?.deliveryContext
         }
@@ -133,9 +151,12 @@ final class KeyboardViewModel: ObservableObject {
             self.directState = state
             self.liveText = liveText
             if state == .finished, !liveText.isEmpty {
+                self.recovery.discardActive()
                 self.recordUndoableInsertion(self.direct.insertedTextForUndo)
             } else if state == .starting || state == .recording {
                 self.clearUndo()
+            } else if state == .idle {
+                self.recovery.discardActive()
             }
         }
         direct.onCaptureCancelled = { [weak self] in
@@ -263,7 +284,41 @@ final class KeyboardViewModel: ObservableObject {
         configureCaptureMode()
         delivery.refresh()
         delivery.startObserving()
+        recoverInterruptedDictationIfNeeded(documentIdentifier: documentIdentifier)
         autoStartIfPreferred()
+    }
+
+    private func recoverInterruptedDictationIfNeeded(documentIdentifier: UUID) {
+        recovery.recoverPendingIfNeeded(
+            currentDocumentIdentifier: documentIdentifier
+        ) { [weak self] text, shouldAutoInsert in
+            guard let self else { return }
+            if shouldAutoInsert,
+               !self.isSecureField,
+               self.currentDocumentIdentifier == documentIdentifier,
+               let insertText = self.proxyInsert {
+                let formatted = KeyboardTextInsertionFormatter.formatForInsertion(
+                    text,
+                    contextBeforeInput: self.readContext?.before(),
+                    isProperNoun: KeyboardProperNounChecker.isProperNoun
+                )
+                insertText(formatted)
+                self.recordUndoableInsertion(formatted)
+                self.watchForCorrections(of: formatted)
+                return
+            }
+            let now = Date()
+            let offer = KeyboardPickupOffer(
+                text: text,
+                source: .app,
+                mode: .latePickup,
+                createdAt: now,
+                expiresAt: now.addingTimeInterval(KeyboardPickupOffer.latePickupLifetime),
+                originDocumentIdentifier: documentIdentifier
+            )
+            _ = self.deliveryStore.publishOffer(offer)
+            self.delivery.refresh()
+        }
     }
 
     private var deliveryContext: KeyboardDeliveryContext {

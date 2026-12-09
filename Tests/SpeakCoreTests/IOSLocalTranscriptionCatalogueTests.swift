@@ -4,18 +4,22 @@ import XCTest
 /// The iOS projection of the downloaded-model catalogue (issue #1650) and the
 /// shared helpers the iOS and macOS WhisperKit hosts both use.
 final class IOSLocalTranscriptionCatalogueTests: XCTestCase {
-    func testIOSProjection_listsEveryWhisperKitCatalogueEntryAndNothingElse() {
-        let whisperKit = ModelCatalog.localTranscription.filter { $0.engine == .whisperKit }
-        XCTAssertFalse(whisperKit.isEmpty)
-        XCTAssertEqual(ModelCatalog.iOSLocalTranscription, whisperKit)
+    func testIOSProjection_listsEverySupportedCoreMLCatalogueEntryAndNothingElse() {
+        let supported = ModelCatalog.localTranscription.filter {
+            $0.engine == .whisperKit || $0.engine == .fluidAudio
+        }
+        XCTAssertFalse(supported.isEmpty)
+        XCTAssertEqual(ModelCatalog.iOSLocalTranscription, supported)
         XCTAssertTrue(ModelCatalog.iOSLocalTranscription.allSatisfy { $0.id.hasPrefix("local/") })
     }
 
     func testIOSHostSupport_rejectsRuntimesThatWouldNeedDownloadedOrUnbundledCode() {
         let support = LocalModelHostSupport.iOS
-        XCTAssertEqual(support.backends, [.whisperKitCoreML])
-        let others = ModelCatalog.localTranscription.filter { $0.engine != .whisperKit }
-        XCTAssertFalse(others.isEmpty, "Phonon and other non-WhisperKit entries keep this assertion meaningful")
+        XCTAssertEqual(support.backends, [.whisperKitCoreML, .fluidAudioCoreML])
+        let others = ModelCatalog.localTranscription.filter {
+            $0.engine != .whisperKit && $0.engine != .fluidAudio
+        }
+        XCTAssertFalse(others.isEmpty, "Phonon and other unbundled entries keep this assertion meaningful")
         XCTAssertTrue(support.executableModels(in: others).isEmpty)
         XCTAssertTrue(support.executableModels(in: ModelCatalog.localPostProcessing).isEmpty)
         XCTAssertTrue(support.executableModels(in: ModelCatalog.localStreamingSources).isEmpty)

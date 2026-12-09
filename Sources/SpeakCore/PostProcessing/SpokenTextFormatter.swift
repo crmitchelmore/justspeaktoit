@@ -186,13 +186,15 @@ public enum SpokenTextFormatter {
 
         // Guard "comma" and "period"/"full stop" against common noun phrases
         // such as "a period of time", "the comma", "grace period", etc.
+        // Leading spaces before the replaced punctuation are collapsed in
+        // `normalizeSpacingAndCapitalization`.
         result = replacing(
             in: result,
-            pattern: #"(?i)(?<!\ba\s)(?<!\bthe\s)\s*\bcomma\b"#,
+            pattern: #"(?i)(?<!\ba\s)(?<!\bthe\s)\bcomma\b"#,
             with: ","
         )
         let periodPattern = #"(?i)(?<!\ba\s)(?<!\bthe\s)(?<!\bgrace\s)"#
-            + #"(?<!\btrial\s)(?<!\bwaiting\s)(?<!\btime\s)\s*\b(?:full\s+stop|period)\b(?!\s+of\b)"#
+            + #"(?<!\btrial\s)(?<!\bwaiting\s)(?<!\btime\s)\b(?:full\s+stop|period)\b(?!\s+of\b)"#
         result = replacing(
             in: result,
             pattern: periodPattern,
@@ -215,20 +217,32 @@ public enum SpokenTextFormatter {
         result = replacing(in: result, pattern: #" *\n *"#, with: "\n")
 
         // Capitalize first letter of each sentence / line / bullet item.
+        // Only treat `.` / `!` / `?` as sentence terminators when followed by
+        // whitespace or a newline so emails/domains (`chris.smith@example.com`)
+        // stay lowercase.
         var output = ""
         output.reserveCapacity(result.count)
         var capitalizeNext = true
+        var afterTerminator = false
         for scalar in result.unicodeScalars {
             let char = Character(scalar)
             if capitalizeNext && char.isLetter {
                 output.append(String(char).uppercased())
                 capitalizeNext = false
+                afterTerminator = false
             } else {
                 output.append(char)
-                if char == "." || char == "!" || char == "?" || char == "\n" {
+                if char == "\n" {
                     capitalizeNext = true
+                    afterTerminator = false
+                } else if char == "." || char == "!" || char == "?" {
+                    afterTerminator = true
+                } else if afterTerminator && char.isWhitespace {
+                    capitalizeNext = true
+                    afterTerminator = false
                 } else if !char.isWhitespace && char != "•" && char != "\"" && char != "(" {
                     capitalizeNext = false
+                    afterTerminator = false
                 }
             }
         }

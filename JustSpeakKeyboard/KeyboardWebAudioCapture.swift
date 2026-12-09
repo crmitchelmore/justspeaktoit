@@ -166,7 +166,6 @@ private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
 }
 
 private extension KeyboardWebAudioCapture {
-    // swiftlint:disable line_length
     static let captureHTML = """
     <!doctype html><meta charset="utf-8"><script>
     let ctx, stream, source, node, running = false, generation = 0, revive = null;
@@ -296,6 +295,5 @@ private extension KeyboardWebAudioCapture {
     }
     </script>
     """
-    // swiftlint:enable line_length
 }
 #endif

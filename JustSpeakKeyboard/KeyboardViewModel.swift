@@ -327,7 +327,7 @@ final class KeyboardViewModel: ObservableObject {
                 let formatted = KeyboardTextInsertionFormatter.formatForInsertion(
                     text,
                     contextBeforeInput: self.readContext?.before(),
-                    isProperNoun: KeyboardProperNounChecker.isProperNoun
+                    isProperNoun: { KeyboardProperNounChecker.isProperNoun($0) }
                 )
                 insertText(formatted)
                 self.recordUndoableInsertion(formatted)

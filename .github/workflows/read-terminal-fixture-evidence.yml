@@ -30,7 +30,7 @@ jobs:
           from pathlib import Path
           name = "testActualConfiguredClientKeepsIOSConfirmedWholeProjectionAndExistingWatchdog"
           for label in ("original", "current"):
-              log, = [p for p in (Path("evidence") / label).rglob("*") if p.is_file()]
+              log, = list((Path("evidence") / label).rglob("ios-tests.log"))
               inside = False
               cases = 0
               passed = 0

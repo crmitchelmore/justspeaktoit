@@ -43,6 +43,11 @@ class KeyboardArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not Mach-O"):
             CHECK.verify(self.bundle)
 
+    def test_unrecognized_linker_output_fails_closed(self):
+        result = subprocess.CompletedProcess([], 0, stdout="malformed load commands", stderr="")
+        with patch.object(subprocess, "run", return_value=result), self.assertRaisesRegex(ValueError, "Cannot inspect"):
+            CHECK.verify(self.bundle)
+
     @unittest.skipUnless(sys.platform == "darwin", "requires the Apple linker and otool")
     def test_stripped_macho_with_and_without_webkit(self):
         source = b"int main(void) { return 0; }"
@@ -50,6 +55,11 @@ class KeyboardArchiveTests(unittest.TestCase):
         subprocess.run(command, input=source, check=True)
         subprocess.run(["xcrun", "strip", "-x", str(self.binary)], check=True)
         CHECK.verify(self.bundle)
+        marker = b'__attribute__((used)) const char fixture[] = "navigator.mediaDevices.getUserMedia";\n'
+        subprocess.run(command, input=marker + source, check=True)
+        subprocess.run(["xcrun", "strip", "-x", str(self.binary)], check=True)
+        with self.assertRaisesRegex(ValueError, "getUserMedia"):
+            CHECK.verify(self.bundle)
         subprocess.run(command + ["-Wl,-needed_framework,WebKit"], input=source, check=True)
         subprocess.run(["xcrun", "strip", "-x", str(self.binary)], check=True)
         with self.assertRaisesRegex(ValueError, "links WebKit"):

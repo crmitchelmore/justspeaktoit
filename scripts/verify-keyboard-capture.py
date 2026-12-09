@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify the app-owned capture policy on the packaged keyboard, before export."""
 import plistlib
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -17,10 +18,17 @@ def inspect_binary(path):
     result = subprocess.run(
         ["xcrun", "otool", "-arch", "all", "-L", str(path)], capture_output=True, text=True, check=True
     )
-    if not result.stdout.strip() or result.stderr.strip() or "not an object file" in result.stdout:
+    header = re.compile(re.escape(str(path)) + r"(?: \(architecture [^()]+\))?:")
+    lines = result.stdout.splitlines()
+    if result.stderr.strip() or not lines or not header.fullmatch(lines[0]):
         raise ValueError(f"Cannot inspect Mach-O dependencies of {path.name}")
-    if any("/WebKit.framework/" in line for line in result.stdout.splitlines() if not line.endswith(":")):
-        raise ValueError(f"{path.name} links WebKit")
+    for line in lines[1:]:
+        if header.fullmatch(line):
+            continue
+        if not line[:1].isspace() or "(compatibility version " not in line:
+            raise ValueError(f"Unexpected Mach-O dependency output for {path.name}")
+        if "/WebKit.framework/" in line:
+            raise ValueError(f"{path.name} links WebKit")
 
 
 def verify(bundle):

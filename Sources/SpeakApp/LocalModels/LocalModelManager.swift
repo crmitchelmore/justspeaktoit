@@ -267,7 +267,9 @@ final class LocalModelManager: ObservableObject {
     activePipelineUses[modelID, default: 0] -= 1
     if activePipelineUses[modelID] == 0 { activePipelineUses[modelID] = nil }
   }
+}
 
+extension LocalModelManager {
   func canDelete(_ model: LocalTranscriptionModel) -> Bool {
     #if !APP_STORE
     if model.engine == .phonon { return !isModelBusy(model.id) && phonon.hasDownload }
@@ -277,7 +279,7 @@ final class LocalModelManager: ObservableObject {
       && (markers.exists(for: model) || (try? modelStorage.hasDownload(for: model.id)) == true)
   }
 
-  private func isModelBusy(_ modelID: String) -> Bool {
+  func isModelBusy(_ modelID: String) -> Bool {
     installStates[modelID] == .installing
       || pipelines.isLoading(modelID) || activePipelineUses[modelID, default: 0] > 0
   }
@@ -291,14 +293,14 @@ final class LocalModelManager: ObservableObject {
     try pipelines.configuration(for: model, managedStorage: managedStorage)
   }
 
-  private func cleanTranscriptText(_ text: String) -> String {
+  func cleanTranscriptText(_ text: String) -> String {
     text
       .replacingOccurrences(of: "[BLANK_AUDIO]", with: "", options: .caseInsensitive)
       .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
       .trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
-  private func refreshInstallState(for model: LocalTranscriptionModel) {
+  func refreshInstallState(for model: LocalTranscriptionModel) {
     #if !APP_STORE
     if model.engine == .phonon {
       installStates[model.id] = phonon.isInstalled ? .installed : .notInstalled
@@ -312,7 +314,7 @@ final class LocalModelManager: ObservableObject {
     installStates[model.id] = markers.installState(for: model)
   }
 
-  private func loadImportedModels() {
+  func loadImportedModels() {
     do {
       importedModels = try sourceStore.loadImportedModels()
     } catch {

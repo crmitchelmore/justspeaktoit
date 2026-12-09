@@ -83,35 +83,14 @@ final class FluidAudioBatchModelRuntime {
         let text: String
         switch kind {
         case .parakeetTDTv2, .parakeetTDTv3:
-            let version: AsrModelVersion = kind == .parakeetTDTv2 ? .v2 : .v3
-            let manager = try await cache.parakeetManager(for: model.id) {
-                let models = try await AsrModels.load(from: dir, version: version)
-                let manager = AsrManager(config: .default)
-                try await manager.loadModels(models)
-                return manager
-            }
-            try Task.checkCancellation()
-            let result = try await manager.transcribe(url, source: .microphone)
-            text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        case .cohereTranscribe:
-            let modelDir = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)
-            let loaded = try await cache.cohereModels(for: model.id) {
-                try await CoherePipeline.loadModels(
-                    encoderDir: modelDir,
-                    decoderDir: modelDir,
-                    vocabDir: modelDir
-                )
-            }
-            try Task.checkCancellation()
-            let samples = try AudioConverter().resampleAudioFile(url)
-            let code = FluidAudioLocalModels.resolvedCohereLanguageCode(for: language)
-            let cohereLanguage = CohereAsrConfig.Language(rawValue: code) ?? .english
-            let result = try await CoherePipeline().transcribeLong(
-                audio: samples,
-                models: loaded,
-                language: cohereLanguage
+            text = try await transcribeParakeet(
+                fileAt: url,
+                model: model,
+                dir: dir,
+                version: kind == .parakeetTDTv2 ? .v2 : .v3
             )
-            text = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .cohereTranscribe:
+            text = try await transcribeCohere(fileAt: url, model: model, dir: dir, language: language)
         }
         guard !text.isEmpty else {
             throw LocalModelError.emptyTranscript(model.displayName)
@@ -126,6 +105,49 @@ final class FluidAudioBatchModelRuntime {
             rawPayload: nil,
             debugInfo: nil
         )
+    }
+
+    private func transcribeParakeet(
+        fileAt url: URL,
+        model: LocalTranscriptionModel,
+        dir: URL,
+        version: AsrModelVersion
+    ) async throws -> String {
+        let manager = try await cache.parakeetManager(for: model.id) {
+            let models = try await AsrModels.load(from: dir, version: version)
+            let manager = AsrManager(config: .default)
+            try await manager.loadModels(models)
+            return manager
+        }
+        try Task.checkCancellation()
+        let result = try await manager.transcribe(url, source: .microphone)
+        return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func transcribeCohere(
+        fileAt url: URL,
+        model: LocalTranscriptionModel,
+        dir: URL,
+        language: String?
+    ) async throws -> String {
+        let modelDir = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)
+        let loaded = try await cache.cohereModels(for: model.id) {
+            try await CoherePipeline.loadModels(
+                encoderDir: modelDir,
+                decoderDir: modelDir,
+                vocabDir: modelDir
+            )
+        }
+        try Task.checkCancellation()
+        let samples = try AudioConverter().resampleAudioFile(url)
+        let code = FluidAudioLocalModels.resolvedCohereLanguageCode(for: language)
+        let cohereLanguage = CohereAsrConfig.Language(rawValue: code) ?? .english
+        let result = try await CoherePipeline().transcribeLong(
+            audio: samples,
+            models: loaded,
+            language: cohereLanguage
+        )
+        return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func slot(for model: LocalTranscriptionModel) -> URL {

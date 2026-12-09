@@ -191,9 +191,11 @@ public enum SpokenTextFormatter {
             pattern: #"(?i)(?<!\ba\s)(?<!\bthe\s)\s*\bcomma\b"#,
             with: ","
         )
+        let periodPattern = #"(?i)(?<!\ba\s)(?<!\bthe\s)(?<!\bgrace\s)"#
+            + #"(?<!\btrial\s)(?<!\bwaiting\s)(?<!\btime\s)\s*\b(?:full\s+stop|period)\b(?!\s+of\b)"#
         result = replacing(
             in: result,
-            pattern: #"(?i)(?<!\ba\s)(?<!\bthe\s)(?<!\bgrace\s)(?<!\btrial\s)(?<!\bwaiting\s)(?<!\btime\s)\s*\b(?:full\s+stop|period)\b(?!\s+of\b)"#,
+            pattern: periodPattern,
             with: "."
         )
         return result
@@ -217,15 +219,15 @@ public enum SpokenTextFormatter {
         output.reserveCapacity(result.count)
         var capitalizeNext = true
         for scalar in result.unicodeScalars {
-            let ch = Character(scalar)
-            if capitalizeNext && ch.isLetter {
-                output.append(String(ch).uppercased())
+            let char = Character(scalar)
+            if capitalizeNext && char.isLetter {
+                output.append(String(char).uppercased())
                 capitalizeNext = false
             } else {
-                output.append(ch)
-                if ch == "." || ch == "!" || ch == "?" || ch == "\n" {
+                output.append(char)
+                if char == "." || char == "!" || char == "?" || char == "\n" {
                     capitalizeNext = true
-                } else if !ch.isWhitespace && ch != "•" && ch != "\"" && ch != "(" {
+                } else if !char.isWhitespace && char != "•" && char != "\"" && char != "(" {
                     capitalizeNext = false
                 }
             }

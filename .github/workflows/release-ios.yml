@@ -505,6 +505,7 @@ jobs:
       - name: Verify Archived App Metadata
         if: steps.preflight.outputs.skip_upload != 'true'
         env:
+          POLICY_SHA: ${{ github.workflow_sha }}
           VERSION: ${{ env.RELEASE_VERSION }}
           BUILD_NUMBER: ${{ env.BUILD_NUMBER }}
         run: |
@@ -528,16 +529,8 @@ jobs:
             [ "$KEYBOARD_VERSION" = "$VERSION" ] || { echo "Keyboard version mismatch: expected '$VERSION', got '$KEYBOARD_VERSION'"; exit 1; }
             [ "$KEYBOARD_BUILD" = "$BUILD_NUMBER" ] || { echo "Keyboard build mismatch: expected '$BUILD_NUMBER', got '$KEYBOARD_BUILD'"; exit 1; }
             python3 scripts/verify-keyboard-purpose-strings.py "$KEYBOARD_PATH/Info.plist"
-            KEYBOARD_EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$KEYBOARD_PATH/Info.plist")
-            KEYBOARD_STRINGS=$(strings "$KEYBOARD_PATH/$KEYBOARD_EXECUTABLE")
-            WEB_CAPTURE_PRESENT=0
-            if grep -Fq 'keyboard.justspeaktoit.invalid' <<<"$KEYBOARD_STRINGS"; then
-              WEB_CAPTURE_PRESENT=1
-            fi
-            [ "$WEB_CAPTURE_PRESENT" = "$TUIST_IOS_KEYBOARD_WEB_CAPTURE" ] || {
-              echo "::error::Archived keyboard does not match the selected WebKit capture policy."
-              exit 1
-            }
+            git show "$POLICY_SHA:scripts/verify-keyboard-capture.py" > "$RUNNER_TEMP/verify-keyboard-capture.py"
+            python3 "$RUNNER_TEMP/verify-keyboard-capture.py" "$KEYBOARD_PATH"
           else
             [ ! -e "$KEYBOARD_PATH" ] || {
               echo "::error::Keyboard feature is off, but JustSpeakKeyboard.appex was embedded in the archive."

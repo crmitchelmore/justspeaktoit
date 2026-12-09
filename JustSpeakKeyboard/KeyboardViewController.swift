@@ -52,7 +52,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        #if canImport(WebKit)
+        #if IOS_KEYBOARD_WEB_CAPTURE && canImport(WebKit)
         if #available(iOS 26.0, *), hasFullAccess, KeyboardMemoryBudget.hasDirectCaptureHeadroom {
             KeyboardWebAudioCapture.shared.preload(in: view)
         }

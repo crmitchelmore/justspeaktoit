@@ -59,8 +59,9 @@ final class KeyboardViewModel: ObservableObject {
     private let corrections: KeyboardCorrectionObserver
     private var undoTracker = KeyboardUndoTracker()
     private var spokenFormattingOptions = SpokenTextFormatterOptions()
-    private var audioPreferences = KeyboardAudioPreferences.default
+    #if IOS_KEYBOARD_WEB_CAPTURE
     private let engineReference: any KeyboardDictationEngineProtocol
+    #endif
     private let recovery = KeyboardInterruptedRecoveryCoordinator()
     private let deliveryStore: KeyboardDeliveryStore
 
@@ -80,13 +81,16 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     private static func makeDefaultEngine() -> any KeyboardDictationEngineProtocol {
+        #if IOS_KEYBOARD_WEB_CAPTURE
         if #available(macOS 26.0, iOS 26.0, *) {
             return KeyboardWebSpeechEngine()
         }
+        #endif
         return KeyboardDictationEngine()
     }
 
     private static func makeDefaultCapabilities() -> DirectCaptureCapabilities {
+        #if IOS_KEYBOARD_WEB_CAPTURE
         if #available(macOS 26.0, iOS 26.0, *), KeyboardMemoryBudget.hasDirectCaptureHeadroom {
             // SpeechAnalyzer runs out-of-process without SFSpeechRecognizer auth;
             // if its locale asset is not yet installed, KeyboardWebSpeechEngine
@@ -97,6 +101,7 @@ final class KeyboardViewModel: ObservableObject {
                 speechRecognizerAvailable: { _ in true }
             )
         }
+        #endif
         return DirectCaptureCapabilities(
             microphonePermission: KeyboardDictationEngine.microphonePermission(),
             speechRecognitionPermission: KeyboardDictationEngine.speechRecognitionPermission(),
@@ -117,7 +122,9 @@ final class KeyboardViewModel: ObservableObject {
         corrections: KeyboardCorrectionObserver? = nil
     ) {
         self.corrections = corrections ?? .shared
+        #if IOS_KEYBOARD_WEB_CAPTURE
         self.engineReference = engine
+        #endif
         self.direct = KeyboardDirectCaptureSession(engine: engine)
         self.handoff = handoff
         self.handoffStore = handoffStore
@@ -126,6 +133,7 @@ final class KeyboardViewModel: ObservableObject {
         self.directCaptureCapabilities = directCaptureCapabilities
         self.deliveryStore = deliveryStore
         self.delivery = KeyboardDeliveryCoordinator(store: deliveryStore)
+        #if IOS_KEYBOARD_WEB_CAPTURE
         if #available(macOS 26.0, iOS 26.0, *),
            let webEngine = engine as? KeyboardWebSpeechEngine {
             webEngine.onPCMChunk = { [weak self] samples, rate in
@@ -141,6 +149,7 @@ final class KeyboardViewModel: ObservableObject {
                 self?.recovery.saveInterruptedIfActive()
             }
         }
+        #endif
         delivery.context = { [weak self] in
             self?.deliveryContext
         }
@@ -186,9 +195,11 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     private static var buildDirectCapturePolicy: KeyboardCapturePlanner.DirectCapturePolicy {
+        #if IOS_KEYBOARD_WEB_CAPTURE || IOS_KEYBOARD_DIRECT_CAPTURE
         if #available(macOS 26.0, iOS 26.0, *), KeyboardMemoryBudget.hasDirectCaptureHeadroom {
             return .enabled
         }
+        #endif
         return .disabled
     }
 
@@ -285,11 +296,13 @@ final class KeyboardViewModel: ObservableObject {
         profileSelection = preferences.profileSelection()
         gesturePreferences = preferences.gesturePreferences()
         spokenFormattingOptions = preferences.spokenFormattingOptions()
-        audioPreferences = preferences.audioPreferences()
+        #if IOS_KEYBOARD_WEB_CAPTURE
+        let audioPreferences = preferences.audioPreferences()
         if #available(macOS 26.0, iOS 26.0, *),
            let webEngine = engineReference as? KeyboardWebSpeechEngine {
             webEngine.voiceIsolationEnabled = audioPreferences.voiceIsolationEnabled
         }
+        #endif
         micGesture.reset()
         delivery.reloadPreferences()
         refreshChips()

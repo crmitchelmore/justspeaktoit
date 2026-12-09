@@ -1,3 +1,4 @@
+#if IOS_KEYBOARD_WEB_CAPTURE
 import Foundation
 #if canImport(UIKit) && canImport(WebKit)
 import UIKit
@@ -296,4 +297,5 @@ private extension KeyboardWebAudioCapture {
     </script>
     """
 }
+#endif
 #endif

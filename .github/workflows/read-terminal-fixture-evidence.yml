@@ -1,0 +1,63 @@
+name: Read synthetic terminal-order evidence
+on:
+  push:
+    branches: ['verify/661-synthetic-terminal-evidence-f77f3325']
+permissions:
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Read original simulator test log
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-tests-log-2
+          path: evidence/original
+          run-id: 48303810997
+          github-token: ${{ github.token }}
+      - name: Read merged-source simulator test log
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-tests-log-1
+          path: evidence/current
+          run-id: 48319794441
+          github-token: ${{ github.token }}
+      - name: Compare fixture milestones
+        shell: python
+        run: |
+          import re
+          from pathlib import Path
+          name = "testActualConfiguredClientKeepsIOSConfirmedWholeProjectionAndExistingWatchdog"
+          for label in ("original", "current"):
+              log, = [p for p in (Path("evidence") / label).rglob("*") if p.is_file()]
+              inside = False
+              cases = 0
+              passed = 0
+              for line in log.read_text(errors="replace").splitlines():
+                  case_line = "Test Case " in line and name in line
+                  if case_line and "started" in line:
+                      inside = True
+                      cases += 1
+                      print(label, "fixture started")
+                  if not inside:
+                      continue
+                  timestamp = re.search(r"\d{2}:\d{2}:\d{2}[.]\d+", line)
+                  when = timestamp[0] if timestamp else ""
+                  for token, milestone in (
+                      ("Gladia live session requested", "synthetic session requested"),
+                      ("Gladia WebSocket handshake completed", "synthetic socket opened"),
+                      ("Gladia stop_recording handed to the socket", "stop handed to socket"),
+                      ("Gladia live session completed", "end_session accepted"),
+                      ("Gladia live session failed", "client recorded a failure"),
+                      ("transportStalled(provider:", "stall error asserted"),
+                      ('XCTAssertEqual failed: ("Yes. Yes. draft")', "draft result asserted"),
+                  ):
+                      if token in line:
+                          print(label, when, milestone)
+                  if case_line and (" passed " in line or " failed " in line):
+                      passed += int(" passed " in line)
+                      print(label, "fixture passed" if " passed " in line else "fixture failed")
+                      inside = False
+              print(label, "case count", cases, "passes", passed)
+              assert cases > 0 and not inside, "missing complete fixture record"

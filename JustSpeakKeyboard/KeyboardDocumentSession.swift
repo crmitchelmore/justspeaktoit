@@ -41,18 +41,18 @@ final class KeyboardDocumentSession {
     private var pendingSeparator: String?
     private var separatorInserted = false
     private var authoredText = ""
-    private var isProperNoun: (String) -> Bool
+    private let isProperNoun: (String) -> Bool
 
     init(
         insertText: @escaping (String) -> Void,
         deleteBackward: @escaping () -> Void,
         contextBeforeInput: @escaping () -> String?,
         contextAfterInput: @escaping () -> String?,
-        isProperNoun: @escaping (String) -> Bool = { KeyboardProperNounChecker.isProperNoun($0) }
+        isProperNoun: ((String) -> Bool)? = nil
     ) {
         self.insertText = insertText
         self.deleteBackward = deleteBackward
-        self.isProperNoun = isProperNoun
+        self.isProperNoun = isProperNoun ?? { KeyboardProperNounChecker.isProperNoun($0) }
         self.readSnapshot = {
             Snapshot(
                 beforeInput: contextBeforeInput(),

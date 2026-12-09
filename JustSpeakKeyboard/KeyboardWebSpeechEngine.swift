@@ -1,3 +1,4 @@
+#if IOS_KEYBOARD_WEB_CAPTURE
 import AVFoundation
 import Foundation
 import SpeakCore
@@ -284,3 +285,4 @@ final class KeyboardWebSpeechEngine: KeyboardDictationEngineProtocol {
         return outputBuffer
     }
 }
+#endif

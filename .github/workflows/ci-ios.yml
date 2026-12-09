@@ -270,7 +270,14 @@ jobs:
           TUIST_IOS_KEYBOARD: "1"
           TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"
           TUIST_RELEASE_TRAIN: alpha
-        run: scripts/ci/xcode-unsigned-build.sh JustSpeakKeyboard generic/platform=iOS
+          TUIST_IOS_KEYBOARD_WEB_CAPTURE: "0"
+        run: |
+          scripts/ci/xcode-unsigned-build.sh JustSpeakKeyboard generic/platform=iOS
+          settings=$(xcodebuild -workspace "Just Speak to It.xcworkspace" -scheme JustSpeakKeyboard \
+            -destination generic/platform=iOS -showBuildSettings -json)
+          keyboard=$(jq -er '.[] | select(.target == "JustSpeakKeyboard") | .buildSettings |
+            .TARGET_BUILD_DIR + "/" + .FULL_PRODUCT_NAME' <<< "$settings")
+          python3 scripts/verify-keyboard-capture.py "$keyboard"
 
       - name: Build watchOS App (feature-flagged)
         # Keep unsigned device builds together, outside the simulator test budget.

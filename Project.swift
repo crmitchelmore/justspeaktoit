@@ -211,6 +211,8 @@ var iosShareSettings: [String: SettingValue] = [
 ]
 
 var iosKeyboardSettings: [String: SettingValue] = [
+    // The app owns keyboard audio. Keep both WebKit capture units out of the extension binary.
+    "EXCLUDED_SOURCE_FILE_NAMES": "$(inherited) KeyboardWebAudioCapture.swift KeyboardWebSpeechEngine.swift",
     "APPLICATION_EXTENSION_API_ONLY": "YES",
     "SPEAK_RELEASE_TRAIN": .string(releaseTrain),
     "SPEAK_GIT_COMMIT_SHA": .string(ProcessInfo.processInfo.environment["TUIST_RELEASE_SOURCE"] ?? "development"),
@@ -652,6 +654,9 @@ let iosTestsTarget: Target = .target(
             "JustSpeakKeyboard/KeyboardDirectCaptureSession.swift",
             "JustSpeakKeyboard/KeyboardDocumentSession.swift",
             "JustSpeakKeyboard/KeyboardHandoffController.swift",
+            "JustSpeakKeyboard/KeyboardInterruptedRecoveryCoordinator.swift",
+            "JustSpeakKeyboard/KeyboardMemoryBudget.swift",
+            "JustSpeakKeyboard/KeyboardProperNounChecker.swift",
             "JustSpeakKeyboard/KeyboardStatusCopy.swift",
             "JustSpeakKeyboard/KeyboardSurfaceState.swift",
             "JustSpeakKeyboard/KeyboardViewModel.swift"

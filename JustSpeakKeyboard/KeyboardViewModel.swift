@@ -42,6 +42,8 @@ final class KeyboardViewModel: ObservableObject {
     private let directCaptureCapabilities: @MainActor () -> DirectCaptureCapabilities
     private var languageSelection = KeyboardLanguageSelection.automaticOnly
     private var profileSelection = KeyboardProfileSelection.directOnly
+    private var gesturePreferences: KeyboardGesturePreferences = .default
+    private var micGesture = KeyboardMicGestureMachine()
     private var handoffForwarder: AnyCancellable?
     private var hasFullAccess = false
 
@@ -230,6 +232,8 @@ final class KeyboardViewModel: ObservableObject {
 
         languageSelection = preferences.selection()
         profileSelection = preferences.profileSelection()
+        gesturePreferences = preferences.gesturePreferences()
+        micGesture.reset()
         delivery.reloadPreferences()
         refreshChips()
 
@@ -237,6 +241,7 @@ final class KeyboardViewModel: ObservableObject {
         configureCaptureMode()
         delivery.refresh()
         delivery.startObserving()
+        autoStartIfPreferred()
     }
 
     private var deliveryContext: KeyboardDeliveryContext {
@@ -313,6 +318,7 @@ final class KeyboardViewModel: ObservableObject {
     func deactivate() {
         // First, so nothing the teardown below triggers can advertise a target
         // or evaluate an offer for this appearance.
+        micGesture.reset()
         delivery.deactivate()
         direct.dispatch(.dismissed)
         handoff.deactivate()
@@ -388,6 +394,64 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     // MARK: - User intents
+
+    func micTouchDown(at timestamp: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard !isSecureField else { return }
+        let supportsPreRoll: Bool
+        let isIdle: Bool
+        switch mode {
+        case .direct:
+            supportsPreRoll = true
+            isIdle = !direct.isCapturing
+        case .handoff:
+            supportsPreRoll = handoff.isInstantReady
+            isIdle = !handoff.isInFlight && handoff.presentation != .starting && handoff.presentation != .transcribing
+        case .blocked:
+            return
+        }
+        applyMicGestureAction(
+            micGesture.touchDown(at: timestamp, isIdle: isIdle, supportsPreRoll: supportsPreRoll)
+        )
+    }
+
+    func micDragMoved(distance: Double) {
+        applyMicGestureAction(micGesture.dragMoved(distance: distance))
+    }
+
+    func micTouchUp(at timestamp: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        applyMicGestureAction(micGesture.touchUp(at: timestamp, preferences: gesturePreferences))
+    }
+
+    private func applyMicGestureAction(_ action: KeyboardMicGestureMachine.Action) {
+        switch action {
+        case .none:
+            break
+        case .startCapture:
+            if !isBusy {
+                micTapped()
+            }
+        case .stopCapture:
+            if isBusy {
+                micTapped()
+            }
+        case .cancelPreArmedCapture:
+            cancelTapped()
+        case .toggleCapture:
+            micTapped()
+        }
+    }
+
+    private func autoStartIfPreferred() {
+        guard gesturePreferences.autoStartOnSwitch, !isSecureField, !isBusy else { return }
+        switch mode {
+        case .direct:
+            micTapped()
+        case .handoff where handoff.isInstantReady:
+            micTapped()
+        default:
+            break
+        }
+    }
 
     func micTapped() {
         guard !isSecureField else { return }

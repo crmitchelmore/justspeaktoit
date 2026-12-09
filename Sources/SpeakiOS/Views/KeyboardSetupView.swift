@@ -9,6 +9,7 @@ public struct KeyboardSetupView: View {
     @Environment(\.iOSKeyboardDirectCaptureEnabled) private var directCaptureEnabled
     @State private var observation: KeyboardExtensionObservation?
     @State private var deliveryPreferences = KeyboardDeliveryStore.shared.preferences()
+    @State private var gesturePreferences = KeyboardDictationPreferencesStore.shared.gesturePreferences()
     @State private var activeInputModeCount = UITextInputMode.activeInputModes.count
     @ObservedObject private var instantDictation = KeyboardInstantDictationCoordinator.shared
 
@@ -237,6 +238,7 @@ public struct KeyboardSetupView: View {
     private func refresh() {
         observation = KeyboardHandoffStore.shared.extensionObservation()
         deliveryPreferences = KeyboardDeliveryStore.shared.preferences()
+        gesturePreferences = KeyboardDictationPreferencesStore.shared.gesturePreferences()
         activeInputModeCount = UITextInputMode.activeInputModes.count
         // Keep the keyboard's chips in sync with the app preferences.
         KeyboardDictationPreferencesStore.shared.mirrorAppPreference(
@@ -252,6 +254,10 @@ private extension KeyboardSetupView {
     @ViewBuilder
     var afterInsertingSection: some View {
         Section("After Inserting") {
+            Toggle("Push-to-talk on hold", isOn: pushToTalkEnabled)
+                .accessibilityIdentifier("keyboardPushToTalkToggle")
+            Toggle("Start dictating on keyboard switch", isOn: autoStartOnSwitch)
+                .accessibilityIdentifier("keyboardAutoStartToggle")
             Toggle("Hand the keyboard back", isOn: handsBackAfterInsert)
                 .accessibilityIdentifier("keyboardHandBackToggle")
             Toggle("Insert a waiting transcript automatically", isOn: autoInsertsMatchingPickup)
@@ -288,6 +294,34 @@ private extension KeyboardSetupView {
 
     /// Both delivery preferences live in the App Group so the extension can
     /// read them; the toggles write straight through.
+    var pushToTalkEnabled: Binding<Bool> {
+        Binding(
+            get: { gesturePreferences.pushToTalkEnabled },
+            set: {
+                gesturePreferences = KeyboardDictationPreferencesStore.shared.publishGesturePreferences(
+                    KeyboardGesturePreferences(
+                        pushToTalkEnabled: $0,
+                        autoStartOnSwitch: gesturePreferences.autoStartOnSwitch
+                    )
+                )
+            }
+        )
+    }
+
+    var autoStartOnSwitch: Binding<Bool> {
+        Binding(
+            get: { gesturePreferences.autoStartOnSwitch },
+            set: {
+                gesturePreferences = KeyboardDictationPreferencesStore.shared.publishGesturePreferences(
+                    KeyboardGesturePreferences(
+                        pushToTalkEnabled: gesturePreferences.pushToTalkEnabled,
+                        autoStartOnSwitch: $0
+                    )
+                )
+            }
+        )
+    }
+
     var handsBackAfterInsert: Binding<Bool> {
         Binding(
             get: { deliveryPreferences.handsBackAfterInsert },

@@ -63,8 +63,11 @@ extension SettingsSearchCatalog {
         ),
         SettingsSearchEntry(
             id: "ios.keyboard", title: "Just Speak Keyboard", section: .shortcuts, systemImage: "keyboard",
-            summary: "Set up the dictation keyboard and Full Access.",
-            keywords: ["set up keyboard", "full access", "keyboard extension", "dictate in any app"],
+            summary: "Set up the dictation keyboard, push-to-talk, auto-start, and Full Access.",
+            keywords: [
+                "set up keyboard", "full access", "keyboard extension", "dictate in any app",
+                "push to talk", "auto start", "undo dictation"
+            ],
             platforms: .iOS
         ),
         SettingsSearchEntry(

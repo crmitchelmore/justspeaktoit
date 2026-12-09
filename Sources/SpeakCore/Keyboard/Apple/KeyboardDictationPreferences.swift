@@ -82,6 +82,7 @@ protocol KeyboardVersionedSelection: Codable {
 
 extension KeyboardLanguageSelection: KeyboardVersionedSelection {}
 extension KeyboardProfileSelection: KeyboardVersionedSelection {}
+extension KeyboardGesturePreferences: KeyboardVersionedSelection {}
 
 private struct KeyboardStoredProfileIdentifier: KeyboardVersionedSelection {
     static let schemaVersion = 1
@@ -104,6 +105,7 @@ public final class KeyboardDictationPreferencesStore {
     private static let selectionKey = "keyboardDictation.language.v1"
     private static let profileCatalogueKey = "keyboardDictation.profileCatalogue.v2"
     private static let profileSelectionKey = "keyboardDictation.profileSelection.v1"
+    private static let gesturePreferencesKey = "keyboardDictation.gestures.v1"
 
     private let defaults: UserDefaults?
     private let encoder = JSONEncoder()
@@ -167,6 +169,24 @@ public final class KeyboardDictationPreferencesStore {
                 key: Self.profileSelectionKey
             )
             return updated
+        }
+    }
+
+    // MARK: - Gesture preferences
+
+    public func gesturePreferences() -> KeyboardGesturePreferences {
+        lock.withLock {
+            readUnlocked(KeyboardGesturePreferences.self, key: Self.gesturePreferencesKey) ?? .default
+        }
+    }
+
+    @discardableResult
+    public func publishGesturePreferences(
+        _ preferences: KeyboardGesturePreferences
+    ) -> KeyboardGesturePreferences {
+        lock.withLock {
+            writeUnlocked(preferences, key: Self.gesturePreferencesKey)
+            return preferences
         }
     }
 

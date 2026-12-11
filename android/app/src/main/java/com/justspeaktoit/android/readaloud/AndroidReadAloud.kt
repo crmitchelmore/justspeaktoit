@@ -407,7 +407,7 @@ internal class AudioTrackOutput : PcmOutput {
         val output = track ?: return
         track = null
         format = null
-        runCatching {
+        val _ = runCatching {
             output.pause()
             output.flush()
             output.stop()

@@ -299,7 +299,7 @@ class WavRecorder(
     override fun stop(): Long {
         running = false
         record?.let {
-            runCatching { it.stop() }
+            val _ = runCatching { it.stop() }
         }
         thread?.join()
         record?.release()

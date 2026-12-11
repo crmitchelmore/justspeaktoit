@@ -94,7 +94,9 @@ internal class AzureLiveSession(
                 if (!ready) markReady() else if (endSignalSent) barrierAck = true
             }
             "input_audio_buffer.committed" -> {
-                if (itemId != null) items.getOrPut(itemId, ::Item)
+                if (itemId != null) {
+                    val _ = items.getOrPut(itemId, ::Item)
+                }
                 if (endSignalSent) commitAck = true
             }
             "error" -> {

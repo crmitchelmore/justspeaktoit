@@ -41,7 +41,11 @@ class RecordingSoundPlayer(context: Context) : RecordingSoundOutput {
         val resources = RecordingSoundProfile.entries.flatMap { profile -> RecordingCue.entries.map(profile::sound) }
         resources.forEach(::load)
         // Read off the main thread, so the first cue need not wait for a metadata parse.
-        Thread({ resources.forEach { durations.getOrPut(it) { duration(it) } } }, "jsti-cue-durations").start()
+        Thread({
+            resources.forEach {
+                val _ = durations.getOrPut(it) { duration(it) }
+            }
+        }, "jsti-cue-durations").start()
     }
 
     override fun play(cue: RecordingCue, profile: RecordingSoundProfile, gain: Float): Long {

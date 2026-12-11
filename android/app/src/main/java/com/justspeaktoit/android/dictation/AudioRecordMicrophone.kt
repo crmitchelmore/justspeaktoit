@@ -43,7 +43,7 @@ internal class AudioRecordMicrophone : HandsFreeMicrophone {
                 if (read > 0 && active.get()) onAudio(chunk, read)
             }
         } finally {
-            runCatching { audio.stop() }
+            val _ = runCatching { audio.stop() }
             audio.release()
         }
     }

@@ -67,7 +67,7 @@ internal class WebSocketConnection private constructor(
                 val payload = readExactly(length.toInt())
                 when (opcode) {
                     OPCODE_CLOSE -> {
-                        runCatching { writeFrame(OPCODE_CLOSE, payload.copyOf(minOf(payload.size, 2))) }
+                        val _ = runCatching { writeFrame(OPCODE_CLOSE, payload.copyOf(minOf(payload.size, 2))) }
                         throw WebSocketClosedException("The Mac closed the connection")
                     }
                     OPCODE_PING -> writeFrame(OPCODE_PONG, payload)
@@ -98,8 +98,8 @@ internal class WebSocketConnection private constructor(
     }
 
     override fun close() {
-        runCatching { writeFrame(OPCODE_CLOSE, byteArrayOf(0x03, 0xE8.toByte())) }
-        runCatching { socket.close() }.getOrNull()
+        val _ = runCatching { writeFrame(OPCODE_CLOSE, byteArrayOf(0x03, 0xE8.toByte())) }
+        val _ = runCatching { socket.close() }
     }
 
     @Synchronized
@@ -176,7 +176,7 @@ internal class WebSocketConnection private constructor(
                 checkUpgradeResponse(readResponseHead(input), key)
                 return WebSocketConnection(socket, input, output, random, maximumMessageBytes)
             } catch (error: IOException) {
-                runCatching { socket.close() }.onFailure(error::addSuppressed).getOrNull()
+                val _ = runCatching { socket.close() }.onFailure(error::addSuppressed)
                 throw error
             }
         }

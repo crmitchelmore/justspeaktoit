@@ -438,8 +438,8 @@ Done by the owner only; each step creates an account or accepts terms.
 4. **First submission, by hand** (`owner-microsoft-store-first-submission`).
    Submission 1 is in draft. Done (16 November 2026): pricing (free, all
    markets), properties (Productivity, privacy policy
-   <https://just-speak-to-it.thinkplay.chatgpt.site/privacy>, support
-   <https://just-speak-to-it.thinkplay.chatgpt.site/support>, generative AI declaration, microphone
+   <https://justspeaktoit.com/privacy>, support
+   <https://justspeaktoit.com/support>, generative AI declaration, microphone
    required), age rating (IARC 3+ / ESRB Everyone), the English (United
    Kingdom) Store listing with four 1920x1080 screenshots, and the
    certification notes (Additional Testing Information) that explain the
@@ -457,7 +457,11 @@ Done by the owner only; each step creates an account or accepts terms.
       `runFullTrust` (a desktop app that inserts dictated text into other
       apps) and `unvirtualizedResources` (keeps History and settings in
       `%LOCALAPPDATA%\JustSpeakToIt`, shared with the portable build).
-   4. Submit for certification before 13 February 2027.
+   4. Update the draft's privacy and support fields to
+      <https://just-speak-to-it.thinkplay.chatgpt.site/privacy> and
+      <https://just-speak-to-it.thinkplay.chatgpt.site/support>, then verify both
+      saved values. The recorded November setup above still used the old URLs.
+   5. Submit for certification before 13 February 2027.
 5. **Automated submission** (`owner-microsoft-store-api`):
    1. The developer account signs in with a personal Microsoft account and
       has no Microsoft Entra tenant, so Partner Center cannot create Entra

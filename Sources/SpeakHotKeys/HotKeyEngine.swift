@@ -13,9 +13,10 @@ enum HotKeyLogging {
 
 /// The main hotkey engine — manages backends and gesture detection.
 ///
-/// Supports two modes:
+/// Supports simultaneous bindings:
 /// - `.fnKey`: Uses CGEvent tap + NSEvent fallback (proven Fn detection)
 /// - `.custom(keyCode:modifiers:)`: Uses Carbon `RegisterEventHotKey`
+/// - `.hid(usage:modifiers:)`: Observes F21-F24 on any keyboard
 ///
 /// Both modes feed into the same `GestureDetector`, so hold/tap/double-tap
 /// gestures work identically regardless of which key is configured.
@@ -38,12 +39,17 @@ public final class HotKeyEngine: ObservableObject {
 
   /// Whether the key is currently held down.
   @Published public private(set) var isKeyDown = false
+  @Published public private(set) var failedHotKeys: [HotKey] = []
 
   public let gestureDetector: GestureDetector
 
   private let log = Logger(subsystem: HotKeyLogging.subsystem, category: "HotKeyEngine")
   private let fnBackend = FnKeyBackend()
-  private let carbonBackend = CarbonKeyBackend()
+  private var fnIsMonitoring = false
+  private var carbonBackends: [HotKey: CarbonKeyBackend] = [:]
+  private let extendedBackend = ExtendedHotKeyBackend()
+  private var extendedHotKeys: Set<HotKey> = []
+  private var pressedSources: Set<String> = []
   private var listeners: [HotKeyGesture: [UUID: (HotKeyEvent) -> Void]] = [:]
   private var pressListeners: [UUID: (HotKeyPressEvent) -> Void] = [:]
 
@@ -58,21 +64,28 @@ public final class HotKeyEngine: ObservableObject {
     }
 
     fnBackend.onKeyDown = { [weak self] source in
-      self?.isKeyDown = true
-      self?.gestureDetector.keyDown(source: source)
+      self?.receiveKeyDown(source: "fn", label: source)
     }
     fnBackend.onKeyUp = { [weak self] source in
-      self?.isKeyDown = false
-      self?.gestureDetector.keyUp(source: source)
+      self?.receiveKeyUp(source: "fn", label: source)
     }
 
-    carbonBackend.onKeyDown = { [weak self] source in
-      self?.isKeyDown = true
-      self?.gestureDetector.keyDown(source: source)
+    extendedBackend.onEvent = { [weak self] event in
+      guard let self, self.extendedHotKeys.contains(event.hotKey) else { return }
+      switch event.phase {
+      case .pressed: self.receiveKeyDown(source: event.source, label: event.hotKey.displayString)
+      case .released: self.receiveKeyUp(source: event.source, label: event.hotKey.displayString)
+      case .reset: self.cancelSource(event.source)
+      }
     }
-    carbonBackend.onKeyUp = { [weak self] source in
-      self?.isKeyDown = false
-      self?.gestureDetector.keyUp(source: source)
+    extendedBackend.onFailure = { [weak self] in
+      guard let self else { return }
+      self.failedHotKeys.append(contentsOf: self.extendedHotKeys)
+      self.extendedHotKeys.removeAll()
+      for source in self.pressedSources.filter({ $0.hasPrefix("hid:") }) {
+        self.cancelSource(source)
+      }
+      self.isMonitoring = self.fnIsMonitoring || !self.carbonBackends.isEmpty
     }
   }
 
@@ -80,25 +93,41 @@ public final class HotKeyEngine: ObservableObject {
 
   /// Start monitoring for the given hotkey.
   public func start(for hotKey: HotKey) {
-    stop()
-    guard hotKey.isSupportedForGlobalMonitoring else {
-      log.error("Refusing unsupported unmodified global hotkey: \(hotKey.displayString)")
-      return
-    }
-    activeHotKey = hotKey
-    let didStart: Bool
+    start(for: [hotKey])
+  }
 
-    switch hotKey {
-    case .fnKey:
-      log.info("Starting Fn key monitoring")
-      didStart = fnBackend.start()
-    case .custom(let keyCode, let modifiers):
-      log.info("Starting Carbon monitoring: keyCode=\(keyCode), modifiers=\(modifiers.rawValue)")
-      didStart = carbonBackend.start(keyCode: keyCode, modifiers: modifiers)
+  /// Registers every distinct binding without replacing the primary shortcut.
+  public func start(for hotKeys: [HotKey]) {
+    stop()
+    activeHotKey = hotKeys.first
+    var seen: Set<HotKey> = []
+    for (index, hotKey) in hotKeys.enumerated() where seen.insert(hotKey).inserted {
+      guard hotKey.isSupportedForGlobalMonitoring else {
+        failedHotKeys.append(hotKey)
+        log.error("Refusing unsupported global hotkey: \(hotKey.displayString)")
+        continue
+      }
+      switch hotKey {
+      case .fnKey:
+        fnIsMonitoring = fnBackend.start()
+        if fnIsMonitoring {
+          isMonitoring = true
+        } else {
+          failedHotKeys.append(hotKey)
+        }
+      case .custom(let keyCode, let modifiers):
+        startCarbon(hotKey, keyCode: keyCode, modifiers: modifiers, index: index)
+      case .hid:
+        extendedHotKeys.insert(hotKey)
+      }
     }
-    isMonitoring = didStart
-    if !didStart {
-      log.error("Failed to start global hotkey backend for \(hotKey.displayString)")
+    if !extendedHotKeys.isEmpty {
+      if extendedBackend.start() {
+        isMonitoring = true
+      } else {
+        failedHotKeys.append(contentsOf: extendedHotKeys)
+        extendedHotKeys.removeAll()
+      }
     }
   }
 
@@ -108,7 +137,13 @@ public final class HotKeyEngine: ObservableObject {
   /// never keep a hold-started recording open after the backend goes away.
   public func stop() {
     fnBackend.stop()
-    carbonBackend.stop()
+    fnIsMonitoring = false
+    carbonBackends.values.forEach { $0.stop() }
+    carbonBackends.removeAll()
+    extendedBackend.stop()
+    extendedHotKeys.removeAll()
+    failedHotKeys.removeAll()
+    pressedSources.removeAll()
     isMonitoring = false
     isKeyDown = false
     activeHotKey = nil
@@ -158,6 +193,41 @@ public final class HotKeyEngine: ObservableObject {
   }
 
   // MARK: - Private
+
+  private func startCarbon(_ hotKey: HotKey, keyCode: UInt16, modifiers: HotKey.ModifierSet, index: Int) {
+    let backend = CarbonKeyBackend(hotKeyID: UInt32(index + 1))
+    let sourceID = "carbon:\(index)"
+    backend.onKeyDown = { [weak self] _ in
+      self?.receiveKeyDown(source: sourceID, label: hotKey.displayString)
+    }
+    backend.onKeyUp = { [weak self] _ in
+      self?.receiveKeyUp(source: sourceID, label: hotKey.displayString)
+    }
+    if backend.start(keyCode: keyCode, modifiers: modifiers) {
+      carbonBackends[hotKey] = backend
+      isMonitoring = true
+    } else {
+      failedHotKeys.append(hotKey)
+    }
+  }
+
+  func receiveKeyDown(source: String, label: String) {
+    guard pressedSources.insert(source).inserted else { return }
+    isKeyDown = true
+    gestureDetector.keyDown(source: label)
+  }
+
+  func receiveKeyUp(source: String, label: String) {
+    guard pressedSources.remove(source) != nil, pressedSources.isEmpty else { return }
+    isKeyDown = false
+    gestureDetector.keyUp(source: label)
+  }
+
+  func cancelSource(_ source: String) {
+    guard pressedSources.remove(source) != nil, pressedSources.isEmpty else { return }
+    isKeyDown = false
+    gestureDetector.reset(source: "input disconnected")
+  }
 
   private func fireListeners(event: HotKeyEvent) {
     listeners[event.gesture]?.values.forEach { handler in

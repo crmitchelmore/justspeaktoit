@@ -163,6 +163,19 @@ final class AppSettings: ObservableObject {
     }
   }
 
+  @Published var additionalTranscriptionHotKeys: [HotKey] {
+    didSet {
+      do {
+        defaults.set(
+          try JSONEncoder().encode(additionalTranscriptionHotKeys),
+          forKey: DefaultsKey.additionalTranscriptionHotKeys.rawValue
+        )
+      } catch {
+        log.error("Failed to encode additional transcription hotkeys: \(error.localizedDescription)")
+      }
+    }
+  }
+
   @Published private(set) var trackedAPIKeyIdentifiers: [String] {
     didSet { persistence.store(trackedAPIKeyIdentifiers, key: .trackedKeyIdentifiers) }
   }
@@ -277,6 +290,7 @@ final class AppSettings: ObservableObject {
     recordingsDirectory =
       AppSettingsLaunchValues.storedRecordingsDirectory(in: defaults, fileManager: system.fileManager)
     selectedHotKey = AppSettingsLaunchValues.storedHotKey(in: defaults)
+    additionalTranscriptionHotKeys = AppSettingsLaunchValues.storedAdditionalHotKeys(in: defaults)
     trackedAPIKeyIdentifiers = persistence.strings(.trackedKeyIdentifiers)
     handsFreeDictationEnabled = Shared.handsFreeDictationEnabled.macOS.value(in: defaults)
     connectionPreWarmingEnabled =

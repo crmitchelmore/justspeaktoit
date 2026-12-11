@@ -361,6 +361,7 @@
   "otherPlatformKeys" : [
     "accessibilityInsertionMode",
     "activeDictationProfileID",
+    "additionalTranscriptionHotKeys",
     "allowAutomationConfigurationChanges",
     "analyticsConsent",
     "analyticsEnabled",

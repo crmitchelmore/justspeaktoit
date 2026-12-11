@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import CoreGraphics
 import SwiftUI
 
 /// A SwiftUI view that lets users record a custom hotkey or select the Fn key.
@@ -11,13 +12,25 @@ public struct HotKeyRecorder: View {
   @State private var isRecording = false
   @State private var pendingModifiers: HotKey.ModifierSet = []
   @State private var eventMonitor: Any?
+  @State private var recordingObserver: NSObjectProtocol?
+  @State private var recorderID = UUID()
   @State private var validationMessage: String?
+  @State private var extendedBackend: ExtendedHotKeyBackend?
 
   private let label: String
+  private let validate: (HotKey) -> String?
+  private static let activationNotification = Notification.Name("speak.hotKeyRecorderDidActivate")
 
   public init(_ label: String = "Hotkey", hotKey: Binding<HotKey>) {
     self.label = label
     self._hotKey = hotKey
+    self.validate = { _ in nil }
+  }
+
+  public init(_ label: String = "Hotkey", hotKey: Binding<HotKey>, validate: @escaping (HotKey) -> String?) {
+    self.label = label
+    self._hotKey = hotKey
+    self.validate = validate
   }
 
   public var body: some View {
@@ -58,7 +71,7 @@ public struct HotKeyRecorder: View {
 
   private var hotKeyDisplay: some View {
     Button {
-      if hotKey.isFnKey { return }
+      if hotKey.isFnKey && !isRecording { return }
       if isRecording {
         stopRecording()
       } else {
@@ -86,7 +99,9 @@ public struct HotKeyRecorder: View {
       )
     }
     .buttonStyle(.plain)
-    .disabled(hotKey.isFnKey)
+    .disabled(hotKey.isFnKey && !isRecording)
+    .accessibilityLabel("Record \(label)")
+    .accessibilityIdentifier("hotKeyRecorder.record")
   }
 
   private var recordingView: some View {
@@ -105,13 +120,13 @@ public struct HotKeyRecorder: View {
 
   private var fnToggle: some View {
     Toggle(isOn: Binding(
-      get: { hotKey.isFnKey },
+      get: { hotKey.isFnKey && !isRecording },
       set: { useFn in
         if useFn {
           stopRecording()
-          hotKey = .fnKey
+          accept(.fnKey)
         } else {
-          hotKey = .custom(keyCode: 49, modifiers: .option)  // Default: ⌥Space
+          startRecording()
         }
       }
     )) {
@@ -122,18 +137,21 @@ public struct HotKeyRecorder: View {
       }
     }
     .toggleStyle(.checkbox)
+    .accessibilityIdentifier("hotKeyRecorder.useFn")
   }
 
   private var clearButton: some View {
     Button {
       stopRecording()
-      hotKey = .custom(keyCode: 49, modifiers: .option)
+      accept(.custom(keyCode: 49, modifiers: .option))
     } label: {
       Text("Reset")
         .font(.caption)
         .foregroundStyle(.secondary)
     }
     .buttonStyle(.plain)
+    .accessibilityLabel("Reset \(label)")
+    .accessibilityIdentifier("hotKeyRecorder.reset")
   }
 
   // MARK: - Key Recording
@@ -143,14 +161,40 @@ public struct HotKeyRecorder: View {
     isRecording = true
     pendingModifiers = []
     validationMessage = nil
+    recordingObserver = NotificationCenter.default.addObserver(
+      forName: Self.activationNotification, object: nil, queue: .main
+    ) { notification in
+      guard let owner = notification.object as? UUID, owner != recorderID else { return }
+      MainActor.assumeIsolated { stopRecording() }
+    }
+    NotificationCenter.default.post(name: Self.activationNotification, object: recorderID)
     NotificationCenter.default.post(name: .speakHotKeyShouldPause, object: nil)
 
+    let backend = ExtendedHotKeyBackend()
+    backend.onEvent = { event in
+      guard isRecording, event.phase == .pressed else { return }
+      accept(event.hotKey)
+    }
+    backend.onFailure = {
+      validationMessage = "Extended function-key monitoring stopped. Check Input Monitoring in System Settings."
+    }
+    if !CGPreflightListenEventAccess() { _ = CGRequestListenEventAccess() }
+    if !backend.start() {
+      validationMessage = "F21-F24 require Input Monitoring permission in System Settings."
+    }
+    extendedBackend = backend
     eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { event in
       handleKeyEvent(event) ? nil : event
     }
   }
 
   private func stopRecording() {
+    if let recordingObserver {
+      NotificationCenter.default.removeObserver(recordingObserver)
+      self.recordingObserver = nil
+    }
+    extendedBackend?.stop()
+    extendedBackend = nil
     if let eventMonitor {
       NSEvent.removeMonitor(eventMonitor)
       self.eventMonitor = nil
@@ -163,6 +207,7 @@ public struct HotKeyRecorder: View {
   }
 
   private func handleKeyEvent(_ event: NSEvent) -> Bool {
+    guard isRecording else { return false }
     // Track modifier-only presses
     if KeyCodeMapping.modifierKeyCodes.contains(event.keyCode) {
       pendingModifiers = HotKey.ModifierSet(from: event.modifierFlags)
@@ -180,6 +225,12 @@ public struct HotKeyRecorder: View {
       from: event.modifierFlags.intersection([.command, .shift, .option, .control])
     )
 
+    if let character = event.charactersIgnoringModifiers?.unicodeScalars.first?.value,
+       (UInt32(NSF21FunctionKey)...UInt32(NSF24FunctionKey)).contains(character) {
+      accept(.hid(usage: 0x70 + character - UInt32(NSF21FunctionKey), modifiers: modifiers))
+      return true
+    }
+
     // Allow dedicated extended keys as single-key hotkeys, but keep ordinary typing keys modifier-gated.
     guard KeyCodeMapping.isSupportedCustomHotKey(
       keyCode: event.keyCode,
@@ -189,10 +240,19 @@ public struct HotKeyRecorder: View {
       return true
     }
 
-    validationMessage = nil
-    hotKey = .custom(keyCode: event.keyCode, modifiers: modifiers)
-    stopRecording()
+    accept(.custom(keyCode: event.keyCode, modifiers: modifiers))
     return true
+  }
+
+  private func accept(_ value: HotKey) {
+    NotificationCenter.default.post(name: Self.activationNotification, object: recorderID)
+    if let message = validate(value) {
+      validationMessage = message
+      return
+    }
+    validationMessage = nil
+    hotKey = value
+    stopRecording()
   }
 }
 

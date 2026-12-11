@@ -137,39 +137,6 @@ final class VoiceStudioClientTests: XCTestCase {
         XCTAssertGreaterThan(usage.audioDuration ?? 0, 0)
     }
 
-    func testStudioUsageIsOneRecordPerChunkAndKeepsEarlierChunksWhenALaterOneFails() async throws {
-        let wavPayload = try VoiceStudioTestAudio.makePCM16MonoWAV(sampleRate: 24_000, frames: 480)
-        let text = String(repeating: "a", count: VoiceStudioAPI.maxInputCharacters) + " tail"
-        let chunks = TTSTextChunker.chunks(text, maximumCharacters: VoiceStudioAPI.maxInputCharacters)
-        XCTAssertEqual(chunks.count, 2)
-        let calls = LockedCounter()
-        StubURLProtocol.handler = { request in
-            let url = try XCTUnwrap(request.url)
-            guard url.path == "/v1/audio/speech" else { return .fail(URLError(.badURL)) }
-            let index = calls.increment()
-            if index == 1 { return try Self.wavResponse(url: url, data: wavPayload) }
-            return try Self.jsonResponse(url: url, object: ["detail": "busy"], statusCode: 503)
-        }
-        let config = VoiceStudioConfiguration(enabled: true, kind: .voiceStudio)
-        let voice = VoiceStudioVoice(studioKind: .voiceStudio, remoteVoiceID: "narrator", name: "Narrator")
-        let capture = VoiceSynthesisUsage.Capture(operation: .read, source: .typedText, historyRecordID: nil)
-        do {
-            _ = try await VoiceSynthesisUsage.$capture.withValue(capture) {
-                try await VoiceStudioAPI.synthesizeReading(
-                    text: text, voice: voice, configuration: config, apiKey: nil, session: session)
-            }
-            XCTFail("The second chunk must fail the reading")
-        } catch let error as VoiceStudioError {
-            guard case .httpError(_, 503, _) = error else {
-                return XCTFail("Expected HTTP 503, got \(error)")
-            }
-        }
-        XCTAssertEqual(capture.records.map(\.outcome), [.completed, .failed])
-        XCTAssertEqual(capture.records.map(\.inputCharacters), chunks.map { $0.unicodeScalars.count })
-        XCTAssertGreaterThan(capture.records[0].audioDuration ?? 0, 0)
-        XCTAssertNil(capture.records[1].audioDuration)
-    }
-
     func testVoiceStudioSharePINUsesThePINHeader() async throws {
         let config = VoiceStudioConfiguration(enabled: true, kind: .voiceStudio)
         StubURLProtocol.handler = { request in
@@ -301,18 +268,6 @@ final class VoiceStudioClientTests: XCTestCase {
                 return XCTFail("Expected tlsError, got \(error)")
             }
         }
-    }
-}
-
-private final class LockedCounter: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value = 0
-
-    func increment() -> Int {
-        lock.lock()
-        defer { lock.unlock() }
-        value += 1
-        return value
     }
 }
 

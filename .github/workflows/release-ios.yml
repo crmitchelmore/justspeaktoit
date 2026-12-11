@@ -453,7 +453,7 @@ jobs:
 
       - name: Check App Store SDK in archive
         if: steps.preflight.outputs.skip_upload != 'true'
-        uses: crmitchelmore/app-ci/actions/verify-ios-sdk@406d5464b4a9e32c2d845c0311a75d6bfb9b2914 # v1.2.1
+        uses: crmitchelmore/app-ci/actions/verify-ios-sdk@3da5d9486fb3acf80cd4562af246116392fb01b1 # v1.0.0
         with:
           archive: build/SpeakiOS.xcarchive
 

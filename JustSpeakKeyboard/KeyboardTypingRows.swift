@@ -28,8 +28,7 @@ struct KeyboardTypingRows: View {
                     HStack(spacing: 2) {
                         if row == 2 {
                             let shift = page == .letters
-                            let modifierTitle = shift ? (uppercase ? "⬆︎" : "⇧") : (page == .numbers ? "#+=" : "123")
-                            KeyboardTypingKey(title: modifierTitle,
+                            KeyboardTypingKey(title: shift ? "⇧" : (page == .numbers ? "#+=" : "123"),
                                               label: shift ? "Shift" : (page == .numbers ? "More symbols" : "Numbers"),
                                               identifier: shift ? "keyboardKey-shift" : "keyboardKey-symbols",
                                               modifier: true, selected: shift && uppercase) {

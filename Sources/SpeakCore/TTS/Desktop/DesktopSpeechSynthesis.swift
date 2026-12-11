@@ -83,7 +83,8 @@ public struct DesktopSpeechSynthesis: Sendable {
                 throw VoiceStudioError.disabled
             }
             guard config.kind == studioVoice.studioKind else {
-                throw VoiceSynthesisConfigurationError.unsupportedVoice
+                throw VoiceStudioError.unsupportedCapability(
+                    kind: config.kind, capability: "voice '\(studioVoice.name)'")
             }
         } else {
             let isKnown = DesktopSpeechVoice.voices.contains(voice)

@@ -30,7 +30,7 @@ public enum VoiceStudioKind: String, CaseIterable, Codable, Hashable, Identifiab
     public var defaultBaseURLString: String {
         switch self {
         case .voicebox: "http://127.0.0.1:17493"
-        case .voiceStudio: "http://localhost:8000"
+        case .voiceStudio: "http://localhost:3900"
         case .gptSoVITS: "http://127.0.0.1:9880"
         }
     }
@@ -178,6 +178,31 @@ public struct VoiceStudioVoice: Equatable, Hashable, Identifiable, Codable, Send
     public static func kind(forCanonicalID identifier: String) -> VoiceStudioKind? {
         VoiceStudioKind.allCases.first { kind in
             identifier == kind.rawValue || identifier.hasPrefix("\(kind.rawValue)/")
+        }
+    }
+
+    /// The voice a stored Read Aloud id names for this configuration.
+    /// A mismatch or unknown id fails here and is never given to another studio.
+    public static func resolved(
+        canonicalID: String, configuration: VoiceStudioConfiguration
+    ) throws -> Self {
+        guard let kind = kind(forCanonicalID: canonicalID) else {
+            throw VoiceStudioError.unsupportedCapability(
+                kind: configuration.kind, capability: "voice '\(canonicalID)'")
+        }
+        guard kind == configuration.kind else {
+            throw VoiceStudioError.unsupportedCapability(
+                kind: configuration.kind, capability: "voice '\(canonicalID)'")
+        }
+        switch kind {
+        case .gptSoVITS:
+            return gptSoVITSDefaultVoice(language: configuration.gptSoVITSTextLanguage)
+        case .voicebox, .voiceStudio:
+            guard let remoteID = remoteVoiceID(fromCanonicalID: canonicalID, kind: kind) else {
+                throw VoiceStudioError.invalidResponse(
+                    kind: kind, detail: "The saved voice id is not a \(kind.displayName) profile.")
+            }
+            return Self(studioKind: kind, remoteVoiceID: remoteID, name: remoteID)
         }
     }
 

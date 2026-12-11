@@ -118,35 +118,89 @@ public enum VoiceStudioAPI {
             baseURLString: configuration.resolvedBaseURLString,
             apiKey: apiKey
         )
+        if configuration.kind == .gptSoVITS, let configError = configuration.gptSoVITSValidationError() {
+            throw configError
+        }
         let context = VoiceStudioRequestContext(
             kind: configuration.kind,
             endpoint: endpoint,
             apiKey: apiKey,
             session: session
         )
+        // One record per request, opened only after the endpoint and key are accepted.
+        let capture = VoiceSynthesisUsage.capture
+        let ticket = capture?.begin(
+            voice: .studio(voice), inputCharacters: text.unicodeScalars.count, usesSSML: false)
+        do {
+            let audio: VoiceStudioWAV.NormalizedAudio
+            switch configuration.kind {
+            case .voicebox:
+                audio = try await synthesizeVoicebox(
+                    text: text, voice: voice, language: language, context: context)
+            case .voiceStudio:
+                audio = try await synthesizeVoiceStudio(
+                    text: text, voice: voice, language: language, context: context)
+            case .gptSoVITS:
+                audio = try await synthesizeGPTSoVITS(
+                    text: text, configuration: configuration, language: language, context: context)
+            }
+            if let ticket {
+                capture?.finish(ticket, outcome: .completed, audioDuration: audio.duration)
+            }
+            return audio
+        } catch {
+            if let ticket {
+                capture?.finish(ticket, outcome: error is CancellationError ? .cancelled : .failed)
+            }
+            throw error
+        }
+    }
 
-        switch configuration.kind {
-        case .voicebox:
-            return try await synthesizeVoicebox(
-                text: text,
-                voice: voice,
-                language: language,
-                context: context
-            )
-        case .voiceStudio:
-            return try await synthesizeVoiceStudio(
-                text: text,
-                voice: voice,
-                language: language,
-                context: context
-            )
-        case .gptSoVITS:
-            return try await synthesizeGPTSoVITS(
-                text: text,
-                configuration: configuration,
-                language: language,
-                context: context
-            )
+    /// Speaks a whole Read Aloud through the configured studio and returns one canonical WAV.
+    ///
+    /// Chunking, each studio request, and joining stay here so macOS, Windows and Linux
+    /// only supply settings, the key, and playback. Every failure is a `VoiceStudioError`.
+    public static func synthesizeReading(
+        text: String,
+        voice: VoiceStudioVoice,
+        configuration: VoiceStudioConfiguration,
+        apiKey: String?,
+        language: String? = nil,
+        session: URLSession = .shared
+    ) async throws -> Data {
+        guard configuration.enabled else { throw VoiceStudioError.disabled }
+        guard voice.studioKind == configuration.kind else {
+            throw VoiceStudioError.unsupportedCapability(
+                kind: configuration.kind, capability: "voice '\(voice.name)'")
+        }
+        if let gptError = configuration.gptSoVITSValidationError() { throw gptError }
+        let segments = TTSTextChunker.chunks(text, maximumCharacters: maxInputCharacters)
+        guard !segments.isEmpty else {
+            throw VoiceStudioError.invalidResponse(
+                kind: configuration.kind, detail: "There is no text to speak.")
+        }
+        let trimmedKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let key = trimmedKey.isEmpty ? nil : trimmedKey
+        do {
+            return try await DesktopSpeechHTTP.joinedWAV(
+                segments, sampleRate: VoiceStudioWAV.canonicalSampleRate
+            ) { segment in
+                let normalized = try await synthesize(
+                    text: segment, voice: voice, configuration: configuration,
+                    apiKey: key, language: language, session: session)
+                return DeepgramSpeechAudio(
+                    wav: normalized.wavData,
+                    sampleRate: normalized.sampleRate,
+                    frameCount: normalized.frameCount
+                )
+            }
+        } catch let error as VoiceStudioError {
+            throw error
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw VoiceStudioError.invalidResponse(
+                kind: configuration.kind, detail: error.localizedDescription)
         }
     }
 
@@ -186,7 +240,8 @@ public enum VoiceStudioAPI {
             url: endpoint.endpointURL(path: "profiles"),
             method: "POST",
             apiKey: apiKey,
-            timeout: 60
+            timeout: 60,
+            kind: .voicebox
         )
         urlRequest.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         urlRequest.httpBody = multipartBody

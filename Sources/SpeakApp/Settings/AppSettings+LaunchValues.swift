@@ -1,6 +1,7 @@
 import Foundation
 import SpeakCore
 import SpeakHotKeys
+import os.log
 
 /// Values `AppSettings` reads once at launch whose loading is more than a
 /// single stored-value lookup.
@@ -53,6 +54,21 @@ enum AppSettingsLaunchValues {
       return decoded.isSupportedForGlobalMonitoring ? decoded : .fnKey
     }
     return .fnKey
+  }
+
+  static func storedAdditionalHotKeys(in defaults: UserDefaults) -> [HotKey] {
+    guard let data = defaults.data(forKey: ApplicationPreferenceKey.additionalTranscriptionHotKeys.rawValue) else {
+      return []
+    }
+    do {
+      let values = try JSONDecoder().decode([HotKey].self, from: data)
+      var seen: Set<HotKey> = []
+      return values.filter { $0.isSupportedForGlobalMonitoring && seen.insert($0).inserted }
+    } catch {
+      SpeakLogger.logger(category: "AppSettings")
+        .error("Failed to load additional transcription hotkeys: \(error.localizedDescription)")
+      return []
+    }
   }
 
   private static func defaultRecordingsDirectory(fileManager: FileManager) -> URL {

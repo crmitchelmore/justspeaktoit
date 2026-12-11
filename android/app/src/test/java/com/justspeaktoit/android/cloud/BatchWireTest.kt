@@ -580,7 +580,9 @@ class BatchWireTest {
     @Test
     fun testParsers_reportAMalformedResponseAsAServerFailure() {
         for (parse in listOf<(String) -> String>(BatchWire::deepgramText, BatchWire::revAIText, BatchWire::speechmaticsText)) {
-            assertEquals(DictationFailure.Server, assertThrows(CloudException::class.java) { parse("not json") }.failure)
+            assertEquals(DictationFailure.Server, assertThrows(CloudException::class.java) {
+                val _ = parse("not json")
+            }.failure)
         }
         assertEquals(
             DictationFailure.Server,

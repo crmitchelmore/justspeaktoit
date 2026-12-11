@@ -306,7 +306,9 @@ class AccountVoicesTest {
                 return SpeechHttpResponse(200, byteArrayOf())
             }
         }
-        runCatching { CloudSpeechSynthesizer(http).synthesize(voice, CloudSpeechSynthesizer.Segment("hi", false), "k", "en") }
+        val _ = runCatching {
+            CloudSpeechSynthesizer(http).synthesize(voice, CloudSpeechSynthesizer.Segment("hi", false), "k", "en")
+        }
         val sent = String(checkNotNull(http.request).body)
         assertTrue(sent.contains("my_voice"))
         assertTrue(!sent.contains("{voice}"))

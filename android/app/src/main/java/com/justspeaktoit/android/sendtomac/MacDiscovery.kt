@@ -73,7 +73,7 @@ internal class MacDiscovery(context: Context, private val serviceType: String) {
     fun stop() {
         val current = listener ?: return
         listener = null
-        runCatching { nsd.stopServiceDiscovery(current) }
+        val _ = runCatching { nsd.stopServiceDiscovery(current) }
     }
 
     @Synchronized
@@ -121,7 +121,7 @@ internal class MacDiscovery(context: Context, private val serviceType: String) {
             Thread.currentThread().interrupt()
             throw IOException("Interrupted", error)
         } finally {
-            runCatching { nsd.stopServiceDiscovery(browse) }
+            val _ = runCatching { nsd.stopServiceDiscovery(browse) }
         }
         return found.get() ?: throw IOException("$macName is not advertising Send to Mac")
     }
@@ -155,7 +155,7 @@ internal class MacDiscovery(context: Context, private val serviceType: String) {
         try {
             await(latch, timeoutMs)
         } finally {
-            runCatching { nsd.unregisterServiceInfoCallback(callback) }
+            val _ = runCatching { nsd.unregisterServiceInfoCallback(callback) }
         }
         return result.get() ?: throw IOException("Couldn't resolve ${service.serviceName}")
     }

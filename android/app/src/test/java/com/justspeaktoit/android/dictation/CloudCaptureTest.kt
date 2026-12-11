@@ -222,7 +222,7 @@ class CloudCaptureTest {
         val entered = CountDownLatch(1)
         val handle = AtomicReference<CallHandle>()
         val job = launch(Dispatchers.Default) {
-            runCatching {
+            val _ = runCatching {
                 capture.call(60_000) { call ->
                     handle.set(call)
                     entered.countDown()

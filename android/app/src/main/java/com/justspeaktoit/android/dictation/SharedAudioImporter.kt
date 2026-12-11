@@ -24,7 +24,7 @@ internal class SharedAudioImporter(
         open: () -> InputStream?,
     ): SharedAudio.Format {
         val stream = AtomicReference<InputStream?>(null)
-        val closeStream: () -> Unit = { runCatching { stream.get()?.close() } }
+        val closeStream: () -> Unit = { val _ = runCatching { stream.get()?.close() } }
         return capture.bounded(deadlineMs, DictationFailure.Audio, closeStream) {
             // Senders often declare a generic type such as audio/*; the provider's type is more precise.
             val format = SharedAudio.format(declaredType) ?: SharedAudio.format(providerType())

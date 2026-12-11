@@ -197,7 +197,7 @@ internal class SendToMacClient(
             awaitAcknowledgement()
             val end = PhoneMessages.sessionEnd(sessionId, text, durationSeconds, PhoneMessages.wordCount(text))
             // The Mac already has the transcript; a lost session end changes nothing it shows.
-            runCatching { sendSealed(end) }
+            val _ = runCatching { sendSealed(end) }
         }
 
         private fun awaitAcknowledgement() {

@@ -438,7 +438,9 @@ internal class BatchTranscriber(
     /** Best effort, with its own handle: the dictation's call may already be cancelled. */
     private fun cleanup(requests: List<BatchWire.Request>) {
         background {
-            for (request in requests) runCatching { transport.exchange(request, CallHandle()) }
+            for (request in requests) {
+                val _ = runCatching { transport.exchange(request, CallHandle()) }
+            }
         }
     }
 

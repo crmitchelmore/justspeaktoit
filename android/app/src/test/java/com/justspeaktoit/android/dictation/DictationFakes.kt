@@ -592,7 +592,7 @@ internal class ViewModelHarness(
     fun clear() = onMain { store.clear() }
 
     fun close() {
-        runCatching { clear() }
+        val _ = runCatching { clear() }
         main.close()
     }
 

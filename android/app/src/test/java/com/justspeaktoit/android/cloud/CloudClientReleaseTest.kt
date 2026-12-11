@@ -23,7 +23,7 @@ class CloudClientReleaseTest {
     fun startSilentServer() {
         server = ServerSocket(0)
         thread(isDaemon = true) {
-            runCatching {
+            val _ = runCatching {
                 while (true) {
                     accepted += server.accept()
                     connected.countDown()
@@ -34,7 +34,7 @@ class CloudClientReleaseTest {
 
     @After
     fun stopServer() {
-        accepted.forEach { runCatching { it.close() } }
+        accepted.forEach { val _ = runCatching { it.close() } }
         server.close()
     }
 

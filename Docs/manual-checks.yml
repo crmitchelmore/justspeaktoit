@@ -25,7 +25,9 @@ sessions:
           - "Try recording a duplicate binding and an enabled action shortcut. Edit one additional binding, then remove the other."
           - "Restart the Alpha and verify the remaining primary and additional bindings. If using F21-F24, start a hold then disconnect that keyboard."
           - "Start recording the primary shortcut, then switch to an additional hotkey recorder without cancelling first. Record a different binding and verify the primary stays unchanged. Cancel another capture and verify transcription activation resumes."
-        expected: "Any number of extra bindings can be configured without changing the primary. All share activation and timing, work regardless of keyboard identity and survive restart. Duplicates/conflicts show an error. Removed bindings stop activating. Overlap, disconnect and shortcut recording leave no stuck recording; an unavailable registration is visible."
+          - "Select Use Fn key. On a keyboard that exposes Fn to macOS, press and release Fn: the binding changes only after release and verification does not start dictation. A different key or a modifier cancels Fn verification with an explanation and leaves the previous binding unchanged."
+          - "On a keyboard whose Fn stays internal, select Use Fn key and press Fn: the previous binding must remain unchanged. Read the hardware limitation, then press Escape, uncheck Use Fn key or cancel capture and verify the previous shortcut still works."
+        expected: "Any number of extra bindings can be configured without changing the primary. All share activation and timing, work regardless of keyboard identity and survive restart. Duplicates/conflicts show an error. Removed bindings stop activating. Overlap, disconnect and shortcut recording leave no stuck recording; an unavailable registration is visible. Fn is saved only after a detected press/release; unsupported-keyboard capture can be cancelled without losing the previous binding."
         final_gate: false
       - id: "mac-system-audio-capture"
         issues:

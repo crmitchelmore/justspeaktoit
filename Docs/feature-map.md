@@ -140,7 +140,7 @@ The flags live in `Project.swift`; release selection is in
 | F52 | System audio capture | Yes | N/A | Partial | Yes | N/A | #1854 | System-only and mixed dictation use CoreAudio on macOS, WASAPI on Windows and PulseAudio/PipeWire on Linux. Windows mixed device qualification is pending. |
 | F53 | Voice creation | Partial | N/A | Partial | Partial | N/A | #1819 | Desktop-only by owner decision (18 Nov 2026). Voice profiles, consent, quality gate, History VAD trim and My voices picker (#1821), plus local voice studios (F54 / #1823); engines (#1822, #1824) pending. Windows/Linux native editors stage guided recordings, files and trimmed History clips. |
 | F54 | Local voice studio (Voicebox, VoiceStudio, GPT-SoVITS) | Yes | N/A | Yes | Yes | N/A | | Desktop only (owner decision, #1819 / #1823). HTTP client only; cleartext `http://` allowed only on loopback; remote hosts require HTTPS + API key. |
-| F55 | Additional transcription hotkeys | Yes | N/A | No | No | N/A | #1967 | Mac: any number of extra bindings, including F21-F24, on any keyboard. |
+| F55 | Additional transcription hotkeys | Yes | N/A | No | No | N/A | #1967 | Mac: unlimited extra bindings, including F21-F24; Fn selection requires a detected press/release. |
 
 ## Features
 
@@ -643,7 +643,7 @@ The flags live in `Project.swift`; release selection is in
 - **How:** Add, edit or remove any number of additional transcription hotkeys without replacing the primary binding. All bindings share F01's activation and timing settings. Duplicate bindings and enabled action-shortcut conflicts are rejected; unavailable native registrations are shown rather than silently replacing the primary. There are no manufacturer, model or receiver filters, and nothing is automatically bound.
 - **Refs:** `Sources/SpeakApp/Views/Settings/AdditionalTranscriptionHotKeysView.swift`, `Sources/SpeakHotKeys/HotKeyEngine.swift`, `Sources/SpeakHotKeys/ExtendedHotKeyBackend.swift`
 - **Sunset:** none
-- **Nuances:** F21-F24 have no macOS virtual key codes, so their configurable chords use a non-seizing in-process HID observer on every keyboard; Fn and F21-F24 require Input Monitoring. All other custom bindings retain Carbon registration. Overlapping inputs remain held until the last release; disconnect cancels a held extended input without generating a tap. Recording a shortcut pauses all transcription bindings. Alpha's unchosen primary stays unarmed when an additional binding is added. Existing installations have an empty additional list.
+- **Nuances:** F21-F24 have no macOS virtual key codes, so their configurable chords use a non-seizing in-process HID observer on every keyboard; Fn and F21-F24 require Input Monitoring. Selecting Fn verifies a detected solo press and release before changing the binding; Escape, unchecking the option or cancelling preserves the previous shortcut. A different key or modifier cancels Fn verification without changing the shortcut. Some external keyboards handle Fn entirely in firmware and send no macOS Fn event; the recorder explains this limitation rather than claiming a working binding. All other custom bindings retain Carbon registration. Overlapping inputs remain held until the last release; disconnect cancels a held extended input without generating a tap. Recording a shortcut pauses all transcription bindings. Alpha's unchosen primary stays unarmed when an additional binding is added. Existing installations have an empty additional list.
 
 ## Companion surfaces
 

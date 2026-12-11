@@ -813,6 +813,20 @@ sessions:
       - "iOS Settings \u203a Action Button \u203a Controls: choose Transcribe Voice (Just Speak to It Alpha)."
       - "Have Notes open on a scratch note, AirPods in their case, and your Mac (same Apple ID, Handoff on) nearby."
     items:
+      - id: "ios-keyboard-history-contrast"
+        issues:
+          - 1966
+        title: "Keyboard keys and History filters stay readable in every appearance"
+        minutes: 4
+        core: false
+        build: "The first iOS Alpha containing PR #1966, on iPhone or iPad"
+        steps:
+          - "Using made-up text in Notes, check letter and modifier titles while resting and held, with Shift selected and unselected."
+          - "Repeat in Light and Dark appearance, then with Increase Contrast enabled."
+          - "Open History and check its filter button with no filter and with an active filter. Verify both states remain distinguishable."
+          - "As a regression check, confirm the unchanged pickup chip's insert and dismiss controls remain readable."
+        expected: "Key titles remain readable before, during and after a press; held keys and selected Shift are visibly distinct. Both History filter states and the pickup controls remain readable in every appearance."
+        final_gate: false
       - id: "iphone-keyboard-hex-improvements"
         issues:
           - 1961

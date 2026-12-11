@@ -40,7 +40,7 @@ export function formatResultsIssue({ catalogue, results, items, date, compact = 
   const summary = [`${count('pass')} pass`, `${count('fail')} fail`, `${count('skip')} skip`];
   if (decisions) summary.push(`${decisions} decision${decisions === 1 ? '' : 's'}`);
   const title = `Manual QA results ${date} (${summary.join(', ')})`;
-  const lines = ['Submitted from https://justspeaktoit.com/qa. The results workflow comments on each linked issue.', ''];
+  const lines = ['Submitted from https://just-speak-to-it.thinkplay.chatgpt.site/qa.', ''];
   for (const entry of results) {
     const item = items[entry.id] || {};
     const reference = item.issues?.length ? ` (${item.issues.map(issue => `#${issue}`).join(', ')})` : '';
@@ -52,8 +52,8 @@ export function formatResultsIssue({ catalogue, results, items, date, compact = 
       if (entry.note) lines.push('', quote(entry.note), '');
     }
   }
-  if (compact) lines.push(`- Passes and skips: see the results block (${summary.join(', ')}).`);
-  lines.push('', '<!-- Machine-readable results: do not edit below this line. -->', encodeResultsBlock(catalogue, results, compact));
+  if (compact) lines.push('- Passes and skips: see results data.');
+  lines.push('', '<!-- Results data: do not edit. -->', encodeResultsBlock(catalogue, results, compact));
   return { title, body: lines.join('\n') };
 }
 

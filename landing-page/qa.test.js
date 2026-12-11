@@ -66,6 +66,7 @@ test('a submitted page produces an issue the workflow accepts', () => {
     : index % 2 ? { id: item.id, result: 'fail', note: `Line one\nline \`two\` for ${item.id}` } : { id: item.id, result: 'pass' }));
   const issue = formatResultsIssue({ catalogue: catalogue.hash, results, items, date: '2026-11-04' });
   assert.match(issue.title, /^Manual QA results 2026-11-04 \(/);
+  assert.ok(issue.body.startsWith('Submitted from https://just-speak-to-it.thinkplay.chatgpt.site/qa.'));
   const parsed = parseResults(issue.body, catalogue);
   const available = results.filter(entry => !items[entry.id].testflightBuild).length;
   assert.equal(parsed.results.length, available);

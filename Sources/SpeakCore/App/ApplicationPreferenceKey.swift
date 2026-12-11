@@ -90,6 +90,7 @@ public enum ApplicationPreferenceKey: String, CaseIterable, Sendable {
     case modulatePIIPhiTagging
     case accessibilityInsertionMode
     case selectedHotKey
+    case additionalTranscriptionHotKeys
     case paidAccessRoutingEnabled
     case simpleModelChoices
     case rememberedLocalTranscriptionSource

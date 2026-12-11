@@ -9,6 +9,8 @@ import Foundation
 public enum HotKey: Codable, Hashable, Sendable {
   case fnKey
   case custom(keyCode: UInt16, modifiers: ModifierSet)
+  /// F21-F24, which macOS does not assign virtual key codes.
+  case hid(usage: UInt32, modifiers: ModifierSet)
 
   /// Modifier flags stored as a Codable, Sendable, Hashable set.
   public struct ModifierSet: OptionSet, Codable, Hashable, Sendable {
@@ -55,19 +57,32 @@ public enum HotKey: Codable, Hashable, Sendable {
     case .fnKey:
       return "🌐 Fn"
     case .custom(let keyCode, let modifiers):
-      var parts: [String] = []
-      if modifiers.contains(.control) { parts.append("⌃") }
-      if modifiers.contains(.option) { parts.append("⌥") }
-      if modifiers.contains(.shift) { parts.append("⇧") }
-      if modifiers.contains(.command) { parts.append("⌘") }
-      parts.append(KeyCodeMapping.string(for: keyCode))
-      return parts.joined()
+      return Self.displayString(key: KeyCodeMapping.string(for: keyCode), modifiers: modifiers)
+    case .hid(let usage, let modifiers):
+      return Self.displayString(key: "F\(Int(usage) - 0x70 + 21)", modifiers: modifiers)
     }
+  }
+
+  private static func displayString(key: String, modifiers: ModifierSet) -> String {
+    var parts: [String] = []
+    if modifiers.contains(.control) { parts.append("⌃") }
+    if modifiers.contains(.option) { parts.append("⌥") }
+    if modifiers.contains(.shift) { parts.append("⇧") }
+    if modifiers.contains(.command) { parts.append("⌘") }
+    parts.append(key)
+    return parts.joined()
   }
 
   public var isFnKey: Bool {
     if case .fnKey = self { return true }
     return false
+  }
+
+  public var requiresInputMonitoring: Bool {
+    switch self {
+    case .fnKey, .hid: return true
+    case .custom: return false
+    }
   }
 
   /// Whether this binding is safe and supported for system-wide monitoring.
@@ -80,6 +95,8 @@ public enum HotKey: Codable, Hashable, Sendable {
         keyCode: keyCode,
         hasModifiers: !modifiers.isEmpty
       )
+    case .hid(let usage, _):
+      return ExtendedHotKeyState.keyUsages.contains(usage)
     }
   }
 }

@@ -134,7 +134,7 @@ public enum DataMigrationPreferenceCatalog {
             return .number
         case .assemblyAIIgnoredPronunciationTerms, .recoveredTranscriptionKeywords, .ttsFavoriteVoices:
             return .stringArray
-        case .selectedHotKey, .ttsPronunciationDictionary:
+        case .selectedHotKey, .additionalTranscriptionHotKeys, .ttsPronunciationDictionary:
             return .json
         case .appearance, .visualDensity, .transcriptionMode, .liveTranscriptionModel,
              .batchTranscriptionModel, .localTranscriptionModel, .localTranscriptionMode,

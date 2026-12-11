@@ -83,8 +83,21 @@ public final class VoiceProfileStore: @unchecked Sendable {
         public init(
             deletedProfileID: UUID,
             deletedProfileName: String,
+            remoteBindings: [VoiceProfileRemoteBinding]
+        ) {
+            self.init(
+                deletedProfileID: deletedProfileID,
+                deletedProfileName: deletedProfileName,
+                remoteBindings: remoteBindings,
+                remoteDeletionRequested: false
+            )
+        }
+
+        public init(
+            deletedProfileID: UUID,
+            deletedProfileName: String,
             remoteBindings: [VoiceProfileRemoteBinding],
-            remoteDeletionRequested: Bool = false
+            remoteDeletionRequested: Bool
         ) {
             self.deletedProfileID = deletedProfileID
             self.deletedProfileName = deletedProfileName
@@ -330,6 +343,11 @@ extension VoiceProfileStore {
         }
     }
 
+    /// Removes the local profile and returns its remote clones without requesting their deletion.
+    public func deleteProfile(id: UUID) throws -> DeletionResult {
+        try deleteProfile(id: id, alsoRequestRemoteDeletion: false)
+    }
+
     /// Removes the profile, all clips, all local embeddings and bindings.
     ///
     /// Remote clones are listed on the result. When `alsoRequestRemoteDeletion` is true
@@ -337,7 +355,7 @@ extension VoiceProfileStore {
     /// is contacted.
     public func deleteProfile(
         id: UUID,
-        alsoRequestRemoteDeletion: Bool = false,
+        alsoRequestRemoteDeletion: Bool,
         now: Date = Date()
     ) throws -> DeletionResult {
         try lock.withLock {

@@ -20,6 +20,8 @@ enum MigrationPreferenceSchema {
         switch record.id {
         case ApplicationPreferenceKey.selectedHotKey.rawValue:
             _ = try MigrationCoding.decode(HotKey.self, record.value)
+        case ApplicationPreferenceKey.additionalTranscriptionHotKeys.rawValue:
+            _ = try MigrationCoding.decode([HotKey].self, record.value)
         case "customShortcutBindings":
             _ = try MigrationCoding.decode([ShortcutAction: KeyBinding].self, record.value)
         case ApplicationPreferenceKey.ttsPronunciationDictionary.rawValue:

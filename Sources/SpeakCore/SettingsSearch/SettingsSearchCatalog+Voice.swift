@@ -115,6 +115,13 @@ extension SettingsSearchCatalog {
             settingKeys: ["selectedHotKey"], platforms: .macOS
         ),
         SettingsSearchEntry(
+            id: "shortcuts.additionalTranscriptionHotKeys", title: "Additional Transcription Hotkeys",
+            section: .shortcuts, systemImage: "keyboard.badge.ellipsis",
+            summary: "Add, edit or remove extra transcription hotkeys without changing the primary shortcut.",
+            keywords: ["additional hotkeys", "multiple hotkeys", "activation keys", "F21", "F22", "F23", "F24"],
+            settingKeys: ["additionalTranscriptionHotKeys"], platforms: .macOS
+        ),
+        SettingsSearchEntry(
             id: "shortcuts.activation", title: "Activation", section: .shortcuts, systemImage: "command.square",
             summary: "Hold, tap or double-tap to record, cancelling with Escape and keeping cancelled audio.",
             keywords: [

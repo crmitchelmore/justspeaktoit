@@ -2,7 +2,7 @@
 # and the Manual QA results workflow. See Docs/manual-qa.md for the format.
 # Strict YAML subset: 2-space indents, double-quoted strings, integers, booleans.
 version: 1
-updated: "2026-11-27"
+updated: "2026-12-11"
 sessions:
   - id: "mac"
     device: "Mac"
@@ -12,6 +12,21 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
+      - id: "mac-additional-transcription-hotkeys"
+        issues:
+          - 1967
+        title: "Additional transcription hotkeys preserve the primary shortcut"
+        minutes: 4
+        core: false
+        build: "Just Speak to It for Mac, an Alpha with Additional Transcription Hotkeys"
+        steps:
+          - "Leave the primary Trigger Key unchanged. In Keyboard settings add two Additional Transcription Hotkeys; include an F21-F24 chord if a keyboard provides one, granting Input Monitoring when requested."
+          - "Exercise the primary and each additional binding using the selected activation style. Hold two bindings together and release one at a time."
+          - "Try recording a duplicate binding and an enabled action shortcut. Edit one additional binding, then remove the other."
+          - "Restart the Alpha and verify the remaining primary and additional bindings. If using F21-F24, start a hold then disconnect that keyboard."
+          - "Start recording the primary shortcut, then switch to an additional hotkey recorder without cancelling first. Record a different binding and verify the primary stays unchanged. Cancel another capture and verify transcription activation resumes."
+        expected: "Any number of extra bindings can be configured without changing the primary. All share activation and timing, work regardless of keyboard identity and survive restart. Duplicates/conflicts show an error. Removed bindings stop activating. Overlap, disconnect and shortcut recording leave no stuck recording; an unavailable registration is visible."
+        final_gate: false
       - id: "mac-system-audio-capture"
         issues:
           - 1854

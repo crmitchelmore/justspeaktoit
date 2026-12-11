@@ -16,7 +16,7 @@ import XCTest
 final class HotKeyManagerGlobalMonitorTests: XCTestCase {
     private var suiteName: String!
     private var defaults: UserDefaults!
-    private var monitoring: MonitorSpy!
+    private var monitoring: HotKeyManagerMonitorSpy!
     private var recordingState: CurrentValueSubject<Bool, Never>!
     private var settings: AppSettings!
     private var manager: HotKeyManager!
@@ -25,7 +25,7 @@ final class HotKeyManagerGlobalMonitorTests: XCTestCase {
         super.setUp()
         suiteName = "com.justspeaktoit.tests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
-        monitoring = MonitorSpy()
+        monitoring = HotKeyManagerMonitorSpy()
         recordingState = CurrentValueSubject(false)
         settings = AppSettings(defaults: defaults)
         // The hotkey backend is a separate mechanism and is deliberately kept out of these
@@ -337,7 +337,7 @@ final class HotKeyManagerGlobalMonitorTests: XCTestCase {
 }
 
 /// Records monitor installs and removals instead of touching the process-wide event stream.
-private final class MonitorSpy: KeyEventMonitoring {
+final class HotKeyManagerMonitorSpy: KeyEventMonitoring {
     /// Identifies which monitor a `removeMonitor` call is retiring. `NSEvent` returns an
     /// opaque token, so the spy hands back one it can recognise.
     private final class Token {

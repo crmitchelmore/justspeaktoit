@@ -34,13 +34,24 @@ extension SettingsView {
                   self.settings.chooseGlobalHotKey(newKey)
                   self.environment.hotKeys.restartWithCurrentHotKey()
                 }
-              )
+              ),
+              validate: { hotKey in
+                self.settings.primaryTranscriptionHotKeyValidation(hotKey)
+                  ?? self.environment.shortcuts.transcriptionHotKeyConflict(hotKey)
+              }
             )
             .frame(maxWidth: 200)
           }
         }
       }
       .speakTooltip("Pick the Fn key or record a custom keyboard shortcut for recording.")
+
+      AdditionalTranscriptionHotKeysView(
+        settings: settings,
+        hotKeys: environment.hotKeys,
+        shortcuts: environment.shortcuts,
+        engine: environment.hotKeys.engine
+      )
 
       SettingsCard(title: "Activation", systemImage: "command.square", tint: Color.yellow) {
         VStack(alignment: .leading, spacing: 12) {

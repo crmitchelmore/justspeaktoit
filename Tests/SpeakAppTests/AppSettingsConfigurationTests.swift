@@ -1,5 +1,6 @@
 import Foundation
 import SpeakCore
+import SpeakHotKeys
 import XCTest
 
 @testable import SpeakApp
@@ -91,6 +92,19 @@ final class AppSettingsConfigurationTests: XCTestCase {
         let report = configuration.validate(document: await configuration.document())
         XCTAssertEqual(report.errors, [])
         XCTAssertEqual(report.changes, [:])
+    }
+
+    func testAdditionalHotKeys_exportAsAReadOnlyObject() async throws {
+        let settings = makeSettings()
+        XCTAssertNil(settings.setAdditionalTranscriptionHotKey(.hid(usage: 0x72, modifiers: [.command, .shift])))
+        let configuration = makeConfiguration(settings)
+        let document = await configuration.document()
+
+        guard case .object(let value) = document.settings["additionalTranscriptionHotKeys"],
+              case .array(let bindings) = value["bindings"] else { return XCTFail("Missing hotkey bindings") }
+        XCTAssertEqual(bindings.count, 1)
+        XCTAssertTrue(try XCTUnwrap(SettingsSchema.field(forKey: "additionalTranscriptionHotKeys")).isReadOnly)
+        XCTAssertEqual(configuration.validate(document: document).errors, [])
     }
 
     func testApply_isAllOrNothing_whenAnyChangeIsInvalid() {

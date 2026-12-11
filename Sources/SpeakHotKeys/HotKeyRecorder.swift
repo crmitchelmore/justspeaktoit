@@ -101,6 +101,7 @@ public struct HotKeyRecorder: View {
     .buttonStyle(.plain)
     .disabled(hotKey.isFnKey && !isRecording)
     .accessibilityLabel("Record \(label)")
+    .accessibilityValue(isRecording ? "Press a key" : hotKey.displayString)
     .accessibilityIdentifier("hotKeyRecorder.record")
   }
 

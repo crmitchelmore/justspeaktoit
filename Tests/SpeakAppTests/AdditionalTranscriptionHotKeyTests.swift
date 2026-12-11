@@ -136,6 +136,34 @@ final class AdditionalTranscriptionHotKeyTests: XCTestCase {
         XCTAssertEqual(monitoring.liveLocalMonitors, 0)
     }
 
+    func testEngineStopping_refreshesTheMonitoringStatus() async throws {
+        let monitoring = HotKeyManagerMonitorSpy()
+        let settings = AppSettings(defaults: defaults)
+        settings.chooseGlobalHotKey(.custom(keyCode: 80, modifiers: [.control, .option]))
+        let manager = HotKeyManager(
+            permissionsManager: PermissionsManager(statusProvider: { _ in .granted }),
+            appSettings: settings, eventMonitoring: monitoring
+        )
+        defer { manager.stopMonitoring() }
+        manager.startMonitoring(requestPermission: false)
+        XCTAssertEqual(manager.monitoringState, .active)
+
+        manager.engine.stop()
+        try await Task.sleep(for: .milliseconds(20))
+
+        XCTAssertEqual(manager.monitoringState, .registrationFailed)
+    }
+
+    func testRuntimeRefresh_keepsIntentionallyStoppedMonitoringStopped() {
+        let monitoring = HotKeyManagerMonitorSpy()
+        let manager = makeManager(monitoring: monitoring)
+        manager.restartWithCurrentHotKey()
+
+        XCTAssertEqual(manager.monitoringState, .stopped)
+        XCTAssertEqual(monitoring.liveLocalMonitors, 0)
+        XCTAssertFalse(manager.engine.isMonitoring)
+    }
+
     private func makeManager(monitoring: HotKeyManagerMonitorSpy) -> HotKeyManager {
         let settings = AppSettings(defaults: defaults)
         // Avoid registering native hotkeys while checking recorder pause ownership.

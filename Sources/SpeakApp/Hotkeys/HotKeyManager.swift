@@ -6,7 +6,6 @@ import SpeakCore
 import SpeakHotKeys
 import os.log
 
-/// Bridges SpeakHotKeys.HotKeyGesture to the app-level type used by MainManager.
 typealias HotKeyGesture = SpeakHotKeys.HotKeyGesture
 
 typealias HotKeyListenerToken = SpeakHotKeys.HotKeyListenerToken
@@ -43,6 +42,7 @@ final class HotKeyManager: ObservableObject {
 	private var permissionRequestTask: Task<Void, Never>?
 	private var globalEscapeReasons: Set<GlobalEscapeReason> = []
 	private var recordingStateCancellable: AnyCancellable?
+	private var engineStateCancellable: AnyCancellable?
 	private var isRecording = false
 
 	init(
@@ -61,8 +61,11 @@ final class HotKeyManager: ObservableObject {
 		)
 		keyReleaseToken = engine.registerPress { [weak self] event in
 			guard event.phase == .released else { return }
-			// The edge precedes holdEnd; reconcile after the detector finishes it.
 			Task { @MainActor in self?.resumeDeferredActivationRecovery() }
+		}
+		engineStateCancellable = engine.$isMonitoring.dropFirst().sink { [weak self] _ in
+			// Published emits before storage changes; inspect the settled engine.
+			Task { @MainActor in self?.refreshMonitoringState() }
 		}
 		registerLifecycleObservers()
 	}
@@ -70,7 +73,6 @@ final class HotKeyManager: ObservableObject {
 	deinit {
 		recoveryTask?.cancel()
 		permissionRequestTask?.cancel()
-		// Monitors outlive their owner unless explicitly removed.
 		if let globalMonitor {
 			eventMonitoring.removeMonitor(globalMonitor)
 		}
@@ -118,14 +120,12 @@ final class HotKeyManager: ObservableObject {
 			}
 		}
 
-		// App-local shortcuts stay available independently of global Escape.
 		localMonitor = eventMonitoring.addLocalMonitor(matching: [.keyDown]) { [weak self] event in
 			self?.handleKeyboardShortcuts(event: event, scope: .local)
 			return event
 		}
 		updateGlobalEscapeMonitor()
 
-		// Start the hotkey engine with the current binding
 		engine.updateConfiguration(
 			HotKeyConfiguration(
 				holdThreshold: appSettings.holdThreshold,
@@ -157,7 +157,6 @@ final class HotKeyManager: ObservableObject {
 		engine.stop()
 	}
 
-	/// Rearms the binding, balancing any active hold with holdEnd.
 	func reconnectMonitoring() {
 		cancelScheduledRecovery()
 		guard monitoringRequested else {
@@ -220,7 +219,6 @@ final class HotKeyManager: ObservableObject {
 			|| globalEscapeReasons.contains(.voiceEdit)
 	}
 
-	/// Only the newest lifecycle recovery may rearm; explicit changes retire it.
 	private func scheduleRecovery(reason: String, preservesActiveCapture: Bool = false) {
 		guard monitoringRequested else { return }
 		recoveryTask?.cancel()

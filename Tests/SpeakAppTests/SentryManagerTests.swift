@@ -143,11 +143,11 @@ final class SentryManagerTests: XCTestCase {
         XCTAssertTrue(options.enableCaptureFailedRequests)
         XCTAssertEqual(
             options.failedRequestTargets.compactMap { $0 as? String },
-            ["://justspeaktoit.com"],
+            ["https://just-speak-to-it.thinkplay.chatgpt.site/"],
             "Provider responses must not be captured automatically"
         )
         let target = SentryManager.failedRequestTarget
-        XCTAssertTrue("https://justspeaktoit.com/appcast.xml".contains(target))
+        XCTAssertTrue("https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml".contains(target))
         XCTAssertFalse("https://api.justspeaktoit.com/v1/account".contains(target), "Account routes stay out")
     }
 

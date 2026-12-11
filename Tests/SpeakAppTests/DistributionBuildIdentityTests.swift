@@ -582,7 +582,8 @@ final class DistributionBuildIdentityTests: XCTestCase {
         XCTAssertTrue(workflow.contains(legacyFeed))
         XCTAssertTrue(workflow.contains(arm64Feed))
         XCTAssertTrue(workflow.contains("if grep -q \"$(basename \"$DMG_PATH\")\" \"$RUNNER_TEMP/appcast.xml\""))
-        XCTAssertTrue(appcastScript.contains("FEED_URL=\"${6:-https://justspeaktoit.com/appcast.xml}\""))
+        let defaultFeed = "https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml"
+        XCTAssertTrue(appcastScript.contains("FEED_URL=\"${6:-\(defaultFeed)}\""))
         XCTAssertTrue(appcastScript.contains("<link>${FEED_URL}</link>"))
 
         // Both downloads and both feeds are release assets.

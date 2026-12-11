@@ -75,7 +75,7 @@ final class DesktopAboutInformationTests: XCTestCase {
         for link in AppInformationLink.allCases {
             XCTAssertFalse(link.title.isEmpty)
             XCTAssertEqual(link.url.scheme, "https")
-            XCTAssertTrue(["github.com", "justspeaktoit.com"].contains(link.url.host ?? ""))
+            XCTAssertTrue(["github.com", "just-speak-to-it.thinkplay.chatgpt.site"].contains(link.url.host ?? ""))
         }
         XCTAssertEqual(AppInformationLink.releases.url.path, "/crmitchelmore/justspeaktoit/releases")
         XCTAssertFalse(AppInformationLink.releases.url.absoluteString.contains("/latest"))

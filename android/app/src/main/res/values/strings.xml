@@ -337,7 +337,7 @@
     <string name="history_sync_problem_storage">History sync could not save its progress on this device.</string>
     <string name="history_sync_problem_unknown">History sync stopped unexpectedly. Try again.</string>
     <string name="settings_send_to_mac_title">Send to Mac</string>
-    <string name="settings_send_to_mac_note">Send a finished transcript from History to your Mac, where it\'s pasted at the cursor. The Mac needs Just Speak to It from justspeaktoit.com with Send to Mac on in its General settings, on the same network as this device.</string>
+    <string name="settings_send_to_mac_note">Send a finished transcript from History to your Mac, where it\'s pasted at the cursor. The Mac needs Just Speak to It from just-speak-to-it.thinkplay.chatgpt.site with Send to Mac on in its General settings, on the same network as this device.</string>
     <string name="send_to_mac_paired">Paired Mac: %1$s</string>
     <string name="send_to_mac_not_paired">Paired Mac: not paired</string>
     <string name="send_to_mac_searching">Looking for Macs with Send to Mac on…</string>
@@ -363,7 +363,7 @@
     <string name="send_to_mac_error_malformed">The Mac sent an invalid encryption handshake.</string>
     <string name="send_to_mac_error_unauthenticated">The Mac sent a message that was not sealed with this session\'s key.</string>
     <string name="send_to_mac_error_unexpected">The Mac sent an unexpected response.</string>
-    <string name="send_to_mac_error_release_train">This Mac runs a different release of Just Speak to It. Android pairs with the app from justspeaktoit.com.</string>
+    <string name="send_to_mac_error_release_train">This Mac runs a different release of Just Speak to It. Android pairs with the app from just-speak-to-it.thinkplay.chatgpt.site.</string>
     <string name="send_to_mac_error_missing_token">The Mac accepted the pairing code without issuing a session token.</string>
     <string name="send_to_mac_error_no_credential">Update Just Speak to It on the Mac, then pair again.</string>
     <string name="send_to_mac_error_ack_timeout">The Mac did not confirm it received the transcript.</string>

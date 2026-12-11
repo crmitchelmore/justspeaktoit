@@ -1,3 +1,4 @@
+import callbackWorker from '../workers/cloudkit-callback/index.mjs';
 import test, {mock} from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './_worker.js';
@@ -131,6 +132,10 @@ test('the App Installer file is served as a download from the pointed release on
   assert.match(response.headers.get('Content-Disposition'), /^attachment; filename="JustSpeakToIt\.appinstaller"$/);
   assert.equal(await response.text(), appInstaller);
   assert.ok(!requested.some(url => url.includes('alpha-pointer.json')));
+  const updatedFile = appInstaller.replace('https://justspeaktoit.com/', 'https://just-speak-to-it.thinkplay.chatgpt.site/');
+  const updated = await serveInstaller('/alpha/windows/JustSpeakToIt.appinstaller', {file: updatedFile});
+  assert.equal(updated.response.status, 200);
+  assert.equal(await updated.response.text(), updatedFile);
   for (const options of [{pointer: null}, {file: null}, {file: appInstaller.replace('justspeaktoit.com', 'example.com')},
     {pointer: {...installerPointer, tag: 'alpha-latest'}}, {pointer: {...installerPointer, schemaVersion: 2}},
     {pointer: {...installerPointer, version: '1.2.3'}}]) {
@@ -142,7 +147,7 @@ test('the installer status reports availability without promising more than the 
   const available = await (await serveInstaller('/alpha/windows/installer.json')).response.json();
   assert.deepEqual(available, {available: true, channel: 'beta', tag: 'alpha-build-9', build: '202610301641',
     version: '2026.1030.1641.0', publisher: installerPointer.publisher,
-    appInstaller: 'https://justspeaktoit.com/alpha/windows/JustSpeakToIt.appinstaller'});
+    appInstaller: 'https://just-speak-to-it.thinkplay.chatgpt.site/alpha/windows/JustSpeakToIt.appinstaller'});
   const missing = await (await serveInstaller('/alpha/windows/installer.json', {pointer: null})).response.json();
   assert.deepEqual(missing, {available: false, channel: 'beta'});
 });
@@ -435,4 +440,19 @@ test('the CloudKit sign-in callback refuses other methods and leaves other paths
     '/alpha/cloudkit-sign-in?ckWebAuthToken=abc', '/privacy?ckWebAuthToken=abc']) {
     assert.equal(await (await signIn(path)).text(), 'static', path);
   }
+});
+
+test('the isolated staging callback matches the existing bridge with synthetic input', async () => {
+  const hosts = ['https://old.example.invalid', 'https://replacement.example.invalid'];
+  for (const [query, status] of [['', 400], ['?ckWebAuthToken=fake%2Btoken&extra=omit', 302],
+    ['?ckWebAuthToken=one&ckWebAuthToken=two', 400]]) {
+    const old = await worker.fetch(new Request(hosts[0] + '/cloudkit-sign-in' + query), {});
+    const next = await callbackWorker.fetch(new Request(hosts[1] + '/cloudkit-sign-in' + query));
+    assert.equal(next.status, status);
+    assert.equal(next.headers.get('Location'), old.headers.get('Location'));
+    assert.equal(next.headers.get('Cache-Control'), 'no-store');
+    assert.equal(next.headers.get('Referrer-Policy'), 'no-referrer');
+  }
+  assert.equal((await callbackWorker.fetch(new Request(hosts[1] + '/cloudkit-sign-in', {method:'POST'}))).status, 405);
+  assert.equal((await callbackWorker.fetch(new Request(hosts[1] + '/other'))).status, 404);
 });

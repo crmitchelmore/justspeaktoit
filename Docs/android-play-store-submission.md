@@ -14,7 +14,7 @@ re-check them whenever the Android app gains a network call, SDK or permission.
 | Signed release AAB in CI | `release` job in `.github/workflows/android.yml` (main pushes and manual dispatch, after the build job passes) |
 | Monotonic version code | `JSTI_ANDROID_VERSION_CODE` = seconds since 2026-01-01 UTC at build time, set by the release job |
 | Upload to the internal testing track | Same job, through `r0adkll/upload-google-play`, when the Play service account is configured |
-| Privacy policy inside the app | Settings › Privacy policy opens `https://justspeaktoit.com/privacy` |
+| Privacy policy inside the app | Settings › Privacy policy opens `https://just-speak-to-it.thinkplay.chatgpt.site/privacy` |
 | Privacy policy covering Android | The Android section of `landing-page/privacy.html` |
 | No backup or device transfer of keys and history, except the iCloud sign-in token (see [Restoring sign-in](#restoring-sign-in-on-a-new-device-april-2027)) | `res/xml/data_extraction_rules.xml`, `res/xml/backup_rules.xml` |
 | HTTPS only | No cleartext traffic is permitted (target SDK ≥ 28 default, no network security override) |
@@ -32,7 +32,7 @@ environment. Secrets are read only by that job.
 | Keystore and `PLAY_SERVICE_ACCOUNT_JSON` | The signed AAB is also published to the **internal** track |
 
 The same upload key signs the sideloadable `JustSpeakToIt-android.apk` that
-every green Alpha attaches and `justspeaktoit.com/alpha/download/android`
+every green Alpha attaches and `just-speak-to-it.thinkplay.chatgpt.site/alpha/download/android`
 serves (see [the release train doc](alpha-stable-release-trains.md#android-alpha-apk)).
 Play re-signs its builds with the Play App Signing key, so a sideloaded APK and
 a Play install cannot update each other; uninstall one before installing the other.
@@ -83,8 +83,8 @@ serialised, so two builds never share a code.
 > licence: https://github.com/crmitchelmore/justspeaktoit
 
 **Category:** Productivity. **Tags:** Productivity, Tools.
-**Contact email:** hello@justspeaktoit.com. **Website:** https://justspeaktoit.com.
-**Privacy policy:** https://justspeaktoit.com/privacy.
+**Contact email:** hello@justspeaktoit.com. **Website:** https://just-speak-to-it.thinkplay.chatgpt.site.
+**Privacy policy:** https://just-speak-to-it.thinkplay.chatgpt.site/privacy.
 
 **Graphics** (owner supplies; none of these are generated in CI):
 
@@ -111,7 +111,7 @@ Users can email hello@justspeaktoit.com to ask for their analytics events and
 crash reports to be deleted. Turning analytics off deletes the random analytics
 ID and any unsent events; turning crash reports off deletes any queued reports.
 On-device data goes with Settings › History › Clear and app uninstall. Play asks
-for a deletion URL: use https://justspeaktoit.com/privacy, whose **Deleting your
+for a deletion URL: use https://just-speak-to-it.thinkplay.chatgpt.site/privacy, whose **Deleting your
 data** section gives these steps.
 
 | Data type | Collected | Shared | Ephemeral | Required | Purpose | Why |

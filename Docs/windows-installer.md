@@ -15,9 +15,9 @@ This page covers three packages:
 
 | URL | Purpose |
 |---|---|
-| <https://justspeaktoit.com/alpha/download/windows> | Website CTA. Redirects to the App Installer file once a signed installer is qualified; until then to the developer ZIP (`?arch=arm64` for ARM64, x64 otherwise) |
-| <https://justspeaktoit.com/alpha/windows/JustSpeakToIt.appinstaller> | The App Installer file (`application/appinstaller`, served as a download). Windows' App Installer opens it, picks the package for the PC's architecture and rechecks the same URL for updates. 503 until a signed installer is qualified |
-| <https://justspeaktoit.com/alpha/windows/installer.json> | `{available, channel, tag, build, version, publisher, appInstaller}` for the qualified installer, or `{available: false}` |
+| <https://just-speak-to-it.thinkplay.chatgpt.site/alpha/download/windows> | Website CTA. Redirects to the App Installer file once a signed installer is qualified; until then to the developer ZIP (`?arch=arm64` for ARM64, x64 otherwise) |
+| <https://just-speak-to-it.thinkplay.chatgpt.site/alpha/windows/JustSpeakToIt.appinstaller> | The App Installer file (`application/appinstaller`, served as a download). Windows' App Installer opens it, picks the package for the PC's architecture and rechecks the same URL for updates. 503 until a signed installer is qualified |
+| <https://just-speak-to-it.thinkplay.chatgpt.site/alpha/windows/installer.json> | `{available, channel, tag, build, version, publisher, appInstaller}` for the qualified installer, or `{available: false}` |
 
 The file is a download rather than an `ms-appinstaller:` link because Microsoft
 [disabled that protocol by default](https://learn.microsoft.com/windows/msix/app-installer/installing-windows10-apps-web)
@@ -457,7 +457,11 @@ Done by the owner only; each step creates an account or accepts terms.
       `runFullTrust` (a desktop app that inserts dictated text into other
       apps) and `unvirtualizedResources` (keeps History and settings in
       `%LOCALAPPDATA%\JustSpeakToIt`, shared with the portable build).
-   4. Submit for certification before 13 February 2027.
+   4. Update the draft's privacy and support fields to
+      <https://just-speak-to-it.thinkplay.chatgpt.site/privacy> and
+      <https://just-speak-to-it.thinkplay.chatgpt.site/support>, then verify both
+      saved values. The recorded November setup above still used the old URLs.
+   5. Submit for certification before 13 February 2027.
 5. **Automated submission** (`owner-microsoft-store-api`):
    1. The developer account signs in with a personal Microsoft account and
       has no Microsoft Entra tenant, so Partner Center cannot create Entra

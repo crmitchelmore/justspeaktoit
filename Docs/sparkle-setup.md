@@ -8,7 +8,7 @@ The app uses [Sparkle](https://sparkle-project.org/) to provide automatic update
 
 1. The release workflow generates a signed `appcast.xml`
 2. The appcast is uploaded as an asset on the GitHub Release
-3. `https://justspeaktoit.com/appcast.xml` redirects to the latest non-prerelease GitHub asset
+3. `https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml` redirects to the latest non-prerelease GitHub asset
 4. The app periodically checks the appcast for updates
 5. Users can also manually check via **Just Speak to It → Check for Updates…**
 
@@ -54,7 +54,7 @@ Replace `SPARKLE_PUBLIC_KEY_PLACEHOLDER` with your actual public key.
 ### App Side
 - `UpdaterManager.swift` - Manages Sparkle's `SPUUpdater`
 - `SpeakCommands.swift` - Adds the "Check for Updates…" menu item (`CheckForUpdatesView.swift`)
-- Info.plist contains `SUFeedURL` pointing to `https://justspeaktoit.com/appcast.xml`
+- Info.plist contains `SUFeedURL` pointing to `https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml`
 
 ### Release Workflow
 - `scripts/generate-appcast.sh` - Generates signed appcast XML
@@ -63,7 +63,7 @@ Replace `SPARKLE_PUBLIC_KEY_PLACEHOLDER` with your actual public key.
 - GitHub's latest-release URL makes the new appcast available without writing to protected `main`
 
 ### Appcast Location
-The app checks `https://justspeaktoit.com/appcast.xml`. Cloudflare Pages redirects that stable URL to:
+The app checks `https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml`. OpenAI Sites redirects that stable URL to:
 
 `https://github.com/crmitchelmore/justspeaktoit/releases/latest/download/appcast.xml`
 
@@ -74,8 +74,8 @@ Each release publishes two downloads and two feeds (issue #774):
 
 | Feed | Download | Who follows it |
 |------|----------|----------------|
-| `https://justspeaktoit.com/appcast.xml` | `JustSpeakToIt-universal.dmg` (arm64 + x86_64) | Intel Macs, Rosetta-translated processes, and every install made before the split (it is the `SUFeedURL` baked into every build) |
-| `https://justspeaktoit.com/appcast-arm64.xml` | `JustSpeakToIt-arm64.dmg` (arm64 only) | Builds running natively on Apple Silicon |
+| `https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml` | `JustSpeakToIt-universal.dmg` (arm64 + x86_64) | Intel Macs, Rosetta-translated processes, and every install made before the split (it is the `SUFeedURL` baked into every build) |
+| `https://just-speak-to-it.thinkplay.chatgpt.site/appcast-arm64.xml` | `JustSpeakToIt-arm64.dmg` (arm64 only) | Builds running natively on Apple Silicon |
 
 `UpdateFeedSelection` picks the feed at runtime through `SPUUpdaterDelegate.feedURLString(for:)`; `UpdateFeedSelectionTests` cover the decision. The legacy feed keeps its historical name because shipped builds carry it in Info.plist and the release-notes tooling reads `appcast.xml` for every past release. Keep the exact redirects for both feeds ahead of the `/index.html` rewrite in `landing-page/_redirects`.
 
@@ -91,7 +91,7 @@ To test without changing the production feed:
 1. Set up the secrets as described above
 2. Publish the test artifact only as a draft or prerelease; do not use an ordinary `mac-v*` test release
 3. Verify the prerelease's direct `/releases/download/<tag>/appcast.xml` asset URL
-4. Reserve checks of `https://justspeaktoit.com/appcast.xml` for an intentional production release
+4. Reserve checks of `https://just-speak-to-it.thinkplay.chatgpt.site/appcast.xml` for an intentional production release
 5. During that production release, verify the stable URL resolves to the intended release asset before testing an older app
 
 ## Troubleshooting
@@ -109,3 +109,5 @@ To test without changing the production feed:
 - Verify the `SPARKLE_PRIVATE_KEY` secret is set
 - Verify the GitHub release is neither a draft nor a prerelease
 - Verify the exact `/appcast.xml` redirect is the first rule in `landing-page/_redirects`, before the `/index.html` rewrite
+
+Existing installations with the previous HTTPS feed remain on the publisher’s original feed until a signed application update installs the new feed configuration. Keep both old feed redirects active through the transition.

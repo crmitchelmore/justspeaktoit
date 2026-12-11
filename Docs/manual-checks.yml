@@ -12,6 +12,20 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
+      - id: "owner-host-migration-signed-upgrade"
+        issues:
+          - 1955
+        title: "Signed app upgrade preserves history, identity and independent updates"
+        minutes: 15
+        core: false
+        build: "An owner-qualified signed migration build on the same train as the installed app"
+        steps:
+          - "Use a disposable test account and made-up History text. Note the installed architecture, bundle ID and train. Preserve an independent recovery copy."
+          - "Install the signed update through the previous feed. Confirm the bundle ID and train stayed the same and the test History, settings and existing sign-in survived."
+          - "Block the previous domain and its subdomains on the test device. Check the next update, CLI manifest signature, privacy and support links. On a separately registered synthetic identity check sign-in, sync, sign-out, return sign-in and recovery."
+          - "Record platform, build, architecture and pass or fail without including account data or tokens. Remove the local block when done."
+        expected: "The signed update and subsequent checks work with the previous domain blocked. The same user, data and recovery path remain available. An unregistered callback or unavailable installer is a pending gate."
+        final_gate: false
       - id: "mac-additional-transcription-hotkeys"
         issues:
           - 1967
@@ -1474,7 +1488,7 @@ sessions:
           - "Generate the exact archive's Privacy Report in Xcode Organizer and compare it with the app, all SDKs and enabled extension data flows."
           - "In App Store Connect declare Audio Data and Other User Content for App Functionality, and installation-linked Crash Data, Performance Data, Other Diagnostic Data and Device ID for App Functionality; reconcile any additional SDK types in the report rather than answering No automatically."
           - "Verify the app and published privacy policy disclose Sentry EU diagnostics, installation linkage, retention and the actual consent/withdrawal behavior; verify third-party AI sharing is disclosed and permission is obtained before content is sent."
-          - "Verify https://justspeaktoit.com/support and /privacy are live, and put those URLs in the listing's Support URL and Privacy Policy fields."
+          - "Verify https://just-speak-to-it.thinkplay.chatgpt.site/support and /privacy are live, and put those URLs in the listing's Support URL and Privacy Policy fields."
           - "Add dedicated provider credentials and reproducible device steps only to private App Review information; confirm screenshots and export-compliance answers match the candidate."
           - "Re-read Resolution Center, resolve every remaining review finding and approve the frozen candidate through the normal Stable process."
         expected: "The exact candidate's device evidence, SDK privacy report, nutrition labels, published policy, consent/withdrawal behavior, support URLs and private review information agree. No credentials enter public issues or screenshots, and no submission is approved solely because the archive builds."

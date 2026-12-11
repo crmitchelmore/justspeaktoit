@@ -48,7 +48,8 @@ struct SendToMacSettingsRows: View {
 
         SettingsFootnote(
             "Send a finished transcript from **History** to your Mac, where it's pasted at the cursor. "
-                + "The Mac needs Just Speak to It from justspeaktoit.com with **Send to Mac** on in its "
+                + "The Mac needs Just Speak to It from just-speak-to-it.thinkplay.chatgpt.site "
+                + "with **Send to Mac** on in its "
                 + "General settings, on the same network as \(DeviceCopy.thisDevice)."
         )
     }

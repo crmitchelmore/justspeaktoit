@@ -68,7 +68,7 @@ if [[ "$PUBLISH_CLI" == true ]]; then
     cat > Formula/speak.rb << EOF
 class Speak < Formula
   desc "Terminal and agent automation client for Just Speak to It"
-  homepage "https://justspeaktoit.com"
+  homepage "https://just-speak-to-it.thinkplay.chatgpt.site"
   version "$VERSION"
   license "MIT"
 
@@ -130,7 +130,7 @@ cask "justspeaktoit" do
   url "${RELEASE_URL}/JustSpeakToIt-#{arch}.dmg"
   name "Just Speak to It"
   desc "Voice transcription with on-device or cloud processing"
-  homepage "https://justspeaktoit.com/"
+  homepage "https://just-speak-to-it.thinkplay.chatgpt.site/"
 
   livecheck do
     url :url

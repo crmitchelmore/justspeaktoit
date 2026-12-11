@@ -119,7 +119,7 @@ Source: [Apple encryption documentation requirements](https://developer.apple.co
 
 ## Privacy policy
 
-`https://justspeaktoit.com/privacy` is linked from Settings, both in the About
+`https://just-speak-to-it.thinkplay.chatgpt.site/privacy` is linked from Settings, both in the About
 section and at the foot of the Privacy screen, through
 the shared URL in `Sources/SpeakCore/App/PrivacyPolicy.swift`. App Review looks for the published
 policy from inside the app, not only in the listing metadata.
@@ -228,7 +228,7 @@ the current provider list. Replace them with something like this:
 > - Local Network: Settings > Sync & Transfer > Send to Mac finds the user's Mac on the
 >   local network and pairs with the six-digit code the Mac shows. A History
 >   item's context menu then sends that transcript to the paired Mac. It needs
->   the free direct-download Mac app from justspeaktoit.com with Send to Mac
+>   the free direct-download Mac app from just-speak-to-it.thinkplay.chatgpt.site with Send to Mac
 >   turned on; nothing else is sent over the local network.
 > - Background audio: recording continues when the screen locks, which is the
 >   point of a dictation app.
@@ -253,7 +253,7 @@ steps; never commit those credentials.
 
 ### Privacy policy URL
 
-The listing must point at `https://justspeaktoit.com/privacy`, the same document
+The listing must point at `https://just-speak-to-it.thinkplay.chatgpt.site/privacy`, the same document
 the new in-app link opens from Settings.
 
 ## Listing metadata
@@ -268,9 +268,9 @@ localisation and App Information.
 | Subtitle (30) | Private dictation, your keys |
 | Category | Productivity (secondary: Utilities) |
 | Keywords (100) | `dictation,speech to text,transcribe,voice typing,whisper,keyboard,notes,on-device,openai,deepgram` |
-| Support URL | `https://justspeaktoit.com/support` (the July rejection cited the GitHub issues URL) |
-| Marketing URL | `https://justspeaktoit.com` |
-| Privacy Policy URL | `https://justspeaktoit.com/privacy` |
+| Support URL | `https://just-speak-to-it.thinkplay.chatgpt.site/support` (the July rejection cited the GitHub issues URL) |
+| Marketing URL | `https://just-speak-to-it.thinkplay.chatgpt.site` |
+| Privacy Policy URL | `https://just-speak-to-it.thinkplay.chatgpt.site/privacy` |
 | Copyright | `2026` followed by the owner's legal name as on the developer account |
 
 **Promotional text** (170):
@@ -355,7 +355,7 @@ Resolution Center was read on 2 November 2026. Apple's 30 July review of
 | --- | --- | --- |
 | 4 — Design | Transcribe button absent on iPad Pro 11-inch (M4), iPadOS 26.6 | Verify the recording control on iPad in portrait and landscape, including a fresh install. |
 | 2.1(a) — Completeness | Microphone tap displayed an error on iPad and iPhone 17 Pro Max | Complete fresh-install permission and real microphone transcription on supported hardware. Simulator transcript fixtures do not prove this. |
-| 1.5 — Developer Information | GitHub issues URL did not provide adequate support information | Deploy and verify `https://justspeaktoit.com/support`, then update the listing's Support URL. |
+| 1.5 — Developer Information | GitHub issues URL did not provide adequate support information | Deploy and verify `https://just-speak-to-it.thinkplay.chatgpt.site/support`, then update the listing's Support URL. |
 | 2.1 — Information Needed | Apple requested API keys | Supply dedicated review credentials through private App Review information and verify the documented provider journey; do not ask reviewers to supply their own keys. |
 | 5.1.1(ii) — Privacy | Camera purpose string did not explain its use with an example | Verify the signed bundle contains the current QR-code/settings/API-key-transfer explanation. |
 

@@ -68,8 +68,9 @@ actor VoiceStudioTTSClient: TextToSpeechClient {
   }
 
   private func studioKey(for config: VoiceStudioConfiguration) async throws -> String? {
+    let identifier = try config.apiKeyCredentialIdentifier
     do {
-      let key = try await secureStorage.secret(identifier: config.apiKeyCredentialIdentifier)
+      let key = try await secureStorage.secret(identifier: identifier)
         .trimmingCharacters(in: .whitespacesAndNewlines)
       return key.isEmpty ? nil : key
     } catch SecureAppStorageError.valueNotFound {

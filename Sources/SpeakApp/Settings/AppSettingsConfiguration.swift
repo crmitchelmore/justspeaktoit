@@ -309,12 +309,17 @@ extension AppSettingsConfiguration {
     int("livePolishTailWindowChars", \.livePolishTailWindowChars)
     bool("skipPostProcessingWithLivePolish", \.skipPostProcessingWithLivePolish)
 
-    // Shortcuts and dictation
     readOnly("selectedHotKey") { settings in
       guard let data = try? JSONEncoder().encode(settings.selectedHotKey),
             let decoded = try? JSONDecoder().decode(AnyCodable.self, from: data)
       else { return .null }
       return decoded.storage
+    }
+    readOnly("additionalTranscriptionHotKeys") { settings in
+      guard let data = try? JSONEncoder().encode(settings.additionalTranscriptionHotKeys),
+            let decoded = try? JSONDecoder().decode(AnyCodable.self, from: data)
+      else { return .null }
+      return .object(["bindings": decoded.storage])
     }
     choice("hotKeyActivationStyle", \.hotKeyActivationStyle)
     double("holdThreshold", \.holdThreshold)

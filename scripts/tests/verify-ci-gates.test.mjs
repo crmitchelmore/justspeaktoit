@@ -369,7 +369,12 @@ test('iOS workloads are partitioned without extending budgets or dropping tests'
   assert.match(watch, /scripts\/ci\/xcode-unsigned-build\.sh JustSpeakWatchApp generic\/platform=watchOS\n/);
   assert.match(watch, /scripts\/ci\/xcode-unsigned-build\.sh --no-generate SpeakiOS generic\/platform=iOS\n/);
   assert.match(devices, /TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"\n\s+run: scripts\/ci\/xcode-unsigned-build\.sh JustSpeakKeyboard generic\/platform=iOS\n/);
-  assert.match(devices, /TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"\n\s+TUIST_RELEASE_TRAIN: alpha\n\s+run: scripts\/ci\/xcode-unsigned-build\.sh JustSpeakKeyboard generic\/platform=iOS\n/);
+  const alphaKeyboard = devices.split('name: Build Keyboard Extension, Alpha handoff shape (unsigned)')[1].split('- name:')[0];
+  assert.match(alphaKeyboard, /TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"/);
+  assert.match(alphaKeyboard, /TUIST_RELEASE_TRAIN: alpha/);
+  assert.match(alphaKeyboard, /TUIST_IOS_KEYBOARD_WEB_CAPTURE: "0"/);
+  assert.match(alphaKeyboard, /scripts\/ci\/xcode-unsigned-build\.sh JustSpeakKeyboard generic\/platform=iOS/);
+  assert.match(alphaKeyboard, /python3 scripts\/verify-keyboard-capture\.py "\$keyboard"/);
 });
 
 test('iOS selection prefers an available Pro before starting preparation', () => {

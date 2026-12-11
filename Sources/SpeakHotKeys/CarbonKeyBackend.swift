@@ -23,7 +23,11 @@ final class CarbonKeyBackend {
 
   /// Unique Carbon hotkey signature for SpeakHotKeys.
   private let hotKeySignature: UInt32 = 0x5348_4B00  // "SHK\0"
-  private let hotKeyID: UInt32 = 1
+  private let hotKeyID: UInt32
+
+  init(hotKeyID: UInt32 = 1) {
+    self.hotKeyID = hotKeyID
+  }
 
   @discardableResult
   func start(keyCode: UInt16, modifiers: HotKey.ModifierSet) -> Bool {
@@ -73,10 +77,10 @@ final class CarbonKeyBackend {
     let status = InstallEventHandler(
       GetApplicationEventTarget(),
       { _, event, userData -> OSStatus in
-        guard let userData, let event,
-          let backend = HotKeyCallbackContext<CarbonKeyBackend>.context(from: userData).owner
-        else { return OSStatus(eventNotHandledErr) }
-        return backend.handleCarbonEvent(event)
+        guard let userData, let event else { return OSStatus(eventNotHandledErr) }
+        let context = HotKeyCallbackContext<CarbonKeyBackend>.context(from: userData)
+        guard let backend = context.owner else { return OSStatus(eventNotHandledErr) }
+        return backend.handleCarbonEvent(event, context: context)
       },
       eventTypes.count,
       &eventTypes,
@@ -134,7 +138,7 @@ final class CarbonKeyBackend {
     }
   }
 
-  private nonisolated func handleCarbonEvent(_ event: EventRef) -> OSStatus {
+  private nonisolated func handleCarbonEvent(_ event: EventRef, context: Context) -> OSStatus {
     var hotKeyID = EventHotKeyID()
     let status = GetEventParameter(
       event,
@@ -153,7 +157,7 @@ final class CarbonKeyBackend {
 
     let eventKind = GetEventKind(event)
     DispatchQueue.main.async { [weak self] in
-      guard let self else { return }
+      guard let self, context.owner === self else { return }
       switch Int(eventKind) {
       case kEventHotKeyPressed:
         self.onKeyDown?("carbon")

@@ -37,18 +37,22 @@ final class KeyboardDocumentSession {
     private let readSnapshot: () -> Snapshot
 
     private var expectedSnapshot: Snapshot?
+    private var initialContextBeforeInput: String?
     private var pendingSeparator: String?
     private var separatorInserted = false
     private var authoredText = ""
+    private let isProperNoun: (String) -> Bool
 
     init(
         insertText: @escaping (String) -> Void,
         deleteBackward: @escaping () -> Void,
         contextBeforeInput: @escaping () -> String?,
-        contextAfterInput: @escaping () -> String?
+        contextAfterInput: @escaping () -> String?,
+        isProperNoun: ((String) -> Bool)? = nil
     ) {
         self.insertText = insertText
         self.deleteBackward = deleteBackward
+        self.isProperNoun = isProperNoun ?? { KeyboardProperNounChecker.isProperNoun($0) }
         self.readSnapshot = {
             Snapshot(
                 beforeInput: contextBeforeInput(),
@@ -60,6 +64,7 @@ final class KeyboardDocumentSession {
     func begin() {
         let snapshot = readSnapshot()
         expectedSnapshot = snapshot
+        initialContextBeforeInput = snapshot.beforeInput
         pendingSeparator = KeyboardTranscriptStreamer.leadingSeparator(
             contextBeforeInput: snapshot.beforeInput
         )
@@ -84,14 +89,27 @@ final class KeyboardDocumentSession {
             authoredText.removeLast()
         }
 
-        var insertion = edit.insertion
-        if !insertion.isEmpty, !separatorInserted, let pendingSeparator {
-            insertion = pendingSeparator + insertion
-            separatorInserted = true
+        var rawInsertion = edit.insertion
+        if !rawInsertion.isEmpty, authoredText.isEmpty {
+            rawInsertion = KeyboardTextInsertionFormatter.lowercasingLeadingWordIfMidSentence(
+                rawInsertion,
+                contextBeforeInput: initialContextBeforeInput,
+                isProperNoun: isProperNoun
+            )
+        }
+        var insertion = rawInsertion
+        if !insertion.isEmpty, !separatorInserted, pendingSeparator != nil {
+            insertion = KeyboardTextInsertionFormatter.prependSeparatorIfNeeded(
+                insertion,
+                contextBeforeInput: initialContextBeforeInput
+            )
+            if insertion != rawInsertion {
+                separatorInserted = true
+            }
         }
         if !insertion.isEmpty {
             insertText(insertion)
-            authoredText += edit.insertion
+            authoredText += rawInsertion
             expectedSnapshot = readSnapshot()
         }
         return .applied
@@ -124,8 +142,15 @@ final class KeyboardDocumentSession {
         return .applied
     }
 
+    /// Exact characters inserted into the host document during this run,
+    /// including any leading separator, so one-tap Undo restores the field.
+    var insertedTextForUndo: String {
+        (separatorInserted ? (pendingSeparator ?? "") : "") + authoredText
+    }
+
     func invalidate() {
         expectedSnapshot = nil
+        initialContextBeforeInput = nil
         pendingSeparator = nil
         separatorInserted = false
         authoredText = ""

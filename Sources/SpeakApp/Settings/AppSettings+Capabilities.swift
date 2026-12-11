@@ -37,12 +37,54 @@ extension AppSettings {
   }
 
   func isGlobalHotKeyConfigured(for train: ReleaseTrain) -> Bool {
-    train == .stable || migrationDefaults.bool(forKey: "alphaGlobalHotKeyExplicitlyChosen")
+    !globalHotKeys(for: train).isEmpty
+  }
+
+  var globalHotKeys: [HotKey] { globalHotKeys(for: ReleaseTrain.current) }
+
+  func globalHotKeys(for train: ReleaseTrain) -> [HotKey] {
+    let hasPrimary = train == .stable || migrationDefaults.bool(forKey: "alphaGlobalHotKeyExplicitlyChosen")
+    let bindings = (hasPrimary ? [selectedHotKey] : []) + additionalTranscriptionHotKeys
+    var seen: Set<HotKey> = []
+    return bindings.filter { seen.insert($0).inserted }
   }
 
   func chooseGlobalHotKey(_ hotKey: HotKey) {
     migrationDefaults.set(true, forKey: "alphaGlobalHotKeyExplicitlyChosen")
     selectedHotKey = hotKey
+  }
+
+  func transcriptionHotKeyValidation(_ hotKey: HotKey, replacing previous: HotKey? = nil) -> String? {
+    guard hotKey.isSupportedForGlobalMonitoring else { return "Choose a supported transcription hotkey." }
+    if globalHotKeys.filter({ $0 != previous }).contains(hotKey) {
+      return "This transcription hotkey is already configured."
+    }
+    return nil
+  }
+
+  func primaryTranscriptionHotKeyValidation(_ hotKey: HotKey) -> String? {
+    if additionalTranscriptionHotKeys.contains(hotKey) {
+      return "This transcription hotkey is already configured."
+    }
+    return transcriptionHotKeyValidation(hotKey, replacing: selectedHotKey)
+  }
+
+  @discardableResult
+  func setAdditionalTranscriptionHotKey(_ hotKey: HotKey, replacing previous: HotKey? = nil) -> String? {
+    if let message = transcriptionHotKeyValidation(hotKey, replacing: previous) { return message }
+    if let previous {
+      guard let index = additionalTranscriptionHotKeys.firstIndex(of: previous) else {
+        return "This transcription hotkey no longer exists."
+      }
+      additionalTranscriptionHotKeys[index] = hotKey
+    } else {
+      additionalTranscriptionHotKeys.append(hotKey)
+    }
+    return nil
+  }
+
+  func removeAdditionalTranscriptionHotKey(_ hotKey: HotKey) {
+    additionalTranscriptionHotKeys.removeAll { $0 == hotKey }
   }
 
   /// Whether hands-free dictation can actually run on this machine.

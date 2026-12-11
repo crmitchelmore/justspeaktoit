@@ -233,6 +233,7 @@ final class MigrationController: ObservableObject {
         environment.profiles.reloadAfterMigration()
         environment.pronunciationManager.reloadAfterMigration()
         environment.shortcuts.reloadAfterMigration()
+        environment.hotKeys.restartWithCurrentHotKey()
         await environment.personalLexicon.refresh()
         await environment.autoCorrectionTracker.reloadAfterMigration()
         LocalModelManager.shared.reloadAfterMigration()

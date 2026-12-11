@@ -211,6 +211,8 @@ var iosShareSettings: [String: SettingValue] = [
 ]
 
 var iosKeyboardSettings: [String: SettingValue] = [
+    // The app owns keyboard audio. Keep both WebKit capture units out of the extension binary.
+    "EXCLUDED_SOURCE_FILE_NAMES": "$(inherited) KeyboardWebAudioCapture.swift KeyboardWebSpeechEngine.swift",
     "APPLICATION_EXTENSION_API_ONLY": "YES",
     "SPEAK_RELEASE_TRAIN": .string(releaseTrain),
     "SPEAK_GIT_COMMIT_SHA": .string(ProcessInfo.processInfo.environment["TUIST_RELEASE_SOURCE"] ?? "development"),
@@ -343,6 +345,8 @@ var iosAppDependencies: [TargetDependency] = [
     .package(product: "Sentry"),
     // Downloaded local transcription models (issue #1650); runs Core ML in process.
     .package(product: "WhisperKit"),
+    // Downloaded FluidAudio Core ML models (Parakeet TDT v2/v3, Cohere Transcribe).
+    .package(product: "FluidAudio"),
     // Downloaded local cleanup models (issue #1650); llama.cpp compiled in, never downloaded code.
     .package(product: "SpeakiOSLlama"),
     .target(name: "JustSpeakToItWidgetExtension")
@@ -650,6 +654,9 @@ let iosTestsTarget: Target = .target(
             "JustSpeakKeyboard/KeyboardDirectCaptureSession.swift",
             "JustSpeakKeyboard/KeyboardDocumentSession.swift",
             "JustSpeakKeyboard/KeyboardHandoffController.swift",
+            "JustSpeakKeyboard/KeyboardInterruptedRecoveryCoordinator.swift",
+            "JustSpeakKeyboard/KeyboardMemoryBudget.swift",
+            "JustSpeakKeyboard/KeyboardProperNounChecker.swift",
             "JustSpeakKeyboard/KeyboardStatusCopy.swift",
             "JustSpeakKeyboard/KeyboardSurfaceState.swift",
             "JustSpeakKeyboard/KeyboardViewModel.swift"

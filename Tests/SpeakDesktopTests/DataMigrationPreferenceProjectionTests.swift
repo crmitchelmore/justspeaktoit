@@ -37,7 +37,7 @@ final class DataMigrationPreferenceProjectionTests: XCTestCase {
             XCTAssertEqual(record.kind, definition.recordKind)
             XCTAssertEqual(record.value, values[definition.key])
         }
-        XCTAssertEqual(validated, ["selectedHotKey", "customShortcutBindings"])
+        XCTAssertEqual(validated, ["selectedHotKey", "additionalTranscriptionHotKeys", "customShortcutBindings"])
         XCTAssertEqual(result.notices.count, definitions.count)
     }
 

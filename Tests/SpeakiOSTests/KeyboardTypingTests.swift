@@ -54,6 +54,49 @@ final class KeyboardTypingTests: XCTestCase {
         XCTAssertEqual(field.text, "q")
     }
 
+    func testKeyTitlesMeetContrastAtRestAndWhileHeld() throws {
+        let key = TypingButton(type: .custom)
+        key.setTitle("A", for: .normal)
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            for contrast in [UIAccessibilityContrast.normal, .high] {
+                let traits = UITraitCollection {
+                    $0.userInterfaceStyle = style
+                    $0.accessibilityContrast = contrast
+                }
+                for (modifier, selected) in [(false, false), (true, false), (true, true)] {
+                    key.configureCap(modifier: modifier, selected: selected)
+                    let restingFill = try XCTUnwrap(key.backgroundColor)
+                    for held in [false, true] {
+                        key.isHighlighted = held
+                        let fill = try XCTUnwrap(key.backgroundColor)
+                        let ink = try luminance(key.currentTitleColor, traits: traits)
+                        let cap = try luminance(fill, traits: traits)
+                        XCTAssertGreaterThanOrEqual(
+                            (max(ink, cap) + 0.05) / (min(ink, cap) + 0.05), 4.5,
+                            "style=\(style) contrast=\(contrast) modifier=\(modifier) selected=\(selected) held=\(held)"
+                        )
+                        if held {
+                            XCTAssertNotEqual(fill.resolvedColor(with: traits), restingFill.resolvedColor(with: traits))
+                        }
+                    }
+                    key.isHighlighted = false
+                    XCTAssertEqual(key.backgroundColor, restingFill)
+                }
+            }
+        }
+    }
+
+    private func luminance(_ color: UIColor, traits: UITraitCollection) throws -> CGFloat {
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let rgb = try XCTUnwrap(color.resolvedColor(with: traits).cgColor.converted(
+            to: space, intent: .relativeColorimetric, options: nil
+        ))
+        let channels = try XCTUnwrap(rgb.components)
+        XCTAssertEqual(rgb.alpha, 1)
+        let linear = channels.prefix(3).map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    }
+
     private func render(field: UITextView, width: CGFloat) -> UIWindow {
         let host = UIHostingController(rootView: Panel(field: field).frame(width: width, height: 200))
         host.safeAreaRegions = []

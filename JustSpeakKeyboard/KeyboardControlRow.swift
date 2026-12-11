@@ -160,33 +160,55 @@ struct KeyboardControlRow: View {
         .accessibilityIdentifier("keyboardProfileOption-\(profile.id)")
     }
 
+    @State private var micTouchActive = false
+
     private var micButton: some View {
-        Button {
-            model.micTapped()
-        } label: {
-            HStack(spacing: 8) {
-                if surface.micShowsProgress {
-                    ProgressView()
-                } else {
-                    Image(systemName: surface.micSymbol)
-                        .font(.title3.weight(.semibold))
-                }
-                if let caption = surface.micCaption {
-                    Text(caption)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                }
+        HStack(spacing: 8) {
+            if surface.micShowsProgress {
+                ProgressView()
+            } else {
+                Image(systemName: surface.micSymbol)
+                    .font(.title3.weight(.semibold))
             }
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .foregroundStyle(.white)
-            .background(
-                micTint,
-                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-            )
+            if let caption = surface.micCaption {
+                Text(caption)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(surface.micDisabled)
+        .frame(maxWidth: .infinity, minHeight: 46)
+        .foregroundStyle(.white)
+        .background(
+            micTint,
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
+        .contentShape(Rectangle())
+        .opacity(micTouchActive ? 0.85 : 1)
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    guard !surface.micDisabled else { return }
+                    if !micTouchActive {
+                        micTouchActive = true
+                        model.micTouchDown()
+                    }
+                    let distance = hypot(value.translation.width, value.translation.height)
+                    model.micDragMoved(distance: distance)
+                }
+                .onEnded { _ in
+                    guard micTouchActive else { return }
+                    micTouchActive = false
+                    model.micTouchUp()
+                }
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(surface.micAccessibilityLabel)
+        .accessibilityHint("Tap to toggle dictation, or press and hold for push-to-talk")
+        .accessibilityAction {
+            guard !surface.micDisabled else { return }
+            model.micTapped()
+        }
         .accessibilityIdentifier("keyboardMicButton")
     }
 

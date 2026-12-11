@@ -214,7 +214,9 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
 
 extension KeyboardInstantDictationCoordinator {
     func armReadinessBounds() {
-        bounds = InstantDictationReadinessMonitor()
+        let configured = KeyboardDictationPreferencesStore.shared.audioPreferences().warmMicDuration.timeInterval
+        let window = configured > 0 ? configured : InstantDictationReadinessPolicy.sessionWindowSeconds
+        bounds = InstantDictationReadinessMonitor(window: window)
         boundsStartedAt = now()
         sessionStore.recordEndReason(nil)
     }

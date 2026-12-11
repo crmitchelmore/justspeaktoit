@@ -8,7 +8,10 @@ public struct KeyboardSetupView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.iOSKeyboardDirectCaptureEnabled) private var directCaptureEnabled
     @State private var observation: KeyboardExtensionObservation?
-    @State private var deliveryPreferences = KeyboardDeliveryStore.shared.preferences()
+    @State var deliveryPreferences = KeyboardDeliveryStore.shared.preferences()
+    @State var gesturePreferences = KeyboardDictationPreferencesStore.shared.gesturePreferences()
+    @State var spokenFormatting = KeyboardDictationPreferencesStore.shared.spokenFormattingOptions()
+    @State var audioPreferences = KeyboardDictationPreferencesStore.shared.audioPreferences()
     @State private var activeInputModeCount = UITextInputMode.activeInputModes.count
     @ObservedObject private var instantDictation = KeyboardInstantDictationCoordinator.shared
 
@@ -237,6 +240,9 @@ public struct KeyboardSetupView: View {
     private func refresh() {
         observation = KeyboardHandoffStore.shared.extensionObservation()
         deliveryPreferences = KeyboardDeliveryStore.shared.preferences()
+        gesturePreferences = KeyboardDictationPreferencesStore.shared.gesturePreferences()
+        spokenFormatting = KeyboardDictationPreferencesStore.shared.spokenFormattingOptions()
+        audioPreferences = KeyboardDictationPreferencesStore.shared.audioPreferences()
         activeInputModeCount = UITextInputMode.activeInputModes.count
         // Keep the keyboard's chips in sync with the app preferences.
         KeyboardDictationPreferencesStore.shared.mirrorAppPreference(
@@ -252,6 +258,32 @@ private extension KeyboardSetupView {
     @ViewBuilder
     var afterInsertingSection: some View {
         Section("After Inserting") {
+            Toggle("Push-to-talk on hold", isOn: pushToTalkEnabled)
+                .accessibilityIdentifier("keyboardPushToTalkToggle")
+            Toggle("Start dictating on keyboard switch", isOn: autoStartOnSwitch)
+                .accessibilityIdentifier("keyboardAutoStartToggle")
+            Toggle("Spoken punctuation and lists", isOn: spokenFormattingEnabled)
+                .accessibilityIdentifier("keyboardSpokenFormattingToggle")
+            if spokenFormatting.enabled {
+                Picker("Dictation style", selection: dictationStylePreset) {
+                    ForEach(DictationStylePreset.allCases) { preset in
+                        Text(preset.displayName).tag(preset)
+                    }
+                }
+                .accessibilityIdentifier("keyboardDictationStylePicker")
+            }
+            Picker("Keep microphone warm", selection: warmMicDuration) {
+                ForEach(KeyboardWarmMicDuration.allCases) { duration in
+                    Text(duration.displayName).tag(duration)
+                }
+            }
+            .accessibilityIdentifier("keyboardWarmMicDurationPicker")
+            Toggle("Voice isolation", isOn: voiceIsolationEnabled)
+                .accessibilityIdentifier("keyboardVoiceIsolationToggle")
+            if AppleFoundationCleanupService.isAvailable {
+                Toggle("Apple Intelligence cleanup", isOn: foundationCleanupEnabled)
+                    .accessibilityIdentifier("keyboardFoundationCleanupToggle")
+            }
             Toggle("Hand the keyboard back", isOn: handsBackAfterInsert)
                 .accessibilityIdentifier("keyboardHandBackToggle")
             Toggle("Insert a waiting transcript automatically", isOn: autoInsertsMatchingPickup)
@@ -284,43 +316,6 @@ private extension KeyboardSetupView {
             .font(.caption)
             .foregroundStyle(.secondary)
         }
-    }
-
-    /// Both delivery preferences live in the App Group so the extension can
-    /// read them; the toggles write straight through.
-    var handsBackAfterInsert: Binding<Bool> {
-        Binding(
-            get: { deliveryPreferences.handsBackAfterInsert },
-            set: { updatePreferences(handsBack: $0) }
-        )
-    }
-
-    var autoInsertsMatchingPickup: Binding<Bool> {
-        Binding(
-            get: { deliveryPreferences.autoInsertsMatchingPickup },
-            set: { updatePreferences(autoInsert: $0) }
-        )
-    }
-
-    var streamsMarkedText: Binding<Bool> {
-        Binding(
-            get: { deliveryPreferences.streamsMarkedText },
-            set: { updatePreferences(streamsMarkedText: $0) }
-        )
-    }
-
-    func updatePreferences(
-        handsBack: Bool? = nil,
-        autoInsert: Bool? = nil,
-        streamsMarkedText: Bool? = nil
-    ) {
-        deliveryPreferences = KeyboardDeliveryStore.shared.publishPreferences(
-            KeyboardDeliveryPreferences(
-                handsBackAfterInsert: handsBack ?? deliveryPreferences.handsBackAfterInsert,
-                autoInsertsMatchingPickup: autoInsert ?? deliveryPreferences.autoInsertsMatchingPickup,
-                streamsMarkedText: streamsMarkedText ?? deliveryPreferences.streamsMarkedText
-            )
-        )
     }
 }
 #endif

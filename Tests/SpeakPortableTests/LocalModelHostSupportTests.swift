@@ -12,8 +12,11 @@ final class LocalModelHostSupportTests: XCTestCase {
     func testMacOSIntelDeveloperIDKeepsExistingRuntimesWithoutPhonon() {
         let direct = LocalModelHostSupport.macOS(channel: .direct, isAppleSilicon: false)
 
-        XCTAssertEqual(direct.backends, [.whisperKitCoreML, .sherpaOnnx, .llamaCppGGUF])
-        XCTAssertEqual(direct.executableModels(in: transcription), transcription.filter { $0.engine == .whisperKit })
+        XCTAssertEqual(direct.backends, [.whisperKitCoreML, .fluidAudioCoreML, .sherpaOnnx, .llamaCppGGUF])
+        XCTAssertEqual(
+            direct.executableModels(in: transcription),
+            transcription.filter { $0.engine == .whisperKit || $0.engine == .fluidAudio }
+        )
         XCTAssertFalse(direct.canExecute(model: PhononLocalModels.phonon2))
         XCTAssertEqual(direct.executableModels(in: streaming), streaming)
         XCTAssertEqual(direct.executableModels(in: postProcessing), postProcessing)
@@ -21,7 +24,10 @@ final class LocalModelHostSupportTests: XCTestCase {
 
     func testMacOSAppleSiliconDeveloperIDAddsActualPhononBackend() {
         let direct = LocalModelHostSupport.macOS(channel: .direct, isAppleSilicon: true)
-        XCTAssertEqual(direct.backends, [.whisperKitCoreML, .sherpaOnnx, .llamaCppGGUF, .phononFermion])
+        XCTAssertEqual(
+            direct.backends,
+            [.whisperKitCoreML, .fluidAudioCoreML, .sherpaOnnx, .llamaCppGGUF, .phononFermion]
+        )
         XCTAssertEqual(direct.executableModels(in: transcription), transcription)
         XCTAssertEqual(direct.preferredBackend(for: PhononLocalModels.phonon2), .phononFermion)
         XCTAssertEqual(direct.executableModels(in: streaming), streaming)
@@ -40,11 +46,14 @@ final class LocalModelHostSupportTests: XCTestCase {
     func testMacAppStoreKeepsOnlyInProcessCoreML() {
         let appStore = LocalModelHostSupport.macOS(channel: .appStore)
 
-        XCTAssertEqual(appStore.backends, [.whisperKitCoreML])
-        XCTAssertEqual(appStore.executableModels(in: transcription), transcription.filter { $0.engine == .whisperKit })
+        XCTAssertEqual(appStore.backends, [.whisperKitCoreML, .fluidAudioCoreML])
+        XCTAssertEqual(
+            appStore.executableModels(in: transcription),
+            transcription.filter { $0.engine == .whisperKit || $0.engine == .fluidAudio }
+        )
         for appleSilicon in [false, true] {
             let host = LocalModelHostSupport.macOS(channel: .appStore, isAppleSilicon: appleSilicon)
-            XCTAssertEqual(host.backends, [.whisperKitCoreML])
+            XCTAssertEqual(host.backends, [.whisperKitCoreML, .fluidAudioCoreML])
             XCTAssertFalse(host.canExecute(model: PhononLocalModels.phonon2))
             XCTAssertNil(host.preferredBackend(for: PhononLocalModels.phonon2))
         }

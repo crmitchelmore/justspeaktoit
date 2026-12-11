@@ -2,7 +2,7 @@
 # and the Manual QA results workflow. See Docs/manual-qa.md for the format.
 # Strict YAML subset: 2-space indents, double-quoted strings, integers, booleans.
 version: 1
-updated: "2026-12-08"
+updated: "2026-12-11"
 sessions:
   - id: "mac"
     device: "Mac"
@@ -25,6 +25,23 @@ sessions:
           - "Block the previous domain and its subdomains on the test device. Check the next update, CLI manifest signature, privacy and support links. On a separately registered synthetic identity check sign-in, sync, sign-out, return sign-in and recovery."
           - "Record platform, build, architecture and pass or fail without including account data or tokens. Remove the local block when done."
         expected: "The signed update and subsequent checks work with the previous domain blocked. The same user, data and recovery path remain available. An unregistered callback or unavailable installer is a pending gate."
+        final_gate: false
+      - id: "mac-additional-transcription-hotkeys"
+        issues:
+          - 1967
+        title: "Additional transcription hotkeys preserve the primary shortcut"
+        minutes: 4
+        core: false
+        build: "Just Speak to It for Mac, an Alpha with Additional Transcription Hotkeys"
+        steps:
+          - "Leave the primary Trigger Key unchanged. In Keyboard settings add two Additional Transcription Hotkeys; include an F21-F24 chord if a keyboard provides one, granting Input Monitoring when requested."
+          - "Exercise the primary and each additional binding using the selected activation style. Hold two bindings together and release one at a time."
+          - "Try recording a duplicate binding and an enabled action shortcut. Edit one additional binding, then remove the other."
+          - "Restart the Alpha and verify the remaining primary and additional bindings. If using F21-F24, start a hold then disconnect that keyboard."
+          - "Start recording the primary shortcut, then switch to an additional hotkey recorder without cancelling first. Record a different binding and verify the primary stays unchanged. Cancel another capture and verify transcription activation resumes."
+          - "Select Use Fn key. On a keyboard that exposes Fn to macOS, press and release Fn: the binding changes only after release and verification does not start dictation. A different key or a modifier cancels Fn verification with an explanation and leaves the previous binding unchanged."
+          - "On a keyboard whose Fn stays internal, select Use Fn key and press Fn: the previous binding must remain unchanged. Read the hardware limitation, then press Escape, uncheck Use Fn key or cancel capture and verify the previous shortcut still works."
+        expected: "Any number of extra bindings can be configured without changing the primary. All share activation and timing, work regardless of keyboard identity and survive restart. Duplicates/conflicts show an error. Removed bindings stop activating. Overlap, disconnect and shortcut recording leave no stuck recording; an unavailable registration is visible. Fn is saved only after a detected press/release; unsupported-keyboard capture can be cancelled without losing the previous binding."
         final_gate: false
       - id: "mac-system-audio-capture"
         issues:
@@ -827,6 +844,47 @@ sessions:
       - "iOS Settings \u203a Action Button \u203a Controls: choose Transcribe Voice (Just Speak to It Alpha)."
       - "Have Notes open on a scratch note, AirPods in their case, and your Mac (same Apple ID, Handoff on) nearby."
     items:
+      - id: "ios-keyboard-history-contrast"
+        issues:
+          - 1966
+        title: "Keyboard keys and History filters stay readable in every appearance"
+        minutes: 4
+        core: false
+        build: "The first iOS Alpha containing PR #1966, on iPhone or iPad"
+        steps:
+          - "Using made-up text in Notes, check letter and modifier titles while resting and held, with Shift selected and unselected."
+          - "Repeat in Light and Dark appearance, then with Increase Contrast enabled."
+          - "Open History and check its filter button with no filter and with an active filter. Verify both states remain distinguishable."
+          - "As a regression check, confirm the unchanged pickup chip's insert and dismiss controls remain readable."
+        expected: "Key titles remain readable before, during and after a press; held keys and selected Shift are visibly distinct. Both History filter states and the pickup controls remain readable in every appearance."
+        final_gate: false
+      - id: "iphone-keyboard-hex-improvements"
+        issues:
+          - 1961
+        title: "iOS keyboard: Push-to-Talk, Undo, spoken formatting & direct capture"
+        minutes: 5
+        core: false
+        build: "The first iPhone Alpha with the iOS keyboard improvements"
+        steps:
+          - "Open Notes, type \"Meet me at\" (no period), switch to the Just Speak keyboard, and hold Speak for 1 second while saying \"London tomorrow\" then release."
+          - "Verify \"London\" stays capitalised while a non-proper mid-sentence dictation (e.g., \"the park\") is lowercased, then tap the Undo chip."
+          - "Start a hold-to-talk recording and slide your finger away from Speak before releasing to verify cancel."
+          - "In Settings \u203a Set Up Keyboard, test Dictation Style (Polished / Notes with spoken \"new line\" and \"bullet point\"), Warm Mic duration, Voice Isolation, and Auto-Start on Switch."
+        expected: "Mid-sentence lowercasing preserves proper nouns, Undo deletes the last dictated text in one tap, slide-off cancels without inserting, spoken formatting commands format text cleanly, and direct keyboard capture runs without bouncing back to the main app on iOS 26+."
+        final_gate: false
+      - id: "ios-fluidaudio-parakeet-cohere"
+        issues:
+          - 1961
+        title: "Downloaded local models: FluidAudio Parakeet TDT & Cohere Transcribe"
+        minutes: 4
+        core: false
+        build: "The first iPhone Alpha with FluidAudio Parakeet and Cohere Transcribe local models"
+        steps:
+          - "Open Settings \u203a Transcription \u203a Local \u203a Downloaded Models."
+          - "Download Parakeet TDT v2 (English), select it, and record a short test sentence."
+          - "Optionally on a 6 GB+ device, download Cohere Transcribe (2B, 14 Languages), select it, and record a short test sentence."
+        expected: "Both Parakeet TDT v2/v3 and Cohere Transcribe appear in Downloaded Models, download cleanly, and transcribe on-device with no network upload."
+        final_gate: false
       - id: "iphone-soniox-stream-authentication"
         issues:
           - 1931

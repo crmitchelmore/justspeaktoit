@@ -6,7 +6,6 @@ import SpeakCore
 import SpeakHotKeys
 import os.log
 
-/// Bridges SpeakHotKeys.HotKeyGesture to the app-level type used by MainManager.
 typealias HotKeyGesture = SpeakHotKeys.HotKeyGesture
 
 typealias HotKeyListenerToken = SpeakHotKeys.HotKeyListenerToken
@@ -27,7 +26,6 @@ final class HotKeyManager: ObservableObject {
 	private let eventMonitoring: KeyEventMonitoring
 	private let log = SpeakLogger.logger(category: "HotKeyManager")
 
-	/// The underlying engine from SpeakHotKeys library.
 	let engine: HotKeyEngine
 
 	private var shortcutListeners: [KeyboardShortcut: [UUID: () -> Void]] = [:]
@@ -36,6 +34,7 @@ final class HotKeyManager: ObservableObject {
 	private var lifecycleObservers: [NSObjectProtocol] = []
 	private var workspaceLifecycleObservers: [NSObjectProtocol] = []
 	private var wasMonitoringBeforeRecording = false
+	private var hotKeyRecordingPauseDepth = 0
 	private var monitoringRequested = false
 	private var recoveryTask: Task<Void, Never>?
 	private var activationRecoveryPending = false
@@ -43,6 +42,7 @@ final class HotKeyManager: ObservableObject {
 	private var permissionRequestTask: Task<Void, Never>?
 	private var globalEscapeReasons: Set<GlobalEscapeReason> = []
 	private var recordingStateCancellable: AnyCancellable?
+	private var engineStateCancellable: AnyCancellable?
 	private var isRecording = false
 
 	init(
@@ -61,8 +61,11 @@ final class HotKeyManager: ObservableObject {
 		)
 		keyReleaseToken = engine.registerPress { [weak self] event in
 			guard event.phase == .released else { return }
-			// The edge precedes holdEnd; reconcile after the detector finishes it.
 			Task { @MainActor in self?.resumeDeferredActivationRecovery() }
+		}
+		engineStateCancellable = engine.$isMonitoring.dropFirst().sink { [weak self] _ in
+			// Published emits before storage changes; inspect the settled engine.
+			Task { @MainActor in self?.refreshMonitoringState() }
 		}
 		registerLifecycleObservers()
 	}
@@ -70,7 +73,6 @@ final class HotKeyManager: ObservableObject {
 	deinit {
 		recoveryTask?.cancel()
 		permissionRequestTask?.cancel()
-		// Monitors outlive their owner unless explicitly removed.
 		if let globalMonitor {
 			eventMonitoring.removeMonitor(globalMonitor)
 		}
@@ -109,7 +111,7 @@ final class HotKeyManager: ObservableObject {
 				}
 				await MainActor.run {
 					guard !Task.isCancelled, self.monitoringRequested else { return }
-					if self.appSettings.selectedHotKey == .fnKey {
+					if self.appSettings.globalHotKeys.contains(where: \.requiresInputMonitoring) {
 						self.reconnectMonitoring()
 					} else {
 						self.refreshMonitoringState()
@@ -118,22 +120,19 @@ final class HotKeyManager: ObservableObject {
 			}
 		}
 
-		// App-local shortcuts stay available independently of global Escape.
 		localMonitor = eventMonitoring.addLocalMonitor(matching: [.keyDown]) { [weak self] event in
 			self?.handleKeyboardShortcuts(event: event, scope: .local)
 			return event
 		}
 		updateGlobalEscapeMonitor()
 
-		// Start the hotkey engine with the current binding
-		let hotKey = appSettings.selectedHotKey
 		engine.updateConfiguration(
 			HotKeyConfiguration(
 				holdThreshold: appSettings.holdThreshold,
 				doubleTapWindow: appSettings.doubleTapWindow
 			)
 		)
-		if appSettings.hasConfiguredGlobalHotKey { engine.start(for: hotKey) }
+		if appSettings.hasConfiguredGlobalHotKey { engine.start(for: appSettings.globalHotKeys) }
 		refreshMonitoringState()
 	}
 
@@ -158,7 +157,6 @@ final class HotKeyManager: ObservableObject {
 		engine.stop()
 	}
 
-	/// Rearms the binding, balancing any active hold with holdEnd.
 	func reconnectMonitoring() {
 		cancelScheduledRecovery()
 		guard monitoringRequested else {
@@ -170,30 +168,32 @@ final class HotKeyManager: ObservableObject {
 	}
 
 	func pauseForHotKeyRecording() {
-		wasMonitoringBeforeRecording = engine.isMonitoring || globalMonitor != nil || localMonitor != nil
+		hotKeyRecordingPauseDepth += 1
+		guard hotKeyRecordingPauseDepth == 1 else { return }
+		wasMonitoringBeforeRecording = monitoringRequested
 		stopMonitoring()
 	}
 
 	func resumeAfterHotKeyRecording() {
-		guard wasMonitoringBeforeRecording else { return }
+		guard hotKeyRecordingPauseDepth > 0 else { return }
+		hotKeyRecordingPauseDepth -= 1
+		guard hotKeyRecordingPauseDepth == 0, wasMonitoringBeforeRecording else { return }
 		wasMonitoringBeforeRecording = false
 		startMonitoring()
 	}
 
-	/// Restart monitoring with the current hotkey from settings.
 	func restartWithCurrentHotKey() {
 		cancelScheduledRecovery()
 		let shouldRestart = monitoringRequested
 		engine.stop()
 		if shouldRestart {
-			let hotKey = appSettings.selectedHotKey
 			engine.updateConfiguration(
 				HotKeyConfiguration(
 					holdThreshold: appSettings.holdThreshold,
 					doubleTapWindow: appSettings.doubleTapWindow
 				)
 			)
-			if appSettings.hasConfiguredGlobalHotKey { engine.start(for: hotKey) }
+			if appSettings.hasConfiguredGlobalHotKey { engine.start(for: appSettings.globalHotKeys) }
 			refreshMonitoringState()
 		}
 	}
@@ -203,7 +203,7 @@ final class HotKeyManager: ObservableObject {
 			monitoringState = .stopped
 			return
 		}
-		if appSettings.selectedHotKey == .fnKey, !CGPreflightListenEventAccess() {
+		if appSettings.globalHotKeys.contains(where: \.requiresInputMonitoring), !CGPreflightListenEventAccess() {
 			monitoringState = .inputMonitoringRequired
 			return
 		}
@@ -219,7 +219,6 @@ final class HotKeyManager: ObservableObject {
 			|| globalEscapeReasons.contains(.voiceEdit)
 	}
 
-	/// Only the newest lifecycle recovery may rearm; explicit changes retire it.
 	private func scheduleRecovery(reason: String, preservesActiveCapture: Bool = false) {
 		guard monitoringRequested else { return }
 		recoveryTask?.cancel()
@@ -312,12 +311,12 @@ extension HotKeyManager {
 		let center = NotificationCenter.default
 		lifecycleObservers = [
 			center.addObserver(forName: .speakHotKeyShouldPause, object: nil, queue: .main) { [weak self] _ in
-				Task { @MainActor in
+				MainActor.assumeIsolated {
 					self?.pauseForHotKeyRecording()
 				}
 			},
 			center.addObserver(forName: .speakHotKeyDidChange, object: nil, queue: .main) { [weak self] _ in
-				Task { @MainActor in
+				MainActor.assumeIsolated {
 					self?.resumeAfterHotKeyRecording()
 				}
 			},

@@ -361,14 +361,14 @@ extension VoiceProfileStore {
         try lock.withLock {
             try ensurePrivateContainer()
             var document = try loadDocument()
-            let pending = try preparePendingDeletion(id: id, in: &document)
+            let pending = try preparePendingDeletion(
+                id: id, in: &document, requestRemoteDeletion: alsoRequestRemoteDeletion, now: now
+            )
             let folder = try profileDirectory(for: id)
             if fileManager.fileExists(atPath: folder.path) {
                 try fileManager.removeItem(at: folder)
             }
-            return try finalizePendingDeletion(
-                pending, in: &document, requestRemoteDeletion: alsoRequestRemoteDeletion, now: now
-            )
+            return try finalizePendingDeletion(pending, in: &document)
         }
     }
 

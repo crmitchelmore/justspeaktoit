@@ -1,5 +1,6 @@
 #include "LinuxVoiceSourcesInternal.h"
 #include <adwaita.h>
+#include <string.h>
 
 typedef struct {
     GtkWindow *window;
@@ -102,11 +103,12 @@ static void profile_request(ProfileForm *form, int op, const char *text, const c
 
 static void deletion_response(AdwMessageDialog *dialog, const char *response, gpointer data) {
     ProfileForm *form = g_object_get_data(G_OBJECT(data), "profile-form");
-    if (!form || !g_str_equal(response, "delete")) return;
+    if (!form || !response || g_str_equal(response, "cancel")) return;
     const char *id = g_object_get_data(G_OBJECT(dialog), "profile-id");
+    const char *request = g_str_equal(response, "remote") ? "remote" : "";
     form->pending = TRUE;
     refresh_form(NULL, form);
-    form->source->callback(120, JSTI_PROFILE_DELETE, "", form->session, id, form->source->context);
+    form->source->callback(120, JSTI_PROFILE_DELETE, request, form->session, id, form->source->context);
 }
 
 static void action(GtkButton *button, gpointer data) {
@@ -158,7 +160,12 @@ static void apply_result(gpointer data) {
         form->pending = FALSE;
         refresh_form(NULL, form);
         GtkWidget *dialog = adw_message_dialog_new(form->window, "Delete voice profile?", result->status);
-        adw_message_dialog_add_responses(ADW_MESSAGE_DIALOG(dialog), "cancel", "Cancel", "delete", "Delete", NULL);
+        if (result->status && strstr(result->status, "\nAlso delete remote clones?")) {
+            adw_message_dialog_add_responses(ADW_MESSAGE_DIALOG(dialog),
+                "cancel", "Cancel", "local", "Delete on this device", "remote", "Also request remote deletion", NULL);
+        } else {
+            adw_message_dialog_add_responses(ADW_MESSAGE_DIALOG(dialog), "cancel", "Cancel", "delete", "Delete", NULL);
+        }
         adw_message_dialog_set_default_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
         adw_message_dialog_set_close_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
         g_object_set_data_full(G_OBJECT(dialog), "profile-id", g_strdup(result->transcript), g_free);

@@ -77,15 +77,32 @@ public final class VoiceProfileStore: @unchecked Sendable {
         public let deletedProfileID: UUID
         public let deletedProfileName: String
         public let remoteBindings: [VoiceProfileRemoteBinding]
+        /// True when the user asked to delete the remote clones and that request was saved.
+        public let remoteDeletionRequested: Bool
 
         public init(
             deletedProfileID: UUID,
             deletedProfileName: String,
             remoteBindings: [VoiceProfileRemoteBinding]
         ) {
+            self.init(
+                deletedProfileID: deletedProfileID,
+                deletedProfileName: deletedProfileName,
+                remoteBindings: remoteBindings,
+                remoteDeletionRequested: false
+            )
+        }
+
+        public init(
+            deletedProfileID: UUID,
+            deletedProfileName: String,
+            remoteBindings: [VoiceProfileRemoteBinding],
+            remoteDeletionRequested: Bool
+        ) {
             self.deletedProfileID = deletedProfileID
             self.deletedProfileName = deletedProfileName
             self.remoteBindings = remoteBindings
+            self.remoteDeletionRequested = remoteDeletionRequested
         }
     }
 
@@ -326,17 +343,39 @@ extension VoiceProfileStore {
         }
     }
 
-    /// Removes the profile, all clips, all local embeddings and bindings, returning any remote clones.
+    /// Removes the local profile and returns its remote clones without requesting their deletion.
     public func deleteProfile(id: UUID) throws -> DeletionResult {
+        try deleteProfile(id: id, alsoRequestRemoteDeletion: false)
+    }
+
+    /// Removes the profile, all clips, all local embeddings and bindings.
+    ///
+    /// Remote clones are listed on the result. When `alsoRequestRemoteDeletion` is true
+    /// and any exist, the request is kept in this private store for `#1824`. No provider
+    /// is contacted.
+    public func deleteProfile(
+        id: UUID,
+        alsoRequestRemoteDeletion: Bool,
+        now: Date = Date()
+    ) throws -> DeletionResult {
         try lock.withLock {
             try ensurePrivateContainer()
             var document = try loadDocument()
-            let pending = try preparePendingDeletion(id: id, in: &document)
+            let pending = try preparePendingDeletion(
+                id: id, in: &document, requestRemoteDeletion: alsoRequestRemoteDeletion, now: now
+            )
             let folder = try profileDirectory(for: id)
             if fileManager.fileExists(atPath: folder.path) {
                 try fileManager.removeItem(at: folder)
             }
             return try finalizePendingDeletion(pending, in: &document)
+        }
+    }
+
+    /// Requests the user made to delete remote clones, including profiles already removed locally.
+    public func remoteDeletionRequests() throws -> [VoiceProfileRemoteDeletionRequest] {
+        try lock.withLock {
+            try loadDocument().remoteDeletionRequests
         }
     }
 }

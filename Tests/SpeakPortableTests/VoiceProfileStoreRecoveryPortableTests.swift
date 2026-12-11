@@ -86,6 +86,39 @@ final class VoiceProfileStoreRecoveryPortableTests: XCTestCase {
         XCTAssertEqual(try store.listProfiles(), [original])
     }
 
+    func testVoiceProfileStore_PreservesRemoteRequestAcrossInterruptedCleanup() throws {
+        let root = VoiceProfileStore.defaultDirectory(in: temporaryRoot)
+        let store = VoiceProfileStore(directory: root)
+        let clip = VoiceProfileStore.ClipInput(
+            pcmBuffer: VoiceProfilePortableTests.makeSpeechBuffer(duration: 8.0, sampleRate: 24_000),
+            transcript: "Reference", source: .recorded
+        )
+        let profile = try store.createProfile(
+            name: "Recovery", language: "en", clips: [clip], consent: ConsentAttestation()
+        )
+        _ = try store.upsertEngineBinding(
+            VoiceProfileEngineBinding(
+                engineID: "elevenlabs", engineDisplayName: "ElevenLabs",
+                target: .remoteVoice(voiceID: "recover-1", providerDisplayName: "ElevenLabs")
+            ), for: profile.id
+        )
+        let requestedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        var document = try store.loadDocument()
+        _ = try store.preparePendingDeletion(
+            id: profile.id, in: &document, requestRemoteDeletion: true, now: requestedAt
+        )
+        let reopened = VoiceProfileStore(directory: root)
+        let saved = try reopened.remoteDeletionRequests()
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertEqual(saved.first?.clones.map(\.remoteVoiceID), ["recover-1"])
+        XCTAssertEqual(saved.first?.requestedAt, requestedAt)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try store.profileDirectory(for: profile.id).path))
+        let resumed = try reopened.deleteProfile(id: profile.id)
+        XCTAssertTrue(resumed.remoteDeletionRequested)
+        XCTAssertEqual(try reopened.remoteDeletionRequests(), saved)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try store.profileDirectory(for: profile.id).path))
+    }
+
     func testVoiceProfileStore_RecoversPendingDeletionWithRemoteBindings() throws {
         let store = VoiceProfileStore(directory: VoiceProfileStore.defaultDirectory(in: temporaryRoot))
         let clip = VoiceProfileStore.ClipInput(
@@ -120,6 +153,8 @@ final class VoiceProfileStoreRecoveryPortableTests: XCTestCase {
         let resumed = try store.deleteProfile(id: created.id)
         XCTAssertEqual(resumed.remoteBindings.map(\.remoteVoiceID), ["el-pending-9"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        XCTAssertFalse(resumed.remoteDeletionRequested)
+        XCTAssertTrue(try store.remoteDeletionRequests().isEmpty)
         XCTAssertThrowsError(try store.deleteProfile(id: created.id)) {
             XCTAssertEqual($0 as? VoiceProfileStoreError, .profileNotFound(created.id))
         }

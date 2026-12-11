@@ -78,12 +78,25 @@ void applyResult(HWND window, Form &form) {
         return;
     }
     if (result.phase == JSTI_PROFILE_CONFIRM_DELETE && result.transcript) {
-        bool confirmed = MessageBoxW(window, result.status.c_str(), L"Delete voice profile?",
-            MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) == IDYES;
+        const bool offersRemote = result.status.find(L"\nAlso delete remote clones?") != std::wstring::npos;
+        const UINT buttons = offersRemote ? MB_YESNOCANCEL : MB_YESNO;
+        std::wstring prompt = result.status;
+        if (offersRemote) {
+            prompt += L"\n\nYes remembers a request to delete the remote clones."
+                L"\nNo deletes only the copy on this device.\nCancel keeps the profile.";
+        }
+        // Yes/No/Cancel: button 3 is Cancel. Yes/No: button 2 is No, which keeps the profile.
+        const UINT defaultButton = offersRemote ? MB_DEFBUTTON3 : MB_DEFBUTTON2;
+        const int choice = MessageBoxW(window, prompt.c_str(), L"Delete voice profile?",
+            buttons | defaultButton | MB_ICONWARNING);
+        const bool confirmed = offersRemote ? choice == IDYES || choice == IDNO : choice == IDYES;
         form.pending = confirmed;
         refresh(window, form);
-        if (confirmed) form.source.config.callback(120, JSTI_PROFILE_DELETE, "", form.session.c_str(),
-            jsti::utf8(*result.transcript).c_str(), form.source.config.context);
+        if (confirmed) {
+            const char *request = offersRemote && choice == IDYES ? "remote" : "";
+            form.source.config.callback(120, JSTI_PROFILE_DELETE, request, form.session.c_str(),
+                jsti::utf8(*result.transcript).c_str(), form.source.config.context);
+        }
         return;
     }
     if (result.phase == JSTI_PROFILE_SAVED) {

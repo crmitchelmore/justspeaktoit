@@ -133,7 +133,7 @@ public struct VoiceProfileEngineBinding: Codable, Equatable, Hashable, Sendable 
 }
 
 /// Remote clone reference returned on profile deletion so callers can offer remote deletion (#1824).
-public struct VoiceProfileRemoteBinding: Equatable, Hashable, Sendable {
+public struct VoiceProfileRemoteBinding: Codable, Equatable, Hashable, Sendable {
     public let profileID: UUID
     public let profileName: String
     public let engineID: String
@@ -152,6 +152,29 @@ public struct VoiceProfileRemoteBinding: Equatable, Hashable, Sendable {
         self.engineID = engineID
         self.remoteVoiceID = remoteVoiceID
         self.providerDisplayName = providerDisplayName
+    }
+}
+
+/// A saved request to delete remote clones after the local profile is gone.
+///
+/// Cloud providers are not contacted here. `#1824` reads these requests and
+/// performs the provider deletion.
+public struct VoiceProfileRemoteDeletionRequest: Codable, Equatable, Sendable {
+    public let profileID: UUID
+    public let profileName: String
+    public let clones: [VoiceProfileRemoteBinding]
+    public let requestedAt: Date
+
+    public init(
+        profileID: UUID,
+        profileName: String,
+        clones: [VoiceProfileRemoteBinding],
+        requestedAt: Date
+    ) {
+        self.profileID = profileID
+        self.profileName = profileName
+        self.clones = clones
+        self.requestedAt = requestedAt
     }
 }
 

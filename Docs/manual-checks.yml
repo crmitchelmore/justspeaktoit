@@ -819,6 +819,19 @@ sessions:
           - "Turn on VoiceOver and verify recording start/stop announcements, level meter updates and Escape dismissal on sheets, then delete the test profile."
         expected: "Saving is blocked without consent and failing clips show clear rejection reasons. Trimmed History clips play accurately, transcripts are editable, exported archives exclude voice profiles, VoiceOver announces recording states and deletion removes the profile cleanly."
         final_gate: false
+      - id: "mac-voice-profile-remote-deletion"
+        issues:
+          - 1957
+        title: "Remote voice clones: cancel, request deletion or keep remote copies"
+        minutes: 3
+        core: false
+        build: "Mac Alpha including #1957; remote-bound test profiles when available (#1824)"
+        steps:
+          - "Open Settings → Voice Output → My Voices for a profile with remote clones, when available. Start deletion and verify that the clone list is shown."
+          - "Cancel and confirm the profile remains. Reopen deletion, select remote deletion, and delete the profile."
+          - "Repeat with remote deletion deselected to check the local-only notice."
+        expected: "Cancel preserves the profile. Confirmed deletion removes the local profile and reports either a saved remote-deletion request or that remote clones remain. No notice claims a provider was contacted. Skip remote-bound cases if no such test profile is available."
+        final_gate: false
       - id: "mac-local-voice-studio"
         issues:
           - 1823
@@ -2937,6 +2950,19 @@ sessions:
           - "With a screen reader enabled, verify the guided-script and Stop controls have names. Use synthetic microphone input only for the recording check."
         expected: "Preview plays the staged clip. Save requires consent. Cancel preserves the profile, confirmed deletion removes it, and silent audio produces a visible quality rejection."
         final_gate: false
+      - id: "windows-voice-profile-remote-deletion"
+        issues:
+          - 1957
+        title: "Remote voice clones: cancel, request deletion or keep remote copies"
+        minutes: 3
+        core: false
+        build: "Windows Alpha including #1957; remote-bound test profiles when available (#1824)"
+        steps:
+          - "Open Voice Output → Create voice profile. Select a profile with remote clones, when available, and start deletion."
+          - "Press Enter without moving focus and verify Cancel keeps the profile. Reopen deletion and choose Yes to save a remote-deletion request."
+          - "On another profile with remote clones, reopen deletion and choose No to delete only locally."
+        expected: "Cancel preserves the profile. Confirmed deletion removes the local profile and reports either a saved remote-deletion request or that remote clones remain. No notice claims a provider was contacted. Skip remote-bound cases if no such test profile is available."
+        final_gate: false
       - id: "windows-adaptive-hands-free"
         issues:
           - 1915
@@ -3137,6 +3163,19 @@ sessions:
           - "Reopen Create voice profile in Voice Output. Select the saved profile, cancel deletion, then confirm deletion. Repeat file selection with a silent WAV."
           - "With a screen reader enabled, verify the guided-script and Stop controls have names. Use synthetic microphone input only for the recording check."
         expected: "Preview plays the staged clip. Save requires consent. Cancel preserves the profile, confirmed deletion removes it, and silent audio produces a visible quality rejection."
+        final_gate: false
+      - id: "linux-voice-profile-remote-deletion"
+        issues:
+          - 1957
+        title: "Remote voice clones: cancel, request deletion or keep remote copies"
+        minutes: 3
+        core: false
+        build: "Linux Alpha including #1957; remote-bound test profiles when available (#1824)"
+        steps:
+          - "Open Voice Output → Text and export → Create voice profile. Select a profile with remote clones, when available, and start deletion."
+          - "Verify the dialog defaults to Cancel and Cancel keeps the profile. Reopen deletion and choose Also request remote deletion."
+          - "On another profile with remote clones, choose Delete on this device to check the local-only notice."
+        expected: "Cancel preserves the profile. Confirmed deletion removes the local profile and reports either a saved remote-deletion request or that remote clones remain. No notice claims a provider was contacted. Skip remote-bound cases if no such test profile is available."
         final_gate: false
       - id: "linux-system-audio"
         issues:

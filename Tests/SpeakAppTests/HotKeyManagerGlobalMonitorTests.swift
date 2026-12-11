@@ -53,6 +53,28 @@ final class HotKeyManagerGlobalMonitorTests: XCTestCase {
 
     // MARK: - Lifetime
 
+    func testOverlappingHotKeyRecorders_resumeOnlyAfterBothStop() {
+        manager.startMonitoring(requestPermission: false)
+        manager.pauseForHotKeyRecording()
+        manager.pauseForHotKeyRecording()
+        XCTAssertEqual(monitoring.liveLocalMonitors, 0)
+
+        manager.resumeAfterHotKeyRecording()
+        XCTAssertEqual(monitoring.liveLocalMonitors, 0)
+        manager.resumeAfterHotKeyRecording()
+        XCTAssertEqual(monitoring.liveLocalMonitors, 1)
+    }
+
+    func testHotKeyRecorders_doNotStartPreviouslyStoppedMonitoring() {
+        manager.pauseForHotKeyRecording()
+        manager.pauseForHotKeyRecording()
+        manager.resumeAfterHotKeyRecording()
+        manager.resumeAfterHotKeyRecording()
+        manager.resumeAfterHotKeyRecording()
+
+        XCTAssertEqual(monitoring.liveLocalMonitors, 0)
+    }
+
     func testWhileIdle_noSystemWideMonitorIsInstalled() {
         manager.trackRecordingState(recordingState)
         manager.startMonitoring()

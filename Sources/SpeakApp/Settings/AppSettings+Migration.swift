@@ -22,6 +22,7 @@ extension AppSettings {
     self.runAtLogin = restored.runAtLogin
     self.recordingsDirectory = restored.recordingsDirectory
     self.selectedHotKey = restored.selectedHotKey
+    self.additionalTranscriptionHotKeys = restored.additionalTranscriptionHotKeys
     self.handsFreeDictationEnabled = restored.handsFreeDictationEnabled
     self.connectionPreWarmingEnabled = restored.connectionPreWarmingEnabled
     self.audioPreWarmingEnabled = restored.audioPreWarmingEnabled

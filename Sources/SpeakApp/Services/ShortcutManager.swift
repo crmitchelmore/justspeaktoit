@@ -212,6 +212,16 @@ final class ShortcutManager: ObservableObject {
         bindings[action] ?? action.defaultKeyBinding
     }
 
+    func transcriptionHotKeyConflict(_ hotKey: HotKey) -> String? {
+        guard case .custom(let keyCode, let modifiers) = hotKey else { return nil }
+        for (action, binding) in bindings
+        where binding.isEnabled && action.isAvailable(in: .current)
+            && binding.keyCode == keyCode && HotKey.ModifierSet(from: binding.modifiers) == modifiers {
+            return "This shortcut is already assigned to \(action.displayName)."
+        }
+        return nil
+    }
+
     // MARK: - Private Methods
 
     private var isMonitoring: Bool {

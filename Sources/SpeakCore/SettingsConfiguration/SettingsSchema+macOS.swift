@@ -128,6 +128,9 @@ extension SettingsSchema {
     private static let dictationFields: [Field] = [
         Field(key: "selectedHotKey", kind: .object, summary: "Dictation hotkey. Record it in Keyboard settings.",
               defaultValue: nil, isReadOnly: true),
+        Field(key: "additionalTranscriptionHotKeys", kind: .object,
+              summary: "Additional dictation bindings. Add, edit or remove them in Keyboard settings.",
+              defaultValue: nil, isReadOnly: true),
         Field(key: "hotKeyActivationStyle", kind: .enumeration, summary: "Hold, double-tap, or both.",
               defaultValue: .string("holdAndDoubleTap"),
               allowedValues: ["holdToRecord", "doubleTapToggle", "holdAndDoubleTap"]),

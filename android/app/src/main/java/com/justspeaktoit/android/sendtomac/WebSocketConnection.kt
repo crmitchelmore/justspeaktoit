@@ -99,7 +99,7 @@ internal class WebSocketConnection private constructor(
 
     override fun close() {
         runCatching { writeFrame(OPCODE_CLOSE, byteArrayOf(0x03, 0xE8.toByte())) }
-        runCatching { socket.close() }
+        runCatching { socket.close() }.getOrNull()
     }
 
     @Synchronized
@@ -176,7 +176,7 @@ internal class WebSocketConnection private constructor(
                 checkUpgradeResponse(readResponseHead(input), key)
                 return WebSocketConnection(socket, input, output, random, maximumMessageBytes)
             } catch (error: IOException) {
-                runCatching { socket.close() }
+                runCatching { socket.close() }.onFailure(error::addSuppressed).getOrNull()
                 throw error
             }
         }

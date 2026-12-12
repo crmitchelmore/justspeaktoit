@@ -36,6 +36,7 @@ public struct ContentView: View {
     @ObservedObject var historyRouter = DeepLinkRouter.shared
     @State var displayText = ""  // Text shown in UI (may be post-processed)
     @State var postProcessingDraft = ""
+    @Environment(\.iOSKeyboardEnabled) var keyboardEnabled
     @State private var compactColumn: NavigationSplitViewColumn = .detail
     @Environment(\.verticalSizeClass) var verticalSizeClass
 
@@ -140,10 +141,14 @@ public struct ContentView: View {
         // collapsing either column cannot start a second capture or reset a draft.
         sheets(observers(presentations(
             NavigationSplitView(preferredCompactColumn: $compactColumn) {
-                RecentRecordingsView { identifier in
-                    markHistorySeen()
-                    historyRouter.pendingHistoryID = identifier
-                    compactColumn = .detail
+                NavigationStack {
+                    SettingsView()
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Recorder") { compactColumn = .detail }
+                                    .accessibilityIdentifier("sidebarRecorderButton")
+                            }
+                        }
                 }
             } detail: {
                 NavigationStack {

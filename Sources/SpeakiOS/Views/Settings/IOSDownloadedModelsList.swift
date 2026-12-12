@@ -294,7 +294,8 @@ struct IOSDownloadedModelRow: View {
     private var stateText: String {
         switch state {
         case .notInstalled: return "Not downloaded"
-        case .downloading(let fraction): return "Downloading \(Int((fraction * 100).rounded()))%"
+        case .downloading(let fraction):
+            return fraction >= 1 ? "Verifying files…" : "Downloading \(Int(fraction * 100))%"
         case .installed: return isSelected ? "Downloaded · In use" : "Downloaded"
         case .failed(let message): return "Failed: \(message)"
         }

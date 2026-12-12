@@ -43,6 +43,26 @@ final class KeyboardHandoffController: ObservableObject {
     /// so the keyboard can watch it for corrections (#1651) and hand itself
     /// back (issue #1005).
     var onDidInsert: ((String) -> Void)?
+    var onIdleStatusChange: (() -> Void)?
+    @Published private(set) var savedElsewhere: UUID?
+
+    /// Only an explicit button tap may release a saved result for another
+    /// field. The app commits History before publishing .completed.
+    func keepInHistory(_ id: UUID) {
+        guard presentation == .targetChanged, !isSecureField,
+              requestID == id, savedElsewhere == id,
+              let record = store.record(matching: id), record.phase == .completed,
+              let target = record.targetDocumentIdentifier, target != currentDocumentIdentifier else { return }
+        store.clear(requestID: id)
+        savedElsewhere = nil
+        requestID = nil
+        presentation = .idle
+        refresh()
+    }
+
+    func updateIdleProfile(_ profile: KeyboardDictationProfileOption) {
+        self.profile = profile
+    }
 
     /// Whether a keyboard-owned dictation currently owns the caret. A pending
     /// pickup chip must not compete with words the user is saying right now.
@@ -159,9 +179,11 @@ final class KeyboardHandoffController: ObservableObject {
         // itself is not lost: #1030 keeps the request alive through dismissal
         // and the completed result is inserted on the next appearance.
         applyMarkedText(markedText.abandon())
-        if let requestID, let record = store.record(matching: requestID) {
+        if let requestID, let record = store.record(matching: requestID),
+           record.targetDocumentIdentifier == currentDocumentIdentifier {
             endCaptureIfNeeded(record)
         }
+        savedElsewhere = nil
         // Stop has committed the app-owned finalisation. Keep its nonce for
         // recovery on return, but never retain an inactive document callback.
         contextBeforeInput = { nil }
@@ -181,7 +203,8 @@ final class KeyboardHandoffController: ObservableObject {
 
     func updateDocumentContext(documentIdentifier: UUID, selectionChanged: Bool, isSecureField: Bool? = nil) {
         if let isSecureField { self.isSecureField = isSecureField }
-        if currentDocumentIdentifier != documentIdentifier {
+        let previousDocument = currentDocumentIdentifier
+        if previousDocument != documentIdentifier {
             // A different field. `textDocumentProxy` already points at it, so
             // the session forgets its ledger without issuing any proxy call —
             // see `KeyboardMarkedTextSession.documentChanged()`.
@@ -200,9 +223,9 @@ final class KeyboardHandoffController: ObservableObject {
               let target = record.targetDocumentIdentifier, target != documentIdentifier else {
             return
         }
-        endCaptureIfNeeded(record)
+        if previousDocument == target { endCaptureIfNeeded(record) }
         liveTranscript = ""
-        presentation = .targetChanged
+        presentation = self.requestID == nil ? .cancelled : .targetChanged
     }
 
     private func endCaptureIfNeeded(_ record: KeyboardHandoffRecord) {
@@ -221,7 +244,8 @@ final class KeyboardHandoffController: ObservableObject {
 
     func start() {
         if let active = store.activeRecord(), active.phase != .cancelled, active.phase != .failed {
-            if active.requestID == requestID { refresh() }
+            if requestID == nil { requestID = active.requestID }
+            refresh()
             return
         }
         refreshInstantSession()
@@ -252,10 +276,12 @@ final class KeyboardHandoffController: ObservableObject {
     func showConnectionInstructions() {
         guard requestID == nil, !isInstantReady else { return }
         instantSessionStore.requestSetup()
+        KeyboardHandoffSignal.postRequestChanged()
         presentation = .openAppManually
     }
 
     func cancel() {
+        guard presentation != .targetChanged else { return }
         applyMarkedText(markedText.abandon())
         guard let requestID else {
             presentation = .idle
@@ -304,6 +330,7 @@ final class KeyboardHandoffController: ObservableObject {
         statusObservation = KeyboardHandoffSignal.observeStatusChanges { [weak self] in
             MainActor.assumeIsolated {
                 self?.refresh()
+                if self?.requestID == nil { self?.onIdleStatusChange?() }
             }
         }
     }
@@ -363,7 +390,8 @@ final class KeyboardHandoffController: ObservableObject {
         }
         guard let record = store.record(matching: requestID) else {
             applyMarkedText(markedText.abandon())
-            presentation = .error(.timedOut)
+            savedElsewhere = nil
+            presentation = presentation == .targetChanged ? .idle : .error(.timedOut)
             self.requestID = nil
             return
         }
@@ -372,11 +400,14 @@ final class KeyboardHandoffController: ObservableObject {
            target != currentDocumentIdentifier {
             markedTextWrittenAt = nil
             applyMarkedText(markedText.documentChanged())
-            endCaptureIfNeeded(record)
+            // Merely observing a different window's record must never stop
+            // its recorder. The originating keyboard handles focus changes.
+            savedElsewhere = record.phase == .completed && !isSecureField ? requestID : nil
             liveTranscript = ""
             presentation = .targetChanged
             return
         }
+        if savedElsewhere != nil { savedElsewhere = nil }
         liveTranscript = record.interimTranscript ?? ""
 
         if instantSession?.isRecovering == true, record.phase == .requested {

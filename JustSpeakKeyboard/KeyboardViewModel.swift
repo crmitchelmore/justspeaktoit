@@ -132,7 +132,7 @@ final class KeyboardViewModel: ObservableObject {
         self.directCapturePolicy = directCapturePolicy
         self.directCaptureCapabilities = directCaptureCapabilities
         self.deliveryStore = deliveryStore
-        self.delivery = KeyboardDeliveryCoordinator(store: deliveryStore)
+        self.delivery = KeyboardDeliveryCoordinator(store: deliveryStore, handoff: handoffStore)
         #if IOS_KEYBOARD_WEB_CAPTURE
         if #available(macOS 26.0, iOS 26.0, *),
            let webEngine = engine as? KeyboardWebSpeechEngine {
@@ -183,6 +183,7 @@ final class KeyboardViewModel: ObservableObject {
         handoffForwarder = handoff.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }
+        handoff.onIdleStatusChange = { [weak self] in self?.refreshIdleProfile() }
         handoff.onDidInsert = { [weak self] text in
             self?.recordUndoableInsertion(text)
             self?.watchForCorrections(of: text)
@@ -557,8 +558,26 @@ final class KeyboardViewModel: ObservableObject {
         }
     }
 
+    // In multi-app layouts the keyboard can stay mounted while Settings
+    // changes. Refresh before a new take, never while finishing the old one.
+    private func refreshIdleProfile() {
+        guard !isBusy, !isSecureField, currentDocumentIdentifier != nil,
+              mode == .handoff || mode == .direct else { return }
+        let latest = preferences.profileSelection()
+        guard latest != profileSelection else { return }
+        let routeChanged = latest.route != profileSelection.route
+        profileSelection = latest
+        refreshChips()
+        if routeChanged {
+            configureCaptureMode()
+        } else if mode == .handoff {
+            handoff.updateIdleProfile(captureProfile)
+        }
+    }
+
     func micTapped() {
         guard !isSecureField else { return }
+        refreshIdleProfile()
         switch mode {
         case .direct:
             direct.dispatch(.micTapped)
@@ -573,7 +592,9 @@ final class KeyboardViewModel: ObservableObject {
                     handoff.showConnectionInstructions()
                 }
             case .waitingForApp:
-                handoff.showConnectionInstructions()
+                // Setup must never become a recording tap between polls.
+                handoff.refresh()
+                if handoff.presentation == .waitingForApp { handoff.showConnectionInstructions() }
             case .starting, .transcribing, .openAppManually:
                 break
             }

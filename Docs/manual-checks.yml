@@ -952,6 +952,23 @@ sessions:
           - "Select each crash-report choice in turn. Check the active downloaded-model indicators and the local cleanup model picker."
         expected: "Action labels and symbols are centred and wrap without clipping. Selection is visible from the checkmark and announced by VoiceOver."
         final_gate: false
+      - id: "iphone-keyboard-local-models"
+        testflight_build: "pending"
+        issues:
+          - 661
+          - 998
+          - 1650
+        title: "Keyboard model selection, downloads and split view"
+        minutes: 8
+        core: false
+        build: "iOS Alpha with Start Keyboard Session on the recorder"
+        steps:
+          - "Open Settings in the sidebar. Start a Cohere download, cancel, retry and verify it installs. Download a polish model and use it on a scratch transcript."
+          - "Choose Whisper Tiny, tap Start Keyboard Session on the recorder and dictate twice in another app. Keep the keyboard visible alongside Settings and change to another installed model. Verify the next take in History uses the new model without another switch while ready."
+          - "Switch fields after Stop. Return to the original field to insert once. Repeat and choose Keep in History instead, then dictate into the new field. Check that the previous words only appear in History."
+          - "Keep both apps visible. Dictate for more than three minutes with a downloaded model. Tap Stop in Just Speak and check the original draft and History."
+        expected: "Cohere resumes and a polish model runs. The keyboard names the selected model and uses it on the next take. Stop in either pane saves one transcript and inserts only into the original field. Keep in History frees the mic without inserting anything."
+        final_gate: false
       - id: "iphone-duo-recording-workspace"
         issues:
           - 998
@@ -961,7 +978,7 @@ sessions:
         build: "An Alpha built with the iOS 27.1 SDK or later on a Duo or in Device Hub"
         steps:
           - "On the outer display, start dictation with Transcribe. Open the inner display while speaking, then fold and unfold again while stopping and transcribing."
-          - "On the inner display, open a recent transcript and resize or fold the display. Go back, copy the finished transcript, and verify it in a scratch note. Test sending from full History if a Mac is paired."
+          - "On the inner display, open a transcript from History and resize or fold the display. Go back, copy the finished transcript, and verify it in a scratch note. Test sending from full History if a Mac is paired."
           - "Open Polish, edit the input with the keyboard visible, then fold, rotate, and unfold. Repeat with a picker sheet open."
           - "Try a partly folded pose, narrow Split View on each side, and the largest accessibility text size. Use VoiceOver to traverse the panes, toolbar, transcript, Transcribe or Stop, and sheet actions."
           - "Repeat the in-app capture journey on an ordinary phone and an iPad, including the dictation keyboard wherever enabled."

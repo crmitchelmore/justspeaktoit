@@ -4,11 +4,8 @@ import Foundation
 import SpeakCore
 import UIKit
 
-/// Owns the containing app's foreground-started Instant Dictation microphone
-/// session: its consent, its liveness heartbeat and bounds, and routing each
-/// keyboard request to ``KeyboardHandoffRecording``. A foreground action opens a five-minute
-/// window. A recording admitted during that window can finish afterward.
-///
+/// A foreground action opens a five-minute microphone session. A recording
+/// admitted during that window can finish afterward.
 /// Idle buffers are discarded immediately. They are never persisted, sent to a
 /// transcription provider, or placed in the App Group. Actual transcription
 /// starts only after the keyboard creates a nonce-scoped handoff request.
@@ -328,6 +325,10 @@ extension KeyboardInstantDictationCoordinator {
     }
 
     func handleRequestChange() {
+        // Setup in the other pane may show the consent sheet, never open the mic.
+        if isForeground(), sessionStore.consumeSetupRequest(), session == nil {
+            DeepLinkRouter.shared.showsKeyboardConnect = true
+        }
         guard sessionStore.activeSession(clearingStaleRecord: true) != nil,
               let record = handoffStore.activeRecord() else { return }
         // Darwin wakes may coalesce. A replacement nonce also retires the old

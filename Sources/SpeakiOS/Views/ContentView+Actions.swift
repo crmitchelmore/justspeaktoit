@@ -174,6 +174,14 @@ extension ContentView {
         } else if handsFree.isArmed {
             await handsFree.disarm()
         } else if backgroundService.isRunning {
+            if backgroundService.currentTrigger == .keyboard {
+                // Stop in the other pane must finish the keyboard's own request.
+                let keyboard = KeyboardInstantDictationCoordinator.shared
+                if let id = keyboard.handoff.activeRequestID {
+                    keyboard.finishKeyboardSession(requestID: id)
+                }
+                return
+            }
             // An in-app stop finishes a headless run where that run asked to
             // finish, not where the global setting points (issue #1013).
             let result = await backgroundService.stopRecording(

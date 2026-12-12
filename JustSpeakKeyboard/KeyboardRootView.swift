@@ -60,16 +60,23 @@ struct KeyboardRootView: View {
                 .foregroundStyle(Self.tint(surface.stripTone))
                 .padding(.top, 2)
                 .accessibilityHidden(true)
-            Text(surface.stripText)
+            Text(statusText(surface))
                 .font(.subheadline.weight(surface.showsLiveText ? .medium : .regular))
                 .foregroundStyle(surface.showsLiveText ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.updatesFrequently)
-                .accessibilityLabel(surface.stripAccessibilityLabel)
+                .accessibilityLabel(surface.showsLiveText ? surface.stripAccessibilityLabel : statusText(surface))
                 .accessibilityIdentifier("keyboardLiveTranscript")
-            if surface.showsCancel {
+            if case .handoff(.targetChanged, _) = surface.phase, let id = model.handoff.savedElsewhere {
+                Button("Keep in History") {
+                    model.handoff.keepInHistory(id)
+                }
+                .font(.footnote.weight(.semibold))
+                .accessibilityHint("Leaves the previous dictation in History so you can start a new one here.")
+                .accessibilityIdentifier("keyboardKeepInHistory")
+            } else if surface.showsCancel {
                 Button("Cancel") {
                     model.cancelTapped()
                 }
@@ -91,6 +98,18 @@ struct KeyboardRootView: View {
         .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
         .background(.background.opacity(0.72), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .animation(.easeInOut(duration: 0.15), value: surface.stripText)
+    }
+
+    private func statusText(_ surface: KeyboardSurfaceState) -> String {
+        guard !surface.showsLiveText else { return surface.stripText }
+        switch surface.phase {
+        case .handoff(.idle, _):
+            return "\(model.profileDisplayName) · \(model.profileUnavailableNote ?? "Ready")"
+        case .handoff(.targetChanged, _) where model.handoff.savedElsewhere != nil:
+            return "Return to the original field to insert, or keep the text in History."
+        default:
+            return surface.stripText
+        }
     }
 
     private static func tint(_ tone: KeyboardSurfaceState.Tone) -> Color {

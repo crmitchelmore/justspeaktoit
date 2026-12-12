@@ -9,18 +9,40 @@ import XCTest
 /// readiness, no cloud fallback, silent audio and the Settings selection.
 @MainActor
 final class IOSDownloadedLocalModelTests: XCTestCase {
+    func testProgress_boundsMainActorUpdatesAndIgnoresInvalidSamples() {
+        let progress = IOSDownloadProgress()
+        XCTAssertFalse(progress.advance(.nan))
+        XCTAssertFalse(progress.advance(.infinity))
+        let updates = (1...100_000).filter { progress.advance(Double($0) / 100_000) }
+        XCTAssertLessThanOrEqual(updates.count, 201)
+        XCTAssertEqual(updates.last, 100_000)
+        XCTAssertFalse(progress.advance(0.5))
+    }
+
     private final class FakeEngine: IOSLocalTranscriptionEngine, @unchecked Sendable {
         var installed: Set<String> = []
         var transcript = ""
+        var hasPartial = false
+        var interruptNextDownload = false
         private(set) var transcribedModels: [String] = []
 
         func isInstalled(_ model: LocalTranscriptionModel) -> Bool { installed.contains(model.id) }
         func installedSizeBytes(_ model: LocalTranscriptionModel) -> Int64? { nil }
         func isRecommendedOnThisDevice(_ model: LocalTranscriptionModel) -> Bool { true }
         func install(_ model: LocalTranscriptionModel, progress: @escaping @Sendable (Double) -> Void) async throws {
+            if hasPartial, model.engine != .fluidAudio { throw URLError(.cannotCreateFile) }
+            hasPartial = false
+            if interruptNextDownload {
+                interruptNextDownload = false
+                hasPartial = true
+                throw URLError(.networkConnectionLost)
+            }
             installed.insert(model.id)
         }
-        func remove(_ model: LocalTranscriptionModel) throws { installed.remove(model.id) }
+        func remove(_ model: LocalTranscriptionModel) throws {
+            hasPartial = false
+            installed.remove(model.id)
+        }
         func transcribe(fileAt url: URL, model: LocalTranscriptionModel, language: String?) async throws -> String {
             transcribedModels.append(model.id)
             return transcript
@@ -57,6 +79,47 @@ final class IOSDownloadedLocalModelTests: XCTestCase {
     }
 
     // MARK: - Routing
+
+    func testRetry_removesInterruptedFilesAndProtectsInstalledModel() async {
+        let model = ModelCatalog.iOSLocalTranscription.first { $0.engine != .fluidAudio }!
+        let engine = self.engine!
+        let manager = IOSLocalModelManager(engine: { engine }, freeSpaceBytes: { nil })
+        engine.hasPartial = true
+        engine.interruptNextDownload = true
+        manager.download(model)
+        for _ in 0..<100 {
+            if case .failed = manager.state(for: model) { break }
+            await Task.yield()
+        }
+        guard case .failed = manager.state(for: model) else { return XCTFail("Expected interruption") }
+        XCTAssertFalse(engine.hasPartial)
+        manager.download(model)
+        for _ in 0..<100 where manager.state(for: model) != .installed { await Task.yield() }
+        XCTAssertEqual(manager.state(for: model), .installed)
+        manager.download(model)
+        XCTAssertEqual(manager.state(for: model), .installed)
+    }
+
+    func testCohereRetry_keepsResumableFilesAndRejectsConcurrentInstall() async throws {
+        let engine = try XCTUnwrap(self.engine)
+        let manager = IOSLocalModelManager(engine: { engine }, freeSpaceBytes: { nil })
+        let cohere = FluidAudioLocalModels.cohereTranscribe
+        engine.interruptNextDownload = true
+        manager.download(cohere)
+        manager.download(FluidAudioLocalModels.parakeetTDTv3)
+        guard case .failed = manager.state(for: FluidAudioLocalModels.parakeetTDTv3) else {
+            return XCTFail("A second model must not load in parallel")
+        }
+        for _ in 0..<100 {
+            if case .failed = manager.state(for: cohere) { break }
+            await Task.yield()
+        }
+        XCTAssertTrue(engine.hasPartial)
+        manager.download(cohere)
+        for _ in 0..<100 where manager.state(for: cohere) != .installed { await Task.yield() }
+        XCTAssertEqual(manager.state(for: cohere), .installed)
+        XCTAssertFalse(engine.hasPartial)
+    }
 
     func testRoute_downloadedModelsRunLocallyAndAppleSpeechStaysApple() {
         for entry in ModelCatalog.iOSLocalTranscription {

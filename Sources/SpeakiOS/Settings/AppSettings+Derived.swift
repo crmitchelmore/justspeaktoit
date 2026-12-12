@@ -71,6 +71,10 @@ extension AppSettings {
         IOSLocalModelSelectionMemory.rememberLocalModel(identifier, defaults: defaults)
         batchTranscriptionModel = identifier
         transcriptionMode = .batch
+        // Re-selecting an unchanged download also clears a keyboard-only override.
+        if KeyboardDictationPreferencesStore.shared.profileSelection().route != .appHandoff {
+            publishKeyboardSelection(followModel: true)
+        }
     }
 
     func selectRemoteTranscriptionMode(_ mode: IOSTranscriptionMode) {
@@ -143,9 +147,17 @@ extension AppSettings {
     /// Publishes one coherent, non-secret keyboard capability snapshot whenever
     /// any owning setting changes. App activation calls this too as reconciliation.
     public func publishKeyboardProfileSelection() {
+        publishKeyboardSelection(followModel: false)
+    }
+
+    func publishKeyboardSelection(followModel: Bool) {
         let configuration = keyboardProfileConfiguration
         lastPublishedKeyboardAvailability = configuration.availability
         KeyboardDictationPreferencesStore.shared.publishAppProfileSelection(configuration: configuration)
+        if followModel {
+            KeyboardDictationPreferencesStore.shared.selectProfile(KeyboardDictationProfileCatalog.appIdentifier)
+        }
+        KeyboardHandoffSignal.postStatusChanged()
     }
 
     /// Republishes only when the keyboard-visible availability changed, so a

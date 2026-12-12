@@ -283,4 +283,45 @@ final class KeyboardHandoffControllerTests: XCTestCase {
         return requestID
     }
 }
+
+extension KeyboardHandoffControllerTests {
+    func testSecondWindow_cannotFinishOrCancelAnotherWindowsRecording() throws {
+        let requestID = try startRecording()
+        let second = makeController()
+        second.activate(
+            documentIdentifier: UUID(), profile: KeyboardProfileSelection.directOnly.selectedProfile,
+            isSecureField: false, insertText: { _ in XCTFail("Wrong window") }
+        )
+        second.refresh()
+        second.updateDocumentContext(documentIdentifier: UUID(), selectionChanged: false)
+        second.cancel()
+        second.deactivate()
+        XCTAssertEqual(app.record(matching: requestID)?.phase, .recording)
+        controller.finish()
+        _ = try app.markTranscribing(requestID: requestID)
+        _ = try app.complete(requestID: requestID, transcript: "original")
+        controller.refresh()
+        XCTAssertEqual(inserted, ["original"])
+    }
+
+    func testKeepInHistory_onlyReleasesTheCompletedTakeAndUnlocksNextDictation() throws {
+        let id = try startRecording()
+        controller.finish()
+        let newField = UUID()
+        activate(document: newField)
+        controller.keepInHistory(id)
+        XCTAssertEqual(app.record(matching: id)?.phase, .finishRequested)
+        _ = try app.markTranscribing(requestID: id)
+        _ = try app.complete(requestID: id, transcript: "saved")
+        controller.refresh()
+        XCTAssertEqual(controller.savedElsewhere, id)
+        controller.keepInHistory(UUID())
+        XCTAssertEqual(app.record(matching: id)?.phase, .completed)
+        controller.keepInHistory(id)
+        XCTAssertNil(app.activeRecord())
+        controller.start()
+        XCTAssertEqual(app.activeRecord()?.targetDocumentIdentifier, newField)
+        XCTAssertTrue(inserted.isEmpty)
+    }
+}
 #endif

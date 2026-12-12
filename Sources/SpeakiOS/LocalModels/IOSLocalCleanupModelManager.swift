@@ -22,7 +22,11 @@ public final class IOSLocalCleanupModelManager: ObservableObject {
         physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory,
         engine: @escaping () -> IOSLocalCleanupEngine? = { IOSLocalCleanupEngines.current },
         downloader: IOSPinnedFileDownloading = IOSPinnedFileDownloader(),
-        freeSpaceBytes: @escaping () -> Int64? = { nil }
+        freeSpaceBytes: @escaping () -> Int64? = {
+            try? FileManager.default.temporaryDirectory.resourceValues(
+                forKeys: [.volumeAvailableCapacityForImportantUsageKey]
+            ).volumeAvailableCapacityForImportantUsage
+        }
     ) {
         self.root = root
         self.physicalMemory = physicalMemory
@@ -65,6 +69,8 @@ public final class IOSLocalCleanupModelManager: ObservableObject {
             states[modelID] = .failed(IOSLocalCleanupError.engineUnavailable.localizedDescription)
             return
         }
+        let destination = IOSLocalCleanupModels.fileURL(for: model, root: root)
+        try? FileManager.default.removeItem(at: destination.appendingPathExtension("partial"))
         let neededBytes = model.artifact.byteCount + 64 * 1_048_576
         if let free = freeSpaceBytes(), free < neededBytes {
             states[modelID] = .failed(
@@ -73,13 +79,14 @@ public final class IOSLocalCleanupModelManager: ObservableObject {
             return
         }
         states[modelID] = .downloading(0)
-        let destination = IOSLocalCleanupModels.fileURL(for: model, root: root)
         let directory = IOSLocalCleanupModels.directory(root: root)
         let downloader = self.downloader
+        let progress = IOSDownloadProgress()
         downloads[modelID] = Task { [weak self] in
             do {
                 try IOSLocalModelsDirectory.prepare(directory)
                 try await downloader.download(model.artifact, to: destination) { fraction in
+                    guard progress.advance(fraction) else { return }
                     Task { @MainActor [weak self] in
                         guard let self, case .downloading = self.states[modelID] else { return }
                         self.states[modelID] = .downloading(min(max(fraction, 0), 1))
@@ -103,6 +110,7 @@ public final class IOSLocalCleanupModelManager: ObservableObject {
     private func finishDownload(_ modelID: String, state: IOSLocalModelInstallState) {
         downloads[modelID] = nil
         states[modelID] = state
+        AppSettings.shared.publishKeyboardProfileSelectionIfAvailabilityChanged()
     }
 
     /// Deletes a model's file. A model cleaning up a transcript is kept.
@@ -115,6 +123,7 @@ public final class IOSLocalCleanupModelManager: ObservableObject {
             try FileManager.default.removeItem(at: file)
         }
         states[model.catalogueID] = .notInstalled
+        AppSettings.shared.publishKeyboardProfileSelectionIfAvailabilityChanged()
     }
 }
 
@@ -130,6 +139,15 @@ public protocol IOSPinnedFileDownloading: Sendable {
 /// artefact's allowed hosts; integrity comes from the size and SHA-256.
 public struct IOSPinnedFileDownloader: IOSPinnedFileDownloading {
     public init() {}
+
+    static func allowsRedirect(_ url: URL?, hosts: Set<String>) -> Bool {
+        guard let url, url.scheme?.lowercased() == "https",
+              url.user == nil, url.password == nil, url.port == nil || url.port == 443,
+              let host = url.host?.lowercased(), !host.isEmpty else { return false }
+        return hosts.contains { entry in
+            entry.hasPrefix(".") ? host.hasSuffix(entry) : host == entry
+        }
+    }
 
     public func download(
         _ artifact: LocalModelFileArtifact, to destination: URL, progress: @escaping @Sendable (Double) -> Void
@@ -154,6 +172,7 @@ public struct IOSPinnedFileDownloader: IOSPinnedFileDownloading {
             let digest = try await Task.detached(priority: .utility) {
                 try IOSPinnedWeightsVerifier.sha256(of: partial)
             }.value
+            try Task.checkCancellation()
             let size = (try FileManager.default.attributesOfItem(atPath: partial.path)[.size] as? NSNumber)?.int64Value
             guard size == artifact.byteCount, digest == artifact.sha256 else {
                 throw IOSLocalCleanupError.downloadFailed("the file did not match its pinned size and SHA-256.")
@@ -223,8 +242,7 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        let host = request.url?.host?.lowercased() ?? ""
-        let allowed = request.url?.scheme == "https" && allowedHosts.contains(host)
+        let allowed = IOSPinnedFileDownloader.allowsRedirect(request.url, hosts: allowedHosts)
         completionHandler(allowed ? request : nil)
     }
 

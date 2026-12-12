@@ -214,6 +214,26 @@ final class KeyboardViewModelTests: XCTestCase {
         harness.model.deactivate()
     }
 
+    func testMountedKeyboard_usesLatestAppModelForNextTake() throws {
+        let harness = makeHarness(
+            engine: FakeEngine(), policy: .disabled,
+            configurePreferences: Self.publishProfileCatalogue, instantReady: true
+        )
+        let document = DocumentProxy(before: "Host")
+        activate(harness.model, document: document)
+        let local = try XCTUnwrap(ModelCatalog.iOSLocalTranscription.first)
+        harness.preferences.publishAppProfileSelection(configuration: .init(
+            transcriptionMode: .batch, transcriptionModelIdentifier: local.id,
+            languageIdentifier: "en-GB", postProcessingEnabled: false, postProcessingModelIdentifier: nil
+        ))
+        harness.model.micTapped()
+        let request = try XCTUnwrap(harness.handoffStore.activeRecord())
+        XCTAssertEqual(request.profile?.transcriptionModelIdentifier, local.id)
+        XCTAssertEqual(request.profile?.transcriptionMode, .batch)
+        XCTAssertEqual(request.profile?.postProcessingEnabled, false)
+        harness.model.deactivate()
+    }
+
     func testColdSetupAndReturnRequireExplicitMicTap() throws {
         let harness = makeHarness(engine: FakeEngine(), policy: .disabled)
         let document = DocumentProxy(before: "Host")

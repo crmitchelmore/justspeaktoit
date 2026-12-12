@@ -34,6 +34,15 @@
                 <string>C617.1</string>
             </array>
         </dict>
+        <!-- Linked SpeakiOSLib checks available storage before writing model files. -->
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key>
+            <string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array>
+                <string>E174.1</string>
+            </array>
+        </dict>
         <!-- Linked SpeakCore measures elapsed time between receive failures with systemUptime. -->
         <dict>
             <key>NSPrivacyAccessedAPIType</key>

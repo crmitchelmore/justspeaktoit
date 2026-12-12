@@ -964,6 +964,7 @@ sessions:
         build: "iOS Alpha with Start Keyboard Session on the recorder"
         steps:
           - "Open Settings in the sidebar. Start a Cohere download, cancel, retry and verify it installs. Download a polish model and use it on a scratch transcript."
+          - "In On-Device Cleanup Models, try Qwen3.5 0.8B and, when offered, Qwen3.5 2B and SmolLM3 3B. Polish a short note while offline. Check for clean text without reasoning tags and confirm older downloads remain selectable."
           - "Choose Whisper Tiny, tap Start Keyboard Session on the recorder and dictate twice in another app. Keep the keyboard visible alongside Settings and change to another installed model. Verify the next take in History uses the new model without another switch while ready."
           - "Switch fields after Stop. Return to the original field to insert once. Repeat and choose Keep in History instead, then dictate into the new field. Check that the previous words only appear in History."
           - "Keep both apps visible. Dictate for more than three minutes with a downloaded model. Tap Stop in Just Speak and check the original draft and History."

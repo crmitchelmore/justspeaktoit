@@ -15,14 +15,15 @@ final class ActionButtonSettingsUITests: XCTestCase {
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-diagnosticsConsent", "declined"]
         app.launch()
         #if targetEnvironment(simulator)
-        try app.skipFirstRunForUITest(ready: app.buttons["Settings"])
+        // In split view the sidebar and toolbar can both be labelled Settings.
+        try app.skipFirstRunForUITest(ready: app.buttons["settingsNavLink"])
         #endif
         // `launch()` returns when the process is up, not when the first screen
         // has rendered; tapping a tab that is not there yet fails the test
         // without a useful message.
         XCTAssertTrue(
-            app.buttons["Settings"].waitForExistence(timeout: Self.launchTimeout),
-            "The Settings tab did not appear within \(Int(Self.launchTimeout))s of launch"
+            app.buttons["settingsNavLink"].waitForExistence(timeout: Self.launchTimeout),
+            "The recorder Settings control did not appear within \(Int(Self.launchTimeout))s of launch"
         )
     }
 

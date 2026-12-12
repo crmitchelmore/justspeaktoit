@@ -41,15 +41,20 @@ final class KeyboardProfileGuardTests: XCTestCase {
         let settings = try source("Sources/SpeakiOS/Settings/AppSettings.swift")
         let coordinator = try source("Sources/SpeakiOS/Services/KeyboardInstantDictationCoordinator.swift")
 
-        for property in [
-            "selectedModel", "transcriptionMode", "batchTranscriptionModel",
-            "preferredLocaleIdentifier", "postProcessingEnabled", "postProcessingModel"
-        ] {
+        let derived = try source("Sources/SpeakiOS/Settings/AppSettings+Derived.swift")
+        XCTAssertTrue(derived.contains("publishAppProfileSelection(configuration: configuration)"))
+        XCTAssertTrue(derived.contains("publishKeyboardSelection(followModel: false)"))
+        let models = ["selectedModel", "transcriptionMode", "batchTranscriptionModel"]
+        for property in models + ["preferredLocaleIdentifier", "postProcessingEnabled", "postProcessingModel"] {
             guard let propertyRange = settings.range(of: "@Published public var \(property)") else {
                 return XCTFail("Missing \(property)")
             }
-            let suffix = settings[propertyRange.lowerBound...].prefix(700)
-            XCTAssertTrue(suffix.contains("publishKeyboardProfileSelection()"), "\(property) is not mirrored")
+            // Inspect this property only. A neighbouring didSet must not satisfy the guard.
+            let observer = settings[propertyRange.upperBound...].components(separatedBy: "\n    }")[0]
+            let publish = models.contains(property)
+                ? "publishKeyboardSelection(followModel: \(property) != oldValue"
+                : "publishKeyboardProfileSelection()"
+            XCTAssertTrue(observer.contains(publish), "\(property) is not mirrored")
         }
         guard let languageRange = settings.range(of: "@Published public var preferredLocaleIdentifier") else {
             return XCTFail("Missing preferredLocaleIdentifier")

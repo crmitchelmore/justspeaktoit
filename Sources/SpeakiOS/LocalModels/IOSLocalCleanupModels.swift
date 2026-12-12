@@ -10,8 +10,8 @@ import SpeakCore
 ///
 /// Capability rule: iOS applies the shared device-memory floor
 /// (`LlamaCppAndroidExport.minimumDeviceMemoryBytes`) to
-/// `ProcessInfo.physicalMemory`, so Qwen3 1.7B is offered only on devices with
-/// enough memory to run it.
+/// ProcessInfo.physicalMemory. Larger models require 5 GiB (Qwen) or
+/// 7 GiB (SmolLM3) to leave headroom for iOS and the host app.
 public enum IOSLocalCleanupModels {
     /// Cleanup budget for one transcript, load included.
     public static let timeout: TimeInterval = 120

@@ -17,8 +17,12 @@ if [ "$1" = log ]; then
  echo adoption
 elif [ "$1" = show ]; then
  for arg in "$@"; do
-  if [ "$arg" = "$HELD_SOURCE" ]; then echo 'JSTI-Alpha-Scope: ios-only'; fi
+  if [ "$arg" = "$HELD_SOURCE" ]; then
+   printf 'Fixture\\n\\nJSTI-Alpha-Scope: ios-only\\n\\nCo-authored-by: Author <author@example.test>\\n'
+  fi
  done
+elif [ "$2" = interpret-trailers ]; then
+ PATH="$ORIGINAL_PATH" exec git "$@"
 fi
 `,{mode:0o755});
  writeFileSync(join(bin,'gh'),`#!/usr/bin/env node
@@ -45,7 +49,7 @@ else if(path.includes('/alpha-release.yml/')) {
  assert.deepEqual(active.filter(a=>a[0]==='workflow'),[],'an active newest build is not duplicated or bypassed');
  rmSync(log);
  execFileSync(process.execPath,[resolve('scripts/release-train.mjs'),'reconcile'],{
-  cwd:root,env:{...process.env,PATH:bin+':'+process.env.PATH,CALL_LOG:log,HELD_SOURCE:newestSource},stdio:'pipe'});
+  cwd:root,env:{...process.env,PATH:bin+':'+process.env.PATH,ORIGINAL_PATH:process.env.PATH,CALL_LOG:log,HELD_SOURCE:newestSource},stdio:'pipe'});
  const held=readFileSync(log,'utf8').trim().split('\n').map(JSON.parse);
  assert.equal(held.filter(a=>a[0]==='workflow').length,0,'no ordinary dispatch for the held source or an older one');
  assert.equal(calls.filter(a=>a[0]==='release').length,0,'undispatched sources are not marked delivered');

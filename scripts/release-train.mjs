@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { validateDesktopReceipt, desktopQualificationComplete } from './desktop-release-lib.mjs';
 import { runReleaseCommand } from './release-command.mjs';
+import { alphaScopeFromMessage } from './alpha-source-scope.mjs';
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,10 +62,7 @@ function output(name,value) { if(process.env.GITHUB_OUTPUT) writeFileSync(proces
 // cannot grant publication authority.
 function alphaSourceScope(source) {
     if (!/^[a-f0-9]{40}$/.test(source)) throw Error('Full source SHA required');
-    const trailers = git('show', '-s', '--no-notes', '--format=%(trailers:key=JSTI-Alpha-Scope)', source, '--');
-    if (!trailers) return 'ordinary';
-    if (trailers.toLowerCase() === 'jsti-alpha-scope: ios-only') return 'ios-only';
-    throw Error('Unknown or repeated JSTI-Alpha-Scope trailer; publication stopped');
+    return alphaScopeFromMessage(git('show', '-s', '--no-notes', '--format=%B', source, '--'));
 }
 function requireCurrentPrivateSource(source) {
     if (api(`repos/${repo}/git/ref/heads/main`).object?.sha !== source) {

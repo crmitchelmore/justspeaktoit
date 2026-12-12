@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { alphaScopeFromMessage } from '../alpha-source-scope.mjs';
 import { runReleaseCommand } from '../release-command.mjs';
 import { validateManifest } from '../release-train-lib.mjs';
 
@@ -37,12 +37,7 @@ function requireScopedGreenMain(source) {
     if (commit.sha !== source || typeof commit.message !== 'string') {
         throw Error('GitHub did not return the requested main commit.');
     }
-    const trailers = execFileSync('git', ['--git-dir=/dev/null', 'interpret-trailers', '--parse'], {
-        encoding: 'utf8',
-        env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_COUNT: '0' },
-        input: commit.message,
-    }).trim().toLowerCase().split('\n').filter(line => line.startsWith('jsti-alpha-scope:'));
-    if (trailers.length !== 1 || trailers[0] !== 'jsti-alpha-scope: ios-only') {
+    if (alphaScopeFromMessage(commit.message) !== 'ios-only') {
         throw Error(`Main ${source} is not scoped for owner-only delivery. Include exactly one `
             + 'JSTI-Alpha-Scope: ios-only commit trailer in the next PR squash commit, then retry after main CI passes.');
     }

@@ -76,7 +76,10 @@ test('a submitted page produces an issue the workflow accepts', () => {
   assert.equal(url.searchParams.get('body'), issue.body);
   const passes = results.map(entry => (entry.choice ? entry : { id: entry.id, result: 'pass' }));
   const compact = formatResultsIssue({ catalogue: catalogue.hash, results: passes, items, date: '2026-11-04', compact: true });
-  assert.equal(parseResults(compact.body, catalogue).results.length, available);
+  const parsedCompact = parseResults(compact.body, catalogue);
+  assert.equal(parsedCompact.results.length, available);
+  assert.deepEqual(parsedCompact.results.filter(row => row.option).map(row => [row.item.id, row.option.id]),
+    passes.filter(entry => entry.choice).map(entry => [entry.id, entry.choice]));
   assert.ok(newIssueUrl(compact).length < 7500, 'A complete passing run fits in one link');
 });
 

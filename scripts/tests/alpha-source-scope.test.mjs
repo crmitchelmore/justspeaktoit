@@ -22,8 +22,14 @@ test('release routing uses the selected commit and fails closed on ambiguous int
     const ordinary = commit('This commit has no release instruction.');
     git('update-ref', 'refs/remotes/origin/main', ordinary);
     const scoped = commit(trailer);
+    const author = 'Co-authored-by: Contributor <contributor@example.test>';
+    const attributed = commit(`Body\n\n${trailer}\n\n${author}`);
+    const multipleAuthors = commit(`${trailer}\n\n${author}\n${author}`);
+    const ordinaryWithAuthor = commit(`Body\n\n${author}`);
     const invalid = commit('JSTI-Alpha-Scope: unknown');
     const repeated = commit(trailer + '\n' + trailer);
+    const buried = commit(`${trailer}\n\nMore text\n\n${author}`);
+    const ambiguous = commit(`${trailer}\n\n${trailer}\n\n${author}`);
     const bin = join(cwd, 'bin');
     mkdirSync(bin);
     writeFileSync(join(bin, 'gh'), `#!/bin/sh
@@ -39,15 +45,18 @@ exit 87
     const run = (command, sha, ...args) => spawnSync(process.execPath,
         [train, command, '--source', sha, ...args], { cwd, env, encoding: 'utf8' });
     assert.equal(run('alpha-source-scope', ordinary).stdout.trim(), 'scope=ordinary');
+    assert.equal(run('alpha-source-scope', ordinaryWithAuthor).stdout.trim(), 'scope=ordinary');
     assert.equal(run('alpha-source-scope', scoped).stdout.trim(), 'scope=ios-only');
-    for (const sha of [invalid, repeated, 'not-a-sha', 'f'.repeat(40)]) {
+    assert.equal(run('alpha-source-scope', attributed).stdout.trim(), 'scope=ios-only');
+    assert.equal(run('alpha-source-scope', multipleAuthors).stdout.trim(), 'scope=ios-only');
+    for (const sha of [invalid, repeated, buried, ambiguous, 'not-a-sha', 'f'.repeat(40)]) {
         assert.notEqual(run('alpha-source-scope', sha).status, 0);
     }
     const unmerged = run('allocate', scoped, '--ios-alpha-update-version', '9.0.0');
     assert.notEqual(unmerged.status, 0);
     assert.match(unmerged.stderr, /merge-base --is-ancestor/);
     for (const ci of ['true', 'false']) {
-        const result = run('allocate', scoped, '--require-ci', ci, '--rebuild', 'true');
+        const result = run('allocate', attributed, '--require-ci', ci, '--rebuild', 'true');
         assert.equal(result.status, 0, result.stderr);
         assert.doesNotMatch(result.stdout, /^tag=/m);
     }

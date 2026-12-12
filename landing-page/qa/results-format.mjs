@@ -33,7 +33,8 @@ function quote(text) {
 
 // results: [{ id, result: 'pass'|'fail'|'skip', note? } | { id, choice }]
 // items: catalogue items keyed by id, used only for human-readable titles.
-// compact lists only failures and decisions so a full run still fits in a link.
+// In compact links, keep the human-readable failure notes and encode every
+// decision once in the results block so a full checklist still fits.
 export function formatResultsIssue({ catalogue, results, items, date, compact = false }) {
   const count = kind => results.filter(entry => entry.result === kind).length;
   const decisions = results.filter(entry => entry.choice !== undefined).length;
@@ -45,6 +46,7 @@ export function formatResultsIssue({ catalogue, results, items, date, compact = 
     const item = items[entry.id] || {};
     const reference = item.issues?.length ? ` (${item.issues.map(issue => `#${issue}`).join(', ')})` : '';
     if (entry.choice !== undefined) {
+      if (compact) continue;
       const option = (item.options || []).find(candidate => candidate.id === entry.choice);
       lines.push(`- **Decision** ${item.title || entry.id}${reference}: ${option ? option.label : entry.choice}`);
     } else if (!compact || entry.result === 'fail') {
@@ -52,7 +54,7 @@ export function formatResultsIssue({ catalogue, results, items, date, compact = 
       if (entry.note) lines.push('', quote(entry.note), '');
     }
   }
-  if (compact) lines.push('- Passes and skips: see results data.');
+  if (compact) lines.push('The results data below includes passes, skips and decisions.');
   lines.push('', '<!-- Results data: do not edit. -->', encodeResultsBlock(catalogue, results, compact));
   return { title, body: lines.join('\n') };
 }

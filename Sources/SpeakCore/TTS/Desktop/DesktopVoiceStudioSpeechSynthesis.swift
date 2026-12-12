@@ -3,10 +3,7 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Desktop playback adapter for a local voice studio.
-///
-/// The studio protocol and its errors live in `VoiceStudioAPI`. This records
-/// usage and returns the WAV the host plays.
+/// Bounded lossless desktop synthesis for local voice studios (Voicebox, VoiceStudio, GPT-SoVITS).
 struct DesktopVoiceStudioSpeechSynthesis: Sendable {
     let session: URLSession
 
@@ -18,18 +15,77 @@ struct DesktopVoiceStudioSpeechSynthesis: Sendable {
         credential: @Sendable () async throws -> String
     ) async throws -> Data {
         try Task.checkCancellation()
-        guard let configuration else { throw VoiceStudioError.disabled }
-        let apiKey = try await credential()
+        guard let configuration, configuration.enabled else {
+            throw VoiceStudioError.disabled
+        }
+        guard configuration.kind == voice.studioKind else {
+            throw VoiceSynthesisConfigurationError.unsupportedVoice
+        }
+        let segments = TTSTextChunker.chunks(source.text, maximumCharacters: VoiceStudioAPI.maxInputCharacters)
+        guard !segments.isEmpty else {
+            throw DesktopSpeechSynthesisError.invalidAudio
+        }
+
+        let apiKey = try await credential().trimmingCharacters(in: .whitespacesAndNewlines)
         try Task.checkCancellation()
-        // Usage is one record per studio request, written inside VoiceStudioAPI.synthesize.
-        let wav = try await VoiceStudioAPI.synthesizeReading(
-            text: source.text, voice: voice, configuration: configuration,
-            apiKey: apiKey, language: language, session: session)
+        _ = try VoiceStudioEndpointPolicy.validate(
+            baseURLString: configuration.resolvedBaseURLString,
+            apiKey: apiKey
+        )
+        if let gptError = configuration.gptSoVITSValidationError() {
+            throw gptError
+        }
+
+        return try await DesktopSpeechHTTP.joinedWAV(
+            segments,
+            sampleRate: VoiceStudioWAV.canonicalSampleRate
+        ) { segment in
+            try await synthesizeSegment(
+                segment,
+                voice: voice,
+                configuration: configuration,
+                language: language,
+                apiKey: apiKey
+            )
+        }
+    }
+
+    private func synthesizeSegment(
+        _ text: String,
+        voice: VoiceStudioVoice,
+        configuration: VoiceStudioConfiguration,
+        language: String?,
+        apiKey: String
+    ) async throws -> DeepgramSpeechAudio {
+        let capture = VoiceSynthesisUsage.capture
+        let desktopVoice = DesktopSpeechVoice.studio(voice)
+        let ticket = capture.map {
+            $0.begin(voice: desktopVoice, inputCharacters: text.unicodeScalars.count, usesSSML: false)
+        }
         do {
-            return try DeepgramSpeechWAV.canonical(wav, sampleRate: VoiceStudioWAV.canonicalSampleRate).wav
+            let normalized = try await VoiceStudioAPI.synthesize(
+                text: text,
+                voice: voice,
+                configuration: configuration,
+                apiKey: apiKey,
+                language: language,
+                session: session
+            )
+            try Task.checkCancellation()
+            let audio = DeepgramSpeechAudio(
+                wav: normalized.wavData,
+                sampleRate: normalized.sampleRate,
+                frameCount: normalized.frameCount
+            )
+            if let ticket {
+                capture?.finish(ticket, outcome: .completed, audioDuration: audio.duration)
+            }
+            return audio
         } catch {
-            throw VoiceStudioError.invalidResponse(
-                kind: voice.studioKind, detail: "Read Aloud could not play the studio audio.")
+            if let ticket {
+                capture?.finish(ticket, outcome: error is CancellationError ? .cancelled : .failed)
+            }
+            throw error
         }
     }
 }

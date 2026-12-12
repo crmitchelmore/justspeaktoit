@@ -28,20 +28,15 @@ extension VoiceStudioAPI {
             throw VoiceStudioError.invalidResponse(kind: kind, detail: "Unexpected voice list format.")
         }
 
-        guard rawItems.count <= maxVoices else {
-            throw VoiceStudioError.invalidResponse(
-                kind: kind, detail: "Voice list exceeds \(maxVoices) voices. No new listing was accepted.")
-        }
         var voices: [VoiceStudioVoice] = []
         var seenIDs = Set<String>()
         for entry in rawItems {
+            guard voices.count < maxVoices else { break }
             guard let item = entry as? [String: Any],
                   let parsed = parseVoiceItem(item, kind: kind),
                   seenIDs.insert(parsed.remoteVoiceID.lowercased()).inserted
             else {
-                throw VoiceStudioError.invalidResponse(
-                    kind: kind, detail: "Voice list contained an invalid or duplicate voice. "
-                        + "No new listing was accepted.")
+                continue
             }
             voices.append(parsed)
         }
@@ -110,8 +105,7 @@ extension VoiceStudioAPI {
         url: URL,
         method: String,
         apiKey: String?,
-        timeout: TimeInterval,
-        kind: VoiceStudioKind? = nil
+        timeout: TimeInterval
     ) -> URLRequest {
         var request = URLRequest(
             url: url,
@@ -121,12 +115,7 @@ extension VoiceStudioAPI {
         request.httpMethod = method
         request.httpShouldHandleCookies = false
         let cleanedKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !cleanedKey.isEmpty else { return request }
-        // VoiceStudio's share PIN is a six-digit consumption credential, not a Bearer key.
-        // https://github.com/debpalash/VoiceStudio/blob/main/docs/api-auth.md
-        if kind == .voiceStudio, cleanedKey.count == 6, cleanedKey.allSatisfy(\.isNumber) {
-            request.setValue(cleanedKey, forHTTPHeaderField: "X-OmniVoice-Pin")
-        } else {
+        if !cleanedKey.isEmpty {
             request.setValue("Bearer \(cleanedKey)", forHTTPHeaderField: "Authorization")
         }
         return request

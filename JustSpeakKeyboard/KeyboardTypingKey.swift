@@ -20,7 +20,8 @@ struct KeyboardTypingKey: UIViewRepresentable {
         button.accessibilityLabel = label
         button.accessibilityIdentifier = identifier
         button.accessibilityTraits = selected ? [.keyboardKey, .selected] : [.keyboardKey]
-        button.configureCap(modifier: modifier, selected: selected)
+        button.restColor = selected ? .systemBlue : (modifier ? .systemGray4 : .secondarySystemGroupedBackground)
+        button.setTitleColor(selected ? .white : .label, for: .normal)
         button.repeats = repeats
         button.action = action
     }
@@ -35,21 +36,8 @@ struct KeyboardTypingKey: UIViewRepresentable {
 final class TypingButton: UIButton {
     var action: (() -> Void)?
     var repeats = false
-    private var restColor: UIColor = .secondarySystemGroupedBackground
-    private var heldColor: UIColor = .systemGray3
-    private static let selectedHeldColor = UIColor { traits in
-        traits.userInterfaceStyle == .dark ? .lightGray : .darkGray
-    }
-
-    func configureCap(modifier: Bool, selected: Bool) {
-        let rest: UIColor = selected ? .label : (modifier ? .systemGray4 : .secondarySystemGroupedBackground)
-        let held: UIColor = selected ? Self.selectedHeldColor : .systemGray3
-        setTitleColor(selected ? .systemBackground : .label, for: .normal)
-        guard rest != restColor || held != heldColor else { return }
-        restColor = rest
-        heldColor = held
-        layer.removeAnimation(forKey: "backgroundColor")
-        backgroundColor = isHighlighted ? held : rest
+    var restColor: UIColor = .secondarySystemGroupedBackground {
+        didSet { if oldValue != restColor, !isHighlighted { backgroundColor = restColor } }
     }
 
     private var repeatTimer: Timer?
@@ -76,10 +64,9 @@ final class TypingButton: UIButton {
     override var isHighlighted: Bool {
         didSet {
             guard oldValue != isHighlighted else { return }
-            titleLabel?.transform = isHighlighted ? CGAffineTransform(translationX: 0, y: 2) : .identity
             if isHighlighted {
                 layer.removeAllAnimations()
-                backgroundColor = heldColor
+                backgroundColor = .systemGray
             } else {
                 // A short fade keeps fast taps visible without moving adjacent keys.
                 UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.14,

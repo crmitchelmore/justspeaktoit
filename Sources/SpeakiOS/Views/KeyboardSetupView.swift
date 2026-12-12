@@ -121,8 +121,8 @@ public struct KeyboardSetupView: View {
                     "App mode always uses Instant Dictation for your selected model and post-processing. "
                         + (directCaptureEnabled
                             ? "Local mode also falls back to it when in-keyboard capture is unavailable. "
-                            : "Local mode uses it while direct capture remains off, without requesting "
-                                + "microphone or speech-recognition permission in the keyboard. ")
+                            : "Choose App for downloaded models. Local always uses Apple Speech. "
+                                + "Both need the app to keep the microphone ready. ")
                         + "Start keeps the microphone ready for five minutes. Tap Speak in the keyboard to record."
                         + " Idle audio is discarded immediately and never saved or sent."
                 )

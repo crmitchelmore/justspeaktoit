@@ -10,6 +10,22 @@ public enum IOSLocalModelInstallState: Equatable, Sendable {
     case failed(String)
 }
 
+/// Limit progress delivery before hopping to the main actor. A multi-GB model
+/// can generate hundreds of thousands of callbacks, including concurrent ones.
+final class IOSDownloadProgress: @unchecked Sendable {
+    private let lock = NSLock()
+    private var last = 0.0
+
+    func advance(_ fraction: Double) -> Bool {
+        guard fraction.isFinite else { return false }
+        return lock.withLock {
+            guard last < 1, fraction >= 1 || fraction - last >= 0.005 else { return false }
+            last = fraction
+            return true
+        }
+    }
+}
+
 /// Settings' view of the downloaded transcription models: the iOS catalogue
 /// projection plus imports, each with its install state.
 @MainActor
@@ -27,7 +43,11 @@ public final class IOSLocalModelManager: ObservableObject {
     public init(
         store: IOSImportedLocalModelStore = .shared,
         engine: @escaping () -> IOSLocalTranscriptionEngine? = { IOSLocalTranscriptionEngines.current },
-        freeSpaceBytes: @escaping () -> Int64? = { nil }
+        freeSpaceBytes: @escaping () -> Int64? = {
+            try? FileManager.default.temporaryDirectory.resourceValues(
+                forKeys: [.volumeAvailableCapacityForImportantUsageKey]
+            ).volumeAvailableCapacityForImportantUsage
+        }
     ) {
         self.store = store
         engineProvider = engine
@@ -70,6 +90,15 @@ public final class IOSLocalModelManager: ObservableObject {
             states[model.id] = .failed(IOSLocalTranscriptionError.engineUnavailable.localizedDescription)
             return
         }
+        guard !engine.isInstalled(model), !IOSLocalTranscriptionModels.isInUse(model.id) else { return }
+        // An interrupted extraction can leave a corrupt cache and consume the
+        // space needed to retry. Only reset an uninstalled, inactive slot.
+        do {
+            try engine.remove(model)
+        } catch {
+            states[model.id] = .failed(error.localizedDescription)
+            return
+        }
         let neededBytes = Int64(max(model.approximateSizeMB, 1)) * 1_048_576
         if let free = freeSpaceBytes(), free < neededBytes * 2 {
             states[model.id] = .failed(
@@ -79,18 +108,21 @@ public final class IOSLocalModelManager: ObservableObject {
         }
         states[model.id] = .downloading(0)
         let modelID = model.id
+        let progress = IOSDownloadProgress()
         downloads[modelID] = Task { [weak self] in
             do {
                 try await engine.install(model) { fraction in
+                    guard progress.advance(fraction) else { return }
                     Task { @MainActor [weak self] in
                         guard let self, case .downloading = self.states[modelID] else { return }
                         self.states[modelID] = .downloading(min(max(fraction, 0), 1))
                     }
                 }
+                try Task.checkCancellation()
                 self?.finishDownload(modelID, state: .installed)
             } catch {
-                if Task.isCancelled || error is CancellationError {
-                    try? engine.remove(model)
+                try? engine.remove(model)
+                if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
                     self?.finishDownload(modelID, state: .notInstalled)
                 } else {
                     self?.finishDownload(modelID, state: .failed(error.localizedDescription))
@@ -106,6 +138,7 @@ public final class IOSLocalModelManager: ObservableObject {
     private func finishDownload(_ modelID: String, state: IOSLocalModelInstallState) {
         downloads[modelID] = nil
         states[modelID] = state
+        AppSettings.shared.publishKeyboardProfileSelectionIfAvailabilityChanged()
     }
 
     /// Deletes a model's files. A model transcribing a recording is kept.
@@ -117,6 +150,7 @@ public final class IOSLocalModelManager: ObservableObject {
         guard let engine = engineProvider() else { throw IOSLocalTranscriptionError.engineUnavailable }
         try engine.remove(model)
         states[model.id] = .notInstalled
+        AppSettings.shared.publishKeyboardProfileSelectionIfAvailabilityChanged()
     }
 
     /// Adds a WhisperKit model from a Hugging Face repository.

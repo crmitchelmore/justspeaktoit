@@ -16,25 +16,21 @@ struct VoiceProfileStoreDocument: Codable {
     var schemaVersion = 1
     var profiles: [VoiceProfile] = []
     var pendingDeletions: [VoiceProfileStorePendingDeletion] = []
-    var remoteDeletionRequests: [VoiceProfileRemoteDeletionRequest] = []
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion
         case profiles
         case pendingDeletions
-        case remoteDeletionRequests
     }
 
     init(
         schemaVersion: Int = 1,
         profiles: [VoiceProfile] = [],
-        pendingDeletions: [VoiceProfileStorePendingDeletion] = [],
-        remoteDeletionRequests: [VoiceProfileRemoteDeletionRequest] = []
+        pendingDeletions: [VoiceProfileStorePendingDeletion] = []
     ) {
         self.schemaVersion = schemaVersion
         self.profiles = profiles
         self.pendingDeletions = pendingDeletions
-        self.remoteDeletionRequests = remoteDeletionRequests
     }
 
     init(from decoder: Decoder) throws {
@@ -43,9 +39,6 @@ struct VoiceProfileStoreDocument: Codable {
         profiles = try container.decodeIfPresent([VoiceProfile].self, forKey: .profiles) ?? []
         pendingDeletions =
             try container.decodeIfPresent([VoiceProfileStorePendingDeletion].self, forKey: .pendingDeletions) ?? []
-        remoteDeletionRequests = try container.decodeIfPresent(
-            [VoiceProfileRemoteDeletionRequest].self, forKey: .remoteDeletionRequests
-        ) ?? []
     }
 }
 
@@ -115,50 +108,27 @@ extension VoiceProfileStore {
 
     func preparePendingDeletion(
         id: UUID,
-        in document: inout StoreDocument,
-        requestRemoteDeletion: Bool = false,
-        now: Date = Date()
+        in document: inout StoreDocument
     ) throws -> PendingDeletion {
-        let pending: PendingDeletion
         if let existing = document.pendingDeletions.first(where: { $0.profileID == id }) {
-            pending = existing
-        } else {
-            guard let index = document.profiles.firstIndex(where: { $0.id == id }) else {
-                throw VoiceProfileStoreError.profileNotFound(id)
-            }
-            let removed = document.profiles.remove(at: index)
-            pending = PendingDeletion(
-                profileID: removed.id,
-                profileName: removed.name,
-                remoteBindings: removed.remoteBindings.map {
-                    PendingRemoteBinding(
-                        engineID: $0.engineID,
-                        remoteVoiceID: $0.remoteVoiceID,
-                        providerDisplayName: $0.providerDisplayName
-                    )
-                }
-            )
-            document.pendingDeletions.append(pending)
+            return existing
         }
-        if requestRemoteDeletion, !pending.remoteBindings.isEmpty,
-           !document.remoteDeletionRequests.contains(where: { $0.profileID == id }) {
-            document.remoteDeletionRequests.append(
-                VoiceProfileRemoteDeletionRequest(
-                    profileID: pending.profileID,
-                    profileName: pending.profileName,
-                    clones: pending.remoteBindings.map {
-                        VoiceProfileRemoteBinding(
-                            profileID: pending.profileID,
-                            profileName: pending.profileName,
-                            engineID: $0.engineID,
-                            remoteVoiceID: $0.remoteVoiceID,
-                            providerDisplayName: $0.providerDisplayName
-                        )
-                    },
-                    requestedAt: now
+        guard let index = document.profiles.firstIndex(where: { $0.id == id }) else {
+            throw VoiceProfileStoreError.profileNotFound(id)
+        }
+        let removed = document.profiles.remove(at: index)
+        let pending = PendingDeletion(
+            profileID: removed.id,
+            profileName: removed.name,
+            remoteBindings: removed.remoteBindings.map {
+                PendingRemoteBinding(
+                    engineID: $0.engineID,
+                    remoteVoiceID: $0.remoteVoiceID,
+                    providerDisplayName: $0.providerDisplayName
                 )
-            )
-        }
+            }
+        )
+        document.pendingDeletions.append(pending)
         document = try saveDocument(document)
         return pending
     }
@@ -168,6 +138,7 @@ extension VoiceProfileStore {
         in document: inout StoreDocument
     ) throws -> DeletionResult {
         document.pendingDeletions.removeAll { $0.profileID == pending.profileID }
+        try saveDocument(document)
         let remote = pending.remoteBindings.map {
             VoiceProfileRemoteBinding(
                 profileID: pending.profileID,
@@ -177,13 +148,10 @@ extension VoiceProfileStore {
                 providerDisplayName: $0.providerDisplayName
             )
         }
-        let requested = document.remoteDeletionRequests.contains { $0.profileID == pending.profileID }
-        try saveDocument(document)
         return DeletionResult(
             deletedProfileID: pending.profileID,
             deletedProfileName: pending.profileName,
-            remoteBindings: remote,
-            remoteDeletionRequested: requested
+            remoteBindings: remote
         )
     }
 

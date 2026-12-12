@@ -138,11 +138,8 @@ final class VoiceProfileManager: ObservableObject {
     }
 
     @discardableResult
-    func deleteProfile(
-        id: UUID,
-        alsoRequestRemoteDeletion: Bool = false
-    ) throws -> VoiceProfileStore.DeletionResult {
-        let result = try store.deleteProfile(id: id, alsoRequestRemoteDeletion: alsoRequestRemoteDeletion)
+    func deleteProfile(id: UUID) throws -> VoiceProfileStore.DeletionResult {
+        let result = try store.deleteProfile(id: id)
         reload()
         return result
     }

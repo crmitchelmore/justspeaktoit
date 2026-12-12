@@ -143,11 +143,8 @@ extension DesktopHostController {
         try voiceProfiles.removeEngineBinding(engineID: engineID, from: profileID)
     }
 
-    package func deleteVoiceProfile(
-        id: UUID,
-        alsoRequestRemoteDeletion: Bool = false
-    ) throws -> VoiceProfileStore.DeletionResult {
-        try voiceProfiles.deleteProfile(id: id, alsoRequestRemoteDeletion: alsoRequestRemoteDeletion)
+    package func deleteVoiceProfile(id: UUID) throws -> VoiceProfileStore.DeletionResult {
+        try voiceProfiles.deleteProfile(id: id)
     }
 
     private func decodeAudioFileToMonoPCM(

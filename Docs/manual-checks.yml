@@ -12,20 +12,6 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
-      - id: "owner-host-migration-signed-upgrade"
-        issues:
-          - 1955
-        title: "Signed app upgrade preserves history, identity and independent updates"
-        minutes: 15
-        core: false
-        build: "An owner-qualified signed migration build on the same train as the installed app"
-        steps:
-          - "Use a disposable test account and made-up History text. Note the installed architecture, bundle ID and train. Preserve an independent recovery copy."
-          - "Install the signed update through the previous feed. Confirm the bundle ID and train stayed the same and the test History, settings and existing sign-in survived."
-          - "Block the previous domain and its subdomains on the test device. Check the next update, CLI manifest signature, privacy and support links. On a separately registered synthetic identity check sign-in, sync, sign-out, return sign-in and recovery."
-          - "Record platform, build, architecture and pass or fail without including account data or tokens. Remove the local block when done."
-        expected: "The signed update and subsequent checks work with the previous domain blocked. The same user, data and recovery path remain available. An unregistered callback or unavailable installer is a pending gate."
-        final_gate: false
       - id: "mac-additional-transcription-hotkeys"
         issues:
           - 1967
@@ -819,19 +805,6 @@ sessions:
           - "Turn on VoiceOver and verify recording start/stop announcements, level meter updates and Escape dismissal on sheets, then delete the test profile."
         expected: "Saving is blocked without consent and failing clips show clear rejection reasons. Trimmed History clips play accurately, transcripts are editable, exported archives exclude voice profiles, VoiceOver announces recording states and deletion removes the profile cleanly."
         final_gate: false
-      - id: "mac-voice-profile-remote-deletion"
-        issues:
-          - 1957
-        title: "Remote voice clones: cancel, request deletion or keep remote copies"
-        minutes: 3
-        core: false
-        build: "Mac Alpha including #1957; remote-bound test profiles when available (#1824)"
-        steps:
-          - "Open Settings → Voice Output → My Voices for a profile with remote clones, when available. Start deletion and verify that the clone list is shown."
-          - "Cancel and confirm the profile remains. Reopen deletion, select remote deletion, and delete the profile."
-          - "Repeat with remote deletion deselected to check the local-only notice."
-        expected: "Cancel preserves the profile. Confirmed deletion removes the local profile and reports either a saved remote-deletion request or that remote clones remain. No notice claims a provider was contacted. Skip remote-bound cases if no such test profile is available."
-        final_gate: false
       - id: "mac-local-voice-studio"
         issues:
           - 1823
@@ -857,20 +830,6 @@ sessions:
       - "iOS Settings \u203a Action Button \u203a Controls: choose Transcribe Voice (Just Speak to It Alpha)."
       - "Have Notes open on a scratch note, AirPods in their case, and your Mac (same Apple ID, Handoff on) nearby."
     items:
-      - id: "ios-keyboard-history-contrast"
-        issues:
-          - 1966
-        title: "Keyboard keys and History filters stay readable in every appearance"
-        minutes: 4
-        core: false
-        build: "The first iOS Alpha containing PR #1966, on iPhone or iPad"
-        steps:
-          - "Using made-up text in Notes, check letter and modifier titles while resting and held, with Shift selected and unselected."
-          - "Repeat in Light and Dark appearance, then with Increase Contrast enabled."
-          - "Open History and check its filter button with no filter and with an active filter. Verify both states remain distinguishable."
-          - "As a regression check, confirm the unchanged pickup chip's insert and dismiss controls remain readable."
-        expected: "Key titles remain readable before, during and after a press; held keys and selected Shift are visibly distinct. Both History filter states and the pickup controls remain readable in every appearance."
-        final_gate: false
       - id: "iphone-keyboard-hex-improvements"
         issues:
           - 1961
@@ -1501,7 +1460,7 @@ sessions:
           - "Generate the exact archive's Privacy Report in Xcode Organizer and compare it with the app, all SDKs and enabled extension data flows."
           - "In App Store Connect declare Audio Data and Other User Content for App Functionality, and installation-linked Crash Data, Performance Data, Other Diagnostic Data and Device ID for App Functionality; reconcile any additional SDK types in the report rather than answering No automatically."
           - "Verify the app and published privacy policy disclose Sentry EU diagnostics, installation linkage, retention and the actual consent/withdrawal behavior; verify third-party AI sharing is disclosed and permission is obtained before content is sent."
-          - "Verify https://just-speak-to-it.thinkplay.chatgpt.site/support and /privacy are live, and put those URLs in the listing's Support URL and Privacy Policy fields."
+          - "Verify https://justspeaktoit.com/support and /privacy are live, and put those URLs in the listing's Support URL and Privacy Policy fields."
           - "Add dedicated provider credentials and reproducible device steps only to private App Review information; confirm screenshots and export-compliance answers match the candidate."
           - "Re-read Resolution Center, resolve every remaining review finding and approve the frozen candidate through the normal Stable process."
         expected: "The exact candidate's device evidence, SDK privacy report, nutrition labels, published policy, consent/withdrawal behavior, support URLs and private review information agree. No credentials enter public issues or screenshots, and no submission is approved solely because the archive builds."
@@ -2950,19 +2909,6 @@ sessions:
           - "With a screen reader enabled, verify the guided-script and Stop controls have names. Use synthetic microphone input only for the recording check."
         expected: "Preview plays the staged clip. Save requires consent. Cancel preserves the profile, confirmed deletion removes it, and silent audio produces a visible quality rejection."
         final_gate: false
-      - id: "windows-voice-profile-remote-deletion"
-        issues:
-          - 1957
-        title: "Remote voice clones: cancel, request deletion or keep remote copies"
-        minutes: 3
-        core: false
-        build: "Windows Alpha including #1957; remote-bound test profiles when available (#1824)"
-        steps:
-          - "Open Voice Output → Create voice profile. Select a profile with remote clones, when available, and start deletion."
-          - "Press Enter without moving focus and verify Cancel keeps the profile. Reopen deletion and choose Yes to save a remote-deletion request."
-          - "On another profile with remote clones, reopen deletion and choose No to delete only locally."
-        expected: "Cancel preserves the profile. Confirmed deletion removes the local profile and reports either a saved remote-deletion request or that remote clones remain. No notice claims a provider was contacted. Skip remote-bound cases if no such test profile is available."
-        final_gate: false
       - id: "windows-adaptive-hands-free"
         issues:
           - 1915
@@ -3163,19 +3109,6 @@ sessions:
           - "Reopen Create voice profile in Voice Output. Select the saved profile, cancel deletion, then confirm deletion. Repeat file selection with a silent WAV."
           - "With a screen reader enabled, verify the guided-script and Stop controls have names. Use synthetic microphone input only for the recording check."
         expected: "Preview plays the staged clip. Save requires consent. Cancel preserves the profile, confirmed deletion removes it, and silent audio produces a visible quality rejection."
-        final_gate: false
-      - id: "linux-voice-profile-remote-deletion"
-        issues:
-          - 1957
-        title: "Remote voice clones: cancel, request deletion or keep remote copies"
-        minutes: 3
-        core: false
-        build: "Linux Alpha including #1957; remote-bound test profiles when available (#1824)"
-        steps:
-          - "Open Voice Output → Text and export → Create voice profile. Select a profile with remote clones, when available, and start deletion."
-          - "Verify the dialog defaults to Cancel and Cancel keeps the profile. Reopen deletion and choose Also request remote deletion."
-          - "On another profile with remote clones, choose Delete on this device to check the local-only notice."
-        expected: "Cancel preserves the profile. Confirmed deletion removes the local profile and reports either a saved remote-deletion request or that remote clones remain. No notice claims a provider was contacted. Skip remote-bound cases if no such test profile is available."
         final_gate: false
       - id: "linux-system-audio"
         issues:

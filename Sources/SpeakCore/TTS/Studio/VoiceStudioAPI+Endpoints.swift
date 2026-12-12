@@ -71,8 +71,7 @@ extension VoiceStudioAPI {
                 url: context.endpoint.endpointURL(path: path),
                 method: "GET",
                 apiKey: context.apiKey,
-                timeout: 15,
-                kind: context.kind
+                timeout: 15
             )
             let response = try await performTransport(request, context: context, budget: metadataBudget)
             let status = response.http.statusCode
@@ -97,8 +96,7 @@ extension VoiceStudioAPI {
                 url: context.endpoint.endpointURL(path: path),
                 method: "GET",
                 apiKey: context.apiKey,
-                timeout: 15,
-                kind: context.kind
+                timeout: 15
             )
             let response = try await performTransport(request, context: context, budget: metadataBudget)
             let status = response.http.statusCode
@@ -125,20 +123,29 @@ extension VoiceStudioAPI {
             url: context.endpoint.endpointURL(path: "profiles"),
             method: "GET",
             apiKey: context.apiKey,
-            timeout: 15,
-            kind: context.kind
+            timeout: 15
         )
         let response = try await performValidated(request, context: context, budget: metadataBudget)
         return try decodeVoiceList(response.body, kind: .voicebox, wrapperKeys: ["profiles", "items", "data"])
     }
 
     static func fetchVoiceStudioVoices(context: VoiceStudioRequestContext) async throws -> [VoiceStudioVoice] {
-        let request = makeRequest(
-            url: context.endpoint.endpointURL(path: "v1/audio/voices"),
-            method: "GET", apiKey: context.apiKey, timeout: 15, kind: context.kind
-        )
-        let response = try await performValidated(request, context: context, budget: metadataBudget)
-        return try decodeVoiceList(response.body, kind: .voiceStudio, wrapperKeys: ["voices", "data", "items"])
+        var fallbacks = ["v1/voices", "voices"].makeIterator()
+        var path = "v1/audio/voices"
+        while true {
+            let request = makeRequest(
+                url: context.endpoint.endpointURL(path: path), method: "GET", apiKey: context.apiKey, timeout: 15
+            )
+            let response = try await performTransport(request, context: context, budget: metadataBudget)
+            let status = response.http.statusCode
+            if (200..<300).contains(status) {
+                return try decodeVoiceList(response.body, kind: .voiceStudio, wrapperKeys: ["voices", "data", "items"])
+            }
+            guard status == 404, let fallback = fallbacks.next() else {
+                throw statusError(kind: .voiceStudio, statusCode: status, body: response.body, apiKey: context.apiKey)
+            }
+            path = fallback
+        }
     }
 
     // MARK: - Synthesis
@@ -160,8 +167,7 @@ extension VoiceStudioAPI {
             url: context.endpoint.endpointURL(path: "generate"),
             method: "POST",
             apiKey: context.apiKey,
-            timeout: 180,
-            kind: context.kind
+            timeout: 180
         )
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(payload)
@@ -190,8 +196,7 @@ extension VoiceStudioAPI {
             url: context.endpoint.endpointURL(path: "v1/audio/speech"),
             method: "POST",
             apiKey: context.apiKey,
-            timeout: 180,
-            kind: context.kind
+            timeout: 180
         )
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(payload)
@@ -231,8 +236,7 @@ extension VoiceStudioAPI {
             url: context.endpoint.endpointURL(path: "tts"),
             method: "POST",
             apiKey: context.apiKey,
-            timeout: 180,
-            kind: context.kind
+            timeout: 180
         )
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(bodyObject)
@@ -266,8 +270,7 @@ extension VoiceStudioAPI {
             }
             if let audioURLString = stringValue(json["audio_url"]) ?? stringValue(json["url"]) {
                 let resolvedURL = try context.endpoint.resolveSameOriginAudioURL(audioURLString, kind: context.kind)
-                let audioRequest = makeRequest(
-                    url: resolvedURL, method: "GET", apiKey: context.apiKey, timeout: 60, kind: context.kind)
+                let audioRequest = makeRequest(url: resolvedURL, method: "GET", apiKey: context.apiKey, timeout: 60)
                 let budget = VoiceStudioTransferBudget(
                     limit: maxAudioBytes, deadline: ContinuousClock.now.duration(to: deadline)
                 )

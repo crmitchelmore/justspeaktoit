@@ -25,6 +25,15 @@ final class IOSLocalCleanupTests: XCTestCase {
         func releaseMemory() {}
     }
 
+    func testPinnedDownload_retriesOnlyTransientFailuresAndStopsAfterTwoRetries() {
+        XCTAssertTrue(IOSPinnedFileDownloader.shouldRetry(URLError(.timedOut), attempt: 0))
+        XCTAssertTrue(IOSPinnedFileDownloader.shouldRetry(URLError(.networkConnectionLost), attempt: 1))
+        XCTAssertFalse(IOSPinnedFileDownloader.shouldRetry(URLError(.networkConnectionLost), attempt: 2))
+        XCTAssertFalse(IOSPinnedFileDownloader.shouldRetry(URLError(.cancelled), attempt: 0))
+        XCTAssertFalse(IOSPinnedFileDownloader.shouldRetry(URLError(.serverCertificateUntrusted), attempt: 0))
+        XCTAssertFalse(IOSPinnedFileDownloader.shouldRetry(IOSLocalCleanupError.downloadFailed("hash"), attempt: 0))
+    }
+
     func testPinnedDownload_acceptsOnlyTrustedHTTPSRedirects() {
         let hosts = model.artifact.allowedHosts
         for host in ["huggingface.co", "cdn-lfs.huggingface.co", "cas-bridge.xethub.hf.co", "us.aws.cdn.hf.co"] {
@@ -110,12 +119,26 @@ final class IOSLocalCleanupTests: XCTestCase {
         XCTAssertEqual(result, "Hi.")
     }
 
-    func testOffered_largestModelNeedsEnoughMemory() throws {
-        let large = try XCTUnwrap(IOSLocalCleanupModels.model(for: "local/post-processing/qwen3-1.7b-q4"))
-
-        XCTAssertFalse(IOSLocalCleanupModels.offered(physicalMemory: 4 << 30).contains(large))
-        XCTAssertTrue(IOSLocalCleanupModels.offered(physicalMemory: plenty).contains(large))
-        XCTAssertEqual(IOSLocalCleanupModels.offered(physicalMemory: 4 << 30).count, LlamaCppModels.all.count - 1)
+    func testOffered_upgradesRespectMemoryAndPreserveExistingSelections() {
+        func offered(_ gibibytes: UInt64) -> Set<String> {
+            Set(IOSLocalCleanupModels.offered(physicalMemory: gibibytes << 30).map(\.catalogueID))
+        }
+        let small: Set<String> = [
+            "local/post-processing/qwen3.5-0.8b-q4", "local/post-processing/qwen3-0.6b-q4",
+            "local/post-processing/smollm2-360m-instruct-q4"
+        ]
+        let medium = small.union(["local/post-processing/qwen3.5-2b-q4", "local/post-processing/qwen3-1.7b-q4"])
+        XCTAssertEqual(offered(4), small)
+        XCTAssertEqual(offered(5), medium)
+        XCTAssertEqual(offered(7), medium.union(["local/post-processing/smollm3-3b-q4"]))
+        XCTAssertEqual(Set(LlamaCppModels.all.map(\.catalogueID)), offered(8))
+        XCTAssertEqual(Set(LlamaCppModels.all.map(\.artifact.filename)).count, LlamaCppModels.all.count)
+        for entry in LlamaCppModels.all {
+            XCTAssertEqual(entry.artifact.sha256.count, 64)
+            XCTAssertEqual(entry.revision.count, 40)
+            XCTAssertEqual(ModelCatalog.friendlyName(for: entry.catalogueID), entry.displayName)
+            XCTAssertEqual(IOSLocalCleanupModels.model(for: entry.catalogueID), entry)
+        }
     }
 
     func testEngineErrors_mapToReasonsThatKeepTheTranscript() {

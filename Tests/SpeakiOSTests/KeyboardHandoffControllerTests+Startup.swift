@@ -19,8 +19,12 @@ extension KeyboardHandoffControllerTests {
         harness.audio.gate.release()
         harness.clock.advance(by: .seconds(290))
         activateField()
+        // This fixture has no automatic heartbeat. Cold UITextField setup
+        // can outlast the four-second lease before the first mic tap.
+        XCTAssertTrue(owner.heartbeatTick())
+        controller.refresh()
         controller.start()
-        let first = try admitKeyboardRequest(harness)
+        let first = try admitKeyboardRequest(harness, stage: "initial tap")
         service.borrowedKeyboardEngine = true
         service.state = .stopping
         owner.handoff.finalisation.resumeReadiness = { [weak owner] in owner?.resumeReadinessAfterRequest() }
@@ -38,7 +42,7 @@ extension KeyboardHandoffControllerTests {
         XCTAssertTrue((field.text ?? "").isEmpty)
         service.state = .idle
         await recovery.value
-        let second = try admitKeyboardRequest(harness)
+        let second = try admitKeyboardRequest(harness, stage: "after recovery")
         XCTAssertNotEqual(first, second)
         controller.finish()
         harness.drain.release()
@@ -128,8 +132,8 @@ extension KeyboardHandoffControllerTests {
         XCTAssertFalse(owner.heartbeatTick())
     }
 
-    private func admitKeyboardRequest(_ harness: KeyboardFinalisationHarness) throws -> UUID {
-        let request = try XCTUnwrap(harness.keyboard.activeRecord())
+    private func admitKeyboardRequest(_ harness: KeyboardFinalisationHarness, stage: String) throws -> UUID {
+        let request = try XCTUnwrap(harness.keyboard.activeRecord(), "\(stage): \(controller.presentation)")
         XCTAssertEqual(request.phase, .requested)
         XCTAssertTrue(harness.coordinator.handoffDidBeginRecording(request.requestID))
         try harness.app.markRecording(requestID: request.requestID)

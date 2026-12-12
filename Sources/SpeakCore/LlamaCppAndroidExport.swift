@@ -27,7 +27,7 @@ public enum LlamaCppAndroidExport {
     ]
 
     public static func minimumDeviceMemoryBytes(forCatalogueID identifier: String) -> Int64? {
-        memoryFloors[identifier]
+        memoryFloors[identifier] ?? LlamaCppModels.iosUpgrades.first { $0.entry.id == identifier }?.minimumBytes
     }
 
     public static func json() throws -> Data {

@@ -83,7 +83,7 @@ public extension ModelCatalog {
 
     /// Downloadable GGUF cleanup models, in presentation order. Built-in rules
     /// cleanup stays in `postProcessing`.
-    static let localPostProcessing: [LocalPostProcessingModel] = [
+    static let localPostProcessing: [LocalPostProcessingModel] = LlamaCppModels.iosUpgrades.map(\.entry) + [
         LocalPostProcessingModel(
             id: "local/post-processing/qwen3-1.7b-q4",
             displayName: "Qwen3 1.7B Q4",

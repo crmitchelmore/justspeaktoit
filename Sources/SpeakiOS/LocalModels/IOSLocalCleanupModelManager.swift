@@ -159,41 +159,61 @@ public struct IOSPinnedFileDownloader: IOSPinnedFileDownloading {
     ) async throws {
         let partial = destination.appendingPathExtension("partial")
         try? FileManager.default.removeItem(at: partial)
+        defer { try? FileManager.default.removeItem(at: partial) }
+        var resumeData: Data?
+        for attempt in 0...2 {
+            try Task.checkCancellation()
+            do {
+                try await transfer(artifact, partial: partial, resumeData: resumeData, progress: progress)
+                break
+            } catch {
+                try Task.checkCancellation()
+                guard Self.shouldRetry(error, attempt: attempt) else { throw error }
+                // Only use URLSession's data for this exact transfer. Never
+                // persist the CDN's signed address in preferences or logs.
+                resumeData = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data
+                try await Task.sleep(for: .seconds(1 << attempt))
+            }
+        }
+        try Task.checkCancellation()
+        let digest = try await Task.detached(priority: .utility) {
+            try IOSPinnedWeightsVerifier.sha256(of: partial)
+        }.value
+        try Task.checkCancellation()
+        let size = (try FileManager.default.attributesOfItem(atPath: partial.path)[.size] as? NSNumber)?.int64Value
+        guard size == artifact.byteCount, digest == artifact.sha256 else {
+            throw IOSLocalCleanupError.downloadFailed("the file did not match its pinned size and SHA-256.")
+        }
+        if FileManager.default.fileExists(atPath: destination.path) {
+            _ = try FileManager.default.replaceItemAt(destination, withItemAt: partial)
+        } else {
+            try FileManager.default.moveItem(at: partial, to: destination)
+        }
+    }
+
+    static func shouldRetry(_ error: Error, attempt: Int) -> Bool {
+        guard attempt < 2, let urlError = error as? URLError else { return false }
+        return [.timedOut, .networkConnectionLost, .cannotConnectToHost].contains(urlError.code)
+    }
+
+    private func transfer(
+        _ artifact: LocalModelFileArtifact, partial: URL, resumeData: Data?,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws {
         let delegate = DownloadDelegate(
             allowedHosts: artifact.allowedHosts, expectedBytes: artifact.byteCount, partial: partial,
             progress: progress
         )
         let configuration = URLSessionConfiguration.default
-        configuration.timeoutIntervalForRequest = 45
+        configuration.timeoutIntervalForRequest = 120
         let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
-        defer {
-            session.finishTasksAndInvalidate()
-            try? FileManager.default.removeItem(at: partial)
-        }
+        defer { session.finishTasksAndInvalidate() }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                delegate.start(session: session, url: artifact.url, continuation: continuation)
+                delegate.start(session: session, url: artifact.url, resumeData: resumeData, continuation: continuation)
             }
         } onCancel: {
             delegate.cancel()
-        }
-        do {
-            try Task.checkCancellation()
-            let digest = try await Task.detached(priority: .utility) {
-                try IOSPinnedWeightsVerifier.sha256(of: partial)
-            }.value
-            try Task.checkCancellation()
-            let size = (try FileManager.default.attributesOfItem(atPath: partial.path)[.size] as? NSNumber)?.int64Value
-            guard size == artifact.byteCount, digest == artifact.sha256 else {
-                throw IOSLocalCleanupError.downloadFailed("the file did not match its pinned size and SHA-256.")
-            }
-            if FileManager.default.fileExists(atPath: destination.path) {
-                try FileManager.default.removeItem(at: destination)
-            }
-            try FileManager.default.moveItem(at: partial, to: destination)
-        } catch {
-            try? FileManager.default.removeItem(at: partial)
-            throw error
         }
     }
 }
@@ -218,8 +238,8 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         self.progress = progress
     }
 
-    func start(session: URLSession, url: URL, continuation: CheckedContinuation<Void, Error>) {
-        let task = session.downloadTask(with: url)
+    func start(session: URLSession, url: URL, resumeData: Data?, continuation: CheckedContinuation<Void, Error>) {
+        let task = resumeData.map { session.downloadTask(withResumeData: $0) } ?? session.downloadTask(with: url)
         lock.lock()
         self.continuation = continuation
         self.task = task

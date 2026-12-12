@@ -77,7 +77,12 @@ int32_t complete(jsti_llama_session *session, const std::string &system, const s
 
     const char *tmpl = llama_model_chat_template(model, nullptr);
     if (tmpl == nullptr) return JSTI_LLAMA_NO_CHAT_TEMPLATE;
-    const llama_chat_message messages[] = {{"system", system.c_str()}, {"user", user.c_str()}};
+    char architecture[64]{};
+    llama_model_meta_val_str(model, "general.architecture", architecture, sizeof(architecture));
+    const bool smol = std::strcmp(architecture, "smollm3") == 0;
+    // The compact ChatML renderer does not interpret the template's reasoning switches.
+    const std::string instruction = smol ? "Reasoning Mode: /no_think\n\n" + system : system;
+    const llama_chat_message messages[] = {{"system", instruction.c_str()}, {"user", user.c_str()}};
     const int32_t required = llama_chat_apply_template(tmpl, messages, 2, true, nullptr, 0);
     if (required <= 0 || required > kMaxTemplateBytes) return JSTI_LLAMA_NO_CHAT_TEMPLATE;
     std::vector<char> rendered(static_cast<size_t>(required) + 1);
@@ -86,10 +91,10 @@ int32_t complete(jsti_llama_session *session, const std::string &system, const s
         return JSTI_LLAMA_NO_CHAT_TEMPLATE;
     }
     std::string prompt(rendered.data(), static_cast<size_t>(required));
-    char architecture[64]{};
-    if (llama_model_meta_val_str(model, "general.architecture", architecture, sizeof(architecture)) > 0 &&
-        std::string(architecture) == "qwen3") {
-        // Qwen3's documented non-thinking assistant prefill; neither input role is rewritten.
+    if (smol) {
+        prompt += "<think>\n\n</think>\n";
+    } else if (std::strcmp(architecture, "qwen3") == 0 || std::strcmp(architecture, "qwen35") == 0) {
+        // Match the assistant prefix from the pinned Qwen templates with thinking disabled.
         prompt += "<think>\n\n</think>\n\n";
     }
 

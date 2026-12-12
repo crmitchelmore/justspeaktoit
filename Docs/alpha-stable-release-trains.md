@@ -103,6 +103,10 @@ JSTI-Alpha-Scope: ios-only
 
 Use the repository's normal review and CI gates. Verify the base is current, the approved head SHA matches the PR, and the changed paths do not trigger another independent publication workflow. Supply the trailer explicitly with `gh pr merge --squash --match-head-commit <reviewed-sha> --body-file <message-file>`. This applies to the merge that introduces the routing policy as well. A label, PR description, or branch commit message alone does not set the scope of the resulting squash commit.
 
+GitHub sometimes appends a separate `Co-authored-by` paragraph during squash.
+The allocator, reconciliation and owner CLI ignore trailing co-author credits
+when checking the trailer. A repeated or misplaced scope line stops publication.
+
 The fast and green Alpha phases leave the ordinary manifest unallocated for this source. Scheduled reconciliation stops at a scoped newest green source. Landing-page tests and build can run, while the Cloudflare upload requires an ordinary source. Normal main CI, including any path-matched qualification artifacts, still runs. Later ordinary commits retain their existing release behavior.
 
 Check the merged SHA with `node scripts/release-train.mjs alpha-source-scope --source <full-main-sha>`. A source reporting `scope=ios-only` requires private internal delivery. The scope applies to that exact commit. A subsequent ordinary main release includes its ancestors, so keep a private-only feature off main until its future distribution is agreed or separately isolated.

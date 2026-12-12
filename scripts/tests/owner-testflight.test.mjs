@@ -110,7 +110,11 @@ test('checks default to preview and explicit dispatch sends only read-only input
     assert.equal(preview.status, 0, preview.stderr);
     assert.match(preview.stdout, /Preview/);
     assert.deepEqual(preview.dispatched, []);
-    const request = run(['check', '--dispatch']);
+    const request = run(['check', '--dispatch'], {
+        [`git/commits/${source}`]: {
+            sha: source, message: 'Fixture\n\nJSTI-Alpha-Scope: ios-only\n\nCo-authored-by: Author <author@example.test>',
+        },
+    });
     assert.equal(request.status, 0, request.stderr);
     assert.deepEqual(request.dispatched, [command('ios_mode=owner-check', `source=${source}`)]);
     assert.match(request.stdout, /fingerprint and version floor/);

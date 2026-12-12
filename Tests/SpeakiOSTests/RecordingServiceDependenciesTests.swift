@@ -112,6 +112,50 @@ final class RecordingServiceDependenciesTests: XCTestCase {
         XCTAssertTrue(harness.pasteboard.writes.isEmpty)
     }
 
+    func testKeyboardDelivery_keepsSafetyRecordingUntilAcknowledgedExactlyOnce() async throws {
+        let harness = try DependencyHarness()
+        defer { harness.cleanUp() }
+        let session = DependencySession()
+        let service = harness.makeService()
+        service.makeSession = { session }
+        try await service.startRecording(requiresLiveActivity: false)
+        let delivery = KeyboardRecordingDelivery()
+        _ = await service.stopRecording(
+            selection: CaptureDestinationSelection(destination: .historyOnly, origin: .keyboardProfile),
+            saveToHistory: false, keyboardDeliverySource: nil, keyboardDelivery: delivery
+        )
+        XCTAssertTrue(harness.history.items.isEmpty)
+        XCTAssertTrue(harness.deliveredRecordings.isEmpty)
+        XCTAssertEqual(session.discards, 0)
+        XCTAssertTrue(delivery.canDeliver)
+        delivery.acknowledgeSave()
+        delivery.acknowledgeSave()
+        XCTAssertEqual(harness.deliveredRecordings, [try XCTUnwrap(session.safetyRecordingID)])
+        XCTAssertEqual(session.discards, 1)
+    }
+
+    func testKeyboardProviderFailure_keepsSafetyRecordingEvenWithPartialText() async throws {
+        let harness = try DependencyHarness()
+        defer { harness.cleanUp() }
+        let session = DependencySession()
+        session.stopError = URLError(.notConnectedToInternet)
+        harness.expectsActivityError = true
+        let service = harness.makeService()
+        service.makeSession = { session }
+        try await service.startRecording(requiresLiveActivity: false)
+        session.onPartialResult?("Partial words", false)
+        let delivery = KeyboardRecordingDelivery()
+        _ = await service.stopRecording(
+            selection: CaptureDestinationSelection(destination: .historyOnly, origin: .keyboardProfile),
+            saveToHistory: false, keyboardDeliverySource: nil, keyboardDelivery: delivery
+        )
+        XCTAssertFalse(delivery.canDeliver)
+        delivery.acknowledgeSave()
+        XCTAssertTrue(harness.deliveredRecordings.isEmpty)
+        XCTAssertEqual(session.discards, 0)
+        XCTAssertTrue(harness.history.items.isEmpty)
+    }
+
     func testSalvagedFailureAndUnsavedCompletion_AreNeverNotificationEligible() async throws {
         let harness = try DependencyHarness()
         defer { harness.cleanUp() }

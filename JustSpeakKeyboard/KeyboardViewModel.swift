@@ -566,14 +566,12 @@ final class KeyboardViewModel: ObservableObject {
             switch handoff.presentation {
             case .recording:
                 handoff.finish()
-            case .idle, .inserted, .cancelled:
+            case .idle, .inserted, .cancelled, .unavailable, .targetChanged, .historyUnavailable, .error:
                 handoff.start()
                 // Surface the manual setup steps on this tap if readiness expired.
                 if handoff.presentation == .waitingForApp {
                     handoff.showConnectionInstructions()
                 }
-            case .unavailable, .targetChanged, .historyUnavailable, .error:
-                handoff.retry()
             case .waitingForApp:
                 handoff.showConnectionInstructions()
             case .starting, .transcribing, .openAppManually:

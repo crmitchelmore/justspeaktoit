@@ -20,6 +20,9 @@ struct CoreJourneyProbeSnapshot: Decodable {
 
 @MainActor
 enum CoreJourneyGestureDriver {
+    // HotKeyEngine identifies gestures by the configured shortcut's display string.
+    nonisolated static let chordSource = "⌃⌥⇧K"
+
     nonisolated static func snapshot(at url: URL) throws -> CoreJourneyProbeSnapshot {
         try JSONDecoder().decode(CoreJourneyProbeSnapshot.self, from: Data(contentsOf: url))
     }

@@ -3,11 +3,6 @@ import Foundation
 import SpeakCore
 import XCTest
 
-#if os(iOS) && DEBUG && targetEnvironment(simulator)
-import UIKit
-@testable import SpeakiOSLib
-#endif
-
 /// Exercise keyboard lifecycle callbacks against independent app/extension
 /// store roles. App finalisation is driven explicitly to reproduce suspension
 /// at each boundary without using a microphone or a provider.
@@ -18,9 +13,9 @@ final class KeyboardHandoffControllerTests: XCTestCase {
     private var app: KeyboardHandoffStore!
     private var keyboard: KeyboardHandoffStore!
     private var instant: KeyboardInstantDictationStore!
-    private var controller: KeyboardHandoffController!
+    var controller: KeyboardHandoffController!
     private var inserted: [String] = []
-    private let documentID = UUID()
+    let documentID = UUID()
 
     override func setUp() async throws {
         try await super.setUp()
@@ -149,27 +144,37 @@ final class KeyboardHandoffControllerTests: XCTestCase {
         XCTAssertNil(app.activeRecord())
     }
 
-    func testDifferentDocumentWhileFinishing_cancelsWithoutDeliveringOldText() throws {
+    func testDifferentDocumentWhileFinishing_preservesOriginalDestination() throws {
         let requestID = try startRecording()
         controller.finish()
         controller.updateDocumentContext(documentIdentifier: UUID(), selectionChanged: false)
 
-        XCTAssertEqual(app.record(matching: requestID)?.phase, .cancelled)
+        XCTAssertEqual(app.record(matching: requestID)?.phase, .finishRequested)
         XCTAssertEqual(controller.presentation, .targetChanged)
-        XCTAssertThrowsError(try app.markTranscribing(requestID: requestID))
+        controller.start()
+        _ = try app.markTranscribing(requestID: requestID)
+        _ = try app.complete(requestID: requestID, transcript: "kept")
+        controller.refresh()
         XCTAssertTrue(inserted.isEmpty)
+        activate()
+        XCTAssertEqual(inserted, ["kept"])
     }
 
-    func testReturnToDifferentDocumentWhileTranscribing_cancelsWithoutInsertion() throws {
+    func testReturnToDifferentDocumentWhileTranscribing_insertsOnlyOnOriginalReturn() throws {
         let requestID = try startRecording()
         controller.finish()
         controller.deactivate()
         _ = try app.markTranscribing(requestID: requestID)
 
         activate(document: UUID())
-        XCTAssertEqual(app.record(matching: requestID)?.phase, .cancelled)
+        XCTAssertEqual(app.record(matching: requestID)?.phase, .transcribing)
         XCTAssertEqual(controller.presentation, .targetChanged)
+        _ = try app.complete(requestID: requestID, transcript: "original only")
+        controller.refresh()
         XCTAssertTrue(inserted.isEmpty)
+        activate()
+        controller.refresh()
+        XCTAssertEqual(inserted, ["original only"])
     }
 
     func testCompletedResult_differentDocumentCannotConsumeIt() throws {
@@ -182,6 +187,8 @@ final class KeyboardHandoffControllerTests: XCTestCase {
         activate(document: UUID())
         XCTAssertTrue(inserted.isEmpty)
         XCTAssertEqual(controller.presentation, .targetChanged)
+        XCTAssertFalse(controller.isInFlight)
+        controller.start()
         XCTAssertEqual(app.record(matching: requestID)?.phase, .completed)
         activate()
         XCTAssertEqual(inserted, ["original field only"])
@@ -217,7 +224,7 @@ final class KeyboardHandoffControllerTests: XCTestCase {
         XCTAssertThrowsError(try app.complete(requestID: oldID, transcript: "old session"))
     }
 
-    func testDismissBeforeStop_cancelsRequestedAndRecordingPhases() throws {
+    func testDismissBeforeStop_cancelsOnlyUnstartedRequestsAndFinishesRecordings() throws {
         activate()
         controller.start()
         let requestedID = try XCTUnwrap(keyboard.activeRecord()?.requestID)
@@ -226,15 +233,32 @@ final class KeyboardHandoffControllerTests: XCTestCase {
 
         let recordingID = try startRecording()
         controller.deactivate()
-        XCTAssertEqual(app.record(matching: recordingID)?.phase, .cancelled)
+        XCTAssertEqual(app.record(matching: recordingID)?.phase, .finishRequested)
+        _ = try app.markTranscribing(requestID: recordingID)
+        _ = try app.complete(requestID: recordingID, transcript: "saved on dismissal")
         XCTAssertTrue(inserted.isEmpty)
+        activate()
+        controller.refresh()
+        XCTAssertEqual(inserted, ["saved on dismissal"])
+    }
+
+    func testReadinessLossWhileRecording_requestsFinishInsteadOfCancelling() throws {
+        let requestID = try startRecording()
+        instant.end()
+        controller.refresh()
+        XCTAssertEqual(app.record(matching: requestID)?.phase, .finishRequested)
+        XCTAssertEqual(controller.presentation, .transcribing)
+        _ = try app.markTranscribing(requestID: requestID)
+        _ = try app.complete(requestID: requestID, transcript: "still deliverable")
+        controller.refresh()
+        XCTAssertEqual(inserted, ["still deliverable"])
     }
 
     private func makeController() -> KeyboardHandoffController {
         KeyboardHandoffController(store: keyboard, instantSessionStore: instant)
     }
 
-    private func activate(document: UUID? = nil, insert: ((String) -> Void)? = nil) {
+    func activate(document: UUID? = nil, insert: ((String) -> Void)? = nil) {
         controller.activate(
             documentIdentifier: document ?? documentID,
             profile: KeyboardDictationProfileCatalog.selection(
@@ -259,141 +283,4 @@ final class KeyboardHandoffControllerTests: XCTestCase {
         return requestID
     }
 }
-
-#if os(iOS) && DEBUG && targetEnvironment(simulator)
-extension KeyboardHandoffControllerTests {
-    func testBackgroundCancelThenRepeatDeliversOnceWithinOriginalWindow() async throws {
-        let dependencies = try DependencyHarness()
-        defer { dependencies.cleanUp() }
-        let service = dependencies.makeService()
-        let harness = try KeyboardFinalisationHarness(recordingService: { service }, isForeground: { false })
-        defer { harness.cleanUp() }
-        controller = KeyboardHandoffController(store: harness.keyboard, instantSessionStore: harness.sessions)
-        let field = UITextField()
-        let activateField = { self.activate(insert: { field.insertText($0) }) }
-        let owner = harness.coordinator
-        harness.audio.hasLiveInput = true
-        harness.audio.gate.release()
-        harness.clock.advance(by: .seconds(290))
-        activateField()
-        controller.start()
-        let first = try admitKeyboardRequest(harness)
-        service.borrowedKeyboardEngine = true
-        service.state = .stopping
-        owner.handoff.finalisation.resumeReadiness = { [weak owner] in owner?.resumeReadinessAfterRequest() }
-        controller.cancel()
-        controller.start() // Both keyboard commands arrive before the app's next wake.
-        let queued = try XCTUnwrap(harness.keyboard.activeRecord())
-        XCTAssertNotEqual(queued.requestID, first)
-        owner.handleRequestChange()
-        let recovery = try XCTUnwrap(owner.recoveryTask)
-        XCTAssertFalse(harness.running)
-        XCTAssertNil(owner.handoff.activeRequestID)
-        XCTAssertTrue(owner.heartbeatTick())
-        controller.refresh()
-        XCTAssertEqual(harness.app.record(matching: queued.requestID)?.phase, .requested)
-        XCTAssertTrue((field.text ?? "").isEmpty)
-        service.state = .idle
-        await recovery.value
-        let second = try admitKeyboardRequest(harness)
-        XCTAssertNotEqual(first, second)
-        controller.finish()
-        harness.drain.release()
-        owner.handleRequestChange()
-        await owner.requestTask?.value
-        activateField()
-        activateField()
-        XCTAssertEqual(field.text, "Captured words")
-        XCTAssertEqual(harness.savedTexts, ["Captured words"])
-        await owner.recoveryTask?.value
-        harness.clock.advance(by: .seconds(10))
-        XCTAssertFalse(owner.heartbeatTick())
-        XCTAssertEqual(harness.sessions.lastEndReason, .sessionWindowElapsed)
-    }
-
-    func testCancelledStartupBeforeEngineLoanRetriesThroughRecordingService() async throws {
-        for expire in [false, true] { try await checkRetryDuringStartup(expire: expire) }
-    }
-
-    private func checkRetryDuringStartup(expire: Bool) async throws {
-        let dependencies = try DependencyHarness()
-        defer { dependencies.cleanUp() }
-        let gate = DependencyKeyLoadGate(entered: expectation(description: "First startup reached credentials"))
-        var credentialLoads = 0
-        let service = dependencies.makeService(ensureKeysLoaded: {
-            credentialLoads += 1
-            if credentialLoads == 2 { await gate.wait() } // Inside the service, after handoff preflight.
-        })
-        dependencies.defaults.set("Fresh retry", forKey: "simulatorValidationTranscript")
-        let harness = try KeyboardFinalisationHarness(
-            usesProductionHandoff: true, recordingService: { service }, isForeground: { false }
-        )
-        defer { harness.cleanUp(); gate.release() }
-        let owner = harness.coordinator
-        harness.saveFinishedHandoffToTestHistory()
-        harness.audio.hasLiveInput = true
-        harness.audio.gate.release()
-        harness.clock.advance(by: .seconds(290))
-        controller.deactivate()
-        controller = KeyboardHandoffController(store: harness.keyboard, instantSessionStore: harness.sessions)
-        let field = UITextField()
-        let profile = KeyboardDictationProfileCatalog.selection(for: KeyboardAppProfileConfiguration(
-            transcriptionMode: .streaming, transcriptionModelIdentifier: AppleLocalModels.legacySpeechModelID,
-            languageIdentifier: "en", postProcessingEnabled: false, postProcessingModelIdentifier: nil
-        )).selectedProfile
-        controller.activate(documentIdentifier: documentID, profile: profile, isSecureField: false, insertText: {
-            field.insertText($0)
-        })
-        controller.start()
-        owner.handleRequestChange()
-        await fulfillment(of: [gate.entered], timeout: 3)
-        XCTAssertEqual(service.state, .starting)
-        XCTAssertFalse(service.borrowedKeyboardEngine)
-        controller.cancel()
-        controller.start()
-        owner.handleRequestChange()
-        let recovery = try XCTUnwrap(owner.recoveryTask)
-        await Task { @MainActor in }.value
-        XCTAssertTrue(owner.heartbeatTick())
-        XCTAssertEqual(harness.sessions.activeSession()?.isRecovering, true)
-        if expire { harness.clock.advance(by: .seconds(10)); XCTAssertFalse(owner.heartbeatTick()) }
-        gate.release()
-        await recovery.value
-        await owner.requestTask?.value
-        XCTAssertFalse(service.isRunning)
-        if !expire { try await finishRetry(in: field, harness: harness, service: service) }
-        XCTAssertEqual(harness.sessions.lastEndReason, .sessionWindowElapsed)
-    }
-
-    private func finishRetry(
-        in field: UITextField, harness: KeyboardFinalisationHarness, service: TranscriptionRecordingService
-    ) async throws {
-        let owner = harness.coordinator
-        XCTAssertTrue(owner.heartbeatTick())
-        await owner.requestTask?.value
-        XCTAssertTrue(service.isRunning)
-        XCTAssertEqual(harness.keyboard.activeRecord()?.phase, .recording)
-        controller.finish()
-        owner.handleRequestChange()
-        await owner.requestTask?.value
-        controller.refresh()
-        controller.refresh()
-        XCTAssertEqual(field.text, "Fresh retry")
-        XCTAssertEqual(harness.history.items.map(\.transcription), ["Fresh retry"])
-        await owner.recoveryTask?.value
-        harness.clock.advance(by: .seconds(10))
-        XCTAssertFalse(owner.heartbeatTick())
-    }
-
-    private func admitKeyboardRequest(_ harness: KeyboardFinalisationHarness) throws -> UUID {
-        let request = try XCTUnwrap(harness.keyboard.activeRecord())
-        XCTAssertEqual(request.phase, .requested)
-        XCTAssertTrue(harness.coordinator.handoffDidBeginRecording(request.requestID))
-        try harness.app.markRecording(requestID: request.requestID)
-        harness.coordinator.handoff.claimRecording(for: request)
-        harness.running = true
-        return request.requestID
-    }
-}
-#endif
 #endif

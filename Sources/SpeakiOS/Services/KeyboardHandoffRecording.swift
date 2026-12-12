@@ -4,6 +4,22 @@ import Foundation
 import SpeakCore
 import UIKit
 
+@MainActor
+final class KeyboardRecordingDelivery {
+    private var acknowledgement: (@MainActor () -> Void)?
+    var canDeliver: Bool { acknowledgement != nil }
+
+    func prepare(_ action: @escaping @MainActor () -> Void) {
+        acknowledgement = action
+    }
+
+    func acknowledgeSave() {
+        let action = acknowledgement
+        acknowledgement = nil
+        action?()
+    }
+}
+
 /// What a keyboard hand-off recording needs from the Instant Dictation
 /// readiness session that holds the microphone between dictations.
 @MainActor
@@ -26,6 +42,7 @@ protocol KeyboardHandoffReadinessHost: AnyObject {
 final class KeyboardHandoffRecording {
     weak var host: KeyboardHandoffReadinessHost?
     private let handoffStore: KeyboardHandoffStore
+    private let deliveryStore: KeyboardDeliveryStore
     private let service: @MainActor () -> TranscriptionRecordingService
     private var recordingService: TranscriptionRecordingService { service() }
     private(set) var activeRequestID: UUID?
@@ -38,7 +55,7 @@ final class KeyboardHandoffRecording {
     struct FinalisationOperations {
         var isRunning: @MainActor () -> Bool
         var partialText: @MainActor () -> String
-        var stop: @MainActor () async -> TranscriptionResult
+        var stop: @MainActor (KeyboardRecordingDelivery) async -> TranscriptionResult
         var cancel: @MainActor () -> Void
         var polish: @MainActor (String, KeyboardDictationProfileOption) async throws -> String
         var save: @MainActor (String, TranscriptionResult) async -> Bool
@@ -48,7 +65,7 @@ final class KeyboardHandoffRecording {
     lazy var finalisation = FinalisationOperations(
         isRunning: { [unowned self] in self.ownsServiceRun && self.recordingService.isRunning },
         partialText: { [unowned self] in self.recordingService.partialText },
-        stop: { [unowned self] in
+        stop: { [unowned self] delivery in
             await self.recordingService.stopRecording(
                 selection: CaptureDestinationSelection(destination: .historyOnly, origin: .keyboardProfile),
                 saveToHistory: false,
@@ -56,7 +73,7 @@ final class KeyboardHandoffRecording {
                 // The keyboard's own result travels the nonce-scoped hand-off
                 // record; publishing a second copy as a pickup offer would
                 // insert it twice.
-                keyboardDeliverySource: nil
+                keyboardDeliverySource: nil, keyboardDelivery: delivery
             )
         },
         cancel: { [unowned self] in self.cancelOwnedRun() },
@@ -65,14 +82,27 @@ final class KeyboardHandoffRecording {
         resumeReadiness: { [unowned self] in self.host?.resumeReadinessAfterRequest() }
     )
 
-    init(handoffStore: KeyboardHandoffStore, service: @escaping @MainActor () -> TranscriptionRecordingService) {
+    init(
+        handoffStore: KeyboardHandoffStore, deliveryStore: KeyboardDeliveryStore,
+        service: @escaping @MainActor () -> TranscriptionRecordingService
+    ) {
         self.handoffStore = handoffStore
+        self.deliveryStore = deliveryStore
         self.service = service
     }
 
     func claimRecording(for record: KeyboardHandoffRecord) {
         activeRequestID = record.requestID
         activeProfile = record.profile
+    }
+
+    func finishIfTargetExpired(at wallTime: Date) {
+        guard let requestID = activeRequestID,
+              let record = handoffStore.record(matching: requestID, now: wallTime),
+              record.phase == .recording, let target = record.targetDocumentIdentifier,
+              wallTime.timeIntervalSince(record.createdAt) >= KeyboardTargetRecord.lifetime,
+              deliveryStore.openTarget(now: wallTime)?.documentIdentifier != target else { return }
+        _ = try? handoffStore.requestFinish(requestID: requestID, now: wallTime)
     }
 
     /// Abandons the active request when readiness ends: the dictation is
@@ -231,6 +261,7 @@ extension KeyboardHandoffRecording {
             _ = try? handoffStore.fail(requestID: requestID, code: .invalidRequest)
             return
         }
+        defer { releaseRecording(for: requestID) }
 
         partialTranscriptObservation = nil
         _ = try? handoffStore.updateInterim(requestID: requestID, transcript: finalisation.partialText())
@@ -239,14 +270,16 @@ extension KeyboardHandoffRecording {
         } catch {
             finalisation.cancel()
             _ = try? handoffStore.fail(requestID: requestID, code: .invalidRequest)
-            releaseRecording(for: requestID)
             return
         }
 
         let profile = activeProfile
-        let result = await finalisation.stop()
-        guard canComplete(requestID) else {
-            releaseRecording(for: requestID)
+        let delivery = KeyboardRecordingDelivery()
+        let result = await finalisation.stop(delivery)
+        guard canComplete(requestID) else { return }
+        guard delivery.canDeliver else {
+            // Keep the failure readable by older keyboards. A provider error isn't silence.
+            _ = try? handoffStore.fail(requestID: requestID, code: .unknown)
             return
         }
         var transcript = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -255,33 +288,34 @@ extension KeyboardHandoffRecording {
                 transcript = try await finalisation.polish(transcript, profile)
             } catch {
                 if canComplete(requestID) {
-                    await saveAndComplete(result.text, result: result, requestID: requestID, failedPolish: true)
+                    await saveAndComplete(
+                        result.text, result: result, requestID: requestID, delivery: delivery, failedPolish: true
+                    )
                 }
-                releaseRecording(for: requestID)
                 return
             }
         }
-        guard canComplete(requestID) else {
-            releaseRecording(for: requestID)
-            return
-        }
+        guard canComplete(requestID) else { return }
         if transcript.isEmpty {
             _ = try? handoffStore.fail(requestID: requestID, code: .noSpeech)
         } else {
-            await saveAndComplete(transcript, result: result, requestID: requestID, failedPolish: false)
+            await saveAndComplete(transcript, result: result, requestID: requestID, delivery: delivery)
         }
-        releaseRecording(for: requestID)
     }
 
     private func saveAndComplete(
-        _ transcript: String, result: TranscriptionResult, requestID: UUID, failedPolish: Bool
+        _ transcript: String, result: TranscriptionResult, requestID: UUID,
+        delivery: KeyboardRecordingDelivery, failedPolish: Bool = false
     ) async {
         let saved = await finalisation.save(transcript, result)
         // Persisting suspends; a cancelled/replaced request must not receive this result.
         guard canComplete(requestID) else { return }
-        if !saved {
+        guard saved else {
             _ = try? handoffStore.failHistoryWrite(requestID: requestID)
-        } else if failedPolish {
+            return
+        }
+        delivery.acknowledgeSave()
+        if failedPolish {
             _ = try? handoffStore.fail(requestID: requestID, code: .profileUnavailable)
         } else {
             _ = try? handoffStore.complete(requestID: requestID, transcript: transcript)

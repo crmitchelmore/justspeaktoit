@@ -70,9 +70,9 @@ final class CoreJourneyP0UITests: XCTestCase {
         let movedNote = "Delivery warning: Sent to the app where recording started."
         XCTAssertTrue(row.events.contains { $0.kind == "outputDelivered" && $0.description.hasPrefix(movedNote) },
                       "History must record that focus moved and the captured app received the transcript")
-        let carbon = snapshot.events.filter { $0.source == "carbon" }
-        XCTAssertEqual(carbon.map(\.stage), ["doubleTap", "singleTap"])
-        XCTAssertEqual(carbon.map(\.frontmostBundleID), [journey.fixtureID, "com.apple.finder"])
+        let gestures = snapshot.events.filter { $0.source == CoreJourneyGestureDriver.chordSource }
+        XCTAssertEqual(gestures.map(\.stage), ["doubleTap", "singleTap"])
+        XCTAssertEqual(gestures.map(\.frontmostBundleID), [journey.fixtureID, "com.apple.finder"])
         XCTAssertEqual(snapshot.states, ["idle", "recording", "processing", "delivering", "completed"])
     }
 
@@ -323,8 +323,8 @@ private final class P0Journey {
                 : ["recording", "processing", "delivering", terminal]
         }
         XCTAssertEqual(snapshot.states, states)
-        XCTAssertEqual(snapshot.events.filter { $0.source == "carbon" }.map(\.stage),
-                       terminalStates.flatMap { _ in ["doubleTap", "singleTap"] })
+        let gestures = snapshot.events.filter { $0.source == CoreJourneyGestureDriver.chordSource }
+        XCTAssertEqual(gestures.map(\.stage), terminalStates.flatMap { _ in ["doubleTap", "singleTap"] })
         XCTAssertTrue(snapshot.events.allSatisfy { $0.frontmostBundleID == fixtureID })
     }
 

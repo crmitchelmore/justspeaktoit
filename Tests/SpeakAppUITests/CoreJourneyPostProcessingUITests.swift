@@ -219,8 +219,8 @@ private final class PolishJourney {
         XCTAssertEqual(snapshot.processID, self.process?.processIdentifier)
         let states = ["idle"] + terminalStates.flatMap { ["recording", "processing", "delivering", $0] }
         XCTAssertEqual(snapshot.states, states)
-        XCTAssertEqual(snapshot.events.filter { $0.source == "carbon" }.map(\.stage),
-                       (0..<runs).flatMap { _ in ["doubleTap", "singleTap"] })
+        let gestures = snapshot.events.filter { $0.source == CoreJourneyGestureDriver.chordSource }
+        XCTAssertEqual(gestures.map(\.stage), (0..<runs).flatMap { _ in ["doubleTap", "singleTap"] })
         XCTAssertEqual(snapshot.events.filter { $0.stage == "keyDown" }.count, 3 * runs)
         XCTAssertEqual(snapshot.events.filter { $0.stage == "keyUp" }.count, 3 * runs)
         XCTAssertTrue(snapshot.events.allSatisfy { $0.frontmostBundleID == self.fixtureID })

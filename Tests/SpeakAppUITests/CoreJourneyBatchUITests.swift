@@ -72,7 +72,8 @@ final class CoreJourneyBatchUITests: XCTestCase {
         XCTAssertEqual(snapshot.processID, process.processIdentifier)
         XCTAssertFalse(process.isTerminated)
         XCTAssertEqual(snapshot.states, ["idle", "recording", "processing", "delivering", "completed"])
-        XCTAssertEqual(snapshot.events.filter { $0.source == "carbon" }.map(\.stage), ["doubleTap", "singleTap"])
+        let gestures = snapshot.events.filter { $0.source == CoreJourneyGestureDriver.chordSource }
+        XCTAssertEqual(gestures.map(\.stage), ["doubleTap", "singleTap"])
         XCTAssertEqual(snapshot.events.filter { $0.stage == "keyDown" }.count, 3)
         XCTAssertEqual(snapshot.events.filter { $0.stage == "keyUp" }.count, 3)
         XCTAssertTrue(snapshot.events.allSatisfy { $0.frontmostBundleID == fixtureBundleID })

@@ -47,7 +47,7 @@ final class KeyboardHandoffController: ObservableObject {
     /// Whether a keyboard-owned dictation currently owns the caret. A pending
     /// pickup chip must not compete with words the user is saying right now.
     var isInFlight: Bool {
-        requestID != nil
+        requestID != nil && presentation != .targetChanged
     }
 
     private let store: KeyboardHandoffStore
@@ -159,12 +159,8 @@ final class KeyboardHandoffController: ObservableObject {
         // itself is not lost: #1030 keeps the request alive through dismissal
         // and the completed result is inserted on the next appearance.
         applyMarkedText(markedText.abandon())
-        if let requestID,
-           let phase = store.record(matching: requestID)?.phase,
-           phase == .requested || phase == .recording {
-            _ = try? store.cancel(requestID: requestID)
-            KeyboardHandoffSignal.postRequestChanged()
-            self.requestID = nil
+        if let requestID, let record = store.record(matching: requestID) {
+            endCaptureIfNeeded(record)
         }
         // Stop has committed the app-owned finalisation. Keep its nonce for
         // recovery on return, but never retain an inactive document callback.
@@ -200,21 +196,34 @@ final class KeyboardHandoffController: ObservableObject {
 
         guard let requestID,
               let record = store.record(matching: requestID),
-              record.phase == .requested
-                  || record.phase == .recording
-                  || record.phase == .finishRequested
-                  || record.phase == .transcribing,
-              record.targetDocumentIdentifier != documentIdentifier else {
+              record.phase != .cancelled, record.phase != .failed,
+              let target = record.targetDocumentIdentifier, target != documentIdentifier else {
             return
         }
-        _ = try? store.cancel(requestID: requestID)
-        KeyboardHandoffSignal.postRequestChanged()
-        self.requestID = nil
+        endCaptureIfNeeded(record)
         liveTranscript = ""
         presentation = .targetChanged
     }
 
+    private func endCaptureIfNeeded(_ record: KeyboardHandoffRecord) {
+        switch record.phase {
+        case .requested:
+            if (try? store.cancel(requestID: record.requestID)) != nil {
+                requestID = nil
+            }
+        case .recording:
+            _ = try? store.requestFinish(requestID: record.requestID)
+        default:
+            return
+        }
+        KeyboardHandoffSignal.postRequestChanged()
+    }
+
     func start() {
+        if let active = store.activeRecord(), active.phase != .cancelled, active.phase != .failed {
+            if active.requestID == requestID { refresh() }
+            return
+        }
         refreshInstantSession()
         do {
             guard isInstantReady, let currentDocumentIdentifier else {
@@ -268,14 +277,6 @@ final class KeyboardHandoffController: ObservableObject {
         } catch {
             presentation = .error(.invalidRequest)
         }
-    }
-
-    func retry() {
-        if let requestID {
-            store.clear(requestID: requestID)
-        }
-        requestID = nil
-        start()
     }
 
     private func startPolling() {
@@ -366,20 +367,17 @@ final class KeyboardHandoffController: ObservableObject {
             self.requestID = nil
             return
         }
-        liveTranscript = record.interimTranscript ?? ""
-
-        if let target = record.targetDocumentIdentifier,
+        if record.phase != .failed, record.phase != .cancelled,
+           let target = record.targetDocumentIdentifier,
            target != currentDocumentIdentifier {
             markedTextWrittenAt = nil
             applyMarkedText(markedText.documentChanged())
-            if record.phase != .completed {
-                _ = try? store.cancel(requestID: requestID)
-                KeyboardHandoffSignal.postRequestChanged()
-                self.requestID = nil
-            }
+            endCaptureIfNeeded(record)
+            liveTranscript = ""
             presentation = .targetChanged
             return
         }
+        liveTranscript = record.interimTranscript ?? ""
 
         if instantSession?.isRecovering == true, record.phase == .requested {
             // A rapid retry waits while the app settles the previous capture.
@@ -387,12 +385,10 @@ final class KeyboardHandoffController: ObservableObject {
             return
         }
         if !isInstantReady, record.phase == .requested || record.phase == .recording {
-            _ = try? store.cancel(requestID: requestID)
-            KeyboardHandoffSignal.postRequestChanged()
+            endCaptureIfNeeded(record)
             applyMarkedText(markedText.abandon())
-            self.requestID = nil
             liveTranscript = ""
-            presentation = .waitingForApp
+            presentation = record.phase == .recording ? .transcribing : .waitingForApp
             return
         }
         switch record.phase {

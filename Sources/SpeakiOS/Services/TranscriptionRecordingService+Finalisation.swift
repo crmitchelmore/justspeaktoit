@@ -49,7 +49,8 @@ extension TranscriptionRecordingService {
         legacyCaller: Bool = false,
         saveToHistory: Bool = true,
         primedActivityMessage: String = "Ready for the Action Button",
-        keyboardDeliverySource: KeyboardPickupOffer.Source? = .app
+        keyboardDeliverySource: KeyboardPickupOffer.Source? = .app,
+        keyboardDelivery: KeyboardRecordingDelivery? = nil
     ) async -> TranscriptionResult {
         // Disarmed first, before anything can suspend: a monitor that is still
         // polling while this stop runs would find the session gone and do
@@ -235,10 +236,12 @@ extension TranscriptionRecordingService {
         // names the one capture that was delivered — an overlapping or earlier
         // capture of this process may still be pending, and calling it
         // delivered would withhold its audio from recovery.
-        if let recording = deliveringSession?.safetyRecordingID {
+        if let keyboardDelivery {
+            deferKeyboardDelivery(to: keyboardDelivery)
+        } else if let recording = deliveringSession?.safetyRecordingID {
             dependencies.markDelivered(recording)
         }
-        if lastSessionError == nil {
+        if lastSessionError == nil, keyboardDelivery == nil {
             health.journal(text.isEmpty ? .cancelled : .delivered, failure: nil)
         }
 

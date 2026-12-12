@@ -53,6 +53,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
 
     init(
         sessionStore: KeyboardInstantDictationStore, handoffStore: KeyboardHandoffStore,
+        deliveryStore: KeyboardDeliveryStore = .shared,
         readinessAudio: (any KeyboardReadinessAudio)? = nil,
         recordingService: @escaping @MainActor () -> TranscriptionRecordingService = { .shared },
         now: @escaping () -> ContinuousClock.Instant = { .now },
@@ -64,7 +65,7 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         self.isForeground = isForeground
         self.sessionStore = sessionStore
         self.handoffStore = handoffStore
-        handoff = KeyboardHandoffRecording(handoffStore: handoffStore, service: recordingService)
+        handoff = .init(handoffStore: handoffStore, deliveryStore: deliveryStore, service: recordingService)
         handoff.host = self
     }
 
@@ -72,13 +73,9 @@ public final class KeyboardInstantDictationCoordinator: ObservableObject {
         session?.phase == .ready && sessionStore.activeSession(clearingStaleRecord: true) != nil
     }
 
-    public var isEnabled: Bool {
-        boundsStartedAt != nil
-    }
+    public var isEnabled: Bool { boundsStartedAt != nil }
 
-    public var isRecording: Bool {
-        session?.phase == .recording && session?.isRecovering == false
-    }
+    public var isRecording: Bool { session?.phase == .recording && session?.isRecovering == false }
 
     public func activate() {
         ensureSignalObservation()
@@ -270,6 +267,7 @@ extension KeyboardInstantDictationCoordinator {
                 scheduleRecovery(after: delay)
             }
         }
+        if recording { handoff.finishIfTargetExpired(at: wallTime) }
         handleRequestChange()
         return true
     }

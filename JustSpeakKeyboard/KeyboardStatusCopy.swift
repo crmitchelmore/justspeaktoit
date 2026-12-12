@@ -73,9 +73,9 @@ enum KeyboardStatusCopy {
         case .cancelled:
             return "Cancelled. Nothing was inserted."
         case .targetChanged:
-            return "The text field changed, so nothing was inserted. Tap the mic to retry."
+            return "Return to the original field to insert your dictation, or check History in Just Speak."
         case .historyUnavailable:
-            return "History couldn't save this dictation. Check storage in Just Speak and try again."
+            return "History couldn't save this dictation. Open Just Speak to check for recoverable audio."
         case let .error(code):
             return Self.handoffError(code)
         }
@@ -107,9 +107,11 @@ enum KeyboardStatusCopy {
             return "Just Speak couldn't start recording. Tap the mic to retry."
         case .noSpeech:
             return "No speech detected. Nothing was inserted."
+        case .unknown:
+            return "Nothing was inserted. Open Just Speak to check History or look for recoverable audio."
         case .timedOut:
             return "The request expired. Tap the mic to retry."
-        case .invalidRequest, .unknown:
+        case .invalidRequest:
             return "The handoff ended safely. Tap the mic to retry."
         case .targetChanged:
             return "The destination changed, so nothing was inserted. Tap the mic to retry."

@@ -96,7 +96,8 @@ chord and starts the production `HotKeyManager` and Carbon backend without a
 permission request. XCTest's `typeKey(_:modifierFlags:)` sends keyboard input
 while the fixture is frontmost. The test requires two ordered
 `keyDown → keyUp → singleTap` sequences, each with the fixture still frontmost,
-and the gesture source must be `carbon`. It also checks the same live Speak PID,
+and the gesture source must match the configured shortcut label `⌃⌥⇧K`.
+It also checks the same live Speak PID,
 background state, unchanged target text, and retained target focus.
 
 An atomic `hotkey-probe.json` snapshot in the isolated profile directory records

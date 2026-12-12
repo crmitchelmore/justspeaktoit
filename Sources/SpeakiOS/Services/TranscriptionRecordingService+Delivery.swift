@@ -53,6 +53,24 @@ extension TranscriptionRecordingService {
         )
     }
 
+    func deferKeyboardDelivery(to delivery: KeyboardRecordingDelivery) {
+        let session = deliveringSession
+        deliveringSession = nil
+        guard lastSessionError == nil else { return }
+        #if DEBUG && targetEnvironment(simulator)
+        if session == nil, sharedState.simulatorValidationTranscript != nil {
+            delivery.prepare {}
+            return
+        }
+        #endif
+        guard let session else { return }
+        delivery.prepare { [dependencies, health] in
+            if let recording = session.safetyRecordingID { dependencies.markDelivered(recording) }
+            session.discardTemporaryRecording()
+            health.journal(.delivered, failure: nil)
+        }
+    }
+
     /// Discards the temporary recording of the capture whose transcript has
     /// just been delivered. A capture whose result was never used — an
     /// abandoned finalisation, a failed stop — never reaches here, so its audio

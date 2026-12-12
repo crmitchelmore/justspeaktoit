@@ -14,7 +14,8 @@ class TestflightTestersTest < Minitest::Test
                  {'id' => 'internal', 'attributes' => {'name' => 'Public Alpha', 'isInternalGroup' => true}}]
       @builds = [{'id' => 'b2', 'attributes' => {'version' => '12', 'processingState' => 'PROCESSING'}},
                  {'id' => 'b1', 'attributes' => {'version' => '11', 'processingState' => 'VALID', 'expired' => false,
-                   'uploadedDate' => Time.now.utc.iso8601, 'expirationDate' => (Time.now + 60 * 86_400).utc.iso8601}}]
+                   'buildAudienceType' => 'APP_STORE_ELIGIBLE', 'uploadedDate' => Time.now.utc.iso8601,
+                   'expirationDate' => (Time.now + 60 * 86_400).utc.iso8601}}]
       @build_state = 'IN_BETA_TESTING'; @assigned = true; @posts = []
     end
     def get(path)
@@ -22,10 +23,6 @@ class TestflightTestersTest < Minitest::Test
       params = URI.decode_www_form(query.to_s).to_h
       case route
       when '/v1/apps/alpha-app' then {'data' => {'attributes' => {'bundleId' => 'com.justspeaktoit.ios.alpha'}}}
-      when '/v1/builds'
-        raise 'Build discovery must filter server-side' unless params['filter[processingState]'] == 'VALID' &&
-          params['filter[expired]'] == 'false' && params['sort'] == '-uploadedDate'
-        {'data' => builds.select { |b| b.dig('attributes', 'processingState') == 'VALID' }.first(1)}
       when %r{\A/v1/builds/.+/buildBetaDetail\z} then {'data' => {'attributes' => {'externalBuildState' => build_state}}}
       when '/v1/betaTesters'
         found = testers.select { |email, t| email == params['filter[email]'] &&
@@ -35,6 +32,12 @@ class TestflightTestersTest < Minitest::Test
       end
     end
     def list(path)
+      if path.start_with?('/v1/builds?')
+        params = URI.decode_www_form(path.split('?', 2).last).to_h
+        raise 'Build discovery must filter server-side' unless params['filter[processingState]'] == 'VALID' &&
+          params['filter[expired]'] == 'false' && params['sort'] == '-uploadedDate'
+        return builds.select { |b| b.dig('attributes', 'processingState') == 'VALID' && b.dig('attributes', 'expired') == false }
+      end
       return groups if path == '/v1/apps/alpha-app/betaGroups?limit=200'
       return assigned ? [{'id' => 'b1'}] : [] if path == '/v1/betaGroups/public/builds?limit=200'
       raise "Unexpected list #{path}"
@@ -158,6 +161,19 @@ class TestflightTestersTest < Minitest::Test
     assert lines.any? { |l| l.include?('build 11: IN_BETA_TESTING') }
     assert lines.any? { |l| l.end_with?('1 invited (INVITED=1)') }
     refute lines.join.include?('@')
+  end
+
+  def test_latest_build_skips_newer_internal_and_unknown_audiences
+    client = FakeClient.new
+    client.builds.unshift(
+      {'id' => 'internal', 'attributes' => {'version' => '14', 'processingState' => 'VALID', 'expired' => false,
+        'buildAudienceType' => 'INTERNAL_ONLY'}},
+      {'id' => 'unknown', 'attributes' => {'version' => '13', 'processingState' => 'VALID', 'expired' => false}}
+    )
+    assert_equal 'b1', access(client).latest_build[:id]
+    client.builds.reject! { |build| build['id'] == 'b1' }
+    assert_nil access(client).latest_build
+    assert_includes access(client).verify([])[:problems], 'No valid unexpired iOS Alpha build'
   end
 
   def test_verify_accepts_waiting_for_review_but_flags_other_states

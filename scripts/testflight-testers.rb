@@ -85,8 +85,10 @@ module AppleRelease
 
     def latest_build
       query = URI.encode_www_form('filter[app]' => @app, 'filter[processingState]' => 'VALID',
-        'filter[expired]' => 'false', 'sort' => '-uploadedDate', 'limit' => 1)
-      found = @client.get("/v1/builds?#{query}").fetch('data').first
+        'filter[expired]' => 'false', 'sort' => '-uploadedDate', 'limit' => 200)
+      found = @client.list("/v1/builds?#{query}").find do |build|
+        build.dig('attributes', 'buildAudienceType') == 'APP_STORE_ELIGIBLE'
+      end
       return nil unless found
       detail = @client.get("/v1/builds/#{found.fetch('id')}/buildBetaDetail").fetch('data')
       assigned = @client.list("/v1/betaGroups/#{group.fetch('id')}/builds?limit=200").any? { |b| b['id'] == found['id'] }

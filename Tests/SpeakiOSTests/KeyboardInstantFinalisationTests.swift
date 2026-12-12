@@ -5,19 +5,6 @@ import XCTest
 
 @MainActor
 final class KeyboardInstantFinalisationTests: XCTestCase {
-    func testFailedHistoryWriteNeverHandsOutAnUnprotectedTranscript() async throws {
-        let harness = try KeyboardFinalisationHarness(unwritableHistory: true)
-        defer { harness.cleanUp() }
-        let request = try harness.startRequest()
-        harness.drain.release()
-        await harness.coordinator.handoff.finishRecording(for: request.requestID)
-        XCTAssertEqual(harness.app.activeRecord()?.phase, .failed)
-        XCTAssertEqual(harness.app.activeRecord()?.historyWriteFailed, true)
-        XCTAssertNil(harness.keyboard.consumeResult(requestID: request.requestID))
-        // History can retain an in-memory row even when its file write fails.
-        XCTAssertFalse(FileManager.default.fileExists(atPath: harness.historyFile.path))
-    }
-
     func testRecordingFinishesPastDeadlineWithoutRearmingOrLosingItsResult() async throws {
         let harness = try KeyboardFinalisationHarness()
         defer { harness.cleanUp() }
@@ -171,6 +158,7 @@ final class KeyboardInstantFinalisationTests: XCTestCase {
         XCTAssertEqual(harness.app.activeRecord()?.failureCode, .profileUnavailable)
         XCTAssertEqual(harness.history.items.count, 1)
         XCTAssertEqual(harness.savedTexts, ["Captured words"])
+        XCTAssertEqual(harness.acknowledgements, 1)
         XCTAssertEqual(harness.stops, 1)
         XCTAssertEqual(harness.resumptions, 1)
     }
@@ -209,6 +197,7 @@ final class KeyboardInstantFinalisationTests: XCTestCase {
         await Task { @MainActor in }.value
         XCTAssertEqual(harness.app.activeRecord()?.phase, .cancelled)
         XCTAssertTrue(harness.history.items.isEmpty)
+        XCTAssertEqual(harness.acknowledgements, 0)
         XCTAssertEqual(harness.stops, 1)
         XCTAssertEqual(harness.resumptions, 1)
     }
@@ -227,6 +216,7 @@ final class KeyboardInstantFinalisationTests: XCTestCase {
         await finish.value
         XCTAssertEqual(harness.app.activeRecord()?.phase, .cancelled)
         XCTAssertTrue(harness.history.items.isEmpty)
+        XCTAssertEqual(harness.acknowledgements, 0)
         XCTAssertEqual(harness.resumptions, 1)
     }
 

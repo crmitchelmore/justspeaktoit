@@ -170,9 +170,13 @@ final class DependencySession: IOSRecordingSession {
     let inputLevelSample = CaptureInputLevelSample(levelDBFS: -160, sequence: 0)
     let safetyRecordingID: UUID? = UUID()
     let recordingLossSummary: String? = nil
+    private(set) var discards = 0
 
     func resetInputLevel() {}
-    func discardTemporaryRecording() -> Bool { false }
+    func discardTemporaryRecording() -> Bool {
+        discards += 1
+        return false
+    }
     func start() async throws {}
     func start(preRollBuffers: [AVAudioPCMBuffer], analyzerFallbackAllowed: Bool) async throws {}
     var finish: (() async throws -> TranscriptionResult)?

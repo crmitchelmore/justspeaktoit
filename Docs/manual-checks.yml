@@ -1298,6 +1298,22 @@ sessions:
           - "If any attempt shows a message, note its exact wording."
         expected: "All four dictations insert exactly once. The keyboard never asks for microphone or Speech permission and never shows a microphone error."
         final_gate: true
+      - id: "iphone-keyboard-interrupted-handoff"
+        testflight_build: "pending"
+        issues:
+          - 661
+          - 1469
+        title: "Keyboard: keep a take when hidden and insert only in the original field"
+        minutes: 5
+        core: true
+        build: "TestFlight Alpha with interrupted keyboard handoff recovery"
+        steps:
+          - "With Full Access enabled, start a keyboard session in Just Speak. In an unsent Notes draft, tap Speak, wait for Listening, say a distinct phrase and hide the keyboard without tapping Stop. Wait ten seconds, then reopen the same field twice."
+          - "Dictate a second phrase, tap Stop and immediately switch to a different draft while transcription is in progress. Check that it stays empty, then promptly return to the first draft. Check both phrases in Just Speak History."
+          - "Start another take in a disposable draft and force quit the host app, not Just Speak. Check that the take finishes without another tap and appears in History. The bounded keyboard session can stay ready."
+          - "With a cloud batch model selected, turn off connectivity after speaking but before Stop. Wait for a provider failure, restore connectivity, then open Just Speak and check for recoverable audio."
+        expected: "The first two phrases insert once each in the original draft only. Losing the host ends the take. A provider error is not reported as silence or inserted as partial text. Report the exact build, host app, model, message and whether recovery worked."
+        final_gate: true
       - id: "iphone-unavailable-model-reported"
         issues:
           - 661

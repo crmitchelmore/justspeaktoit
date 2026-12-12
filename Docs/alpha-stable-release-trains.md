@@ -105,14 +105,34 @@ Use the repository's normal review and CI gates. Verify the base is current, the
 
 The fast and green Alpha phases leave the ordinary manifest unallocated for this source. Scheduled reconciliation stops at a scoped newest green source. Landing-page tests and build can run, while the Cloudflare upload requires an ordinary source. Normal main CI, including any path-matched qualification artifacts, still runs. Later ordinary commits retain their existing release behavior.
 
-Check the merged SHA with `node scripts/release-train.mjs alpha-source-scope --source <full-main-sha>`. A source reporting `scope=ios-only` requires the manual internal mode below. The scope applies to that exact commit. A subsequent ordinary main release includes its ancestors, so keep a private-only feature off main until its future distribution is agreed or separately isolated.
+Check the merged SHA with `node scripts/release-train.mjs alpha-source-scope --source <full-main-sha>`. A source reporting `scope=ios-only` requires private internal delivery. The scope applies to that exact commit. A subsequent ordinary main release includes its ancestors, so keep a private-only feature off main until its future distribution is agreed or separately isolated.
 
 ### Private owner iOS Alpha
 
 Manual assignment is the default private mode. For an explicitly authorised automatic delivery, run **Alpha Release → owner-check** on the exact current main SHA. The worker reads the Alpha app, its groups and members, and the Account Holder from Apple. It requires exactly one internal group with automatic delivery, whose sole tester matches Chris’s Account Holder account. The check prints an app-, group- and tester-bound fingerprint and the next marketing version. It allocates no manifest and changes no Apple records.
 
-Select **owner-auto** only for that verified fingerprint, source SHA and version. The allocator, signing worker and build readback each recheck the live audience. The build must be internal-only and assigned exclusively to the pinned group with zero individual assignments. A different group or tester, an additional internal group, or a changed distribution setting stops delivery. This mode makes no assignment or membership changes. The manual route uses the following steps.
+Select **owner-auto** only for that verified fingerprint, source SHA and an approved version above Apple's floor. The allocator, signing worker and build readback each recheck the live audience. The build must be internal-only and assigned exclusively to the pinned group with zero individual assignments. A different group or tester, an additional internal group, or a changed distribution setting stops delivery. This mode makes no assignment or membership changes.
 
+The CLI reads the current main commit and its CI status from GitHub, so a stale
+checkout works. Both commands preview by default. Add `--dispatch` to start
+the read-only check, then use its successful run ID, exact source and
+fingerprint with the approved version. Preview the delivery before adding
+`--dispatch` to that command.
+
+```sh
+node scripts/ios/owner-testflight.mjs check --dispatch
+node scripts/ios/owner-testflight.mjs deliver --source "$sha" --check-run "$run_id" \
+  --version "$version" --fingerprint "$fingerprint"
+node scripts/ios/owner-testflight.mjs receipt "$alpha_tag"
+```
+
+Find the `alpha-build-N` tag in the delivery run. A workflow dispatch or upload
+does not confirm delivery. The receipt command checks the recorded status
+against the immutable tag manifest. If the receipt is missing or processing,
+use **Reconcile Apple release delivery** with that same tag to refresh Apple's
+readback.
+
+For manual assignment, use the following steps.
 
 1. In App Store Connect, verify the intended internal group and the owner tester's identity. The target group must use manual distribution and contain exactly that tester. Read every page of the app’s group list. Verify that the default App Store Connect Users group, if present, is empty and that no internal group has automatic distribution. An upload could otherwise be assigned before the operator selects the target. Stop before uploading. Group creation or membership changes require separate authorization.
 2. Compute the manual target fingerprint from the independently verified UUIDs. The worker matches it against current Apple membership and Account Holder identity. The dispatch target is the lowercase SHA-256 of the lowercase group UUID, one newline and the lowercase tester UUID, with no trailing newline. Publish only the fingerprint in the manifest. Keep the UUIDs and membership private.

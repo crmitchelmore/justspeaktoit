@@ -69,7 +69,8 @@ final class CoreJourneyHotKeyUITests: XCTestCase {
         XCTAssertEqual(snapshot.processID, process.processIdentifier)
         XCTAssertTrue(snapshot.registered)
         XCTAssertEqual(snapshot.events.map(\.stage), ["keyDown", "keyUp", "singleTap", "keyDown", "keyUp", "singleTap"])
-        XCTAssertEqual(snapshot.events.filter { $0.stage == "singleTap" }.map(\.source), ["carbon", "carbon"])
+        let source = CoreJourneyGestureDriver.chordSource
+        XCTAssertEqual(snapshot.events.filter { $0.stage == "singleTap" }.map(\.source), [source, source])
         XCTAssertTrue(snapshot.events.allSatisfy { $0.frontmostBundleID == fixtureBundleID })
         XCTAssertFalse(process.isTerminated)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))

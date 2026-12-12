@@ -71,6 +71,7 @@ final class KeyboardSurfaceStateTests: XCTestCase {
         XCTAssertTrue(surface(.direct(.recording), isBusy: true).controlsDisabled)
         XCTAssertFalse(surface(.direct(.recording), isBusy: true).micDisabled, "the mic is the stop key")
         XCTAssertTrue(surface(.direct(.stopping)).micDisabled)
+        XCTAssertTrue(surface(.handoff(.targetChanged, endReason: nil)).micDisabled)
 
         XCTAssertTrue(surface(.handoff(.transcribing, endReason: nil)).controlsDisabled)
         XCTAssertFalse(surface(.handoff(.waitingForApp, endReason: nil)).controlsDisabled)

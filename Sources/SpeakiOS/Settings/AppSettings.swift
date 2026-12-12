@@ -23,7 +23,7 @@ public final class AppSettings: ObservableObject {
             defaults.set(selectedModel, forKey: DefaultsKey.selectedModel.storageKey)
             liveTranscriptionSelection.remember(selectedModel)
             liveTranscriptionSelection.persist(to: defaults)
-            publishKeyboardProfileSelection()
+            publishKeyboardSelection(followModel: selectedModel != oldValue && transcriptionMode == .streaming)
         }
     }
 
@@ -36,7 +36,7 @@ public final class AppSettings: ObservableObject {
     @Published public var transcriptionMode: IOSTranscriptionMode {
         didSet {
             defaults.set(transcriptionMode.rawValue, forKey: DefaultsKey.transcriptionMode.rawValue)
-            publishKeyboardProfileSelection()
+            publishKeyboardSelection(followModel: transcriptionMode != oldValue)
         }
     }
 
@@ -51,10 +51,9 @@ public final class AppSettings: ObservableObject {
             let normalized = ModelCatalog.normalizedBatchTranscriptionModel(batchTranscriptionModel)
             if normalized != batchTranscriptionModel {
                 batchTranscriptionModel = normalized
-            } else {
-                defaults.set(batchTranscriptionModel, forKey: DefaultsKey.batchTranscriptionModel.storageKey)
-                publishKeyboardProfileSelection()
             }
+            defaults.set(batchTranscriptionModel, forKey: DefaultsKey.batchTranscriptionModel.storageKey)
+            publishKeyboardSelection(followModel: batchTranscriptionModel != oldValue && transcriptionMode == .batch)
         }
     }
 

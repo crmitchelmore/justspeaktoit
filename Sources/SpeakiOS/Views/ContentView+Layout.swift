@@ -16,6 +16,9 @@ extension ContentView {
                         alignment: .leading,
                         spacing: density.isCompact ? density.cardContentSpacing : 12
                     ) {
+                        if keyboardEnabled && !isAnyRecording {
+                            KeyboardSessionControl()
+                        }
                         if self.settings.isTranscriptClipboardNoticePending {
                             ClipboardPrivacyNotice(settings: self.settings)
                         }
@@ -103,7 +106,7 @@ extension ContentView {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
-                    backgroundService.isRunning ? "Recording via Action Button" : "Recording"
+                    backgroundService.isRunning ? backgroundRecordingLabel : "Recording"
                 )
             }
         } else if handsFree.isArmed {

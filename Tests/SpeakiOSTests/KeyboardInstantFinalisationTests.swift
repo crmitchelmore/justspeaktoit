@@ -256,6 +256,25 @@ final class KeyboardInstantFinalisationTests: XCTestCase {
     }
 }
 
+extension KeyboardInstantFinalisationTests {
+    func testRecordingWithoutInterims_staysLiveOnlyWhileOriginalFieldIsPresent() throws {
+        let harness = try KeyboardFinalisationHarness()
+        defer { harness.cleanUp() }
+        let document = UUID()
+        let now = Date()
+        let request = try harness.startRequest(targetDocumentIdentifier: document, now: now)
+        for seconds in [70.0, 140, 210] {
+            let time = now.addingTimeInterval(seconds)
+            harness.delivery.publishTarget(documentIdentifier: document, now: time)
+            harness.coordinator.handoff.finishIfTargetExpired(at: time)
+            XCTAssertEqual(harness.app.record(matching: request.requestID, now: time)?.phase, .recording)
+        }
+        let lost = now.addingTimeInterval(230)
+        harness.coordinator.handoff.finishIfTargetExpired(at: lost)
+        XCTAssertEqual(harness.app.record(matching: request.requestID, now: lost)?.phase, .finishRequested)
+    }
+}
+
 #if DEBUG && targetEnvironment(simulator)
 extension KeyboardInstantFinalisationTests {
     func testForegroundClaimDuringHandoffPreflightKeepsRecordingStateAndActivity() async throws {

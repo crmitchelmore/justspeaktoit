@@ -5,7 +5,7 @@ import SpeakCore
 import SpeakiOSLib
 import UIKit
 
-/// Runs downloaded FluidAudio Core ML models (Parakeet TDT v2 / v3) in process
+/// Runs downloaded FluidAudio Core ML models (Parakeet and Cohere) in process
 /// on iOS. FluidAudio is compiled into the app; only model weights (data) are
 /// downloaded, never executable code (App Store Review Guideline 2.5.2).
 final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @unchecked Sendable {
@@ -44,9 +44,21 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
 
     func installedSizeBytes(_ model: LocalTranscriptionModel) -> Int64? {
         guard isInstalled(model) else { return nil }
+        return weightBytes(for: model)
+    }
+
+    private func weightsDirectory(for model: LocalTranscriptionModel) -> URL {
+        switch FluidAudioLocalModels.kind(for: model.id) {
+        case .parakeetTDTv2: return root.appendingPathComponent(Repo.parakeetV2.folderName)
+        case .parakeetTDTv3: return root.appendingPathComponent(Repo.parakeetV3.folderName)
+        case .cohereTranscribe, nil: return slot(for: model)
+        }
+    }
+
+    private func weightBytes(for model: LocalTranscriptionModel) -> Int64? {
         let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .isRegularFileKey]
         guard let enumerator = fileManager.enumerator(
-            at: slot(for: model), includingPropertiesForKeys: keys, options: []
+            at: weightsDirectory(for: model), includingPropertiesForKeys: keys, options: []
         ) else { return nil }
         var total: Int64 = 0
         for case let url as URL in enumerator {
@@ -72,42 +84,69 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
             throw IOSLocalTranscriptionError.unknownModel(model.id)
         }
         let dir = try prepareSlot(for: model)
+        let installedMB = Int((weightBytes(for: model) ?? 0) / 1_048_576)
+        let neededMB = max(0, model.approximateSizeMB - installedMB) + 64
+        let space = try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        if let available = space?.volumeAvailableCapacityForImportantUsage, available < Int64(neededMB) * 1_048_576 {
+            throw IOSLocalTranscriptionError.insufficientSpace(neededMB: neededMB)
+        }
         switch kind {
         case .parakeetTDTv2, .parakeetTDTv3:
             let version: AsrModelVersion = kind == .parakeetTDTv2 ? .v2 : .v3
-            let downloaded = try await AsrModels.download(
+            _ = try await AsrModels.download(
                 to: dir,
                 version: version,
                 progressHandler: { progress(min(max($0.fractionCompleted, 0), 1)) }
             )
             try Task.checkCancellation()
-            // Compile and validate the Core ML ensemble once at install time.
-            _ = try await AsrModels.load(from: downloaded, version: version)
+            // download already warms each component. Avoid loading a second
+            // copy of the entire ensemble into the Settings process.
+            guard AsrModels.modelsExist(at: dir, version: version) else {
+                throw IOSLocalTranscriptionError.notDownloaded(model.displayName)
+            }
         case .cohereTranscribe:
             try await ModelHub.download(
                 .cohereTranscribeCoreml,
                 to: dir,
-                progressHandler: { progress(min(max($0.fractionCompleted, 0), 1)) }
+                config: DownloadConfig(timeout: 90, minStallBytes: 32_768, stallWindow: 45),
+                // ModelHub reserves the second half for compilation. It
+                // verifies the required bundles and vocabulary before return.
+                progressHandler: { progress(min(max($0.fractionCompleted * 2, 0), 1)) }
             )
             try Task.checkCancellation()
-            let modelDir = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)
-            _ = try await CoherePipeline.loadModels(
-                encoderDir: modelDir,
-                decoderDir: modelDir,
-                vocabDir: modelDir
-            )
+            try validateCohereFiles(in: dir, model: model)
+            // Load the 2B encoder and decoder on first transcription, after
+            // the cache evicts the previous model, never just to discard them.
         }
         try Task.checkCancellation()
         try writeMarker(Marker(version: 1, modelID: model.id), for: model)
         progress(1)
     }
 
+    private func validateCohereFiles(in slot: URL, model: LocalTranscriptionModel) throws {
+        let directory = slot.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName)
+        for name in ModelNames.CohereTranscribe.requiredModels {
+            let item = directory.appendingPathComponent(name)
+            let file = item.pathExtension == "mlmodelc" ? item.appendingPathComponent("coremldata.bin") : item
+            let metadata = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard metadata?.isRegularFile == true, (metadata?.fileSize ?? 0) > 0 else {
+                // A structurally invalid bundle will not improve on resume.
+                try? fileManager.removeItem(at: item)
+                throw IOSLocalTranscriptionError.notDownloaded(model.displayName)
+            }
+        }
+    }
+
     func remove(_ model: LocalTranscriptionModel) throws {
         Task { await cache.evict(modelID: model.id) }
         let dir = slot(for: model)
-        guard fileManager.fileExists(atPath: dir.path) else { return }
         try? fileManager.removeItem(at: markerURL(for: model))
-        try fileManager.removeItem(at: dir)
+        // Parakeet stores weights beside the slot under the SDK's repo name.
+        let weights = weightsDirectory(for: model)
+        if weights != dir, fileManager.fileExists(atPath: weights.path) {
+            try fileManager.removeItem(at: weights)
+        }
+        if fileManager.fileExists(atPath: dir.path) { try fileManager.removeItem(at: dir) }
     }
 
     func transcribe(fileAt url: URL, model: LocalTranscriptionModel, language: String?) async throws -> String {

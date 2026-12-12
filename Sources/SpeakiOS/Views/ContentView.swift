@@ -36,6 +36,8 @@ public struct ContentView: View {
     @ObservedObject var historyRouter = DeepLinkRouter.shared
     @State var displayText = ""  // Text shown in UI (may be post-processed)
     @State var postProcessingDraft = ""
+    @Environment(\.iOSKeyboardEnabled) var keyboardEnabled
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var compactColumn: NavigationSplitViewColumn = .detail
     @Environment(\.verticalSizeClass) var verticalSizeClass
 
@@ -140,10 +142,16 @@ public struct ContentView: View {
         // collapsing either column cannot start a second capture or reset a draft.
         sheets(observers(presentations(
             NavigationSplitView(preferredCompactColumn: $compactColumn) {
-                RecentRecordingsView { identifier in
-                    markHistorySeen()
-                    historyRouter.pendingHistoryID = identifier
-                    compactColumn = .detail
+                NavigationStack {
+                    SettingsView()
+                        .toolbar {
+                            if horizontalSizeClass == .compact {
+                                ToolbarItem(placement: .topBarTrailing) {
+                                    Button("Recorder") { compactColumn = .detail }
+                                        .accessibilityIdentifier("sidebarRecorderButton")
+                                }
+                            }
+                        }
                 }
             } detail: {
                 NavigationStack {
@@ -230,9 +238,13 @@ public struct ContentView: View {
         )
     }
 
+    var backgroundRecordingLabel: String {
+        backgroundService.currentTrigger == .keyboard ? "Recording via Keyboard" : "Recording via Action Button"
+    }
+
     var emptyTranscriptMessage: String {
         if isFinishingRecording { return "Finishing transcription…" }
-        if backgroundService.isRunning { return "Recording via Action Button…" }
+        if backgroundService.isRunning { return backgroundRecordingLabel + "…" }
         if coordinator.isRunning { return "Listening…" }
         if coordinator.state == .starting || backgroundService.state == .starting { return "Starting recording…" }
         return "Tap Transcribe to start"

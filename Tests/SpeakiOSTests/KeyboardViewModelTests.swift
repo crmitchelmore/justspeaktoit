@@ -214,6 +214,59 @@ final class KeyboardViewModelTests: XCTestCase {
         harness.model.deactivate()
     }
 
+    func testMountedKeyboard_usesLatestAppModelForNextTake() throws {
+        let harness = makeHarness(
+            engine: FakeEngine(), policy: .disabled,
+            configurePreferences: Self.publishProfileCatalogue, instantReady: true
+        )
+        let document = DocumentProxy(before: "Host")
+        activate(harness.model, document: document)
+        let local = try XCTUnwrap(ModelCatalog.iOSLocalTranscription.first)
+        harness.preferences.publishAppProfileSelection(configuration: .init(
+            transcriptionMode: .batch, transcriptionModelIdentifier: local.id,
+            languageIdentifier: "en-GB", postProcessingEnabled: false, postProcessingModelIdentifier: nil
+        ))
+        harness.model.micTapped()
+        let request = try XCTUnwrap(harness.handoffStore.activeRecord())
+        XCTAssertEqual(request.profile?.transcriptionModelIdentifier, local.id)
+        XCTAssertEqual(request.profile?.transcriptionMode, .batch)
+        XCTAssertEqual(request.profile?.postProcessingEnabled, false)
+        harness.model.deactivate()
+    }
+
+    func testSetupTap_whenOtherPaneBecomesReady_doesNotStartRecording() {
+        let harness = makeHarness(engine: FakeEngine(), policy: .disabled)
+        activate(harness.model, document: DocumentProxy(before: "Field"))
+        XCTAssertEqual(harness.model.handoff.presentation, .waitingForApp)
+        _ = harness.instantStore.start(enabling: true)
+        harness.model.micTapped()
+        XCTAssertNil(harness.handoffStore.activeRecord())
+        XCTAssertEqual(harness.model.handoff.presentation, .idle)
+        harness.model.deactivate()
+    }
+
+    func testSecondPane_cannotOverwriteOrWithdrawRecordingHeartbeat() throws {
+        let harness = makeHarness(engine: FakeEngine(), policy: .disabled, instantReady: true)
+        let second = KeyboardDeliveryCoordinator(store: harness.deliveryStore, handoff: harness.handoffStore)
+        second.context = {
+            KeyboardDeliveryContext(
+                isBlocked: false, documentIdentifier: Self.otherDocumentID, isSecureField: false,
+                captureInFlight: false, activeInputModeCount: 2, insertText: nil, handBack: nil
+            )
+        }
+        second.beginAppearance()
+        second.refresh()
+        activate(harness.model, document: DocumentProxy(before: "Host"))
+        harness.model.micTapped()
+        let request = try XCTUnwrap(harness.handoffStore.activeRecord())
+        _ = try harness.handoffStore.markRecording(requestID: request.requestID)
+        second.refresh()
+        XCTAssertEqual(harness.deliveryStore.openTarget()?.documentIdentifier, Self.documentID)
+        second.deactivate()
+        XCTAssertEqual(harness.deliveryStore.openTarget()?.documentIdentifier, Self.documentID)
+        harness.model.deactivate()
+    }
+
     func testColdSetupAndReturnRequireExplicitMicTap() throws {
         let harness = makeHarness(engine: FakeEngine(), policy: .disabled)
         let document = DocumentProxy(before: "Host")

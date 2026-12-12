@@ -41,6 +41,8 @@ struct KeyboardDeliveryContext {
 @MainActor
 final class KeyboardDeliveryCoordinator {
     private let store: KeyboardDeliveryStore
+    private let handoff: KeyboardHandoffStore?
+    private var advertisedDocument: UUID?
     private var statusObservation: KeyboardHandoffSignalObservation?
     private var pickupTask: Task<Void, Never>?
     private var isDelivering = false
@@ -79,8 +81,15 @@ final class KeyboardDeliveryCoordinator {
     /// loop, and the store throttles that rewrite to one write per 2 s.
     private static let pollInterval = Duration.milliseconds(500)
 
-    init(store: KeyboardDeliveryStore) {
+    init(store: KeyboardDeliveryStore, handoff: KeyboardHandoffStore? = nil) {
         self.store = store
+        self.handoff = handoff
+    }
+
+    private func withdrawOwnTarget() {
+        defer { advertisedDocument = nil }
+        guard let advertisedDocument, store.openTarget()?.documentIdentifier == advertisedDocument else { return }
+        store.clearTarget()
     }
 
     func reloadPreferences() {
@@ -108,14 +117,14 @@ final class KeyboardDeliveryCoordinator {
         pickupTask = nil
         // Withdraw the open-target advertisement. Its short lifetime covers
         // the case where the extension is killed before this ever runs.
-        store.clearTarget()
+        withdrawOwnTarget()
         offering = .none
     }
 
     /// Nothing may keep aiming at a field that is now collecting a secret:
     /// withdraw the advertisement and drop the chip.
     func withdrawForSecureField() {
-        store.clearTarget()
+        withdrawOwnTarget()
         offering = .none
     }
 
@@ -182,7 +191,7 @@ final class KeyboardDeliveryCoordinator {
             // Not merely "do not advertise": actively withdraw, because the
             // advertisement outlives its last refresh by design and the app
             // would otherwise still see an open target for a password field.
-            store.clearTarget()
+            withdrawOwnTarget()
             offering = .none
             return
         }
@@ -192,7 +201,13 @@ final class KeyboardDeliveryCoordinator {
         // applying a choice the user has already superseded.
         preferences = store.preferences()
         if let documentIdentifier = context.documentIdentifier {
-            store.publishTarget(documentIdentifier: documentIdentifier, isSecureField: false)
+            // A second pane must not overwrite the original recording's heartbeat.
+            if let record = handoff?.activeRecord(), record.phase == .recording || record.phase == .requested,
+               let target = record.targetDocumentIdentifier, target != documentIdentifier {
+                offering = .none
+                return
+            }
+            advertisedDocument = store.publishTarget(documentIdentifier: documentIdentifier)?.documentIdentifier
         }
         evaluatePickup(context)
     }

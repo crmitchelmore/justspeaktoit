@@ -100,9 +100,15 @@ final class KeyboardHandoffRecording {
         guard let requestID = activeRequestID,
               let record = handoffStore.record(matching: requestID, now: wallTime),
               record.phase == .recording, let target = record.targetDocumentIdentifier,
-              wallTime.timeIntervalSince(record.createdAt) >= KeyboardTargetRecord.lifetime,
-              deliveryStore.openTarget(now: wallTime)?.documentIdentifier != target else { return }
-        _ = try? handoffStore.requestFinish(requestID: requestID, now: wallTime)
+              wallTime.timeIntervalSince(record.createdAt) >= KeyboardTargetRecord.lifetime else { return }
+        if deliveryStore.openTarget(now: wallTime)?.documentIdentifier != target {
+            _ = try? handoffStore.requestFinish(requestID: requestID, now: wallTime)
+        } else if KeyboardHandoffStore.statusExpiryNeedsRefresh(expiresAt: record.expiresAt, now: wallTime) {
+            // Batch models produce no interim words to extend the status lease.
+            _ = try? handoffStore.updateInterim(
+                requestID: requestID, transcript: record.interimTranscript ?? "", now: wallTime
+            )
+        }
     }
 
     /// Abandons the active request when readiness ends: the dictation is

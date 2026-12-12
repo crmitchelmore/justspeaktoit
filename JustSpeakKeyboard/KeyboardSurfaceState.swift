@@ -175,7 +175,7 @@ struct KeyboardSurfaceState {
         case let .direct(state):
             return state == .stopping
         case let .handoff(presentation, _):
-            return presentation == .transcribing || presentation == .openAppManually
+            return presentation == .transcribing || presentation == .openAppManually || presentation == .targetChanged
         case .blocked:
             return true
         }

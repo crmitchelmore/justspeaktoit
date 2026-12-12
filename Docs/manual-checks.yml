@@ -961,6 +961,8 @@ sessions:
         build: "An Alpha built with the iOS 27.1 SDK or later on a Duo or in Device Hub"
         steps:
           - "On the outer display, start dictation with Transcribe. Open the inner display while speaking, then fold and unfold again while stopping and transcribing."
+          - "Open Settings in the sidebar. Start a Cohere download, cancel, retry and verify it installs. Download a polish model and use it on a scratch transcript."
+          - "Choose Whisper Tiny, tap Start Keyboard Session on the recorder and dictate twice in another app. Keep the keyboard visible alongside Settings and change to another installed model. Verify the next take in History uses the new model without another switch while ready."
           - "On the inner display, open a recent transcript and resize or fold the display. Go back, copy the finished transcript, and verify it in a scratch note. Test sending from full History if a Mac is paired."
           - "Open Polish, edit the input with the keyboard visible, then fold, rotate, and unfold. Repeat with a picker sheet open."
           - "Try a partly folded pose, narrow Split View on each side, and the largest accessibility text size. Use VoiceOver to traverse the panes, toolbar, transcript, Transcribe or Stop, and sheet actions."

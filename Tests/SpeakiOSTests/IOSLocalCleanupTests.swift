@@ -25,6 +25,16 @@ final class IOSLocalCleanupTests: XCTestCase {
         func releaseMemory() {}
     }
 
+    func testPinnedDownload_acceptsOnlyTrustedHTTPSRedirects() {
+        let hosts = model.artifact.allowedHosts
+        for host in ["huggingface.co", "cdn-lfs.huggingface.co", "cas-bridge.xethub.hf.co"] {
+            XCTAssertTrue(IOSPinnedFileDownloader.allowsRedirect(URL(string: "https://\(host)/file"), hosts: hosts))
+        }
+        for url in ["http://cdn.hf.co", "https://evilhf.co", "https://hf.co.evil.org", "https://cdn.hf.co:123"] {
+            XCTAssertFalse(IOSPinnedFileDownloader.allowsRedirect(URL(string: url), hosts: hosts))
+        }
+    }
+
     private var root: URL!
     private var engine: FakeEngine!
     private let model = LlamaCppModels.all.last!

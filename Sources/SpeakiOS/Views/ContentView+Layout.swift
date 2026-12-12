@@ -16,6 +16,9 @@ extension ContentView {
                         alignment: .leading,
                         spacing: density.isCompact ? density.cardContentSpacing : 12
                     ) {
+                        if keyboardEnabled && !isAnyRecording && currentText.isEmpty {
+                            KeyboardSessionControl()
+                        }
                         if self.settings.isTranscriptClipboardNoticePending {
                             ClipboardPrivacyNotice(settings: self.settings)
                         }

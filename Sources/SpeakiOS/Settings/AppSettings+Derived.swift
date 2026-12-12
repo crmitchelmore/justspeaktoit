@@ -71,6 +71,9 @@ extension AppSettings {
         IOSLocalModelSelectionMemory.rememberLocalModel(identifier, defaults: defaults)
         batchTranscriptionModel = identifier
         transcriptionMode = .batch
+        // "Local" on the keyboard is a separate Apple Speech override.
+        // Choosing a download explicitly should use that model on the next take.
+        KeyboardDictationPreferencesStore.shared.selectProfile(KeyboardDictationProfileCatalog.appIdentifier)
     }
 
     func selectRemoteTranscriptionMode(_ mode: IOSTranscriptionMode) {

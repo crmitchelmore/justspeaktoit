@@ -557,8 +557,20 @@ final class KeyboardViewModel: ObservableObject {
         }
     }
 
+    // In multi-app layouts the keyboard can stay mounted while Settings
+    // changes. Refresh before a new take, never while finishing the old one.
+    private func refreshIdleProfile() {
+        guard !isBusy, case .handoff = mode else { return }
+        let latest = preferences.profileSelection()
+        guard latest != profileSelection else { return }
+        profileSelection = latest
+        refreshChips()
+        configureCaptureMode()
+    }
+
     func micTapped() {
         guard !isSecureField else { return }
+        refreshIdleProfile()
         switch mode {
         case .direct:
             direct.dispatch(.micTapped)

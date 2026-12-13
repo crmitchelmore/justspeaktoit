@@ -48,7 +48,7 @@ final class IOSLocalModelReadinessTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
-        readiness = IOSLocalModelReadiness()
+        readiness = IOSLocalModelReadiness(safety: IOSCohereSafety(available: { .max }))
         settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)), loadsSecureStorage: false)
         settings.selectLocalTranscriptionMode(.streaming)
     }
@@ -66,6 +66,66 @@ final class IOSLocalModelReadinessTests: XCTestCase {
             if ContinuousClock.now > deadline { throw URLError(.timedOut) }
             await Task.yield()
         }
+    }
+
+    func testInterruptedCohereRun_requiresExplicitRetryAndDoesNotTouchOtherModels() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let terminated = IOSCohereSafety(defaults: defaults, available: { .max })
+        try terminated.begin(explicit: true, cold: true)
+        let afterRelaunch = IOSCohereSafety(defaults: defaults, available: { .max })
+        XCTAssertTrue(afterRelaunch.interrupted)
+        XCTAssertThrowsError(try afterRelaunch.begin(explicit: false, cold: true))
+        try afterRelaunch.begin(explicit: true, cold: true)
+        XCTAssertThrowsError(try afterRelaunch.begin(explicit: false, cold: false))
+        afterRelaunch.end()
+        XCTAssertFalse(IOSCohereSafety(defaults: defaults).interrupted)
+    }
+
+    func testLowMemory_refusesCohereBeforeLoadingOrChangingTheSelection() async {
+        let safety = IOSCohereSafety(available: { 64 * 1_024 * 1_024 })
+        let state = IOSLocalModelReadiness(safety: safety)
+        let engine = Engine()
+        await state.use(cohere, settings: settings, engine: engine)
+        guard case let .failed(reason) = state.phase else { return XCTFail("Missing memory warning") }
+        XCTAssertTrue(reason.contains("memory"))
+        XCTAssertEqual(settings.transcriptionMode, .streaming)
+        let events = await engine.loader.events
+        XCTAssertFalse(events.contains(cohere.id))
+        XCTAssertFalse(safety.active)
+    }
+
+    func testSwitchingFromCohere_blocksPolishUntilTheSwitchFinishes() async throws {
+        let engine = Engine()
+        let load = Task { await readiness.use(cohere, settings: settings, engine: engine) }
+        try await waitForStart(engine)
+        await engine.loader.release()
+        await load.value
+
+        let change = Task { await readiness.use(other, settings: settings, engine: engine) }
+        try await waitForStart(engine)
+        do {
+            try await readiness.makeRoomForPolish()
+            XCTFail("Polish must wait for the model switch")
+        } catch IOSCohereSafety.Failure.busy {
+            XCTAssertEqual(readiness.phase(for: other.id), .loading)
+        }
+        await engine.loader.release()
+        await change.value
+        try await readiness.makeRoomForPolish()
+        XCTAssertEqual(readiness.phase(for: other.id), .ready)
+    }
+
+    func testPolish_releasesCohereBeforeLoadingAnotherLargeModel() async throws {
+        let engine = Engine()
+        let use = Task { await readiness.use(cohere, settings: settings, engine: engine) }
+        try await waitForStart(engine)
+        await engine.loader.release()
+        await use.value
+        try await readiness.makeRoomForPolish()
+        let events = await engine.loader.events
+        XCTAssertEqual(events, [cohere.id, "unload"])
+        XCTAssertNil(readiness.phase)
+        XCTAssertEqual(settings.selectedRecoveryModel(), cohere.id)
     }
 
     func testUseOnlyChangesSelectionWhenReadyAndSharesTheColdLoad() async throws {

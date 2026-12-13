@@ -130,6 +130,13 @@ final class IOSTranscriptionSession: IOSRecordingSession {
             transcriber.modelID = route.apiModelName
             transcriber.language = language
             return .openAI(transcriber)
+        case .downloadedLive:
+            return .shared(
+                SharedClientLiveTranscriber(
+                    downloadedModelID: resolution.modelID,
+                    audioSessionManager: audioSessionManager
+                )
+            )
         case .shared:
             let route = try requiredRoute(for: resolution)
             return .shared(
@@ -184,7 +191,13 @@ final class IOSTranscriptionSession: IOSRecordingSession {
         case .openAI(let transcriber):
             return await transcriber.stop()
         case .shared(let transcriber):
-            return await transcriber.stop()
+            let result = await transcriber.stop()
+            if resolution.backend == .downloadedLive, let error = transcriber.error {
+                // Do not deliver a draft or retire the recovery file when
+                // the local decoder could not finish the recording.
+                throw error
+            }
+            return result
         }
     }
 

@@ -13,7 +13,7 @@ public protocol IOSLocalModelPreparing: IOSLocalTranscriptionEngine {
 
 @MainActor
 final class IOSLocalModelReadiness: ObservableObject {
-    static let shared = IOSLocalModelReadiness()
+    static let shared = IOSLocalModelReadiness(safety: IOSCohereSafety(defaults: .standard))
 
     enum Phase: Equatable {
         case loading
@@ -23,6 +23,8 @@ final class IOSLocalModelReadiness: ObservableObject {
 
     @Published private(set) var model: LocalTranscriptionModel?
     @Published private(set) var phase: Phase?
+    @Published private(set) var unloadingName: String?
+    let safety: IOSCohereSafety
     @Published private var refused: (id: String, message: String)?
     private var engine: IOSLocalModelPreparing?
     private var loading: Task<Void, Error>?
@@ -34,7 +36,8 @@ final class IOSLocalModelReadiness: ObservableObject {
     private var interruptedByMemoryWarning = false
     private var warning: AnyCancellable?
 
-    init() {
+    init(safety: IOSCohereSafety? = nil) {
+        self.safety = safety ?? IOSCohereSafety()
         warning = NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -45,6 +48,9 @@ final class IOSLocalModelReadiness: ObservableObject {
 
     func phase(for identifier: String) -> Phase? {
         if let refused, refused.id == identifier { return .failed(refused.message) }
+        if identifier == FluidAudioLocalModels.cohereTranscribeID, safety.interrupted, phase != .loading {
+            return .failed(IOSCohereSafety.Failure.interrupted.localizedDescription)
+        }
         return model?.id == identifier ? phase : nil
     }
 
@@ -66,7 +72,7 @@ final class IOSLocalModelReadiness: ObservableObject {
                 throw IOSLocalTranscriptionError.engineUnavailable
             }
             _ = try IOSLocalTranscriptionModels.requireReady(candidate.id, engine: engine)
-            try await prepare(candidate, using: engine)
+            try await prepare(candidate, using: engine, explicit: true)
             guard pendingSelection == selection, !Task.isCancelled,
                   settings.transcriptionMode == previousMode, settings.localSelectionID == previousID,
                   engine.isInstalled(candidate) else { return }
@@ -81,7 +87,9 @@ final class IOSLocalModelReadiness: ObservableObject {
 
     /// Settings, the keyboard and the main recorder can all request the same
     /// cold model. A single task owns the load across actor suspension points.
-    func prepare(_ candidate: LocalTranscriptionModel, using runtime: IOSLocalModelPreparing) async throws {
+    func prepare(
+        _ candidate: LocalTranscriptionModel, using runtime: IOSLocalModelPreparing, explicit: Bool = false
+    ) async throws {
         while let loading {
             if model?.id == candidate.id, engine === runtime { return try await loading.value }
             // Another pane began a load while this take was being recorded.
@@ -97,6 +105,7 @@ final class IOSLocalModelReadiness: ObservableObject {
         refused = nil
         let old = engine
         let priorRelease = releasing
+        unloadingName = old == nil ? nil : model?.displayName
         model = candidate
         phase = .loading
         engine = runtime
@@ -110,14 +119,13 @@ final class IOSLocalModelReadiness: ObservableObject {
                 loading = nil
             }
             await priorRelease?.value
-            await old?.unload()
+            if let old { await Self.unload(old).value }
+            unloadingName = nil
             do {
-                try Task.checkCancellation()
-                try await runtime.prepare(candidate)
-                try Task.checkCancellation()
+                try await loadOffMain(candidate, using: runtime, explicit: explicit)
                 phase = .ready
             } catch {
-                await runtime.unload()
+                await Self.unload(runtime).value
                 engine = nil
                 if Task.isCancelled && !interruptedByMemoryWarning {
                     model = nil
@@ -130,6 +138,44 @@ final class IOSLocalModelReadiness: ObservableObject {
         }
         loading = task
         try await task.value
+    }
+
+    private func loadOffMain(
+        _ candidate: LocalTranscriptionModel, using runtime: IOSLocalModelPreparing, explicit: Bool
+    ) async throws {
+        try Task.checkCancellation()
+        let cohere = candidate.id == FluidAudioLocalModels.cohereTranscribeID
+        if cohere { try safety.begin(explicit: explicit, cold: true) }
+        defer { if cohere { safety.end() } }
+        let work = Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            try await runtime.prepare(candidate)
+        }
+        try await withTaskCancellationHandler {
+            try await work.value
+        } onCancel: {
+            work.cancel()
+        }
+        try Task.checkCancellation()
+    }
+
+    /// Core ML and WhisperKit can synchronously free large buffers on the
+    /// executor that drops the last reference. Keep teardown off the UI actor.
+    private static func unload(_ runtime: IOSLocalModelPreparing) -> Task<Void, Never> {
+        Task.detached(priority: .userInitiated) { await runtime.unload() }
+    }
+
+    func makeRoomForPolish() async throws {
+        // A switch publishes its destination before the previous runtime has
+        // finished unloading. Do not start another large load in that interval.
+        guard loading == nil else { throw IOSCohereSafety.Failure.busy }
+        if model?.id == FluidAudioLocalModels.cohereTranscribeID {
+            guard transcriptions == 0, !safety.active else {
+                throw IOSCohereSafety.Failure.busy
+            }
+            release()
+        }
+        await releasing?.value
     }
 
     func release() {
@@ -149,7 +195,7 @@ final class IOSLocalModelReadiness: ObservableObject {
             return
         }
         if let engine {
-            releasing = Task { await engine.unload() }
+            releasing = Self.unload(engine)
         }
         engine = nil
         phase = nil
@@ -175,8 +221,9 @@ final class IOSLocalModelReadiness: ObservableObject {
         guard let current = model, current.id == id, phase == .ready,
               !(error is CancellationError) else { return }
         releaseWhenIdle = true
-        lastFailure = "\(current.displayName) couldn’t transcribe the recording (error \((error as NSError).code)). "
-            + "Reload it or choose a smaller model, then retry from Recordings."
+        lastFailure = (error as? IOSCohereSafety.Failure)?.errorDescription
+            ?? "\(current.displayName) couldn’t transcribe the recording (error \((error as NSError).code)). "
+                + "Reload it or choose a smaller model, then retry from Recordings."
     }
 
     private static func message(for error: Error, model: LocalTranscriptionModel) -> String {

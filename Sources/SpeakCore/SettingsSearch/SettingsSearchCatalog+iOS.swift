@@ -21,10 +21,11 @@ extension SettingsSearchCatalog {
         SettingsSearchEntry(
             id: "ios.downloadedModels", title: "Downloaded Models", section: .transcription,
             systemImage: "arrow.down.circle",
-            summary: "Choose Local to download, load and check on-device batch transcription models.",
+            summary: "Choose Local, then Streaming or Batch, to manage downloads for that mode.",
             keywords: [
                 "downloaded models", "local model", "whisper", "whisperkit", "download", "hugging face", "import",
-                "offline", "private", "on device", "remove model", "storage", "batch", "cohere", "parakeet", "memory"
+                "offline", "private", "on device", "remove model", "storage", "batch", "cohere", "parakeet", "memory",
+                "streaming", "realtime", "eou"
             ],
             platforms: .iOS
         ),

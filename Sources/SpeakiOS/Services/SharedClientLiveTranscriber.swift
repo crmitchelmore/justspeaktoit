@@ -57,7 +57,8 @@ public final class SharedClientLiveTranscriber: ObservableObject {
         Task { @MainActor in update() }
     }
 
-    private let route: LiveTranscriptionRoute
+    private let route: LiveTranscriptionRoute?
+    private let modelID: String
     private let apiKey: String
     private let language: String?
     private let keywords: [String]
@@ -95,9 +96,21 @@ public final class SharedClientLiveTranscriber: ObservableObject {
         audioSessionManager: AudioSessionManager
     ) {
         self.route = route
+        self.modelID = route.modelID
         self.apiKey = apiKey
         self.language = language
         self.keywords = keywords
+        self.audioSessionManager = audioSessionManager
+        captureInput = LiveCaptureInput(audioSessionManager: audioSessionManager)
+    }
+
+    /// A downloaded model has no WebSocket route or provider credential.
+    init(downloadedModelID: String, audioSessionManager: AudioSessionManager) {
+        self.modelID = downloadedModelID
+        self.route = nil
+        self.apiKey = ""
+        self.language = nil
+        self.keywords = []
         self.audioSessionManager = audioSessionManager
         captureInput = LiveCaptureInput(audioSessionManager: audioSessionManager)
     }
@@ -121,6 +134,40 @@ public final class SharedClientLiveTranscriber: ObservableObject {
 
     private func startCapture() async throws {
         recordingLoss.begin(recorder: audioRecorder)
+        let client: StreamingTranscriptionClient
+        if let route {
+            client = try cloudClient(for: route)
+        } else {
+            client = try await IOSLocalStreamingClient.open(modelID: modelID)
+        }
+        // Startup may be cancelled during preparation or permission.
+        // A prepared local client already owns a model at this point.
+        self.client = client
+        try Task.checkCancellation()
+
+        SpeakLogger.logTranscription(event: "start", model: modelID)
+        try await ensureMicrophonePermission()
+        try Task.checkCancellation()
+        try await configureAudioSession()
+        try Task.checkCancellation()
+
+        accumulated = TranscriptAccumulator(shape: client.finalShape)
+        startClient(client)
+        if let startCaptureAudio {
+            try startCaptureAudio()
+        } else {
+            try startAudioEngine()
+        }
+        resetState()
+        observeCaptureConfiguration()
+    }
+
+}
+
+// MARK: - Streaming client and lifecycle
+
+extension SharedClientLiveTranscriber {
+    private func cloudClient(for route: LiveTranscriptionRoute) throws -> StreamingTranscriptionClient {
         guard !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             let err = StreamingClientError.missingAPIKey(provider: route.provider.displayName)
             SpeakLogger.logError(
@@ -136,31 +183,11 @@ public final class SharedClientLiveTranscriber: ObservableObject {
             throw err
         }
 
-        SpeakLogger.logTranscription(event: "start", model: route.modelID)
-
-        try await ensureMicrophonePermission()
-        try Task.checkCancellation()
-        try await configureAudioSession()
-        try Task.checkCancellation()
-
-        self.client = client
-        // Fold finals by the client's declared shape: standalone segments
-        // append (identical text repeats included), cumulative finals replace.
-        accumulated = TranscriptAccumulator(shape: client.finalShape)
-        startClient(client)
-
-        // The startup owner's failure path drains queued capture work before
-        // closing the client and releasing the audio session.
-        if let startCaptureAudio {
-            try startCaptureAudio()
-        } else {
-            try startAudioEngine()
-        }
-        resetState()
-        observeCaptureConfiguration()
+        return client
     }
 
     func makeClient() -> StreamingTranscriptionClient? {
+        guard let route else { return nil }
         if let clientFactory { return clientFactory() }
         return LiveTranscriptionClientFactory.makeClient(
             for: route, apiKey: apiKey, language: language, keywords: keywords,
@@ -255,7 +282,7 @@ public final class SharedClientLiveTranscriber: ObservableObject {
         let duration = startTime.map { Date().timeIntervalSince($0) } ?? 0
         let result = makeResult(text: text, duration: duration)
         SpeakLogger.logTranscription(
-            event: "stop", model: route.modelID,
+            event: "stop", model: modelID,
             wordCount: result.text.split(separator: " ").count
         )
         return result
@@ -277,7 +304,7 @@ public final class SharedClientLiveTranscriber: ObservableObject {
         captureInput.disarmDisruptionHandling()
         recordingLoss.cancel()
         if let cleanupTask { return cleanupTask }
-        guard isRunning || captureInput.holdsCaptureResources else { return nil }
+        guard isRunning || captureInput.holdsCaptureResources || client != nil else { return nil }
         captureInput.halt()
         if let state = transcriptState { apply(state.cancel(), from: state, notify: false) }
         activeCaptureID = nil
@@ -288,7 +315,9 @@ public final class SharedClientLiveTranscriber: ObservableObject {
             } else {
                 await audioProcessor.drainPendingWork()
             }
+            let local = client as? IOSLocalStreamingClient
             finishCaptureCleanup()
+            await local?.awaitCancellationSettled()
             cleanupTask = nil
         }
         cleanupTask = task
@@ -380,7 +409,7 @@ extension SharedClientLiveTranscriber {
             segments: [],
             confidence: nil,
             duration: duration,
-            modelIdentifier: route.modelID,
+            modelIdentifier: modelID,
             cost: nil,
             rawPayload: nil,
             debugInfo: nil
@@ -430,7 +459,7 @@ private extension SharedClientLiveTranscriber {
         let inputNode = captureInput.inputNode
         let nativeFormat = inputNode.outputFormat(forBus: 0)
         guard let outputFormat = audioProcessor.prepareOutputFormat(
-            from: nativeFormat, sampleRate: Double(route.sampleRate)
+            from: nativeFormat, sampleRate: Double(route?.sampleRate ?? IOSLocalStreamingClient.sampleRate)
         ), let conversionFailure else {
             let err = iOSTranscriptionError.audioSessionFailed(
                 NSError(domain: "SharedClientLiveTranscriber", code: -1,

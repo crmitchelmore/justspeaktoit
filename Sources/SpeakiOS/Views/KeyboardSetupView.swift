@@ -29,10 +29,10 @@ public struct KeyboardSetupView: View {
                         .font(.title2.bold())
                     Text(
                         directCaptureEnabled
-                            ? "This Alpha can try on-device dictation in the keyboard's Local profile. "
+                            ? "This Alpha can try on-device Apple Speech in the keyboard. "
                                 + "Tap the mic, speak, and tap again to insert."
-                            : "Tap the mic key to dictate through Just Speak's Instant Dictation handoff — "
-                                + "without leaving the app you're typing in."
+                            : "iOS requires Just Speak to start the microphone, even for on-device transcription. "
+                                + "Start one session, then dictate from your keyboard while the mic is ready."
                     )
                     .foregroundStyle(.secondary)
                 }
@@ -55,7 +55,7 @@ public struct KeyboardSetupView: View {
                     title: "Tap the mic and speak",
                     detail: directCaptureEnabled
                         ? "Allow the microphone in Just Speak and dictate once using on-device SpeechTranscriber. "
-                            + "Then pick Just Speak and Local in the keyboard and tap the mic."
+                            + "Then select Apple in the Just Speak keyboard and tap the mic."
                         : "Start a keyboard session below, then hold the globe key in any text field, "
                             + "pick Just Speak, and tap the mic."
                 )
@@ -91,9 +91,9 @@ public struct KeyboardSetupView: View {
                 .foregroundStyle(.secondary)
             }
 
-            Section(directCaptureEnabled ? "App Mode and Fallback" : "Instant Dictation") {
+            Section("Instant Dictation") {
                 statusRow(
-                    title: "App-owned microphone",
+                    title: "Keyboard microphone",
                     isReady: instantDictation.isReady || instantDictation.isRecording,
                     readyText: instantDictationStatus
                 )
@@ -119,13 +119,16 @@ public struct KeyboardSetupView: View {
                 .accessibilityIdentifier("keyboardInstantDictationButton")
 
                 Text(
-                    "App mode always uses Instant Dictation for your selected model and post-processing. "
-                        + (directCaptureEnabled
-                            ? "Local mode also falls back to it when in-keyboard capture is unavailable. "
-                            : "Choose App for downloaded models. Local always uses Apple Speech. "
-                                + "Both need the app to keep the microphone ready. ")
-                        + "Start keeps the microphone ready for five minutes. Tap Speak in the keyboard to record."
-                        + " Idle audio is discarded immediately and never saved or sent."
+                    "Choose Model in the keyboard to use your selected transcription model and polish settings. "
+                        + "Apple uses Apple Speech without polish. Streaming shows words as you speak. "
+                        + "Batch transcribes after you stop."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+                Text(
+                    "Start Keyboard Session keeps the microphone ready for five minutes. "
+                        + "Tap the mic in the keyboard to record. Idle audio is discarded immediately."
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -156,8 +159,8 @@ public struct KeyboardSetupView: View {
                     "The keyboard reads bounded text immediately before and after the cursor only to place "
                         + "dictated words safely, and never stores or transmits that context. "
                         + (directCaptureEnabled
-                            ? "The Local preview requests no new permissions and transcribes only on-device."
-                            : "Recording runs in Just Speak through Instant Dictation, not in the keyboard.")
+                            ? "The Apple preview requests no new permissions and transcribes on device."
+                            : "Just Speak records the audio. The selected model determines where it is transcribed.")
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -196,7 +199,7 @@ public struct KeyboardSetupView: View {
 
     private var instantDictationButtonTitle: String {
         if instantDictation.session != nil {
-            return "Turn Off Instant Dictation"
+            return "End Keyboard Session"
         }
         return "Start Keyboard Session"
     }

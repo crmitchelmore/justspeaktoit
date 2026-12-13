@@ -10,9 +10,7 @@ extension AppSettings {
     /// back to Apple Speech instead of leaking into the iPhone picker.
     static func storedSelectedModel(in defaults: UserDefaults) -> String {
         let selectedRaw = Shared.liveTranscriptionModel.iOS.value(in: defaults)
-        let selectableLiveIDs = Set(
-            (ModelCatalog.onDeviceLiveTranscription + Self.supportedLiveModels).map(\.id)
-        )
+        let selectableLiveIDs = Self.selectableLiveModelIDs
         if AppleLocalModels.isAppleSpeechModel(selectedRaw) {
             return selectedRaw
         } else if selectableLiveIDs.contains(selectedRaw) {

@@ -6,7 +6,7 @@ import SpeakCore
 extension AppSettings {
     /// Identifiers this build can actually select for live transcription.
     static var selectableLiveModelIDs: Set<String> {
-        Set((ModelCatalog.onDeviceLiveTranscription + supportedLiveModels).map(\.id))
+        CaptureModelSupport.liveModelIDs
     }
 
     /// Remote streaming models with an implemented iOS recording path. Shared

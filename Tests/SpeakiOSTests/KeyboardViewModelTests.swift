@@ -234,6 +234,44 @@ final class KeyboardViewModelTests: XCTestCase {
         harness.model.deactivate()
     }
 
+    func testReactivatedKeyboard_keepsCloudStatusUntilTheOriginalTakeFinishes() throws {
+        let harness = makeHarness(
+            engine: FakeEngine(), policy: .disabled,
+            configurePreferences: Self.publishProfileCatalogue, instantReady: true
+        )
+        let model = harness.model
+        let document = DocumentProxy(before: "Host")
+        activate(model, document: document)
+        model.micTapped()
+        let request = try XCTUnwrap(harness.handoffStore.activeRecord())
+        try harness.handoffStore.markRecording(requestID: request.requestID)
+        model.handoff.refresh()
+        model.micTapped()
+        try harness.handoffStore.markTranscribing(requestID: request.requestID)
+        model.deactivate()
+
+        let local = FluidAudioLocalModels.parakeetTDTv3
+        harness.preferences.publishAppProfileSelection(configuration: .init(
+            transcriptionMode: .batch, transcriptionModelIdentifier: local.id,
+            languageIdentifier: "en-GB", postProcessingEnabled: false, postProcessingModelIdentifier: nil
+        ))
+        activate(model, document: document)
+        defer { model.deactivate() }
+        XCTAssertEqual(model.selectedProfile.transcriptionModelIdentifier, local.id)
+        XCTAssertEqual(model.handoff.presentation, .transcribing)
+        XCTAssertEqual(model.surface.profile, request.profile)
+        XCTAssertFalse(model.surface.stripText.contains("on device"))
+
+        try harness.handoffStore.complete(requestID: request.requestID, transcript: "finished")
+        model.handoff.refresh()
+        XCTAssertEqual(document.text, "Host finished")
+        model.deactivate()
+        activate(model, document: document)
+        XCTAssertEqual(model.handoff.presentation, .idle)
+        XCTAssertEqual(model.surface.profile, model.selectedProfile)
+        XCTAssertTrue(model.surface.stripText.contains(local.displayName))
+    }
+
     func testSetupTap_whenOtherPaneBecomesReady_doesNotStartRecording() {
         let harness = makeHarness(engine: FakeEngine(), policy: .disabled)
         activate(harness.model, document: DocumentProxy(before: "Field"))
@@ -243,6 +281,42 @@ final class KeyboardViewModelTests: XCTestCase {
         XCTAssertNil(harness.handoffStore.activeRecord())
         XCTAssertEqual(harness.model.handoff.presentation, .idle)
         harness.model.deactivate()
+    }
+
+    func testSetupTouch_whileSessionBecomesReady_neverStartsOrRequestsSetup() {
+        let harness = makeHarness(engine: FakeEngine(), policy: .disabled)
+        activate(harness.model, document: DocumentProxy(before: "Field"))
+        defer { harness.model.deactivate() }
+        harness.model.micTouchDown(at: 0)
+        _ = harness.instantStore.start(enabling: true)
+        harness.model.handoff.refresh()
+        harness.model.micTouchUp(at: 0.1)
+        XCTAssertNil(harness.handoffStore.activeRecord())
+        XCTAssertFalse(harness.instantStore.consumeSetupRequest())
+        XCTAssertEqual(harness.model.handoff.presentation, .idle)
+    }
+
+    func testRecoveringSession_reusesTheMicWithoutAnotherSetupRequest() throws {
+        let harness = makeHarness(
+            engine: FakeEngine(), policy: .disabled,
+            configurePreferences: Self.publishProfileCatalogue, instantReady: true
+        )
+        _ = try XCTUnwrap(harness.instantStore.beginAudioRecovery())
+        activate(harness.model, document: DocumentProxy(before: "Field"))
+        defer { harness.model.deactivate() }
+        XCTAssertEqual(harness.model.handoff.presentation, .reconnecting)
+        XCTAssertTrue(harness.model.surface.micDisabled)
+        harness.model.micTapped()
+        XCTAssertFalse(harness.instantStore.consumeSetupRequest())
+        XCTAssertNil(harness.handoffStore.activeRecord())
+
+        _ = try XCTUnwrap(harness.instantStore.heartbeat(phase: .ready))
+        harness.model.handoff.refresh()
+        XCTAssertEqual(harness.model.handoff.presentation, .idle)
+        XCTAssertEqual(harness.model.profileChipLabel, "Model")
+        harness.model.micTapped()
+        XCTAssertEqual(harness.handoffStore.activeRecord()?.profile?.id, "app-current-mode")
+        XCTAssertFalse(harness.instantStore.consumeSetupRequest())
     }
 
     func testSecondPane_cannotOverwriteOrWithdrawRecordingHeartbeat() throws {

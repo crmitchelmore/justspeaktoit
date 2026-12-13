@@ -18,6 +18,55 @@ final class KeyboardDictationProfileTests: XCTestCase {
         XCTAssertEqual(selection.nextQuickIdentifier, KeyboardDictationProfileCatalog.directIdentifier)
     }
 
+    func testProfileLabels_distinguishMicrophoneOwnerFromModelLocation() {
+        let app = makeSelection()
+        XCTAssertEqual(app.chipLabel, "Model")
+        XCTAssertEqual(app.selectedProfile.transcriptionSummary, "Cloud · Batch · Cloud polish")
+        XCTAssertFalse(app.displayName.hasPrefix("App:"))
+        let apple = app.selecting("direct-apple-speech")
+        XCTAssertEqual(apple.chipLabel, "Apple")
+        XCTAssertEqual(apple.displayName, "Apple Speech only")
+        XCTAssertEqual(apple.selectedProfile.transcriptionSummary, "On device · Streaming")
+        XCTAssertFalse(apple.selectedProfile.polishes)
+        XCTAssertEqual(apple.nextQuickIdentifier, "app-current-mode")
+        XCTAssertTrue(app.availableProfiles.allSatisfy {
+            $0.chipLabel.count <= KeyboardDictationProfileCatalog.maxChipLabelLength
+        })
+    }
+
+    func testDownloadedProfiles_showModelAndModeAndDiscloseCloudPolishSeparately() {
+        for (model, mode, description) in [
+            (FluidAudioLocalModels.parakeetEOU, KeyboardDictationTranscriptionMode.streaming, "On device · Streaming"),
+            (FluidAudioLocalModels.parakeetTDTv3, .batch, "On device · Batch")
+        ] {
+            let selection = KeyboardDictationProfileCatalog.selection(for: KeyboardAppProfileConfiguration(
+                transcriptionMode: mode, transcriptionModelIdentifier: model.id,
+                languageIdentifier: "en_GB", postProcessingEnabled: true,
+                postProcessingModelIdentifier: "openai/gpt-5-mini"
+            ))
+            XCTAssertEqual(selection.displayName, model.displayName)
+            XCTAssertEqual(selection.chipLabel, "Model")
+            XCTAssertEqual(selection.selectedProfile.transcriptionSummary, description + " · Cloud polish")
+        }
+    }
+
+    func testOldLabels_areUpdatedWithoutReplacingTheStoredSelection() throws {
+        let profile = KeyboardDictationProfileOption(
+            id: "app-current-mode", displayName: "App: Old name", chipLabel: "App",
+            route: .appHandoff, transcriptionMode: .batch,
+            transcriptionModelIdentifier: FluidAudioLocalModels.parakeetTDTv3ID,
+            languageIdentifier: "en_GB", postProcessingEnabled: false
+        )
+        let old = KeyboardProfileSelection(
+            selectedIdentifier: profile.id, availableProfiles: [profile], defaultIdentifier: profile.id,
+            catalogueRevision: 1, catalogueModifiedAt: .distantPast
+        )
+        let decoded = try JSONDecoder().decode(KeyboardProfileSelection.self, from: JSONEncoder().encode(old))
+        XCTAssertEqual(decoded.selectedProfile, profile)
+        XCTAssertEqual(decoded.chipLabel, "Model")
+        XCTAssertEqual(decoded.displayName, FluidAudioLocalModels.parakeetTDTv3.displayName)
+    }
+
     func testAppProjectionPreservesExecutionConfigurationWithoutCredentials() throws {
         let selection = makeSelection()
         let profile = selection.selectedProfile
@@ -81,7 +130,7 @@ final class KeyboardDictationProfileTests: XCTestCase {
 
         XCTAssertFalse(decoded.selectedProfile.isAvailable)
         XCTAssertEqual(decoded.selectedProfile.unavailableNote, "Unavailable: Azure Speech API key not set")
-        XCTAssertTrue(decoded.availableProfiles[0].isAvailable, "Local runs in the keyboard and needs no key")
+        XCTAssertTrue(decoded.availableProfiles[0].isAvailable, "Apple Speech needs no key")
         XCTAssertNil(decoded.availableProfiles[0].unavailableNote)
         XCTAssertTrue(KeyboardDictationProfileCatalog.selection(for: configuration).selectedProfile.isAvailable)
     }

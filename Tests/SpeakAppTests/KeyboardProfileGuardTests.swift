@@ -33,6 +33,8 @@ final class KeyboardProfileGuardTests: XCTestCase {
 
         XCTAssertTrue(controlRow.contains("Menu {"))
         XCTAssertTrue(controlRow.contains("profile.route.displayName"))
+        XCTAssertTrue(controlRow.contains("profile.keyboardName"))
+        XCTAssertTrue(controlRow.contains("profile.transcriptionSummary"))
         XCTAssertTrue(controlRow.contains("model.selectProfile(profile.id)"))
         XCTAssertTrue(controlRow.contains(".disabled(surface.isBusy)"))
     }

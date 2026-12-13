@@ -132,7 +132,8 @@ struct KeyboardControlRow: View {
     }
 
     private var profileChipAccessibilityLabel: String {
-        let base = "Dictation profile \(model.profileDisplayName), \(model.profileRouteDisplayName)."
+        let profile = model.selectedProfile
+        let base = "\(profile.route.displayName), \(profile.keyboardName), \(profile.transcriptionSummary)."
         guard let note = model.profileUnavailableNote else { return base + " Choose profile." }
         return base + " \(note). Choose profile."
     }
@@ -140,23 +141,22 @@ struct KeyboardControlRow: View {
     /// An unavailable profile stays selectable (the app may gain the key
     /// later) but says why it cannot run, so a checkmark never implies it will.
     private func profileMenuItem(_ profile: KeyboardDictationProfileOption) -> some View {
-        let title = "\(profile.displayName) · \(profile.route.displayName)"
+        let title = profile.keyboardName
+        let mode = profile.transcriptionMode == .batch ? "Batch" : "Streaming"
+        let item = profile.route == .appHandoff ? "\(title) · \(mode)" : title
+        let detail = profile.transcriptionSummary
         let isSelected = profile.id == model.selectedProfileIdentifier
         let note = profile.unavailableNote
         let symbol = isSelected ? "checkmark" : note == nil ? "circle" : "exclamationmark.triangle"
         return Button {
             model.selectProfile(profile.id)
         } label: {
-            Label {
-                Text(title)
-                if let note {
-                    Text(note)
-                }
-            } icon: {
-                Image(systemName: symbol)
-            }
+            // The compact keyboard has room for two short choices. The status
+            // strip and VoiceOver carry location, polish and availability.
+            Label(item, systemImage: symbol)
         }
-        .accessibilityLabel([title, isSelected ? "Selected" : nil, note].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityLabel([title, detail, note].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("keyboardProfileOption-\(profile.id)")
     }
 
@@ -204,7 +204,9 @@ struct KeyboardControlRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(surface.micAccessibilityLabel)
-        .accessibilityHint("Tap to toggle dictation, or press and hold for push-to-talk")
+        .accessibilityHint(surface.micConnectsApp
+            ? "Shows how to start the microphone in Just Speak."
+            : "Tap to toggle dictation, or press and hold for push-to-talk.")
         .accessibilityAction {
             guard !surface.micDisabled else { return }
             model.micTapped()

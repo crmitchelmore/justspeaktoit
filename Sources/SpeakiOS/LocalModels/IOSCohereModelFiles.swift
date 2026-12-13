@@ -34,7 +34,7 @@ public enum IOSCohereModelFiles {
         }
     }
 
-    private static func validateBundle(_ bundle: URL) throws {
+    public static func validateBundle(_ bundle: URL) throws {
         guard isCompleteDirectory(bundle),
               fileSize(bundle.appendingPathComponent("coremldata.bin")) > 0,
               let data = contents(of: bundle.appendingPathComponent("model.mil")),

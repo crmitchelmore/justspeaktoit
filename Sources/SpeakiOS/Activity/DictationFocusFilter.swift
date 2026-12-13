@@ -26,7 +26,7 @@ public struct DictationFocusFilter: SetFocusFilterIntent {
         if let destination { fields.append(destination.destination.displayName) }
         if let model {
             if let canonical = CaptureParameterResolution.model(from: model) {
-                fields.append(ModelCatalog.transcriptionDisplayName(
+                fields.append(ModelCatalog.iOSTranscriptionDisplayName(
                     for: canonical, isBatch: CaptureParameterResolution.requiresBatchMode(canonical)
                 ))
             } else { fields.append("Unavailable model") }

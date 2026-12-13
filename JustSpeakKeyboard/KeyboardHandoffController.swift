@@ -3,7 +3,7 @@ import SpeakCore
 
 /// App-owned capture path: the containing app's Instant Dictation session
 /// records while the keyboard drives it through nonce-scoped App Group
-/// records. Used for an explicitly selected App profile and as the fallback
+/// records. Used for the selected Model profile and as the fallback
 /// when the extension cannot run Apple Speech.
 ///
 /// A tap starts a request while a foreground-started session is ready. Interim text is
@@ -15,6 +15,7 @@ final class KeyboardHandoffController: ObservableObject {
         case idle
         case starting
         case waitingForApp
+        case reconnecting
         /// The keyboard could not open Just Speak itself, so the user has to.
         case openAppManually
         case recording
@@ -81,6 +82,9 @@ final class KeyboardHandoffController: ObservableObject {
     private var contextBeforeInput: () -> String? = { nil }
     private var leadingSeparator: String?
     private var profile: KeyboardDictationProfileOption?
+    // Preferences can change while this keyboard is hidden. The status of
+    // an existing take belongs to the snapshot stored with its request.
+    private(set) var requestProfile: KeyboardDictationProfileOption?
 
     /// Live streaming of the app's interims into the field (issue #1004). All
     /// of the "when to mark, when to finalise, when to clear" reasoning lives
@@ -162,13 +166,9 @@ final class KeyboardHandoffController: ObservableObject {
         if requestID == nil {
             presentation = .idle
         }
-        refreshInstantSession()
         refresh()
         startPolling()
         observeStatusChanges()
-        if requestID == nil, !isInstantReady {
-            presentation = .waitingForApp
-        }
     }
 
     func deactivate() {
@@ -248,7 +248,10 @@ final class KeyboardHandoffController: ObservableObject {
             refresh()
             return
         }
-        refreshInstantSession()
+        if refreshInstantSession()?.isRecovering == true {
+            presentation = .reconnecting
+            return
+        }
         do {
             guard isInstantReady, let currentDocumentIdentifier else {
                 presentation = .waitingForApp
@@ -260,6 +263,7 @@ final class KeyboardHandoffController: ObservableObject {
             )
             leadingSeparator = KeyboardTranscriptStreamer.leadingSeparator(contextBeforeInput: contextBeforeInput())
             requestID = request.requestID
+            requestProfile = request.profile
             // A new run gets a new ledger. An earlier run in this appearance
             // may have abandoned streaming; that verdict belonged to it.
             markedText = newMarkedTextSession()
@@ -274,7 +278,8 @@ final class KeyboardHandoffController: ObservableObject {
 
     /// Cold start requires a foreground action in the containing app.
     func showConnectionInstructions() {
-        guard requestID == nil, !isInstantReady else { return }
+        refresh()
+        guard requestID == nil, presentation == .waitingForApp else { return }
         instantSessionStore.requestSetup()
         KeyboardHandoffSignal.postRequestChanged()
         presentation = .openAppManually
@@ -378,9 +383,11 @@ final class KeyboardHandoffController: ObservableObject {
         guard let requestID else {
             if case .error = presentation { return }
             if presentation == .historyUnavailable { return }
-            if presentation == .openAppManually, !isInstantReady {
+            if instantSession?.isRecovering == true {
+                presentation = .reconnecting
                 return
             }
+            if presentation == .openAppManually, !isInstantReady { return }
             if presentation != .inserted
                 && presentation != .cancelled
                 && presentation != .targetChanged {
@@ -408,6 +415,7 @@ final class KeyboardHandoffController: ObservableObject {
             return
         }
         if savedElsewhere != nil { savedElsewhere = nil }
+        requestProfile = record.profile
         liveTranscript = record.interimTranscript ?? ""
 
         if instantSession?.isRecovering == true, record.phase == .requested {

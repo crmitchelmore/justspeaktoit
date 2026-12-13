@@ -155,7 +155,8 @@ final class IOSSettingsConfiguration {
         }
         if case .string(let model)? = changes["batchTranscriptionModel"],
            !AppSettings.supportedBatchModels.contains(where: { $0.id == model }),
-           IOSLocalTranscriptionModels.model(for: model) == nil {
+           IOSLocalTranscriptionModels.model(for: model) == nil
+            || IOSLocalTranscriptionModels.mode(for: model) != .batch {
             issues.append(.init(
                 path: "settings.batchTranscriptionModel", message: "\"\(model)\" cannot transcribe on this device."))
         }

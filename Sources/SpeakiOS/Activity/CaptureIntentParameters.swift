@@ -101,6 +101,7 @@ public enum CaptureModelSupport {
     /// live models whose route reports iOS support.
     public static var liveModelIDs: Set<String> {
         Set((ModelCatalog.onDeviceLiveTranscription + AppSettings.supportedLiveModels).map(\.id))
+            .union(ModelCatalog.iOSStreamingDownloads.map(\.id))
     }
 
     /// Models this app can upload for batch transcription.
@@ -114,6 +115,7 @@ public enum CaptureModelSupport {
         let live = liveModelIDs
         let batch = batchModelIDs
         let ordered = ModelCatalog.liveTranscription
+            + ModelCatalog.iOSStreamingDownloads.map(\.option)
             + ModelCatalog.localTranscriptionOptions
             + ModelCatalog.batchTranscription
         var seen = Set<String>()

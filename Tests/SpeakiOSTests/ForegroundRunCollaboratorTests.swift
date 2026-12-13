@@ -173,6 +173,40 @@ final class ForegroundRunCollaboratorTests: XCTestCase {
         }
     }
 
+    func testFailedLocalStop_doesNotReturnTheInterimTranscriptToTheCaller() async throws {
+        let session = ForegroundTestSession()
+        session.resolution = try IOSTranscriptionSession.resolve(
+            modelID: FluidAudioLocalModels.parakeetEOUID, mode: .streaming
+        )
+        session.stopOperation = { throw IOSLocalStreamingClient.Failure.missingFinal }
+        let coordinator = makeForegroundTestCoordinator(
+            historyManager: makeForegroundTestHistory(), ownership: ForegroundRecordingOwnership(), session: { session }
+        )
+        try await coordinator.start()
+        session.onPartialResult?("unconfirmed words", false)
+        XCTAssertEqual(coordinator.partialText, "unconfirmed words")
+        let result = await coordinator.stop()
+        XCTAssertTrue(result.text.isEmpty)
+        XCTAssertTrue(coordinator.partialText.isEmpty)
+    }
+
+    func testInterruptedLocalStream_doesNotDeliverADraftWhenTheDecoderFails() async throws {
+        let session = ForegroundTestSession()
+        session.resolution = try IOSTranscriptionSession.resolve(
+            modelID: FluidAudioLocalModels.parakeetEOUID, mode: .streaming
+        )
+        session.stopOperation = { throw IOSLocalStreamingClient.Failure.missingFinal }
+        var reported = false
+        let outcome = await ForegroundCaptureFinalisation.settle(
+            session, handsFree: false, stillOwned: { true },
+            shown: { XCTFail("The draft is unconfirmed"); return ForegroundTestSession.result("draft") },
+            onFailure: { _ in reported = true; return true }
+        )
+        XCTAssertTrue(reported)
+        XCTAssertEqual(session.cancellations, 1)
+        guard case .abandoned = outcome else { return XCTFail("The recording must stay recoverable") }
+    }
+
     func testSettle_cancelDuringTheDrainDiscardsAndNeverReportsFailure() async {
         let session = ForegroundTestSession()
         session.stopOperation = { throw CancellationError() }

@@ -2,11 +2,8 @@
 import SpeakCore
 import SwiftUI
 
-/// Shown when the keyboard opened the app to connect Instant Dictation.
-///
-/// The app cannot send the user back to the app they were typing in (iOS has
-/// no API for that), so the sheet confirms the connection and says how to go
-/// back. Recording starts by itself when the keyboard reappears.
+/// Setup requests show instructions only. The user starts the microphone
+/// here and returns to the original field to dictate.
 public struct KeyboardConnectSheet: View {
     @ObservedObject private var instantDictation = KeyboardInstantDictationCoordinator.shared
     @Environment(\.dismiss) private var dismiss
@@ -15,33 +12,10 @@ public struct KeyboardConnectSheet: View {
 
     public var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                Image(systemName: symbol)
-                    .font(.system(size: 52, weight: .semibold))
-                    .foregroundStyle(isConnected ? Color.green : Color.accentColor)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(.title2.bold())
-                    .multilineTextAlignment(.center)
-                    .accessibilityAddTraits(.isHeader)
-                Text(detail)
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                if !isConnected {
-                    Button {
-                        Task { await instantDictation.startSession() }
-                    } label: {
-                        Label("Start Keyboard Session", systemImage: "mic")
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("keyboardConnectStartButton")
-                }
+            ScrollView {
+                connectionDetails
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityElement(children: .contain)
+            .scrollBounceBehavior(.basedOnSize)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -50,6 +24,40 @@ public struct KeyboardConnectSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .onAppear {
+            // A pending setup request can outlive setup in a second pane.
+            if isConnected { dismiss() }
+        }
+    }
+
+    private var connectionDetails: some View {
+        VStack(spacing: 20) {
+            Image(systemName: symbol)
+                .font(.system(size: 52, weight: .semibold))
+                .foregroundStyle(isConnected ? Color.green : Color.accentColor)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(detail)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            if !isConnected && instantDictation.session?.isRecovering != true {
+                Button {
+                    Task { await instantDictation.startSession() }
+                } label: {
+                    Label("Start Keyboard Session", systemImage: "mic")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("keyboardConnectStartButton")
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
     }
 
     private var isConnected: Bool {
@@ -68,11 +76,14 @@ public struct KeyboardConnectSheet: View {
 
     private var detail: String {
         if isConnected {
-            return "Return to the text field, tap Speak, then tap Stop to insert your words."
+            return "Return to your text field and tap the mic. You can dictate again while the mic is ready."
         }
-        return instantDictation.errorMessage
-            ?? "Keep the microphone ready for five minutes. Idle audio is discarded. "
-            + "Only words spoken after you tap Speak go to your selected transcription provider."
+        if instantDictation.session?.isRecovering == true { return "The microphone is reconnecting." }
+        if let error = instantDictation.errorMessage { return error }
+        let profile = KeyboardDictationPreferencesStore.shared.profileSelection().selectedProfile
+        return "\(profile.keyboardName) · \(profile.transcriptionSummary)\n\n"
+            + "iOS requires Just Speak to start the microphone, even for on-device transcription. "
+            + "The mic stays ready for five minutes. Idle audio is discarded."
     }
 }
 #endif

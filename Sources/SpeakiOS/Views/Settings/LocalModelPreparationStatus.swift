@@ -14,7 +14,11 @@ struct LocalModelPreparationStatus: View {
             case .loading:
                 VStack(alignment: .leading, spacing: 5) {
                     ProgressView {
-                        Text("Loading \(model.displayName) into memory…")
+                        if let previous = readiness.unloadingName {
+                            Text("Releasing \(previous) before loading \(model.displayName)…")
+                        } else {
+                            Text("Loading \(model.displayName) into memory…")
+                        }
                     }
                     .accessibilityIdentifier("localTranscriptionLoading")
                     Text(model.id == FluidAudioLocalModels.cohereTranscribeID

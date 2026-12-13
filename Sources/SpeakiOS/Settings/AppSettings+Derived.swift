@@ -15,8 +15,7 @@ extension AppSettings {
         }
     }
 
-    /// The local sub-mode to show: Apple Speech streams, a downloaded model
-    /// transcribes the completed recording.
+    /// The active mode on the Local side of the picker.
     var localTranscriptionMode: IOSTranscriptionMode {
         transcriptionLocation == .local ? transcriptionMode : .streaming
     }
@@ -39,8 +38,7 @@ extension AppSettings {
         }
     }
 
-    /// Switches Local between Apple Speech (streaming) and a downloaded model
-    /// (batch), keeping the remote batch model to restore later.
+    /// Restore the last choice for this mode without losing remote preferences.
     func selectLocalTranscriptionMode(_ mode: IOSTranscriptionMode) {
         IOSLocalModelSelectionMemory.rememberLocalMode(mode, defaults: defaults)
         switch mode {
@@ -54,17 +52,27 @@ extension AppSettings {
         case .batch:
             selectDownloadedTranscriptionModel(
                 IOSLocalModelSelectionMemory.localModel(defaults: defaults)
-                    ?? IOSLocalTranscriptionModels.all().first { IOSLocalTranscriptionModels.isReady($0.id) }?.id
+                    ?? IOSLocalTranscriptionModels.all().first {
+                        IOSLocalTranscriptionModels.mode(for: $0.id) == .batch
+                            && IOSLocalTranscriptionModels.isReady($0.id)
+                    }?.id
                     ?? ModelCatalog.iOSLocalTranscription.first?.id
                     ?? batchTranscriptionModel
             )
         }
     }
 
-    /// Selects a downloaded model for batch transcription. The previous remote
+    /// Selects a download in its supported mode. The previous remote
     /// batch model is remembered so Remote › Batch restores it.
     func selectDownloadedTranscriptionModel(_ identifier: String) {
         guard IOSLocalTranscriptionModels.isDownloadedModelID(identifier) else { return }
+        if IOSLocalTranscriptionModels.mode(for: identifier) == .streaming {
+            IOSLocalModelSelectionMemory.rememberLocalMode(.streaming, defaults: defaults)
+            selectedModel = identifier
+            transcriptionMode = .streaming
+            publishKeyboardSelection(followModel: true)
+            return
+        }
         if !IOSLocalTranscriptionModels.isDownloadedModelID(batchTranscriptionModel) {
             IOSLocalModelSelectionMemory.rememberRemoteModel(batchTranscriptionModel, defaults: defaults)
         }
@@ -84,6 +92,7 @@ extension AppSettings {
 
     func selectedRecoveryModel() -> String {
         if transcriptionMode == .batch { return batchTranscriptionModel }
+        if IOSLocalTranscriptionModels.isDownloadedModelID(selectedModel) { return selectedModel }
         if Self.supportedBatchModels.contains(where: { $0.id == selectedModel }) { return selectedModel }
         return Self.supportedBatchModels.first?.id ?? selectedModel
     }
@@ -214,6 +223,10 @@ extension AppSettings {
         if usesBatch {
             executable = Self.supportsBatchModel(modelID)
             credential = batchAPIKey(for: modelID)
+        } else if IOSLocalTranscriptionModels.mode(for: modelID) == .streaming {
+            executable = IOSLocalTranscriptionEngines.current is IOSLocalStreamingEngine
+                && IOSLocalTranscriptionModels.isReady(modelID)
+            credential = ""
         } else {
             let route = LiveTranscriptionRouting.route(for: modelID)
             executable = route?.isSupportedOnIOS == true
@@ -231,7 +244,7 @@ extension AppSettings {
 
     /// Refuses a run whose model cannot run, rather than substituting another.
     func requireTranscriptionAvailable(_ modelID: String, usesBatch: Bool) throws {
-        if usesBatch, IOSLocalTranscriptionModels.isDownloadedModelID(modelID) {
+        if IOSLocalTranscriptionModels.isDownloadedModelID(modelID) {
             // Name the missing download or engine rather than a generic refusal.
             _ = try IOSLocalTranscriptionModels.requireReady(modelID)
         }

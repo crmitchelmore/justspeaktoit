@@ -62,7 +62,11 @@ final class ForegroundCaptureFinalisation {
             // can overlap this one (#943).
             session.cancel()
             await session.awaitCancellationSettled()
-            guard stillOwned(), onFailure(error) else { return .abandoned }
+            // A local hypothesis is provisional even when an interruption
+            // normally keeps shown text. Leave the safety audio recoverable.
+            guard stillOwned(), onFailure(error), session.resolution.backend != .downloadedLive else {
+                return .abandoned
+            }
             drained = shown()
         }
         let result = drained.replacingText(TranscriptionRecordingService.bestTranscript(
@@ -82,6 +86,7 @@ final class ForegroundCaptureFinalisation {
     static func requiresControlledStop(_ error: Error) -> Bool {
         if (error as? iOSTranscriptionError)?.endsCapture == true { return true }
         if case OpenAIRealtimeError.preReadyAudioOverflow = error { return true }
+        if error is IOSLocalStreamingClient.Failure { return true }
         return false
     }
 

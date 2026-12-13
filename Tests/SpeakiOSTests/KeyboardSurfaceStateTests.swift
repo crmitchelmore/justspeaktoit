@@ -30,8 +30,7 @@ final class KeyboardSurfaceStateTests: XCTestCase {
         )
         XCTAssertEqual(
             surface(.handoff(.openAppManually, endReason: nil)).stripText,
-            "Open Just Speak and tap Start Keyboard Session. "
-                + "If needed: Settings › Recording & Shortcuts › Set Up Keyboard."
+            "In Just Speak, tap Start Keyboard Session. Return here and tap the mic."
         )
     }
 
@@ -44,7 +43,28 @@ final class KeyboardSurfaceStateTests: XCTestCase {
 
         let manual = surface(.handoff(.openAppManually, endReason: nil))
         XCTAssertTrue(manual.micDisabled)
-        XCTAssertEqual(manual.micAccessibilityLabel, "Start dictation")
+        XCTAssertEqual(manual.micAccessibilityLabel, "Waiting for Just Speak")
+        XCTAssertEqual(manual.micCaption, "Waiting")
+    }
+
+    func testDownloadedStreamingProfile_explainsColdMicAndShowsModelWhenReady() {
+        let local = FluidAudioLocalModels.parakeetEOU
+        let profile = KeyboardDictationProfileCatalog.selection(for: KeyboardAppProfileConfiguration(
+            transcriptionMode: .streaming, transcriptionModelIdentifier: local.id, languageIdentifier: "en_GB",
+            postProcessingEnabled: false, postProcessingModelIdentifier: nil
+        )).selectedProfile
+        var cold = surface(.handoff(.waitingForApp, endReason: nil))
+        cold.profile = profile
+        XCTAssertTrue(cold.stripText.contains("Streaming runs on device"))
+        XCTAssertTrue(cold.stripText.contains("Just Speak to start the mic"))
+        var warm = surface(.handoff(.idle, endReason: nil))
+        warm.profile = profile
+        XCTAssertEqual(warm.stripText, "\(local.displayName) · On device · Streaming · Mic ready")
+        XCTAssertEqual(warm.stripAccessibilityLabel, warm.stripText)
+        XCTAssertEqual(warm.micCaption, "Speak")
+        var finishing = surface(.handoff(.transcribing, endReason: nil))
+        finishing.profile = profile
+        XCTAssertFalse(finishing.stripText.contains("Batch"))
     }
 
     func testStripSymbolAndTone_followThePhase() {

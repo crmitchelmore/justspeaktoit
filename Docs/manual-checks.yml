@@ -952,6 +952,22 @@ sessions:
           - "Select each crash-report choice in turn. Check the active downloaded-model indicators and the local cleanup model picker."
         expected: "Action labels and symbols are centred and wrap without clipping. Selection is visible from the checkmark and announced by VoiceOver."
         final_gate: false
+      - id: "iphone-cohere-preparation"
+        testflight_build: "pending"
+        issues:
+          - 1650
+          - 661
+        title: "Load Cohere before recording and check local transcription modes"
+        minutes: 8
+        core: false
+        build: "iOS 18 or later with Cohere Transcribe downloaded"
+        steps:
+          - "Open Transcription in Settings. Choose Remote and check that Downloaded Models disappears. Choose Local and compare the Streaming and Batch labels."
+          - "Start on Apple Speech. Tap Use beside Cohere 2B. Watch the loading message, leave the app open and wait for Ready or an actionable error. Note the device and preparation time."
+          - "Once ready, turn on Airplane Mode, disable Polish and dictate a short phrase. Repeat in a keyboard session and check the selected model in History. Repeat a saved recording from Recordings."
+          - "Switch to Whisper Tiny and back. While loading, change to Remote in the other pane and verify the late result cannot change the selection."
+        expected: "Each local recording stays on device. Successful takes appear once with the right model. Loading shows progress. Failure keeps the prior choice and offers a retry or smaller model. Returning to Remote hides downloads and prevents a stale selection."
+        final_gate: false
       - id: "iphone-keyboard-local-models"
         testflight_build: "pending"
         issues:

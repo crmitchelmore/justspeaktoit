@@ -107,12 +107,17 @@ final class ActionButtonSettingsUITests: XCTestCase {
             ),
             "Back did not return to Transcription from the local model picker"
         )
+        let localMode = app.segmentedControls["localTranscriptionEnginePicker"]
+        XCTAssertTrue(localMode.buttons["Streaming"].exists)
+        XCTAssertTrue(localMode.buttons["Batch"].exists)
         let remoteModelPicker = app.descendants(matching: .any)["remoteStreamingModelPicker"]
         XCTAssertTrue(
             app.tap(locationPicker.buttons["Remote"], until: remoteModelPicker, timeout: Self.elementTimeout),
             "remoteStreamingModelPicker not found after switching to Remote"
         )
 
+        XCTAssertFalse(localMode.exists)
+        XCTAssertFalse(app.staticTexts["Downloaded Models"].exists)
         let readyOrMissingStatus = app.descendants(matching: .any).matching(
             NSPredicate(
                 format: "label CONTAINS %@ OR label CONTAINS %@",

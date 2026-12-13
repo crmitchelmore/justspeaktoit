@@ -3,12 +3,11 @@ import FluidAudio
 import Foundation
 import SpeakCore
 import SpeakiOSLib
-import UIKit
 
 /// Runs downloaded FluidAudio Core ML models (Parakeet and Cohere) in process
 /// on iOS. FluidAudio is compiled into the app; only model weights (data) are
 /// downloaded, never executable code (App Store Review Guideline 2.5.2).
-final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @unchecked Sendable {
+final class FluidAudioLocalTranscriptionEngine: IOSLocalModelPreparing, @unchecked Sendable {
     private struct Marker: Codable {
         let version: Int
         let modelID: String
@@ -17,7 +16,6 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
     private let root: URL
     private let fileManager: FileManager
     private let cache = FluidAudioASRCache()
-    private var memoryWarningObserver: NSObjectProtocol?
 
     init(
         root: URL = IOSLocalModelsDirectory.root().appendingPathComponent("FluidAudio", isDirectory: true),
@@ -25,16 +23,6 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
     ) {
         self.root = root
         self.fileManager = fileManager
-        let cache = cache
-        memoryWarningObserver = NotificationCenter.default.addObserver(
-            forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil
-        ) { _ in
-            Task { await cache.evictAll() }
-        }
-    }
-
-    deinit {
-        if let memoryWarningObserver { NotificationCenter.default.removeObserver(memoryWarningObserver) }
     }
 
     func isInstalled(_ model: LocalTranscriptionModel) -> Bool {
@@ -83,6 +71,7 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
         guard let kind = FluidAudioLocalModels.kind(for: model.id) else {
             throw IOSLocalTranscriptionError.unknownModel(model.id)
         }
+        if kind == .cohereTranscribe { try checkCohereSupport() }
         let dir = try prepareSlot(for: model)
         let installedMB = Int((weightBytes(for: model) ?? 0) / 1_048_576)
         let neededMB = max(0, model.approximateSizeMB - installedMB) + 64
@@ -114,27 +103,20 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
                 progressHandler: { progress(min(max($0.fractionCompleted * 2, 0), 1)) }
             )
             try Task.checkCancellation()
-            try validateCohereFiles(in: dir, model: model)
-            // Load the 2B encoder and decoder on first transcription, after
-            // the cache evicts the previous model, never just to discard them.
+            try validateCohereFiles(in: dir)
         }
         try Task.checkCancellation()
         try writeMarker(Marker(version: 1, modelID: model.id), for: model)
         progress(1)
     }
 
-    private func validateCohereFiles(in slot: URL, model: LocalTranscriptionModel) throws {
+    private func checkCohereSupport() throws {
+        guard #available(iOS 18, *) else { throw CoherePreparationError.unsupportedOS }
+    }
+
+    private func validateCohereFiles(in slot: URL) throws {
         let directory = slot.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName)
-        for name in ModelNames.CohereTranscribe.requiredModels {
-            let item = directory.appendingPathComponent(name)
-            let file = item.pathExtension == "mlmodelc" ? item.appendingPathComponent("coremldata.bin") : item
-            let metadata = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-            guard metadata?.isRegularFile == true, (metadata?.fileSize ?? 0) > 0 else {
-                // A structurally invalid bundle will not improve on resume.
-                try? fileManager.removeItem(at: item)
-                throw IOSLocalTranscriptionError.notDownloaded(model.displayName)
-            }
-        }
+        try IOSCohereModelFiles.validate(in: directory, required: ModelNames.CohereTranscribe.requiredModels)
     }
 
     func remove(_ model: LocalTranscriptionModel) throws {
@@ -149,7 +131,15 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
         if fileManager.fileExists(atPath: dir.path) { try fileManager.removeItem(at: dir) }
     }
 
-    func transcribe(fileAt url: URL, model: LocalTranscriptionModel, language: String?) async throws -> String {
+    func prepare(_ model: LocalTranscriptionModel) async throws {
+        _ = try await load(model)
+    }
+
+    func unload() async {
+        await cache.evictAll()
+    }
+
+    private func load(_ model: LocalTranscriptionModel) async throws -> FluidAudioASRCache.Loaded {
         guard let kind = FluidAudioLocalModels.kind(for: model.id) else {
             throw IOSLocalTranscriptionError.unknownModel(model.id)
         }
@@ -157,29 +147,55 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
             throw IOSLocalTranscriptionError.notDownloaded(model.displayName)
         }
         let dir = slot(for: model)
-        switch kind {
-        case .parakeetTDTv2, .parakeetTDTv3:
-            let version: AsrModelVersion = kind == .parakeetTDTv2 ? .v2 : .v3
-            let manager = try await cache.parakeetManager(for: model.id) {
+        return try await cache.load(model.id) {
+            switch kind {
+            case .parakeetTDTv2, .parakeetTDTv3:
+                let version: AsrModelVersion = kind == .parakeetTDTv2 ? .v2 : .v3
                 let models = try await AsrModels.load(from: dir, version: version)
                 let manager = AsrManager(config: .default)
                 try await manager.loadModels(models)
-                return manager
+                return .parakeet(manager)
+            case .cohereTranscribe:
+                return .cohere(try await self.prepareCohere(in: dir))
             }
+        }
+    }
+
+    private func prepareCohere(in dir: URL) async throws -> CoherePipeline.LoadedModels {
+        try checkCohereSupport()
+        // Recheck previous installations before Core ML sees either bundle.
+        try validateCohereFiles(in: dir)
+        try Task.checkCancellation()
+        let folder = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)
+        do {
+            let models = try await CoherePipeline.loadModels(
+                encoderDir: folder, decoderDir: folder, vocabDir: folder,
+                model: .transcribeMarch2026, computeUnits: .cpuAndNeuralEngine, wordTimestamps: false
+            )
             try Task.checkCancellation()
+            // Core ML may defer compilation until prediction. Exercise the
+            // encoder and decoder once without using a microphone or saving text.
+            _ = try await CoherePipeline().transcribe(
+                audio: [Float](repeating: 0, count: CohereAsrConfig.sampleRate),
+                models: models, language: .english, maxNewTokens: 1
+            )
+            try Task.checkCancellation()
+            return models
+        } catch {
+            try Task.checkCancellation()
+            throw CoherePreparationError.loadFailed((error as NSError).code)
+        }
+    }
+
+    func transcribe(fileAt url: URL, model: LocalTranscriptionModel, language: String?) async throws -> String {
+        let runtime = try await load(model)
+        try Task.checkCancellation()
+        switch runtime {
+        case let .parakeet(manager):
             var decoderState = try TdtDecoderState(decoderLayers: 2)
             let result = try await manager.transcribe(url, decoderState: &decoderState)
             return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        case .cohereTranscribe:
-            let modelDir = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)
-            let loaded = try await cache.cohereModels(for: model.id) {
-                try await CoherePipeline.loadModels(
-                    encoderDir: modelDir,
-                    decoderDir: modelDir,
-                    vocabDir: modelDir
-                )
-            }
-            try Task.checkCancellation()
+        case let .cohere(loaded):
             let samples = try AudioConverter().resampleAudioFile(url)
             let code = FluidAudioLocalModels.resolvedCohereLanguageCode(for: language)
             let cohereLanguage = CohereAsrConfig.Language(rawValue: code) ?? .english
@@ -213,50 +229,62 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
     }
 }
 
-private actor FluidAudioASRCache {
-    private var parakeetManagers: [String: AsrManager] = [:]
-    private var cohereLoaded: [String: CoherePipeline.LoadedModels] = [:]
+private enum CoherePreparationError: LocalizedError {
+    case unsupportedOS
+    case loadFailed(Int)
 
-    func parakeetManager(
-        for modelID: String,
-        loader: () async throws -> AsrManager
-    ) async throws -> AsrManager {
-        if let existing = parakeetManagers[modelID] {
-            return existing
+    var errorDescription: String? {
+        switch self {
+        case .unsupportedOS:
+            return "Cohere 2B needs iOS 18 or later. Choose Whisper Tiny or Apple Speech."
+        case .loadFailed(let code):
+            return "Cohere 2B couldn’t run its on-device test (error \(code)). "
+                + "Close other apps and retry, or choose Whisper Tiny. The download is still here."
         }
-        // Keep only one heavy Core ML ASR model resident in memory on iOS.
-        await evictAll()
-        let loaded = try await loader()
-        parakeetManagers[modelID] = loaded
-        return loaded
+    }
+}
+
+private actor FluidAudioASRCache {
+    enum Loaded: @unchecked Sendable {
+        case parakeet(AsrManager)
+        case cohere(CoherePipeline.LoadedModels)
     }
 
-    func cohereModels(
-        for modelID: String,
-        loader: () async throws -> CoherePipeline.LoadedModels
-    ) async throws -> CoherePipeline.LoadedModels {
-        if let existing = cohereLoaded[modelID] {
-            return existing
+    private var active: (id: String, value: Loaded)?
+    private var loading: (id: String, task: Task<Loaded, Error>)?
+
+    func load(_ id: String, loader: @escaping @Sendable () async throws -> Loaded) async throws -> Loaded {
+        if let active, active.id == id { return active.value }
+        if let loading {
+            guard loading.id == id else { throw IOSLocalTranscriptionError.modelInUse(loading.id) }
+            return try await loading.task.value
         }
-        await evictAll()
-        let loaded = try await loader()
-        cohereLoaded[modelID] = loaded
+        let previous = active?.value
+        active = nil
+        let task = Task {
+            if case let .parakeet(manager) = previous { await manager.cleanup() }
+            try Task.checkCancellation()
+            return try await loader()
+        }
+        loading = (id, task)
+        defer { loading = nil }
+        let loaded = try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        try Task.checkCancellation()
+        active = (id, loaded)
         return loaded
     }
 
     func evict(modelID: String) async {
-        cohereLoaded.removeValue(forKey: modelID)
-        if let manager = parakeetManagers.removeValue(forKey: modelID) {
-            await manager.cleanup()
-        }
+        if active?.id == modelID { await evictAll() }
     }
 
     func evictAll() async {
-        cohereLoaded.removeAll()
-        let managers = parakeetManagers.values
-        parakeetManagers.removeAll()
-        for manager in managers {
-            await manager.cleanup()
-        }
+        let previous = active?.value
+        active = nil
+        if case let .parakeet(manager) = previous { await manager.cleanup() }
     }
 }

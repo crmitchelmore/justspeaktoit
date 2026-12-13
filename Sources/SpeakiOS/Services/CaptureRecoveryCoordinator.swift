@@ -350,11 +350,7 @@ public final class CaptureRecoveryCoordinator: ObservableObject {
     /// supported batch model when the selected one only works live, because a
     /// recovery has a file and no microphone.
     static func recoveryModel() -> String {
-        let selected = AppSettings.shared.selectedModel
-        if AppSettings.supportedBatchModels.contains(where: { $0.id == selected }) {
-            return selected
-        }
-        return AppSettings.supportedBatchModels.first?.id ?? selected
+        AppSettings.shared.selectedRecoveryModel()
     }
 }
 

@@ -4,19 +4,19 @@ import SpeakiOSLib
 
 /// Dispatches downloaded local transcription models on iOS to the runtime that
 /// owns their `LocalTranscriptionEngine` (WhisperKit or FluidAudio).
-final class CompositeIOSLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @unchecked Sendable {
-    private let whisperKit: IOSLocalTranscriptionEngine
-    private let fluidAudio: IOSLocalTranscriptionEngine
+final class CompositeIOSLocalTranscriptionEngine: IOSLocalModelPreparing, @unchecked Sendable {
+    private let whisperKit: IOSLocalModelPreparing
+    private let fluidAudio: IOSLocalModelPreparing
 
     init(
-        whisperKit: IOSLocalTranscriptionEngine = WhisperKitLocalTranscriptionEngine(),
-        fluidAudio: IOSLocalTranscriptionEngine = FluidAudioLocalTranscriptionEngine()
+        whisperKit: IOSLocalModelPreparing = WhisperKitLocalTranscriptionEngine(),
+        fluidAudio: IOSLocalModelPreparing = FluidAudioLocalTranscriptionEngine()
     ) {
         self.whisperKit = whisperKit
         self.fluidAudio = fluidAudio
     }
 
-    private func engine(for model: LocalTranscriptionModel) -> IOSLocalTranscriptionEngine {
+    private func engine(for model: LocalTranscriptionModel) -> IOSLocalModelPreparing {
         switch model.engine {
         case .fluidAudio:
             return fluidAudio
@@ -39,6 +39,15 @@ final class CompositeIOSLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @
 
     func install(_ model: LocalTranscriptionModel, progress: @escaping @Sendable (Double) -> Void) async throws {
         try await engine(for: model).install(model, progress: progress)
+    }
+
+    func prepare(_ model: LocalTranscriptionModel) async throws {
+        try await engine(for: model).prepare(model)
+    }
+
+    func unload() async {
+        await whisperKit.unload()
+        await fluidAudio.unload()
     }
 
     func remove(_ model: LocalTranscriptionModel) throws {

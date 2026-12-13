@@ -119,8 +119,8 @@ enum KeyboardStatusCopy {
             // Reported both before recording (missing model or credentials,
             // nothing recorded) and after a failed polish (raw transcript saved
             // to History), so the copy must hold for either.
-            return "This profile is unavailable. Open Just Speak to check its model and credentials. "
-                + "Anything already recorded is saved in the app's History."
+            return "Check the transcription and polish models in Just Speak. "
+                + "If polishing failed, your original text is in History."
         }
     }
 }

@@ -211,8 +211,14 @@ public struct IOSLocalCleanup: Sendable {
             userMessage: userMessage,
             timeout: timeout
         )
-        if LocalCleanupPrompt.containsThinking(reply) { throw IOSLocalCleanupError.thinkingAloud(name) }
-        let cleaned = LocalCleanupPrompt.unwrappedReply(reply)
+        // Some non-thinking Qwen replies echo the empty assistant prefix.
+        // Strip only one leading empty pair. Embedded, unclosed, repeated
+        // and non-empty reasoning tags must still fail the normal guard.
+        let answer = reply.replacingOccurrences(
+            of: #"^\s*<think>\s*</think>\s*"#, with: "", options: .regularExpression
+        )
+        if LocalCleanupPrompt.containsThinking(answer) { throw IOSLocalCleanupError.thinkingAloud(name) }
+        let cleaned = LocalCleanupPrompt.unwrappedReply(answer)
         guard !cleaned.isEmpty else { throw IOSLocalCleanupError.noUsableAnswer(name) }
         return cleaned
     }

@@ -9,8 +9,7 @@ extension KeyboardHandoffStore {
             requestID: requestID,
             allowedFrom: [.requested],
             phase: .recording,
-            now: now,
-            lifetime: Self.requestLifetime
+            now: now
         )
     }
 
@@ -20,8 +19,7 @@ extension KeyboardHandoffStore {
             requestID: requestID,
             allowedFrom: [.recording, .finishRequested],
             phase: .transcribing,
-            now: now,
-            lifetime: Self.transcriptionLifetime
+            now: now
         )
     }
 
@@ -38,8 +36,7 @@ extension KeyboardHandoffStore {
             allowedFrom: [.transcribing],
             phase: .completed,
             transcript: trimmed,
-            now: now,
-            lifetime: Self.resultLifetime
+            now: now
         )
     }
 
@@ -47,7 +44,7 @@ extension KeyboardHandoffStore {
     public func failHistoryWrite(requestID: UUID, now: Date = Date()) throws -> KeyboardHandoffRecord {
         try writeStatus(
             requestID: requestID, allowedFrom: [.transcribing], phase: .failed,
-            failureCode: .unknown, historyWriteFailed: true, now: now, lifetime: Self.resultLifetime
+            failureCode: .unknown, historyWriteFailed: true, now: now
         )
     }
 
@@ -62,8 +59,7 @@ extension KeyboardHandoffStore {
             allowedFrom: [.requested, .recording, .finishRequested, .transcribing],
             phase: .failed,
             failureCode: code,
-            now: now,
-            lifetime: Self.resultLifetime
+            now: now
         )
     }
 }
@@ -120,6 +116,28 @@ extension KeyboardHandoffStore {
         }
     }
 
+    /// Only the app's transcribing status gets the longer budget. Extending
+    /// the intent would also keep a completed transcript insertable longer.
+    private static func statusLifetime(
+        for phase: KeyboardHandoffRecord.Phase, profile: KeyboardDictationProfileOption?
+    ) -> TimeInterval {
+        switch phase {
+        case .requested, .recording: return requestLifetime
+        case .finishRequested: return transcriptionLifetime
+        case .completed, .cancelled, .failed: return resultLifetime
+        case .transcribing:
+            guard let profile, profile.transcriptionMode == .batch,
+                  ModelRouting.family(for: profile.transcriptionModelIdentifier).isDownloadedLocal else {
+                return transcriptionLifetime
+            }
+            // Cold model load and inference share the recording watchdog.
+            // Allow the iOS cleanup budget and a bounded durable History write.
+            let polish: TimeInterval = profile.polishes ? 120 : 0
+            let save: TimeInterval = 15
+            return CaptureWatchdogPolicy.finalisationDeadlineSeconds(isBatch: true) + polish + save
+        }
+    }
+
     /// App-owned status write. Transitions validate against the merged view
     /// (so a pending extension cancel blocks app transitions) and are
     /// monotonic: a terminal phase is absorbing.
@@ -130,8 +148,7 @@ extension KeyboardHandoffStore {
         transcript: String? = nil,
         failureCode: KeyboardHandoffRecord.FailureCode? = nil,
         historyWriteFailed: Bool? = nil,
-        now: Date,
-        lifetime: TimeInterval
+        now: Date
     ) throws -> KeyboardHandoffRecord {
         let record = try lock.withLock {
             guard let defaults else { throw KeyboardHandoffStoreError.unavailable }
@@ -144,6 +161,7 @@ extension KeyboardHandoffStore {
             guard allowedFrom.contains(current.phase) else {
                 throw KeyboardHandoffStoreError.invalidTransition
             }
+            let lifetime = Self.statusLifetime(for: phase, profile: current.profile)
             let status = StatusRecord(
                 requestID: requestID,
                 phase: phase,

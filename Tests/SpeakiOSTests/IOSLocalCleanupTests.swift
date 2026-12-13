@@ -119,6 +119,26 @@ final class IOSLocalCleanupTests: XCTestCase {
         XCTAssertEqual(result, "Hi.")
     }
 
+    func testCleanupAcceptsOnlyOneLeadingEmptyReasoningBlock() async throws {
+        try installModel()
+        engine.reply = "<think>\n\n</think>\n\nSend the report."
+        let words = try await cleanup().clean("send the report", modelID: model.catalogueID)
+        XCTAssertEqual(words, "Send the report.")
+        engine.reply = " <think>  </think>\n" + #"{"transcript":"Hi."}"#
+        let object = try await cleanup().clean("hi", modelID: model.catalogueID)
+        XCTAssertEqual(object, "Hi.")
+        for invalid in ["<think>draft</think>Hi", "Hi<think></think>", "<think></think><think></think>Hi", "<think>"] {
+            engine.reply = invalid
+            await assertThrows(.thinkingAloud(model.displayName)) {
+                try await self.cleanup().clean("hi", modelID: self.model.catalogueID)
+            }
+        }
+        engine.reply = "<think>\n</think>"
+        await assertThrows(.noUsableAnswer(model.displayName)) {
+            try await self.cleanup().clean("hi", modelID: self.model.catalogueID)
+        }
+    }
+
     func testOffered_upgradesRespectMemoryAndPreserveExistingSelections() {
         func offered(_ gibibytes: UInt64) -> Set<String> {
             Set(IOSLocalCleanupModels.offered(physicalMemory: gibibytes << 30).map(\.catalogueID))

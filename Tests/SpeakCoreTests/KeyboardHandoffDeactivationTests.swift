@@ -16,9 +16,7 @@ import XCTest
 /// writes from two processes; this one covers *absence* — one process going
 /// quiet for a while and coming back.
 ///
-/// Every store method takes `now:`, so the whole lifetime table
-/// (`requestLifetime` 180s, `transcriptionLifetime` 90s, `resultLifetime` 60s)
-/// is exercised deterministically.
+/// Every phase, including a slow on-device batch, runs on the injected clock.
 final class KeyboardHandoffDeactivationTests: XCTestCase {
     private var suiteName: String!
     private var defaults: UserDefaults!
@@ -53,10 +51,12 @@ final class KeyboardHandoffDeactivationTests: XCTestCase {
     /// the instant the transcription window opened.
     @discardableResult
     private func startTranscribing(
-        targetDocumentIdentifier: UUID? = nil
+        targetDocumentIdentifier: UUID? = nil,
+        profile: KeyboardDictationProfileOption? = nil
     ) throws -> (requestID: UUID, transcribingFrom: Date) {
         let request = try ext.createRequest(
             targetDocumentIdentifier: targetDocumentIdentifier,
+            profile: profile,
             now: start
         )
         _ = try app.markRecording(requestID: request.requestID, now: start)
@@ -64,6 +64,49 @@ final class KeyboardHandoffDeactivationTests: XCTestCase {
         _ = try ext.requestFinish(requestID: request.requestID, now: finishedAt)
         _ = try app.markTranscribing(requestID: request.requestID, now: finishedAt)
         return (request.requestID, finishedAt)
+    }
+
+    private func profile(
+        _ model: String, mode: KeyboardDictationTranscriptionMode = .batch, polish: Bool = false
+    ) -> KeyboardDictationProfileOption {
+        KeyboardDictationProfileCatalog.selection(for: KeyboardAppProfileConfiguration(
+            transcriptionMode: mode, transcriptionModelIdentifier: model, languageIdentifier: "en",
+            postProcessingEnabled: polish, postProcessingModelIdentifier: polish ? "local/post-processing/test" : nil
+        )).selectedProfile
+    }
+
+    func testDownloadedBatch_canFinishAfterOldDeadlineWithoutExtendingCompletedResult() throws {
+        let (id, stopped) = try startTranscribing(profile: profile(FluidAudioLocalModels.cohereTranscribeID))
+        let finished = stopped.addingTimeInterval(CaptureWatchdogPolicy.finalisationDeadlineSeconds(isBatch: true))
+        XCTAssertEqual(ext.activeRecord(now: finished)?.phase, .transcribing)
+        let result = try app.complete(requestID: id, transcript: "cold load", now: finished)
+        XCTAssertEqual(result.expiresAt, finished.addingTimeInterval(KeyboardHandoffStore.resultLifetime))
+        XCTAssertEqual(ext.readyResult(requestID: id, now: finished), "cold load")
+        XCTAssertNil(ext.activeRecord(now: result.expiresAt))
+    }
+
+    func testDownloadedBatch_hasAFixedDeadlineIncludingOnlyRequestedPolish() throws {
+        for polish in [false, true] {
+            let (id, stopped) = try startTranscribing(profile: profile("local/whisperkit/tiny", polish: polish))
+            let batch = CaptureWatchdogPolicy.finalisationDeadlineSeconds(isBatch: true)
+            let deadline = stopped.addingTimeInterval(batch + (polish ? 120 : 0) + 15)
+            XCTAssertEqual(ext.activeRecord(now: deadline.addingTimeInterval(-1))?.phase, .transcribing)
+            XCTAssertEqual(ext.activeRecord(now: deadline)?.failureCode, .timedOut)
+            XCTAssertThrowsError(try app.complete(requestID: id, transcript: "late", now: deadline))
+        }
+    }
+
+    func testStreamingAndRemoteBatch_keepOriginalTranscriptionWindow() throws {
+        for option in [
+            profile("openai/gpt-transcribe", polish: true),
+            profile(AppleLocalModels.legacySpeechModelID, mode: .streaming),
+            profile("local/whisperkit/tiny", mode: .streaming)
+        ] {
+            let (_, stopped) = try startTranscribing(profile: option)
+            let deadline = stopped.addingTimeInterval(KeyboardHandoffStore.transcriptionLifetime)
+            XCTAssertEqual(ext.activeRecord(now: deadline.addingTimeInterval(-1))?.phase, .transcribing)
+            XCTAssertEqual(app.activeRecord(now: deadline)?.failureCode, .timedOut)
+        }
     }
 
     // MARK: - The keyboard goes away mid-transcription

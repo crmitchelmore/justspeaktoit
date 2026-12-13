@@ -128,6 +128,7 @@ public enum IOSLocalTranscriptionModels {
     /// Transcribes a completed recording with a downloaded model. Refuses
     /// rather than uploading when the model or engine is missing; a silent
     /// recording throws `emptyTranscript`, never placeholder text.
+    @MainActor
     static func transcribe(
         at url: URL,
         modelID: String,
@@ -137,8 +138,23 @@ public enum IOSLocalTranscriptionModels {
     ) async throws -> TranscriptionResult {
         let (model, engine) = try requireReady(modelID, engine: engine, imported: imported)
         beginUse(model.id)
-        defer { endUse(model.id) }
-        let raw = try await engine.transcribe(fileAt: url, model: model, language: language)
+        let readiness = IOSLocalModelReadiness.shared
+        readiness.beganTranscription()
+        defer {
+            endUse(model.id)
+            readiness.finishedTranscription()
+        }
+        if let runtime = engine as? IOSLocalModelPreparing {
+            try await readiness.prepare(model, using: runtime)
+            try Task.checkCancellation()
+        }
+        let raw: String
+        do {
+            raw = try await engine.transcribe(fileAt: url, model: model, language: language)
+        } catch {
+            readiness.reportFailure(model.id, error: error)
+            throw error
+        }
         let text = TranscriptPostProcessingPolicy.cleanedWhisperTranscript(raw)
         guard !text.isEmpty else { throw IOSBatchTranscriptionError.emptyTranscript }
         return TranscriptionResult(

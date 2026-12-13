@@ -5,15 +5,17 @@ import SwiftUI
 /// Local › Downloaded Model rows on the Transcription page: which downloaded
 /// model transcribes recordings, and a warning when it isn't downloaded yet.
 struct IOSDownloadedModelPicker: View {
+    @ObservedObject private var readiness = IOSLocalModelReadiness.shared
     @ObservedObject private var manager = IOSLocalModelManager.shared
     @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
-        Picker("Downloaded Model", selection: selection) {
+        Picker("Downloaded Model · Batch", selection: selection) {
             ForEach(manager.models, id: \.id) { model in
                 HStack {
                     Text(model.displayName)
                     Spacer()
+                    Text("Batch").font(.caption).foregroundStyle(.secondary)
                     if manager.state(for: model) != .installed {
                         Text("Not downloaded").font(.caption).foregroundStyle(.secondary)
                     }
@@ -23,6 +25,7 @@ struct IOSDownloadedModelPicker: View {
             }
         }
         .pickerStyle(.navigationLink)
+        .disabled(readiness.phase == .loading)
         .accessibilityIdentifier("downloadedTranscriptionModelPicker")
 
         if let model = IOSLocalTranscriptionModels.model(for: settings.batchTranscriptionModel),
@@ -45,7 +48,15 @@ struct IOSDownloadedModelPicker: View {
     private var selection: Binding<String> {
         Binding(
             get: { WhisperKitHuggingFaceModels.normalizedModelID(settings.batchTranscriptionModel) },
-            set: { settings.selectDownloadedTranscriptionModel($0) }
+            set: { identifier in
+                guard let model = manager.models.first(where: { $0.id == identifier }) else { return }
+                if manager.state(for: model) == .installed {
+                    Task { await readiness.use(model, settings: settings) }
+                } else {
+                    readiness.release()
+                    settings.selectDownloadedTranscriptionModel(identifier)
+                }
+            }
         )
     }
 }
@@ -53,6 +64,7 @@ struct IOSDownloadedModelPicker: View {
 /// Rows of Settings › Transcription › Downloaded Models: every downloadable
 /// Whisper model with its size, state and actions, then a Hugging Face import.
 struct IOSDownloadedModelsList: View {
+    @ObservedObject private var readiness = IOSLocalModelReadiness.shared
     @ObservedObject private var manager = IOSLocalModelManager.shared
     @ObservedObject private var settings = AppSettings.shared
     @State private var importRepository = ""
@@ -76,6 +88,7 @@ struct IOSDownloadedModelsList: View {
                 isRecommended: manager.isRecommended(model),
                 isSelected: isActive(model),
                 isImported: manager.isImported(model),
+                preparation: readiness.phase(for: model.id), busy: readiness.phase == .loading,
                 actions: actions(for: model)
             )
         }
@@ -101,9 +114,9 @@ struct IOSDownloadedModelsList: View {
         .accessibilityIdentifier("downloadedModelImportDisclosure")
 
         SettingsFootnote(
-            "Downloaded models transcribe each recording on \(DeviceCopy.thisDevice) after you stop; "
-                + "audio is never uploaded and there is no live text. Larger models are more accurate "
-                + "but slower and need more memory. Imports must be WhisperKit Core ML models."
+            "Batch models transcribe on \(DeviceCopy.thisDevice) after you stop. Use loads the model into memory "
+                + "and releases the previous one. You can switch models without downloading them again. "
+                + "Imports must be WhisperKit Core ML models."
         )
         .onAppear { manager.refresh() }
         .alert(
@@ -124,7 +137,7 @@ struct IOSDownloadedModelsList: View {
         IOSDownloadedModelRow.Actions(
             download: { manager.download(model) },
             cancel: { manager.cancelDownload(model) },
-            use: { settings.selectDownloadedTranscriptionModel(model.id) },
+            use: { Task { await readiness.use(model, settings: settings) } },
             remove: {
                 perform { manager.isImported(model) ? try manager.removeImport(model) : try manager.remove(model) }
             }
@@ -158,6 +171,7 @@ struct IOSDownloadedModelRow: View {
         let id: String
         let displayName: String
         let approximateSizeMB: Int
+        var isTranscription = false
     }
 
     struct Actions {
@@ -174,6 +188,8 @@ struct IOSDownloadedModelRow: View {
     let isSelected: Bool
     let isImported: Bool
     let actions: Actions
+    var preparation: IOSLocalModelReadiness.Phase?
+    var busy = false
 
     init(
         model: Model, state: IOSLocalModelInstallState, sizeBytes: Int64?, isRecommended: Bool, isSelected: Bool,
@@ -190,13 +206,18 @@ struct IOSDownloadedModelRow: View {
 
     init(
         model: LocalTranscriptionModel, state: IOSLocalModelInstallState, sizeBytes: Int64?, isRecommended: Bool,
-        isSelected: Bool, isImported: Bool, actions: Actions
+        isSelected: Bool, isImported: Bool, preparation: IOSLocalModelReadiness.Phase?, busy: Bool, actions: Actions
     ) {
         self.init(
-            model: Model(id: model.id, displayName: model.displayName, approximateSizeMB: model.approximateSizeMB),
+            model: Model(
+                id: model.id, displayName: model.displayName, approximateSizeMB: model.approximateSizeMB,
+                isTranscription: true
+            ),
             state: state, sizeBytes: sizeBytes, isRecommended: isRecommended, isSelected: isSelected,
             isImported: isImported, actions: actions
         )
+        self.preparation = preparation
+        self.busy = busy
     }
 
     /// Stable automation suffix: `local/whisperkit/base` → `local-whisperkit-base`.
@@ -221,11 +242,21 @@ struct IOSDownloadedModelRow: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("downloadedModelRow.\(suffix)")
                 Spacer()
-                if isSelected {
+                if isSelected && state == .installed {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.primary)
                         .accessibilityHidden(true)
                 }
+            }
+            if model.id == FluidAudioLocalModels.cohereTranscribeID {
+                Text("Cohere 2B needs iOS 18 or later. The first load can take minutes and use a lot of memory. "
+                    + "Keep Just Speak open. If memory is tight, use Whisper Tiny.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if case let .failed(message) = preparation {
+                Text(message).font(.footnote).foregroundStyle(.red)
+                    .accessibilityIdentifier("downloadedModelLoadError.\(suffix)")
             }
             if case .downloading(let fraction) = state {
                 ProgressView(value: fraction)
@@ -238,6 +269,14 @@ struct IOSDownloadedModelRow: View {
         .padding(.vertical, 2)
         .onChange(of: state) { _, newState in
             announce(newState)
+        }
+        .onChange(of: preparation) { _, phase in
+            guard let phase else { return }
+            switch phase {
+            case .loading: AccessibilityNotification.Announcement("Loading \(model.displayName)").post()
+            case .ready: AccessibilityNotification.Announcement("\(model.displayName) is ready").post()
+            case let .failed(reason): AccessibilityNotification.Announcement(reason).post()
+            }
         }
     }
 
@@ -254,13 +293,18 @@ struct IOSDownloadedModelRow: View {
                     .accessibilityLabel("Cancel downloading \(model.displayName)")
                     .accessibilityIdentifier("downloadedModelCancel.\(suffix)")
             case .installed:
-                if !isSelected {
-                    Button("Use") { actions.use() }
-                        .accessibilityLabel("Use \(model.displayName)")
+                if preparation == .loading {
+                    ProgressView("Loading…")
+                        .accessibilityLabel("Loading \(model.displayName) into memory")
+                        .accessibilityIdentifier("downloadedModelLoading.\(suffix)")
+                } else if !isSelected || (model.isTranscription && preparation != .ready) {
+                    Button(useTitle) { actions.use() }
+                        .disabled(busy)
+                        .accessibilityLabel("\(useTitle) \(model.displayName)")
                         .accessibilityIdentifier("downloadedModelUse.\(suffix)")
                 }
             }
-            if state == .installed || (isImported && !isDownloading) {
+            if preparation != .loading, state == .installed || (isImported && !isDownloading) {
                 Button(isImported ? "Remove Import" : "Remove", role: .destructive) { actions.remove() }
                     .accessibilityLabel("Remove \(model.displayName)")
                     .accessibilityIdentifier("downloadedModelRemove.\(suffix)")
@@ -269,6 +313,11 @@ struct IOSDownloadedModelRow: View {
         // Separate tap targets inside one List row.
         .buttonStyle(.borderless)
         .font(.callout)
+    }
+
+    private var useTitle: String {
+        if case .failed = preparation { return "Retry loading" }
+        return isSelected ? "Load" : "Use"
     }
 
     private var isDownloading: Bool {
@@ -296,13 +345,19 @@ struct IOSDownloadedModelRow: View {
         case .notInstalled: return "Not downloaded"
         case .downloading(let fraction):
             return fraction >= 1 ? "Verifying files…" : "Downloading \(Int(fraction * 100))%"
-        case .installed: return isSelected ? "Downloaded · In use" : "Downloaded"
+        case .installed:
+            if preparation == .ready { return isSelected ? "Selected · Ready" : "Ready" }
+            if preparation == .loading { return "Loading into memory" }
+            if isSelected && !model.isTranscription { return "Selected · Loads when you polish" }
+            if isSelected { return "Selected · Not loaded" }
+            return "Downloaded"
         case .failed(let message): return "Failed: \(message)"
         }
     }
 
     private var detail: String {
         var parts = [sizeText, stateText]
+        if model.isTranscription { parts.insert("Batch", at: 0) }
         if !isRecommended { parts.append("May be slow on \(DeviceCopy.thisDevice)") }
         return parts.joined(separator: " · ")
     }

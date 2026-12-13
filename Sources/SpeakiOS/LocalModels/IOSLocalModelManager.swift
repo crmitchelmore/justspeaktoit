@@ -105,8 +105,8 @@ public final class IOSLocalModelManager: ObservableObject {
         }
         guard !engine.isInstalled(model), !IOSLocalTranscriptionModels.isInUse(model.id) else { return }
         // Do not load multiple large Core ML bundles at once across windows.
-        guard downloads.isEmpty else {
-            states[model.id] = .failed("Finish or cancel the other transcription model download first.")
+        guard downloads.isEmpty, IOSLocalModelReadiness.shared.phase != .loading else {
+            states[model.id] = .failed("Wait for the other transcription model to finish downloading or loading.")
             return
         }
         guard prepareDownload(model, engine: engine) else { return }
@@ -188,6 +188,9 @@ public final class IOSLocalModelManager: ObservableObject {
             throw IOSLocalTranscriptionError.modelInUse(model.displayName)
         }
         guard let engine = engineProvider() else { throw IOSLocalTranscriptionError.engineUnavailable }
+        if IOSLocalModelReadiness.shared.phase(for: model.id) != nil {
+            IOSLocalModelReadiness.shared.release()
+        }
         try engine.remove(model)
         sizes[model.id] = nil
         states[model.id] = .notInstalled

@@ -111,10 +111,7 @@ public struct SettingsView: View {
     private func status(for page: IOSSettingsPage) -> String? {
         switch page {
         case .transcription:
-            let location = settings.transcriptionLocation
-            return location == .remote
-                ? "\(location.displayName) · \(settings.remoteTranscriptionMode.displayName)"
-                : location.displayName
+            return "\(settings.transcriptionLocation.displayName) · \(settings.transcriptionMode.displayName)"
         case .postProcessing:
             return settings.autoPostProcess ? "Auto" : nil
         case .apiKeys:

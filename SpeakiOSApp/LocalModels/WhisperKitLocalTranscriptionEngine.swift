@@ -2,7 +2,6 @@ import CryptoKit
 import Foundation
 import SpeakCore
 import SpeakiOSLib
-import UIKit
 import WhisperKit
 
 /// Runs downloaded WhisperKit Core ML models on iOS. WhisperKit is compiled
@@ -12,7 +11,7 @@ import WhisperKit
 /// Each model gets its own directory under Application Support, keyed by a
 /// hash of its `local/...` identifier, holding the Hub download and an
 /// `installed.json` marker written only after the model has loaded once.
-final class WhisperKitLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @unchecked Sendable {
+final class WhisperKitLocalTranscriptionEngine: IOSLocalModelPreparing, @unchecked Sendable {
     private struct Marker: Codable {
         let version: Int
         let modelID: String
@@ -22,7 +21,6 @@ final class WhisperKitLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
     private let root: URL
     private let fileManager: FileManager
     private let pipelines = WhisperKitPipelineSlot()
-    private var memoryWarningObserver: NSObjectProtocol?
 
     init(
         root: URL = IOSLocalModelsDirectory.root().appendingPathComponent("WhisperKit", isDirectory: true),
@@ -30,19 +28,7 @@ final class WhisperKitLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
     ) {
         self.root = root
         self.fileManager = fileManager
-        let pipelines = pipelines
-        memoryWarningObserver = NotificationCenter.default.addObserver(
-            forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: nil
-        ) { _ in
-            Task { await pipelines.evict() }
-        }
     }
-
-    deinit {
-        if let memoryWarningObserver { NotificationCenter.default.removeObserver(memoryWarningObserver) }
-    }
-
-    // MARK: - IOSLocalTranscriptionEngine
 
     func isInstalled(_ model: LocalTranscriptionModel) -> Bool {
         modelFolder(for: model) != nil
@@ -102,14 +88,26 @@ final class WhisperKitLocalTranscriptionEngine: IOSLocalTranscriptionEngine, @un
         try fileManager.removeItem(at: slot)
     }
 
-    func transcribe(fileAt url: URL, model: LocalTranscriptionModel, language: String?) async throws -> String {
+    func prepare(_ model: LocalTranscriptionModel) async throws {
+        _ = try await loadedPipeline(for: model)
+    }
+
+    func unload() async {
+        await pipelines.evict()
+    }
+
+    private func loadedPipeline(for model: LocalTranscriptionModel) async throws -> LoadedWhisperKit {
         guard let folder = modelFolder(for: model) else {
             throw IOSLocalTranscriptionError.notDownloaded(model.displayName)
         }
         let config = configuration(for: model, folder: folder, base: downloadBase(for: model))
-        let loaded = try await pipelines.pipeline(for: model.id) {
+        return try await pipelines.pipeline(for: model.id) {
             LoadedWhisperKit(pipeline: try await WhisperKitIOSOffMain.load(config))
         }
+    }
+
+    func transcribe(fileAt url: URL, model: LocalTranscriptionModel, language: String?) async throws -> String {
+        let loaded = try await loadedPipeline(for: model)
         try Task.checkCancellation()
         let texts = try await WhisperKitIOSOffMain.transcribe(
             loaded.pipeline, audioPath: url.path, decodeOptions: Self.decodingOptions(language: language)

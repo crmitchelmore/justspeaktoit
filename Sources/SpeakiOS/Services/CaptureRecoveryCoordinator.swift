@@ -43,7 +43,7 @@ public final class CaptureRecoveryCoordinator: ObservableObject {
         /// provider can transcribe.
         var isTranscribableAudio: @MainActor (URL) -> Bool
         var deleteRecording: @MainActor (URL) -> Void
-        var transcribe: @MainActor (URL) async throws -> String
+        var transcribe: @MainActor (URL, String) async throws -> String
         var recoveryModel: @MainActor () -> String
         var saveToHistory: @MainActor (iOSHistoryItem) async -> Bool
         var preferences: UserDefaults
@@ -57,7 +57,7 @@ public final class CaptureRecoveryCoordinator: ObservableObject {
                 fileExists: { FileManager.default.fileExists(atPath: $0.path) },
                 isTranscribableAudio: CaptureRecoveryCoordinator.isTranscribableAudio(at:),
                 deleteRecording: AudioRecordingPersistence.deleteRecording(at:),
-                transcribe: { try await CaptureRecoveryCoordinator.transcribe(url: $0) },
+                transcribe: { try await CaptureRecoveryCoordinator.transcribe(url: $0, model: $1) },
                 recoveryModel: CaptureRecoveryCoordinator.recoveryModel,
                 saveToHistory: { await iOSHistoryManager.shared.upsertAndWait($0) },
                 preferences: .standard
@@ -219,9 +219,10 @@ public final class CaptureRecoveryCoordinator: ObservableObject {
             // single recovering slot forever: this recording could not be
             // retried and no other recording could be recovered. The bound
             // restores a retryable state; the audio is untouched either way.
+            let model = self.dependencies.recoveryModel()
             let transcribe = self.dependencies.transcribe
             let text = try await CaptureDeadline.result(
-                of: { try await transcribe(url) },
+                of: { try await transcribe(url, model) },
                 orNilAfter: CaptureRecoveryPolicy.recoveryDeadlineSeconds
             )
             guard let text else {
@@ -241,8 +242,7 @@ public final class CaptureRecoveryCoordinator: ObservableObject {
             // item's identity *is* the claim's run, so History already replaces
             // by id: retrying an interrupted recovery re-files the same row
             // rather than adding another.
-            let durable = await self.saveRecovered(trimmed, for: finding)
-            guard durable else {
+            guard await self.saveRecovered(trimmed, model: model, for: finding) else {
                 self.fail(finding, "History could not be saved. The audio is still here.")
                 return false
             }
@@ -282,12 +282,12 @@ public final class CaptureRecoveryCoordinator: ObservableObject {
         self.outcome = nil
     }
 
-    private func saveRecovered(_ text: String, for finding: CaptureRecoveryFinding) async -> Bool {
+    private func saveRecovered(_ text: String, model: String, for finding: CaptureRecoveryFinding) async -> Bool {
         await self.dependencies.saveToHistory(iOSHistoryItem(
             id: finding.run,
             createdAt: finding.startedAt,
             transcription: text,
-            model: self.dependencies.recoveryModel(),
+            model: model,
             duration: 0,
             wordCount: text.split(whereSeparator: \.isWhitespace).count,
             originPlatform: Self.recoveredOrigin
@@ -350,11 +350,7 @@ public final class CaptureRecoveryCoordinator: ObservableObject {
     /// supported batch model when the selected one only works live, because a
     /// recovery has a file and no microphone.
     static func recoveryModel() -> String {
-        let selected = AppSettings.shared.selectedModel
-        if AppSettings.supportedBatchModels.contains(where: { $0.id == selected }) {
-            return selected
-        }
-        return AppSettings.supportedBatchModels.first?.id ?? selected
+        AppSettings.shared.selectedRecoveryModel()
     }
 }
 

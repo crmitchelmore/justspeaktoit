@@ -60,7 +60,7 @@ final class TranscriptionSelectionPersistenceTests: XCTestCase {
         XCTAssertEqual(reloaded.selectedModel, FluidAudioLocalModels.parakeetEOUID)
     }
 
-    func testStreamingAndBatchDownloadListsAreDisjoint() {
+    func testStreamingAndBatchDownloadLists_areDisjoint() {
         let manager = IOSLocalModelManager(engine: { nil })
         let live = manager.models(for: .streaming).map(\.id)
         let batch = manager.models(for: .batch).map(\.id)

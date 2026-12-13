@@ -110,9 +110,10 @@ final class ActionButtonSettingsUITests: XCTestCase {
         let localMode = app.segmentedControls["localTranscriptionEnginePicker"]
         XCTAssertTrue(localMode.buttons["Streaming"].exists)
         XCTAssertTrue(localMode.buttons["Batch"].exists)
-        let realtime = app.buttons["downloadedModelDownload.local-streaming-fluidaudio-parakeet-realtime-eou-120m"]
+        let rows = app.descendants(matching: .any)
+        let realtime = rows["downloadedModelRow.local-streaming-fluidaudio-parakeet-realtime-eou-120m"]
         XCTAssertTrue(realtime.waitForExistence(timeout: Self.elementTimeout))
-        XCTAssertFalse(app.buttons["downloadedModelDownload.local-whisperkit-tiny"].exists)
+        XCTAssertFalse(rows["downloadedModelRow.local-whisperkit-tiny"].exists)
         let remoteModelPicker = app.descendants(matching: .any)["remoteStreamingModelPicker"]
         XCTAssertTrue(
             app.tap(locationPicker.buttons["Remote"], until: remoteModelPicker, timeout: Self.elementTimeout),

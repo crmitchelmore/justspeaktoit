@@ -893,7 +893,7 @@ sessions:
         core: false
         build: "The first iPhone Alpha with FluidAudio Parakeet and Cohere Transcribe local models"
         steps:
-          - "Open Settings \u203a Transcription \u203a Local \u203a Downloaded Models."
+          - "Open Settings \u203a Transcription \u203a Local \u203a Batch \u203a Downloaded Models."
           - "Download Parakeet TDT v2 (English), select it, and record a short test sentence."
           - "Optionally on a 6 GB+ device, download Cohere Transcribe (2B, 14 Languages), select it, and record a short test sentence."
         expected: "Both Parakeet TDT v2/v3 and Cohere Transcribe appear in Downloaded Models, download cleanly, and transcribe on-device with no network upload."

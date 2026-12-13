@@ -159,6 +159,10 @@ public enum IOSLocalTranscriptionModels {
             if cohere { try readiness.safety.begin(explicit: false, cold: false) }
             defer { if cohere { readiness.safety.end() } }
             raw = try await engine.transcribe(fileAt: url, model: model, language: language)
+        } catch IOSCohereSafety.Failure.busy {
+            // The rejected request never used the loaded model. Do not evict
+            // it or attribute a decoder failure to the active transcription.
+            throw IOSCohereSafety.Failure.busy
         } catch {
             readiness.reportFailure(model.id, error: error)
             throw error

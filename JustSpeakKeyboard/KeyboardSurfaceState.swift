@@ -219,7 +219,7 @@ extension KeyboardViewModel {
             liveText: liveText,
             isBusy: isBusy,
             showsBothChips: languageChipLabel != nil && showsLanguageChip && profileChipLabel != nil,
-            profile: selectedProfile
+            profile: statusProfile
         )
     }
 }

@@ -14,7 +14,7 @@ final class ForegroundTestSession: IOSRecordingSession {
     var isBatch = false
     /// Apple leaves the startup backend unresolved, which is what this double
     /// reports for the startup diagnostics boundary.
-    let resolution = IOSTranscriptionSession.Resolution(modelID: "test", backend: .apple, route: nil)
+    var resolution = IOSTranscriptionSession.Resolution(modelID: "test", backend: .apple, route: nil)
     var partialText = ""
     var confidence: Double? = 0.8
     var onPartialResult: ((String, Bool) -> Void)?

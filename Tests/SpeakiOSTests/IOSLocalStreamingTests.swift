@@ -9,7 +9,7 @@ import XCTest
 final class IOSLocalStreamingTests: XCTestCase {
     private let modelID = FluidAudioLocalModels.parakeetEOUID
 
-    func testEOUResolvesOnlyAsLocalStreamingEvenOffline() throws {
+    func testEOU_resolvesOnlyAsLocalStreamingEvenOffline() throws {
         let resolution = try IOSTranscriptionSession.resolve(modelID: modelID, mode: .streaming)
         XCTAssertEqual(resolution.backend, .downloadedLive)
         XCTAssertNil(resolution.route)
@@ -30,7 +30,7 @@ final class IOSLocalStreamingTests: XCTestCase {
         }
     }
 
-    func testRecorderAndLentKeyboardEngineUseSamePreparedModelWithoutCredentials() async throws {
+    func testRecorderAndLentKeyboardEngine_useSamePreparedModelWithoutCredentials() async throws {
         let engine = TestStreamingEngine()
         let previous = IOSLocalTranscriptionEngines.current
         IOSLocalTranscriptionEngines.register(engine)
@@ -70,7 +70,7 @@ final class IOSLocalStreamingTests: XCTestCase {
         XCTAssertEqual(streams, 2)
     }
 
-    func testUninstalledModelFailsBeforeMicrophoneWithoutCloudOrAppleFallback() async throws {
+    func testUninstalledModel_failsBeforeMicrophoneWithoutCloudOrAppleFallback() async throws {
         let previous = IOSLocalTranscriptionEngines.current
         IOSLocalTranscriptionEngines.register(TestStreamingEngine(installed: false))
         defer { IOSLocalTranscriptionEngines.register(previous) }
@@ -85,7 +85,7 @@ final class IOSLocalStreamingTests: XCTestCase {
         }
     }
 
-    func testAudioSessionFailureAfterPreparationReleasesTheDecoder() async throws {
+    func testAudioSessionFailureAfterPreparation_releasesTheDecoder() async throws {
         let previous = IOSLocalTranscriptionEngines.current
         IOSLocalTranscriptionEngines.register(TestStreamingEngine())
         defer {
@@ -106,7 +106,7 @@ final class IOSLocalStreamingTests: XCTestCase {
         }
     }
 
-    func testPCMIsNormalisedInOrderAndPartialArrivesBeforeStop() async throws {
+    func testPCM_isNormalisedInOrderAndPartialArrivesBeforeStop() async throws {
         let stream = TestStream()
         let client = IOSLocalStreamingClient(session: stream)
         let heard = expectation(description: "Live words before stop")
@@ -124,7 +124,7 @@ final class IOSLocalStreamingTests: XCTestCase {
         XCTAssertEqual(client.finalShape, .cumulativeTranscript)
     }
 
-    func testEmptyFinishCannotPromoteAnUnconfirmedDraft() async {
+    func testEmptyFinish_cannotPromoteAnUnconfirmedDraft() async {
         let stream = TestStream(final: "")
         let client = IOSLocalStreamingClient(session: stream)
         let failed = expectation(description: "Missing confirmation")
@@ -138,7 +138,7 @@ final class IOSLocalStreamingTests: XCTestCase {
         await fulfillment(of: [failed], timeout: 3)
     }
 
-    func testQueueOverflowAbortsOnceAndReleasesBlockedAppend() async {
+    func testQueueOverflow_abortsOnceAndReleasesBlockedAppend() async {
         let entered = expectation(description: "Started append")
         let failure = expectation(description: "Failed once")
         let stream = TestStream(block: { entered.fulfill() })

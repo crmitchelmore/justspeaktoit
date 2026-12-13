@@ -55,7 +55,7 @@ final class KeyboardSurfaceStateTests: XCTestCase {
         )).selectedProfile
         var cold = surface(.handoff(.waitingForApp, endReason: nil))
         cold.profile = profile
-        XCTAssertTrue(cold.stripText.contains("on device"))
+        XCTAssertTrue(cold.stripText.contains("Streaming runs on device"))
         XCTAssertTrue(cold.stripText.contains("Just Speak to start the mic"))
         var warm = surface(.handoff(.idle, endReason: nil))
         warm.profile = profile

@@ -166,8 +166,11 @@ final class IOSLocalModelReadiness: ObservableObject {
     }
 
     func makeRoomForPolish() async throws {
+        // A switch publishes its destination before the previous runtime has
+        // finished unloading. Do not start another large load in that interval.
+        guard loading == nil else { throw IOSCohereSafety.Failure.busy }
         if model?.id == FluidAudioLocalModels.cohereTranscribeID {
-            guard loading == nil, transcriptions == 0, !safety.active else {
+            guard transcriptions == 0, !safety.active else {
                 throw IOSCohereSafety.Failure.busy
             }
             release()

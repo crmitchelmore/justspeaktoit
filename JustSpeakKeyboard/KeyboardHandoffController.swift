@@ -82,6 +82,9 @@ final class KeyboardHandoffController: ObservableObject {
     private var contextBeforeInput: () -> String? = { nil }
     private var leadingSeparator: String?
     private var profile: KeyboardDictationProfileOption?
+    // Preferences can change while this keyboard is hidden. The status of
+    // an existing take belongs to the snapshot stored with its request.
+    private(set) var requestProfile: KeyboardDictationProfileOption?
 
     /// Live streaming of the app's interims into the field (issue #1004). All
     /// of the "when to mark, when to finalise, when to clear" reasoning lives
@@ -260,6 +263,7 @@ final class KeyboardHandoffController: ObservableObject {
             )
             leadingSeparator = KeyboardTranscriptStreamer.leadingSeparator(contextBeforeInput: contextBeforeInput())
             requestID = request.requestID
+            requestProfile = request.profile
             // A new run gets a new ledger. An earlier run in this appearance
             // may have abandoned streaming; that verdict belonged to it.
             markedText = newMarkedTextSession()
@@ -411,6 +415,7 @@ final class KeyboardHandoffController: ObservableObject {
             return
         }
         if savedElsewhere != nil { savedElsewhere = nil }
+        requestProfile = record.profile
         liveTranscript = record.interimTranscript ?? ""
 
         if instantSession?.isRecovering == true, record.phase == .requested {

@@ -13,12 +13,12 @@ final class IOSCohereSafety {
         var errorDescription: String? {
             switch self {
             case .interrupted:
-                return "The last Cohere operation was interrupted. Tap Load to try again, or choose Parakeet."
+                return "Cohere was interrupted. Tap Retry loading or choose Parakeet."
             case .insufficientMemory:
                 return "Not enough memory for Cohere right now. Close other apps or choose Parakeet. "
                     + "Your download is still available."
             case .busy:
-                return "Wait for the current transcription or polish to finish before using Cohere."
+                return "Wait for the current model to finish loading, transcribing or polishing."
             }
         }
     }

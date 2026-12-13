@@ -264,16 +264,19 @@ private actor ParakeetStreamingRuntime {
                 if let base = source.baseAddress { channel.update(from: base, count: samples.count) }
             }
             try await manager.appendAudio(buffer)
-            try await manager.processBufferedAudio()
-            // Keep the conversation across pauses. The SDK replays the tail
-            // it held while confirming the utterance boundary.
-            if await manager.eouDetected { try await manager.rearm(keepTranscript: true) }
+            try await drain(manager)
         }
         if !final { return await manager.getPartialTranscript() }
-        // Flush the encoder lookahead before asking for the complete result.
+        // Padding for the encoder lookahead can itself confirm a boundary.
+        // Replay any speech after that boundary before finish clears the tail.
         await manager.injectSilence(0.64)
-        try await manager.processBufferedAudio()
+        try await drain(manager)
         return try await manager.finish()
+    }
+
+    private static func drain(_ manager: StreamingEouAsrManager) async throws {
+        try await manager.processBufferedAudio()
+        if await manager.eouDetected { try await manager.rearm(keepTranscript: true) }
     }
 }
 

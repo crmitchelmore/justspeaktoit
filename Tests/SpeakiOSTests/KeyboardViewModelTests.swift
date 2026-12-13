@@ -234,6 +234,44 @@ final class KeyboardViewModelTests: XCTestCase {
         harness.model.deactivate()
     }
 
+    func testReactivatedKeyboard_keepsCloudStatusUntilTheOriginalTakeFinishes() throws {
+        let harness = makeHarness(
+            engine: FakeEngine(), policy: .disabled,
+            configurePreferences: Self.publishProfileCatalogue, instantReady: true
+        )
+        let model = harness.model
+        let document = DocumentProxy(before: "Host")
+        activate(model, document: document)
+        model.micTapped()
+        let request = try XCTUnwrap(harness.handoffStore.activeRecord())
+        try harness.handoffStore.markRecording(requestID: request.requestID)
+        model.handoff.refresh()
+        model.micTapped()
+        try harness.handoffStore.markTranscribing(requestID: request.requestID)
+        model.deactivate()
+
+        let local = FluidAudioLocalModels.parakeetTDTv3
+        harness.preferences.publishAppProfileSelection(configuration: .init(
+            transcriptionMode: .batch, transcriptionModelIdentifier: local.id,
+            languageIdentifier: "en-GB", postProcessingEnabled: false, postProcessingModelIdentifier: nil
+        ))
+        activate(model, document: document)
+        defer { model.deactivate() }
+        XCTAssertEqual(model.selectedProfile.transcriptionModelIdentifier, local.id)
+        XCTAssertEqual(model.handoff.presentation, .transcribing)
+        XCTAssertEqual(model.surface.profile, request.profile)
+        XCTAssertFalse(model.surface.stripText.contains("on device"))
+
+        try harness.handoffStore.complete(requestID: request.requestID, transcript: "finished")
+        model.handoff.refresh()
+        XCTAssertEqual(document.text, "Host finished")
+        model.deactivate()
+        activate(model, document: document)
+        XCTAssertEqual(model.handoff.presentation, .idle)
+        XCTAssertEqual(model.surface.profile, model.selectedProfile)
+        XCTAssertTrue(model.surface.stripText.contains(local.displayName))
+    }
+
     func testSetupTap_whenOtherPaneBecomesReady_doesNotStartRecording() {
         let harness = makeHarness(engine: FakeEngine(), policy: .disabled)
         activate(harness.model, document: DocumentProxy(before: "Field"))

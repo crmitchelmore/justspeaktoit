@@ -227,6 +227,18 @@ final class KeyboardViewModel: ObservableObject {
         profileSelection.selectedProfile
     }
 
+    /// A resumed request can still be finishing with the previous model.
+    /// Keep the picker and the next take on the user's current preference.
+    var statusProfile: KeyboardDictationProfileOption? {
+        guard mode == .handoff else { return selectedProfile }
+        switch handoff.presentation {
+        case .starting, .recording, .transcribing, .error:
+            return handoff.requestProfile
+        default:
+            return selectedProfile
+        }
+    }
+
     /// Why the selected profile cannot run, as reported by the app; `nil` when it can.
     var profileUnavailableNote: String? {
         profileSelection.selectedProfile.unavailableNote

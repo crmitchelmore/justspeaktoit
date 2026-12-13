@@ -4,11 +4,7 @@ import Combine
 import SpeakCore
 import UIKit
 
-/// Foreground recording coordinator: it publishes the run's state.
-/// ``ForegroundRunOwner`` decides which run and session own capture,
-/// ``ForegroundRunObservation`` what is presented and measured,
-/// ``ForegroundRunLauncher`` which route and session a run starts, and
-/// ``ForegroundLiveActivity`` what the lock screen shows.
+/// Publishes foreground capture state and coordinates the run owner, launcher, observation and Live Activity.
 @MainActor
 final class TranscriberCoordinator: ObservableObject {
     /// Mirrored from the run owner after every transition (#943). `isRunning`
@@ -295,6 +291,10 @@ private extension TranscriberCoordinator {
             stillOwned: { owner.stillOwnsStop(of: session) },
             shown: { liveResult(confidence: confidence, duration: duration) },
             onFailure: { error in
+                if session.resolution.backend == .downloadedLive {
+                    clearShownTranscript()
+                    mirror.clear()
+                }
                 if !(error is CancellationError) { handleError(error) }
                 return rearmHandsFree != nil || captureStopNotice != nil // Explicit Cancel clears content.
             }

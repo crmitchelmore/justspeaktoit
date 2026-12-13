@@ -68,7 +68,7 @@ final class IOSLocalModelReadinessTests: XCTestCase {
         }
     }
 
-    func testInterruptedCohereRunRequiresExplicitRetryAndDoesNotTouchOtherModels() throws {
+    func testInterruptedCohereRun_requiresExplicitRetryAndDoesNotTouchOtherModels() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let terminated = IOSCohereSafety(defaults: defaults, available: { .max })
         try terminated.begin(explicit: true, cold: true)
@@ -81,7 +81,7 @@ final class IOSLocalModelReadinessTests: XCTestCase {
         XCTAssertFalse(IOSCohereSafety(defaults: defaults).interrupted)
     }
 
-    func testLowMemoryRefusesCohereBeforeLoadingOrChangingTheSelection() async {
+    func testLowMemory_refusesCohereBeforeLoadingOrChangingTheSelection() async {
         let safety = IOSCohereSafety(available: { 64 * 1_024 * 1_024 })
         let state = IOSLocalModelReadiness(safety: safety)
         let engine = Engine()
@@ -94,7 +94,28 @@ final class IOSLocalModelReadinessTests: XCTestCase {
         XCTAssertFalse(safety.active)
     }
 
-    func testPolishReleasesCohereBeforeLoadingAnotherLargeModel() async throws {
+    func testSwitchingFromCohere_blocksPolishUntilTheSwitchFinishes() async throws {
+        let engine = Engine()
+        let load = Task { await readiness.use(cohere, settings: settings, engine: engine) }
+        try await waitForStart(engine)
+        await engine.loader.release()
+        await load.value
+
+        let change = Task { await readiness.use(other, settings: settings, engine: engine) }
+        try await waitForStart(engine)
+        do {
+            try await readiness.makeRoomForPolish()
+            XCTFail("Polish must wait for the model switch")
+        } catch IOSCohereSafety.Failure.busy {
+            XCTAssertEqual(readiness.phase(for: other.id), .loading)
+        }
+        await engine.loader.release()
+        await change.value
+        try await readiness.makeRoomForPolish()
+        XCTAssertEqual(readiness.phase(for: other.id), .ready)
+    }
+
+    func testPolish_releasesCohereBeforeLoadingAnotherLargeModel() async throws {
         let engine = Engine()
         let use = Task { await readiness.use(cohere, settings: settings, engine: engine) }
         try await waitForStart(engine)

@@ -141,7 +141,9 @@ struct KeyboardControlRow: View {
     /// An unavailable profile stays selectable (the app may gain the key
     /// later) but says why it cannot run, so a checkmark never implies it will.
     private func profileMenuItem(_ profile: KeyboardDictationProfileOption) -> some View {
-        let title = profile.route == .appHandoff ? "Model · \(profile.keyboardName)" : profile.keyboardName
+        let title = profile.keyboardName
+        let mode = profile.transcriptionMode == .batch ? "Batch" : "Streaming"
+        let item = profile.route == .appHandoff ? "\(title) · \(mode)" : title
         let detail = profile.transcriptionSummary
         let isSelected = profile.id == model.selectedProfileIdentifier
         let note = profile.unavailableNote
@@ -149,12 +151,9 @@ struct KeyboardControlRow: View {
         return Button {
             model.selectProfile(profile.id)
         } label: {
-            Label {
-                Text(title)
-                Text([detail, note].compactMap { $0 }.joined(separator: " · "))
-            } icon: {
-                Image(systemName: symbol)
-            }
+            // The compact keyboard has room for two short choices. The status
+            // strip and VoiceOver carry location, polish and availability.
+            Label(item, systemImage: symbol)
         }
         .accessibilityLabel([title, detail, note].compactMap { $0 }.joined(separator: ". "))
         .accessibilityAddTraits(isSelected ? .isSelected : [])

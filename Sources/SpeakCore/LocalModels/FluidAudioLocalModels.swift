@@ -12,6 +12,18 @@ public enum FluidAudioLocalModels {
         case cohereTranscribe = "cohere-transcribe-03-2026"
     }
 
+    public static let parakeetEOUID = "local/streaming/fluidaudio/parakeet-realtime-eou-120m"
+    public static let parakeetEOU = LocalTranscriptionModel(
+        id: parakeetEOUID,
+        displayName: "Parakeet Realtime EOU 120M",
+        modelName: "parakeet-realtime-eou-120m",
+        engine: .fluidAudio,
+        approximateSizeMB: 224,
+        description: "Streams English speech on device. Words appear as you speak and may change as you continue.",
+        tags: [.fast, .privacy],
+        supportsLiveStreaming: true
+    )
+
     public static let parakeetTDTv2ID = "local/fluidaudio/parakeet-tdt-v2"
     public static let parakeetTDTv3ID = "local/fluidaudio/parakeet-tdt-v3"
     public static let cohereTranscribeID = "local/fluidaudio/cohere-transcribe-03-2026"

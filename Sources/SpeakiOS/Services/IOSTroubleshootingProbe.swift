@@ -46,7 +46,9 @@ enum IOSTroubleshootingProbe {
         }
         return SelectedModel(
             identifier: settings.selectedModel, purpose: .liveTranscription,
-            runsOnDevice: ModelCatalog.isOnDeviceLiveTranscriptionModel(settings.selectedModel)
+            // This flag asks for Apple Speech permissions and its recogniser.
+            // A downloaded decoder needs microphone permission only.
+            runsOnDevice: LiveTranscriptionRouting.route(for: settings.selectedModel)?.provider == .apple
         )
     }
 

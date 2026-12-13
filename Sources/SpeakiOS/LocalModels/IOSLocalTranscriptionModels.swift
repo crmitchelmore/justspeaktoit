@@ -62,7 +62,12 @@ public enum IOSLocalTranscriptionModels {
     public static func all(
         imported: [LocalTranscriptionModel] = IOSImportedLocalModelStore.shared.load()
     ) -> [LocalTranscriptionModel] {
-        WhisperKitHuggingFaceModels.deduplicated(ModelCatalog.iOSLocalTranscription + imported)
+        ModelCatalog.iOSStreamingDownloads
+            + WhisperKitHuggingFaceModels.deduplicated(ModelCatalog.iOSLocalTranscription + imported)
+    }
+
+    static func mode(for identifier: String) -> IOSTranscriptionMode {
+        ModelCatalog.iOSStreamingDownloads.contains { $0.id == identifier } ? .streaming : .batch
     }
 
     public static func model(
@@ -148,8 +153,11 @@ public enum IOSLocalTranscriptionModels {
             try await readiness.prepare(model, using: runtime)
             try Task.checkCancellation()
         }
+        let cohere = model.id == FluidAudioLocalModels.cohereTranscribeID && engine is IOSLocalModelPreparing
         let raw: String
         do {
+            if cohere { try readiness.safety.begin(explicit: false, cold: false) }
+            defer { if cohere { readiness.safety.end() } }
             raw = try await engine.transcribe(fileAt: url, model: model, language: language)
         } catch {
             readiness.reportFailure(model.id, error: error)

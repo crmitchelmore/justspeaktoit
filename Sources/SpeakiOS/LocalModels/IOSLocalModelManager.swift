@@ -61,7 +61,15 @@ public final class IOSLocalModelManager: ObservableObject {
 
     public var engineAvailable: Bool { engineProvider() != nil }
 
-    public var catalogueModels: [LocalTranscriptionModel] { ModelCatalog.iOSLocalTranscription }
+    public var catalogueModels: [LocalTranscriptionModel] {
+        ModelCatalog.iOSStreamingDownloads + ModelCatalog.iOSLocalTranscription
+    }
+
+    /// Only models with an implemented iOS stream belong in Streaming.
+    /// WhisperKit imports use the batch adapter even when desktop supports live decoding.
+    func models(for mode: IOSTranscriptionMode) -> [LocalTranscriptionModel] {
+        models.filter { IOSLocalTranscriptionModels.mode(for: $0.id) == mode }
+    }
 
     public var models: [LocalTranscriptionModel] {
         IOSLocalTranscriptionModels.all(imported: importedModels)
@@ -188,10 +196,13 @@ public final class IOSLocalModelManager: ObservableObject {
             throw IOSLocalTranscriptionError.modelInUse(model.displayName)
         }
         guard let engine = engineProvider() else { throw IOSLocalTranscriptionError.engineUnavailable }
-        if IOSLocalModelReadiness.shared.phase(for: model.id) != nil {
+        if IOSLocalModelReadiness.shared.model?.id == model.id {
             IOSLocalModelReadiness.shared.release()
         }
         try engine.remove(model)
+        if model.id == FluidAudioLocalModels.cohereTranscribeID {
+            IOSLocalModelReadiness.shared.safety.resetAfterRemoval()
+        }
         sizes[model.id] = nil
         states[model.id] = .notInstalled
         AppSettings.shared.publishKeyboardProfileSelectionIfAvailabilityChanged()

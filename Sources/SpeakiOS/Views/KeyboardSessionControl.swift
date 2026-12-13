@@ -43,12 +43,12 @@ struct KeyboardSessionControl: View {
         if let error = session.errorMessage { return error }
         if session.session?.isRecovering == true { return "Reconnecting the microphone…" }
         let profile = settings.keyboardProfileConfiguration
-        let name = ModelCatalog.transcriptionDisplayName(
+        let name = ModelCatalog.iOSTranscriptionDisplayName(
             for: profile.transcriptionModelIdentifier, isBatch: profile.transcriptionMode == .batch
         )
         let mode = settings.transcriptionMode.displayName
         if session.isReady { return "Keyboard ready · \(name) · \(mode). Tap Speak in your keyboard." }
-        return "\(name) · \(mode). Keep the mic ready for five minutes. Idle audio is discarded."
+        return "\(name) · \(mode). Start here to keep the mic ready for five minutes. Idle audio is discarded."
     }
 }
 #endif

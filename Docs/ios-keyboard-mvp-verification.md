@@ -163,15 +163,13 @@ final content and selection.
    anchor can no longer be proved, no best-effort mutation is permitted.
 7. Submit a newer request before an older result arrives. Only the exactly
    nonce-matched current result may insert.
-8. Verify expiry behavior: requests live 180 seconds, transcription 90 seconds,
-   and results 60 seconds. Expired records must not insert.
+8. Verify the 180-second request, 90-second standard transcription and 60-second result windows. A downloaded batch can finish after 90 seconds, within its extended transcription budget. Expired records must not insert.
 
 ### Language and profile controls
 
 The app publishes a non-secret capability snapshot. In the shipping policy all
 capture uses handoff, so verification follows what the current UI actually
-offers and which app-owned model the request snapshots. A label such as `Local`
-must not be interpreted as Apple Speech running inside the extension.
+offers and which app-owned model the request snapshots. Check that `Model` displays the selected model, location and mode, and that `Apple` identifies the Apple Speech override. Both use the app microphone.
 
 1. Change the spoken language in the app, then open another app's keyboard
    without relaunching Just Speak. Confirm the keyboard reflects the published
@@ -181,7 +179,7 @@ must not be interpreted as Apple Speech running inside the extension.
 3. For each chosen profile, compare the request snapshot and History with the
    app's exact transcription model, language, and post-processing selection.
 4. Select a model whose credential or capability is unavailable. The profile
-   menu must mark the App profile unavailable with its reason (also read by
+   menu must mark the Model profile unavailable with its reason (also read by
    VoiceOver), the keyboard must report the profile unavailable on start, and
    the app must not silently substitute another model.
 5. Confirm capability and profile records contain identifiers, display metadata, language,

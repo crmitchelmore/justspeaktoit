@@ -8,8 +8,8 @@ public enum KeyboardDictationProfileRoute: String, Codable, Equatable, Sendable 
 
     public var displayName: String {
         switch self {
-        case .directAppleSpeech: return "On-device"
-        case .appHandoff: return "Via app"
+        case .directAppleSpeech: return "Apple"
+        case .appHandoff: return "Model"
         }
     }
 }
@@ -35,7 +35,7 @@ public struct KeyboardDictationProfileOption: Identifiable, Codable, Equatable, 
     public let postProcessingEnabled: Bool
     public let postProcessingModelIdentifier: String?
     /// Whether the app can run this profile, published by the app because the
-    /// extension cannot read credentials. `nil` (older payloads, the Local
+    /// extension cannot read credentials. `nil` (older payloads, the Apple
     /// profile) means nothing unavailable was reported.
     public var availability: TranscriptionModelAvailability?
 
@@ -65,6 +65,40 @@ public struct KeyboardDictationProfileOption: Identifiable, Codable, Equatable, 
 
     public var polishes: Bool {
         postProcessingEnabled && postProcessingModelIdentifier?.isEmpty == false
+    }
+
+    /// Microphone ownership and transcription location are separate. The app
+    /// owns the microphone even when a downloaded model runs on this device.
+    public var transcribesOnDevice: Bool {
+        switch ModelRouting.family(for: transcriptionModelIdentifier) {
+        case .downloadedLocal: return true
+        case .appleSpeech:
+            return transcriptionMode == .streaming
+                || AppleLocalModels.isSpeechAnalyzerModel(transcriptionModelIdentifier)
+        default: return false
+        }
+    }
+
+    public var transcriptionSummary: String {
+        let location = transcribesOnDevice ? "On device" : "Cloud"
+        let mode = transcriptionMode == .batch ? "Batch" : "Streaming"
+        let summary = "\(location) · \(mode)"
+        guard polishes, let postProcessingModelIdentifier,
+              ModelCredentialResolver.requirement(for: postProcessingModelIdentifier, purpose: .postProcessing)
+                  != .notRequired else { return summary }
+        return summary + " · Cloud polish"
+    }
+
+    /// A keyboard may still have the previous release's display metadata
+    /// before the first app launch. Never change the saved route or model ID.
+    public var keyboardName: String {
+        if id == KeyboardDictationProfileCatalog.directIdentifier { return "Apple Speech only" }
+        if id == KeyboardDictationProfileCatalog.appIdentifier, chipLabel == "App" {
+            return ModelCatalog.iOSTranscriptionDisplayName(
+                for: transcriptionModelIdentifier, isBatch: transcriptionMode == .batch
+            )
+        }
+        return displayName
     }
 
     public var isAvailable: Bool { availability?.isAvailable ?? true }
@@ -101,11 +135,9 @@ public struct KeyboardAppProfileConfiguration: Equatable, Sendable {
 
 /// Canonical keyboard-mode catalogue shared by the app and extension.
 ///
-/// `Local` always runs inside the extension with Apple Speech. `App` snapshots
-/// the app's exact active model, mode, language, and post-processing choice and
-/// routes the whole session through the app. Consequently cloud configuration
-/// is never silently downgraded and profile switching remains available on
-/// devices without Apple Foundation Models.
+/// Apple overrides transcription with Apple Speech and skips polish. Model
+/// follows the exact model, mode, language and polish settings in Just Speak.
+/// Stable identifiers preserve existing selections across the label change.
 public enum KeyboardDictationProfileCatalog {
     public static let maxChipLabelLength = 5
     public static let maxCycleTaps = 2
@@ -122,8 +154,8 @@ public enum KeyboardDictationProfileCatalog {
         let language = TranscriptionLanguageCatalog.normalizedIdentifier(configuration.languageIdentifier)
         let direct = KeyboardDictationProfileOption(
             id: directIdentifier,
-            displayName: "Local Apple Speech",
-            chipLabel: "Local",
+            displayName: "Apple Speech only",
+            chipLabel: KeyboardDictationProfileRoute.directAppleSpeech.displayName,
             route: .directAppleSpeech,
             transcriptionMode: .streaming,
             transcriptionModelIdentifier: AppleLocalModels.legacySpeechModelID,
@@ -131,14 +163,14 @@ public enum KeyboardDictationProfileCatalog {
             postProcessingEnabled: false
         )
         let isBatch = configuration.transcriptionMode == .batch
-        let appModelName = ModelCatalog.transcriptionDisplayName(
+        let appModelName = ModelCatalog.iOSTranscriptionDisplayName(
             for: configuration.transcriptionModelIdentifier,
             isBatch: isBatch
         )
         var app = KeyboardDictationProfileOption(
             id: appIdentifier,
-            displayName: "App: \(appModelName)",
-            chipLabel: "App",
+            displayName: appModelName,
+            chipLabel: KeyboardDictationProfileRoute.appHandoff.displayName,
             route: .appHandoff,
             transcriptionMode: configuration.transcriptionMode,
             transcriptionModelIdentifier: configuration.transcriptionModelIdentifier,
@@ -260,7 +292,7 @@ public struct KeyboardProfileSelection: Codable, Equatable, Sendable {
         )
     }
 
-    public var chipLabel: String { selectedProfile.chipLabel }
-    public var displayName: String { selectedProfile.displayName }
+    public var chipLabel: String { selectedProfile.route.displayName }
+    public var displayName: String { selectedProfile.keyboardName }
     public var route: KeyboardDictationProfileRoute { selectedProfile.route }
 }

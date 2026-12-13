@@ -82,6 +82,7 @@ final class ForegroundCaptureFinalisation {
     static func requiresControlledStop(_ error: Error) -> Bool {
         if (error as? iOSTranscriptionError)?.endsCapture == true { return true }
         if case OpenAIRealtimeError.preReadyAudioOverflow = error { return true }
+        if error is IOSLocalStreamingClient.Failure { return true }
         return false
     }
 

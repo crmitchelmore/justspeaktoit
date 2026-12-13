@@ -103,13 +103,6 @@ struct KeyboardRootView: View {
     private func statusText(_ surface: KeyboardSurfaceState) -> String {
         guard !surface.showsLiveText else { return surface.stripText }
         switch surface.phase {
-        case .handoff(.idle, _):
-            let status = model.profileUnavailableNote ?? "Mic ready"
-            return "\(model.profileDisplayName) · \(model.transcriptionModeName) · \(status)"
-        case .handoff(.transcribing, _) where model.isDownloadedProfile:
-            return "Batch · Transcribing on device. The first run can take a few minutes."
-        case .handoff(.error(.unknown), _) where model.isDownloadedProfile:
-            return "Check the model in Just Speak › Settings › Transcription, then retry from Recordings."
         case .handoff(.targetChanged, _) where model.handoff.savedElsewhere != nil:
             return "Return to the original field to insert, or keep the text in History."
         default:

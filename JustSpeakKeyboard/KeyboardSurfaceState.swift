@@ -23,6 +23,7 @@ struct KeyboardSurfaceState {
     let isBusy: Bool
     /// Both quick-switch chips are on the control row.
     let showsBothChips: Bool
+    var profile: KeyboardDictationProfileOption?
 
     var showsLiveText: Bool {
         !liveText.isEmpty
@@ -41,7 +42,7 @@ struct KeyboardSurfaceState {
         case let .direct(state):
             return KeyboardStatusCopy.direct(state)
         case let .handoff(presentation, endReason):
-            return KeyboardStatusCopy.handoff(presentation, endReason: endReason)
+            return KeyboardStatusCopy.handoff(presentation, endReason: endReason, profile: profile)
         case let .blocked(reason):
             return KeyboardStatusCopy.blocked(reason)
         }
@@ -85,6 +86,7 @@ struct KeyboardSurfaceState {
         case let .handoff(presentation, _):
             switch presentation {
             case .recording, .transcribing: return "waveform"
+            case .reconnecting: return "arrow.triangle.2.circlepath"
             case .inserted: return "checkmark.circle.fill"
             case .waitingForApp, .openAppManually: return "arrow.up.forward.app"
             case .unavailable, .targetChanged, .historyUnavailable, .error: return "exclamationmark.triangle.fill"
@@ -128,7 +130,7 @@ struct KeyboardSurfaceState {
         }
     }
 
-    /// The mic opens Just Speak to connect Instant Dictation.
+    /// A cold mic tap only requests setup instructions.
     var micConnectsApp: Bool {
         if case .handoff(.waitingForApp, _) = phase { return true }
         return false
@@ -140,6 +142,8 @@ struct KeyboardSurfaceState {
 
     var micAccessibilityLabel: String {
         if micConnectsApp { return "Show keyboard setup instructions" }
+        if case .handoff(.openAppManually, _) = phase { return "Waiting for Just Speak" }
+        if case .handoff(.reconnecting, _) = phase { return "Reconnecting microphone" }
         return isActivelyCapturing ? "Stop dictation" : "Start dictation"
     }
 
@@ -153,9 +157,9 @@ struct KeyboardSurfaceState {
         if isActivelyCapturing {
             return "Stop"
         }
-        if micConnectsApp {
-            return "Setup"
-        }
+        if micConnectsApp { return "Setup" }
+        if case .handoff(.openAppManually, _) = phase { return "Waiting" }
+        if case .handoff(.reconnecting, _) = phase { return nil }
         return isBlocked ? nil : "Speak"
     }
 
@@ -164,7 +168,7 @@ struct KeyboardSurfaceState {
         case let .direct(state):
             return state == .starting || state == .stopping
         case let .handoff(presentation, _):
-            return presentation == .starting || presentation == .transcribing
+            return presentation == .starting || presentation == .transcribing || presentation == .reconnecting
         case .blocked:
             return false
         }
@@ -175,7 +179,8 @@ struct KeyboardSurfaceState {
         case let .direct(state):
             return state == .stopping
         case let .handoff(presentation, _):
-            return presentation == .transcribing || presentation == .openAppManually || presentation == .targetChanged
+            return presentation == .transcribing || presentation == .openAppManually
+                || presentation == .targetChanged || presentation == .reconnecting
         case .blocked:
             return true
         }
@@ -213,7 +218,8 @@ extension KeyboardViewModel {
             phase: phase,
             liveText: liveText,
             isBusy: isBusy,
-            showsBothChips: languageChipLabel != nil && showsLanguageChip && profileChipLabel != nil
+            showsBothChips: languageChipLabel != nil && showsLanguageChip && profileChipLabel != nil,
+            profile: selectedProfile
         )
     }
 }

@@ -22,7 +22,16 @@ public extension ModelCatalog {
         remoteLiveTranscription.first?.id
     }
 
+    /// Downloadable streaming has its own engine on iOS. Desktop live
+    /// support in the batch catalogue does not imply an iOS streaming path.
+    static let iOSStreamingDownloads = [FluidAudioLocalModels.parakeetEOU]
+
+    static func iOSTranscriptionDisplayName(for identifier: String, isBatch: Bool) -> String {
+        if let model = iOSStreamingDownloads.first(where: { $0.id == identifier }) { return model.displayName }
+        return transcriptionDisplayName(for: identifier, isBatch: isBatch)
+    }
+
     static func isOnDeviceLiveTranscriptionModel(_ identifier: String) -> Bool {
-        ModelRouting.family(for: identifier) == .appleSpeech
+        identifier == FluidAudioLocalModels.parakeetEOUID || ModelRouting.family(for: identifier) == .appleSpeech
     }
 }

@@ -137,6 +137,7 @@ public enum CaptureParameterResolution {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, trimmed != ModelCatalog.customOptionID else { return nil }
         let options = ModelCatalog.liveTranscription
+            + ModelCatalog.iOSStreamingDownloads.map(\.option)
             + ModelCatalog.batchTranscription
             + ModelCatalog.localTranscriptionOptions
         return options.first { $0.id.lowercased() == trimmed.lowercased() }?.id
@@ -148,8 +149,9 @@ public enum CaptureParameterResolution {
     public static func requiresBatchMode(_ modelID: String) -> Bool {
         let localLiveOptions = ModelCatalog.localTranscription
             .filter(\.supportsLiveStreaming).map(\.option)
-        let isLive = (ModelCatalog.liveTranscription + localLiveOptions)
-            .contains { $0.id.lowercased() == modelID.lowercased() }
+        let options = ModelCatalog.liveTranscription + localLiveOptions
+            + ModelCatalog.iOSStreamingDownloads.map(\.option)
+        let isLive = options.contains { $0.id.lowercased() == modelID.lowercased() }
         return !isLive
     }
 

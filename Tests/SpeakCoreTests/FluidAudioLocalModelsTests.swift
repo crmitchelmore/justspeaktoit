@@ -2,6 +2,20 @@ import SpeakCore
 import XCTest
 
 final class FluidAudioLocalModelsTests: XCTestCase {
+    func testParakeetRealtime_hasAnIndependentLocalStreamingIdentity() {
+        let realtime = FluidAudioLocalModels.parakeetEOU
+        XCTAssertTrue(realtime.supportsLiveStreaming)
+        XCTAssertEqual(ModelCatalog.iOSStreamingDownloads.map(\.id), [realtime.id])
+        XCTAssertFalse(ModelCatalog.iOSLocalTranscription.contains { $0.id == realtime.id })
+        XCTAssertEqual(ModelCatalog.iOSTranscriptionDisplayName(for: realtime.id, isBatch: false), realtime.displayName)
+        XCTAssertEqual(ModelCredentialResolver.requirement(for: realtime.id, purpose: .liveTranscription), .notRequired)
+        XCTAssertEqual(LiveTranscriptionPlacement(modelID: realtime.id), .onDevice)
+        XCTAssertEqual(CaptureParameterResolution.model(from: realtime.id), realtime.id)
+        XCTAssertFalse(CaptureParameterResolution.requiresBatchMode(realtime.id))
+        XCTAssertTrue(ModelRouting.family(for: realtime.id).isDownloadedLocal)
+        XCTAssertNil(LiveTranscriptionRouting.route(for: realtime.id))
+    }
+
     func testParakeetModels_appearInIOSAndMacOSCatalogues() {
         let iOSIDs = Set(ModelCatalog.iOSLocalTranscription.map(\.id))
         XCTAssertTrue(iOSIDs.contains(FluidAudioLocalModels.parakeetTDTv2ID))

@@ -15,6 +15,7 @@ extension IOSTranscriptionSession {
         case batch
         case apple
         case openAI
+        case downloadedLive
         case shared(LiveTranscriptionProviderID)
     }
 
@@ -24,7 +25,7 @@ extension IOSTranscriptionSession {
         let route: LiveTranscriptionRoute?
 
         var isBatch: Bool { backend == .batch }
-        var sampleRate: Int? { route?.sampleRate }
+        var sampleRate: Int? { backend == .downloadedLive ? IOSLocalStreamingClient.sampleRate : route?.sampleRate }
 
         /// The backend this routing decision already settled, for local
         /// startup diagnostics (issue #972). `nil` for Apple, which chooses
@@ -34,7 +35,7 @@ extension IOSTranscriptionSession {
             switch backend {
             case .batch: return .batch
             case .openAI: return .openAIRealtime
-            case .shared: return .sharedClient
+            case .shared, .downloadedLive: return .sharedClient
             case .apple: return nil
             }
         }
@@ -42,6 +43,10 @@ extension IOSTranscriptionSession {
 
     nonisolated static func resolve(modelID: String, mode: Mode) throws -> Resolution {
         let trimmedModelID = modelID.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedModelID == FluidAudioLocalModels.parakeetEOUID {
+            guard mode == .streaming else { throw IOSLocalTranscriptionError.unknownModel(trimmedModelID) }
+            return Resolution(modelID: trimmedModelID, backend: .downloadedLive, route: nil)
+        }
         if case .batch = mode {
             return Resolution(modelID: trimmedModelID, backend: .batch, route: nil)
         }

@@ -205,6 +205,8 @@ public struct IOSLocalCleanup: Sendable {
         guard verified else { throw IOSLocalCleanupError.verificationFailed(name) }
         try Task.checkCancellation()
 
+        try await IOSLocalModelReadiness.shared.makeRoomForPolish()
+        try Task.checkCancellation()
         let reply = try await engine.complete(
             modelFile: file,
             systemPrompt: LocalCleanupPrompt.explicitSystemPrompt(systemPrompt),

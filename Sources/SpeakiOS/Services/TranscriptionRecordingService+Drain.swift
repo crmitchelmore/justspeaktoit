@@ -30,6 +30,7 @@ extension TranscriptionRecordingService {
                 guard let result = try await boundedStop(of: session) else {
                     // The stop was abandoned, so nothing here delivers this
                     // capture: its recording stays on disk to be recovered.
+                    if session.resolution.backend == .downloadedLive { partialText = "" }
                     return timedOutFinalisationResult(for: session, duration: duration)
                 }
                 // This transcript is about to be delivered, so this capture's
@@ -37,6 +38,9 @@ extension TranscriptionRecordingService {
                 deliveringSession = session
                 return result
             } catch {
+                // A local hypothesis is replaceable until the decoder confirms
+                // it. Keep the audio for recovery, never insert a failed draft.
+                if session.resolution.backend == .downloadedLive { partialText = "" }
                 handleError(error, session: session)
                 return syntheticResult(duration: TimeInterval(duration))
             }

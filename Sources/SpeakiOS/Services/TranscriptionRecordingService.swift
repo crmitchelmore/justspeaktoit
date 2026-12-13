@@ -296,7 +296,7 @@ public final class TranscriptionRecordingService: ObservableObject {
     }
 
     var modelDisplayName: String {
-        ModelCatalog.transcriptionDisplayName(
+        ModelCatalog.iOSTranscriptionDisplayName(
             for: currentModel,
             isBatch: transcriptionSession?.isBatch
                 ?? effectiveConfiguration?.usesBatch

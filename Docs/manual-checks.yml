@@ -952,6 +952,23 @@ sessions:
           - "Select each crash-report choice in turn. Check the active downloaded-model indicators and the local cleanup model picker."
         expected: "Action labels and symbols are centred and wrap without clipping. Selection is visible from the checkmark and announced by VoiceOver."
         final_gate: false
+      - id: "iphone-downloaded-streaming"
+        testflight_build: "pending"
+        issues:
+          - 1650
+          - 661
+        title: "Stream on device with Parakeet and switch between local engines"
+        minutes: 8
+        core: false
+        build: "iOS Alpha with Parakeet Realtime EOU 120M under Local › Streaming"
+        steps:
+          - "Check Local › Streaming for Parakeet Realtime and Apple Speech. Check Batch for WhisperKit, Parakeet TDT and Cohere. Neither download list should appear under Remote."
+          - "Download Parakeet Realtime and tap Use. Turn off networking and Polish. Say two English sentences with a pause between them. Watch the words appear before Stop and check both sentences in History."
+          - "Start a keyboard session in the app. In Notes choose Model, dictate twice and check the location, mode and insertion. Confirm the Apple override remains separate."
+          - "On a Duo, switch between installed batch models including Cohere and Parakeet. Check for immediate progress and responsive navigation, and verify a failed load leaves the old preference intact."
+          - "If iOS interrupted a Cohere run, reopen the app and check for retry guidance. Try Parakeet TDT and recover any saved recording before explicitly retrying Cohere."
+        expected: "Streaming delivers live text and one complete result. Batch waits for Stop. Switching keeps the UI responsive. The keyboard explains a cold microphone and skips setup while ready. A failed load never substitutes a cloud model."
+        final_gate: false
       - id: "iphone-cohere-preparation"
         testflight_build: "pending"
         issues:
@@ -1360,9 +1377,9 @@ sessions:
           - "In Just Speak, Settings \u203a Transcription: choose a Streaming model whose API key is not set (for example MAI-Transcribe-2 Streaming with no Azure Speech key)."
           - "Tap Record in the app and read the message."
           - "In Notes switch to the Just Speak keyboard and open the profile menu (the chip left of the mic) with VoiceOver on, then off."
-          - "Choose the App profile, tap the mic and read the message."
+          - "Choose Model, tap the mic and read the message."
           - "Add the key in Just Speak, return to Notes and open the profile menu again."
-        expected: "The app does not record and says the model is unavailable because its API key isn't set; no Apple Speech transcript is added to History. The App profile shows a warning and \"Unavailable: Azure Speech API key not set\", which VoiceOver reads too; the chip shows a warning. Tapping the mic says the profile is unavailable and inserts nothing. After adding the key the note is gone and dictation works."
+        expected: "The app does not record and says the model is unavailable because its API key isn't set; no Apple Speech transcript is added to History. The Model profile shows a warning and \"Unavailable: Azure Speech API key not set\", which VoiceOver reads too; the chip shows a warning. Tapping the mic says the profile is unavailable and inserts nothing. After adding the key the note is gone and dictation works."
         final_gate: false
       - id: "iphone-hands-free"
         issues:

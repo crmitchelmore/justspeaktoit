@@ -136,7 +136,7 @@ final class StartupDiagnosticsObservationTests: XCTestCase {
                 XCTAssertNil(resolution.resolvedStartupBackend, route.modelID)
             case .openAI:
                 XCTAssertEqual(resolution.resolvedStartupBackend, .openAIRealtime, route.modelID)
-            case .shared:
+            case .shared, .downloadedLive:
                 XCTAssertEqual(resolution.resolvedStartupBackend, .sharedClient, route.modelID)
             case .batch:
                 XCTFail("streaming route resolved to batch: \(route.modelID)")

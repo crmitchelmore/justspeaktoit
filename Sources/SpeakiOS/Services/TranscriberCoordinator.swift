@@ -89,7 +89,7 @@ final class TranscriberCoordinator: ObservableObject {
     var captureDisruptionReason: iOSTranscriptionError { captureStopNotice == nil ? .microphoneChanged : .interrupted }
 
     var modelDisplayName: String {
-        ModelCatalog.transcriptionDisplayName(
+        ModelCatalog.iOSTranscriptionDisplayName(
             for: currentModel,
             isBatch: owner.activeSession?.isBatch ?? (AppSettings.shared.transcriptionMode == .batch)
         )

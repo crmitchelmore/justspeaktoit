@@ -44,6 +44,7 @@ final class KeyboardViewModel: ObservableObject {
     private var profileSelection = KeyboardProfileSelection.directOnly
     private var gesturePreferences: KeyboardGesturePreferences = .default
     private var micGesture = KeyboardMicGestureMachine()
+    private var setupTouch = false
     private var handoffForwarder: AnyCancellable?
     private var hasFullAccess = false
 
@@ -222,21 +223,8 @@ final class KeyboardViewModel: ObservableObject {
         }
     }
 
-    /// Full name of the selected dictation profile, for accessibility.
-    var profileDisplayName: String {
-        profileSelection.displayName
-    }
-
-    var isDownloadedProfile: Bool {
-        ModelRouting.family(for: profileSelection.selectedProfile.transcriptionModelIdentifier).isDownloadedLocal
-    }
-
-    var transcriptionModeName: String {
-        profileSelection.selectedProfile.transcriptionMode == .batch ? "Batch" : "Streaming"
-    }
-
-    var profileRouteDisplayName: String {
-        profileSelection.route.displayName
+    var selectedProfile: KeyboardDictationProfileOption {
+        profileSelection.selectedProfile
     }
 
     /// Why the selected profile cannot run, as reported by the app; `nil` when it can.
@@ -252,7 +240,7 @@ final class KeyboardViewModel: ObservableObject {
         profileSelection.selectedIdentifier
     }
 
-    /// Language belongs to the selected Local profile, even when rollout
+    /// Language belongs to the selected Apple profile, even when rollout
     /// policy routes that profile through the app-owned handoff.
     var showsLanguageChip: Bool {
         profileSelection.route == .directAppleSpeech
@@ -510,6 +498,7 @@ final class KeyboardViewModel: ObservableObject {
 
     func micTouchDown(at timestamp: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard !isSecureField else { return }
+        setupTouch = mode == .handoff && handoff.presentation == .waitingForApp
         let supportsPreRoll: Bool
         let isIdle: Bool
         switch mode {
@@ -532,7 +521,17 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     func micTouchUp(at timestamp: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        applyMicGestureAction(micGesture.touchUp(at: timestamp, preferences: gesturePreferences))
+        let action = micGesture.touchUp(at: timestamp, preferences: gesturePreferences)
+        defer { setupTouch = false }
+        // A session may become ready in the other pane while the finger
+        // is down. Lifting off Setup must never become a recording command.
+        if setupTouch {
+            if action == .toggleCapture, mode == .handoff, !isSecureField {
+                handoff.showConnectionInstructions()
+            }
+            return
+        }
+        applyMicGestureAction(action)
     }
 
     private func applyMicGestureAction(_ action: KeyboardMicGestureMachine.Action) {
@@ -600,10 +599,8 @@ final class KeyboardViewModel: ObservableObject {
                     handoff.showConnectionInstructions()
                 }
             case .waitingForApp:
-                // Setup must never become a recording tap between polls.
-                handoff.refresh()
-                if handoff.presentation == .waitingForApp { handoff.showConnectionInstructions() }
-            case .starting, .transcribing, .openAppManually:
+                handoff.showConnectionInstructions()
+            case .starting, .transcribing, .openAppManually, .reconnecting:
                 break
             }
         case .blocked:

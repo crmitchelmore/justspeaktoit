@@ -38,6 +38,41 @@ final class TranscriptionSelectionPersistenceTests: XCTestCase {
 
     // MARK: - Reported regression
 
+    func testStreamingDownload_survivesRelaunchWithoutReplacingBatchOrRemoteSelection() {
+        let settings = makeSettings()
+        settings.selectRemoteTranscriptionMode(.streaming)
+        settings.selectedModel = soniox
+        settings.selectDownloadedTranscriptionModel(FluidAudioLocalModels.parakeetTDTv2ID)
+        settings.selectDownloadedTranscriptionModel(FluidAudioLocalModels.parakeetEOUID)
+
+        let reloaded = makeSettings()
+        XCTAssertEqual(reloaded.transcriptionLocation, .local)
+        XCTAssertEqual(reloaded.transcriptionMode, .streaming)
+        XCTAssertEqual(reloaded.selectedModel, FluidAudioLocalModels.parakeetEOUID)
+        XCTAssertEqual(reloaded.selectedRecoveryModel(), FluidAudioLocalModels.parakeetEOUID)
+        reloaded.selectLocalTranscriptionMode(.batch)
+        XCTAssertEqual(reloaded.batchTranscriptionModel, FluidAudioLocalModels.parakeetTDTv2ID)
+        reloaded.selectLocalTranscriptionMode(.streaming)
+        XCTAssertEqual(reloaded.selectedModel, FluidAudioLocalModels.parakeetEOUID)
+        reloaded.selectTranscriptionLocation(.remote)
+        XCTAssertEqual(reloaded.selectedModel, soniox)
+        reloaded.selectTranscriptionLocation(.local)
+        XCTAssertEqual(reloaded.selectedModel, FluidAudioLocalModels.parakeetEOUID)
+    }
+
+    func testStreamingAndBatchDownloadListsAreDisjoint() {
+        let manager = IOSLocalModelManager(engine: { nil })
+        let live = manager.models(for: .streaming).map(\.id)
+        let batch = manager.models(for: .batch).map(\.id)
+        XCTAssertEqual(live, [FluidAudioLocalModels.parakeetEOUID])
+        XCTAssertTrue(batch.contains(FluidAudioLocalModels.parakeetTDTv2ID))
+        XCTAssertTrue(batch.contains(FluidAudioLocalModels.cohereTranscribeID))
+        XCTAssertTrue(batch.contains("local/whisperkit/tiny"))
+        XCTAssertTrue(Set(batch).isDisjoint(with: live))
+        XCTAssertEqual(Set(batch + live), Set(manager.models.map(\.id)))
+        XCTAssertFalse(AppSettings.supportsBatchModel(FluidAudioLocalModels.parakeetEOUID))
+    }
+
     func testSoniox_survivesARoundTripThroughLocalMode() {
         let settings = makeSettings()
         settings.selectRemoteTranscriptionMode(.streaming)

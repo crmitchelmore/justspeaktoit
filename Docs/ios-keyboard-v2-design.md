@@ -67,7 +67,7 @@ Every request snapshots its chosen app profile, language, transcription model,
 and post-processing selection. The app either executes that snapshot or returns
 `profileUnavailable`; it does not silently substitute another model.
 
-The app also publishes whether the App profile can run (its route exists on
+The app also publishes whether the Model profile can run (its route exists on
 iOS and its provider key is stored and readable) with the profile catalogue,
 using the shared `TranscriptionModelAvailability` rule in SpeakCore. The
 profile menu keeps an unavailable profile selectable but marks it with a
@@ -79,8 +79,7 @@ unavailable selected model refuses to start with a message naming the model
 and the reason, rather than recording with Apple speech. Only the documented
 offline fallback (#999) changes the model, and it says so and tags History.
 
-The transport uses nonce-scoped App Group records. Request, transcription, and
-result lifetimes are 180, 90, and 60 seconds respectively. A stale, expired, or
+The transport uses nonce-scoped App Group records. Requests live for 180 seconds, ordinary transcription for 90 seconds and results for 60 seconds. Downloaded batch transcription gets the 300-second batch budget, 15 seconds for saving and 120 seconds for optional polish. A stale, expired, or
 cancelled result cannot land in a later request or a different target. Interim
 text may appear in the keyboard strip, while the completed transcript is inserted
 once through the document proxy.
@@ -105,7 +104,7 @@ ring of recent languages. `KeyboardDictationProfileCatalog` defines the profile
 choices the app publishes to the keyboard. With direct capture disabled, planner
 selection remains handoff: labels and available choices must reflect the
 published capability snapshot and the app model that will execute the request.
-The UI must not promise that a `Local` selection runs inside the extension.
+`Model` uses the app selection, and `Apple` chooses Apple Speech without polish. On-device labels describe where audio is transcribed. The microphone still belongs to the containing app. A session that is restoring audio shows Reconnecting without requesting setup again.
 
 ### Surface
 

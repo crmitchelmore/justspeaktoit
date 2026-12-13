@@ -4,9 +4,10 @@ import SpeakiOSLib
 
 /// Dispatches downloaded local transcription models on iOS to the runtime that
 /// owns their `LocalTranscriptionEngine` (WhisperKit or FluidAudio).
-final class CompositeIOSLocalTranscriptionEngine: IOSLocalModelPreparing, @unchecked Sendable {
+final class CompositeIOSLocalTranscriptionEngine: IOSLocalStreamingEngine, @unchecked Sendable {
     private let whisperKit: IOSLocalModelPreparing
     private let fluidAudio: IOSLocalModelPreparing
+    private let streaming = ParakeetStreamingEngine()
 
     init(
         whisperKit: IOSLocalModelPreparing = WhisperKitLocalTranscriptionEngine(),
@@ -17,6 +18,7 @@ final class CompositeIOSLocalTranscriptionEngine: IOSLocalModelPreparing, @unche
     }
 
     private func engine(for model: LocalTranscriptionModel) -> IOSLocalModelPreparing {
+        if model.id == FluidAudioLocalModels.parakeetEOUID { return streaming }
         switch model.engine {
         case .fluidAudio:
             return fluidAudio
@@ -48,6 +50,11 @@ final class CompositeIOSLocalTranscriptionEngine: IOSLocalModelPreparing, @unche
     func unload() async {
         await whisperKit.unload()
         await fluidAudio.unload()
+        await streaming.unload()
+    }
+
+    func makeStream(for model: LocalTranscriptionModel) async throws -> any IOSLocalStreamingSession {
+        try await streaming.makeStream(for: model)
     }
 
     func remove(_ model: LocalTranscriptionModel) throws {

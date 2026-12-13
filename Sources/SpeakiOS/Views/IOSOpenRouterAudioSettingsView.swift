@@ -69,7 +69,8 @@ extension AppSettings {
     /// model, or a downloaded model that is on this device.
     static func canRunBatchModel(_ identifier: String) -> Bool {
         if IOSLocalTranscriptionModels.isDownloadedModelID(identifier) {
-            return IOSLocalTranscriptionModels.isReady(identifier)
+            return IOSLocalTranscriptionModels.mode(for: identifier) == .batch
+                && IOSLocalTranscriptionModels.isReady(identifier)
         }
         return supportedBatchModels.contains { $0.id == identifier }
     }
@@ -78,7 +79,7 @@ extension AppSettings {
     /// this process can run it; it never routes to a cloud provider instead.
     static func supportsBatchModel(_ identifier: String) -> Bool {
         if IOSLocalTranscriptionModels.isDownloadedModelID(identifier) {
-            return IOSLocalTranscriptionModels.isReady(identifier)
+            return canRunBatchModel(identifier)
         }
         return OpenRouterTranscriptionSelection.modelID(from: identifier) != nil
             || supportedBatchModels.contains { $0.id == identifier }

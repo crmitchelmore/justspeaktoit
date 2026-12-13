@@ -2,8 +2,7 @@ import SpeakCore
 
 /// The words the keyboard strip shows when no live text is on it.
 ///
-/// Every line is a fixed local string, so nothing a provider or the app sends
-/// is ever rendered over the host app.
+/// Show the selected model and fixed instructions, never provider error bodies.
 enum KeyboardStatusCopy {
     static func direct(_ state: KeyboardDictationMachine.State) -> String {
         switch state {
@@ -49,22 +48,32 @@ enum KeyboardStatusCopy {
 
     static func handoff(
         _ presentation: KeyboardHandoffController.Presentation,
-        endReason: InstantDictationReadinessEndReason?
+        endReason: InstantDictationReadinessEndReason?,
+        profile: KeyboardDictationProfileOption? = nil
     ) -> String {
         switch presentation {
         case .idle:
-            return "Instant Dictation ready. Tap the mic to speak."
+            guard let profile else { return "Mic ready. Tap to speak." }
+            let status = profile.unavailableNote ?? "Mic ready"
+            return "\(profile.keyboardName) · \(profile.transcriptionSummary) · \(status)"
         case .starting:
             return "Connecting to Just Speak…"
         case .waitingForApp:
-            // The app persists the reason so the keyboard can explain the recovery step.
+            if profile?.transcribesOnDevice == true, endReason == nil {
+                return "Transcription runs on device. iOS needs Just Speak to start the mic."
+            }
             return Self.connectPrompt(endReason)
+        case .reconnecting:
+            return "Reconnecting the microphone. Stay here."
         case .openAppManually:
-            return "Open Just Speak and tap Start Keyboard Session. "
-                + "If needed: Settings › Recording & Shortcuts › Set Up Keyboard."
+            return "In Just Speak, tap Start Keyboard Session. Return here and tap the mic."
         case .recording:
             return "Listening via Just Speak…"
         case .transcribing:
+            if let profile, profile.transcriptionMode == .batch,
+               ModelRouting.family(for: profile.transcriptionModelIdentifier).isDownloadedLocal {
+                return "Batch · Transcribing on device. The first run can take a few minutes."
+            }
             return "Finishing transcript…"
         case .inserted:
             return "Inserted. Tap the mic to dictate more."
@@ -77,6 +86,10 @@ enum KeyboardStatusCopy {
         case .historyUnavailable:
             return "History couldn't save this dictation. Open Just Speak to check for recoverable audio."
         case let .error(code):
+            if code == .unknown, let profile,
+               ModelRouting.family(for: profile.transcriptionModelIdentifier).isDownloadedLocal {
+                return "Check the model in Just Speak › Settings › Transcription, then retry from Recordings."
+            }
             return Self.handoffError(code)
         }
     }

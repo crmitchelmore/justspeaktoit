@@ -41,6 +41,8 @@ struct GeneralSettingsPage: View {
 struct TranscriptionSettingsPage: View {
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.openURL) private var openURL
+    @Environment(\.settingsSearchHighlightID) private var highlightID
+    @ObservedObject private var readiness = IOSLocalModelReadiness.shared
     @State private var showingAPIKeys = false
     @State private var missingTranscriptionAPIKeyAlert: IOSMissingTranscriptionAPIKeyAlert?
 
@@ -90,16 +92,20 @@ struct TranscriptionSettingsPage: View {
             openURL: openURL
         )
 
-        SearchableSettingsSection("Downloaded Models") {
-            IOSDownloadedModelsList()
+        if settings.transcriptionLocation == .local {
+            SearchableSettingsSection("Downloaded Models") {
+                IOSDownloadedModelsList()
+            }
+        } else if highlightID == "ios.downloadedModels" {
+            SettingsFootnote("Choose Local to manage downloaded transcription models.")
         }
     }
 
     @ViewBuilder
     private var localModelRows: some View {
         Picker("Local Engine", selection: localTranscriptionModeBinding) {
-            Text("Apple Speech").tag(IOSTranscriptionMode.streaming)
-            Text("Downloaded Model").tag(IOSTranscriptionMode.batch)
+            Text("Streaming").tag(IOSTranscriptionMode.streaming)
+            Text("Batch").tag(IOSTranscriptionMode.batch)
         }
         .pickerStyle(.segmented)
         .accessibilityLabel("Local Engine")
@@ -110,6 +116,7 @@ struct TranscriptionSettingsPage: View {
         } else {
             appleSpeechRows
         }
+        LocalModelPreparationStatus()
     }
 
     @ViewBuilder
@@ -117,7 +124,7 @@ struct TranscriptionSettingsPage: View {
         // Never hidden: on-device transcription bypasses paid routing
         // entirely, so hiding this picker would leave no way to choose
         // the engine that is actually doing the work.
-        Picker("Apple Speech Model", selection: selectedModelBinding) {
+        Picker("Apple Speech · Streaming", selection: selectedModelBinding) {
             ForEach(ModelCatalog.onDeviceLiveTranscription) { option in
                 modelOption(option.id, name: option.displayName, purpose: .liveTranscription)
             }
@@ -133,7 +140,7 @@ struct TranscriptionSettingsPage: View {
         }
 
         SettingsFootnote(
-            "Transcribes on \(DeviceCopy.thisDevice) without uploading audio. "
+            "Streaming shows words as you speak on \(DeviceCopy.thisDevice). "
                 + "If on-device recognition is unavailable or fails, transcription stops."
         )
     }
@@ -272,14 +279,20 @@ struct TranscriptionSettingsPage: View {
     private var transcriptionLocationBinding: Binding<IOSTranscriptionLocation> {
         Binding(
             get: { settings.transcriptionLocation },
-            set: { settings.selectTranscriptionLocation($0) }
+            set: { location in
+                if location == .remote { readiness.release() }
+                settings.selectTranscriptionLocation(location)
+            }
         )
     }
 
     private var localTranscriptionModeBinding: Binding<IOSTranscriptionMode> {
         Binding(
             get: { settings.localTranscriptionMode },
-            set: { settings.selectLocalTranscriptionMode($0) }
+            set: { mode in
+                if mode == .streaming { readiness.release() }
+                settings.selectLocalTranscriptionMode(mode)
+            }
         )
     }
 

@@ -173,11 +173,12 @@ public struct RecordingsView: View {
     private func transcribeAgain(_ rec: RecordingInfo) {
         guard transcribing == nil else { return }
         transcribing = rec.id
+        let model = CaptureRecoveryCoordinator.recoveryModel()
         transcribeMessage = nil
         Task {
             defer { transcribing = nil }
             do {
-                let text = try await CaptureRecoveryCoordinator.transcribe(url: rec.url)
+                let text = try await CaptureRecoveryCoordinator.transcribe(url: rec.url, model: model)
                 let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !trimmed.isEmpty else {
                     transcribeMessage = "That recording produced no text. The audio is still here."
@@ -190,7 +191,7 @@ public struct RecordingsView: View {
                 let durable = await iOSHistoryManager.shared.upsertAndWait(iOSHistoryItem(
                     createdAt: rec.startedAt,
                     transcription: trimmed,
-                    model: CaptureRecoveryCoordinator.recoveryModel(),
+                    model: model,
                     duration: rec.duration,
                     wordCount: trimmed.split(whereSeparator: \.isWhitespace).count,
                     originPlatform: CaptureRecoveryCoordinator.recoveredOrigin

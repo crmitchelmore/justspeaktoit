@@ -21,10 +21,10 @@ extension SettingsSearchCatalog {
         SettingsSearchEntry(
             id: "ios.downloadedModels", title: "Downloaded Models", section: .transcription,
             systemImage: "arrow.down.circle",
-            summary: "Download Whisper models to transcribe recordings on the device, or import one from Hugging Face.",
+            summary: "Choose Local to download, load and check on-device batch transcription models.",
             keywords: [
                 "downloaded models", "local model", "whisper", "whisperkit", "download", "hugging face", "import",
-                "offline", "private", "on device", "remove model", "storage"
+                "offline", "private", "on device", "remove model", "storage", "batch", "cohere", "parakeet", "memory"
             ],
             platforms: .iOS
         ),

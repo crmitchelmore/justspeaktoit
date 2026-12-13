@@ -46,8 +46,9 @@ struct KeyboardSessionControl: View {
         let name = ModelCatalog.transcriptionDisplayName(
             for: profile.transcriptionModelIdentifier, isBatch: profile.transcriptionMode == .batch
         )
-        if session.isReady { return "Ready · App profile uses \(name). Return to your keyboard and tap the mic." }
-        return "App profile uses \(name). Keep the mic ready for five minutes. Idle audio is discarded."
+        let mode = settings.transcriptionMode.displayName
+        if session.isReady { return "Keyboard ready · \(name) · \(mode). Tap Speak in your keyboard." }
+        return "\(name) · \(mode). Keep the mic ready for five minutes. Idle audio is discarded."
     }
 }
 #endif

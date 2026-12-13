@@ -20,6 +20,8 @@ final class CaptureRecoveryCoordinatorTests: XCTestCase {
     private var unreadableFiles: Set<String> = []
     private var deleted: [String] = []
     private var saved: [iOSHistoryItem] = []
+    private var selectedModel = "openai/whisper-1"
+    private var transcribedModel: String?
     private var transcribe: @MainActor (URL) async throws -> String = { _ in "recovered words" }
 
     override func setUp() async throws {
@@ -68,8 +70,11 @@ final class CaptureRecoveryCoordinatorTests: XCTestCase {
                 self.deleted.append($0.lastPathComponent)
                 self.files[$0.lastPathComponent] = nil
             },
-            transcribe: { [unowned self] in try await self.transcribe($0) },
-            recoveryModel: { "openai/whisper-1" },
+            transcribe: { [unowned self] url, model in
+                self.transcribedModel = model
+                return try await self.transcribe(url)
+            },
+            recoveryModel: { [unowned self] in self.selectedModel },
             saveToHistory: { [unowned self] in self.saved.append($0); return true },
             preferences: defaults
         ))
@@ -92,6 +97,22 @@ final class CaptureRecoveryCoordinatorTests: XCTestCase {
         XCTAssertTrue(coordinator.recoverable.isEmpty)
         XCTAssertTrue(claimStore.claims().isEmpty, "The finding is cleared")
         XCTAssertTrue(deleted.isEmpty, "The audio stays in Saved Recordings")
+    }
+
+    func testRecoveryKeepsTheOriginalModelInHistoryWhenAnotherWindowChangesSettings() async throws {
+        interruptedCapture("Recording-B.caf")
+        selectedModel = FluidAudioLocalModels.cohereTranscribeID
+        transcribe = { [unowned self] _ in
+            self.selectedModel = "openai/whisper-1"
+            return "On-device words"
+        }
+        let coordinator = makeCoordinator()
+        coordinator.refresh()
+        let finding = try XCTUnwrap(coordinator.promptable.first)
+        let recovered = await coordinator.recover(finding)
+        XCTAssertTrue(recovered)
+        XCTAssertEqual(transcribedModel, FluidAudioLocalModels.cohereTranscribeID)
+        XCTAssertEqual(saved.first?.model, transcribedModel)
     }
 
     func testRecover_providerFailureIsReportedAndKeepsTheFindingAndAudio() async throws {

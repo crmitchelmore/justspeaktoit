@@ -16,6 +16,9 @@ extension ContentView {
                         alignment: .leading,
                         spacing: density.isCompact ? density.cardContentSpacing : 12
                     ) {
+                        if settings.transcriptionLocation == .local {
+                            LocalModelPreparationStatus(onlyWhileLoading: true)
+                        }
                         if keyboardEnabled && !isAnyRecording {
                             KeyboardSessionControl()
                         }

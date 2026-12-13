@@ -200,8 +200,7 @@ public final class KeyboardHandoffStore: @unchecked Sendable {
                 requestID: requestID,
                 allowedFrom: allowed,
                 phase: .cancelled,
-                now: now,
-                lifetime: Self.resultLifetime
+                now: now
             )
         }
     }

@@ -227,6 +227,14 @@ final class KeyboardViewModel: ObservableObject {
         profileSelection.displayName
     }
 
+    var isDownloadedProfile: Bool {
+        ModelRouting.family(for: profileSelection.selectedProfile.transcriptionModelIdentifier).isDownloadedLocal
+    }
+
+    var transcriptionModeName: String {
+        profileSelection.selectedProfile.transcriptionMode == .batch ? "Batch" : "Streaming"
+    }
+
     var profileRouteDisplayName: String {
         profileSelection.route.displayName
     }

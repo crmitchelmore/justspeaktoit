@@ -68,6 +68,7 @@ extension AppSettings {
         if !IOSLocalTranscriptionModels.isDownloadedModelID(batchTranscriptionModel) {
             IOSLocalModelSelectionMemory.rememberRemoteModel(batchTranscriptionModel, defaults: defaults)
         }
+        IOSLocalModelSelectionMemory.rememberLocalMode(.batch, defaults: defaults)
         IOSLocalModelSelectionMemory.rememberLocalModel(identifier, defaults: defaults)
         batchTranscriptionModel = identifier
         transcriptionMode = .batch
@@ -75,6 +76,16 @@ extension AppSettings {
         if KeyboardDictationPreferencesStore.shared.profileSelection().route != .appHandoff {
             publishKeyboardSelection(followModel: true)
         }
+    }
+
+    var localSelectionID: String {
+        transcriptionMode == .batch ? batchTranscriptionModel : selectedModel
+    }
+
+    func selectedRecoveryModel() -> String {
+        if transcriptionMode == .batch { return batchTranscriptionModel }
+        if Self.supportedBatchModels.contains(where: { $0.id == selectedModel }) { return selectedModel }
+        return Self.supportedBatchModels.first?.id ?? selectedModel
     }
 
     func selectRemoteTranscriptionMode(_ mode: IOSTranscriptionMode) {

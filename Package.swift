@@ -480,7 +480,7 @@ let package = portableCoreBuild ? portablePackage : Package(
         .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", from: "1.1.0"),
         .package(
             url: "https://github.com/FluidInference/FluidAudio.git",
-            exact: "0.18.3"
+            exact: "0.18.7"
         ),
         .package(
             url: "https://github.com/pointfreeco/swift-snapshot-testing.git",

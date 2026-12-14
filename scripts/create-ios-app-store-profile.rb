@@ -111,12 +111,13 @@ module IOSProfileBootstrap
     BASE_DELAY_SECONDS = 2.0
 
     def initialize(client:, bundle_id:, profile_name:, certificate_serial:, bundle_name: nil, capabilities: [],
-                   max_attempts: DEFAULT_MAX_ATTEMPTS, sleeper: ->(seconds) { sleep(seconds) },
+                   platform: "IOS", max_attempts: DEFAULT_MAX_ATTEMPTS, sleeper: ->(seconds) { sleep(seconds) },
                    jitter: -> { rand }, logger: ->(message) { puts message })
       @client = client
       @bundle_id = bundle_id
       @bundle_name = bundle_name || bundle_id
       @capabilities = capabilities
+      @platform = platform
       @certificate_serial = certificate_serial
       @base_profile_name = profile_name
       @max_attempts = max_attempts
@@ -171,7 +172,7 @@ module IOSProfileBootstrap
           attributes: {
             identifier: @bundle_id,
             name: @bundle_name,
-            platform: "IOS",
+            platform: @platform,
           },
         },
       }

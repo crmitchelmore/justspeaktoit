@@ -4,9 +4,13 @@
 # Fetches a usable iOS App Store provisioning profile for an existing App ID
 # through the App Store Connect API at build time, so capability changes in the
 # Apple Developer portal never need a manual profile download (#1119).
+# `--profile-type MAC_APP_DIRECT` fetches the Developer ID profile that lets the
+# direct-download Mac app carry its CloudKit entitlements instead; its profile
+# is named "<bundle id> Developer ID <serial suffix>" and matched against a
+# Developer ID Application certificate.
 #
-# A profile is usable when it is ACTIVE, IOS_APP_STORE, includes the
-# distribution certificate being imported (matched by serial) and carries every
+# A profile is usable when it is ACTIVE, of the requested type, includes the
+# signing certificate being imported (matched by serial) and carries every
 # required and preferred entitlement value, with no extra values under an
 # --exact key. Otherwise this run's own profile
 # (named "<bundle id> App Store <serial suffix>") is deleted if present and
@@ -74,12 +78,21 @@ module IOSProfileEnsure
     end
   end
 
+  # Profile types this script fetches, with the certificates each accepts.
+  PROFILE_TYPES = {
+    "IOS_APP_STORE" => { label: "App Store", certificate_types: "DISTRIBUTION,IOS_DISTRIBUTION", platform: "IOS" },
+    "MAC_APP_DIRECT" => { label: "Developer ID", certificate_types: "DEVELOPER_ID_APPLICATION,DEVELOPER_ID_APPLICATION_G2",
+                          platform: "MAC_OS" },
+  }.freeze
+
   class Ensurer
     def initialize(client:, bundle_id:, certificate_serial:, required: {}, preferred: {}, exact: [],
-                   register_name: nil, capabilities: [],
+                   register_name: nil, capabilities: [], profile_type: "IOS_APP_STORE",
                    logger: ->(message) { puts message }, warner: ->(message) { warn message },
                    sleeper: ->(seconds) { sleep(seconds) })
       @client = client
+      @profile_type = PROFILE_TYPES.fetch(profile_type) { raise ValidationError, "Unknown profile type #{profile_type}" }
+      @profile_type_name = profile_type
       @register_name = register_name
       @capabilities = capabilities
       @bundle_id = bundle_id
@@ -97,7 +110,7 @@ module IOSProfileEnsure
     end
 
     def profile_name
-      "#{@bundle_id} App Store #{normalized_serial[-8, 8]}"
+      "#{@bundle_id} #{@profile_type[:label]} #{normalized_serial[-8, 8]}"
     end
 
     # Returns the decoded profile bytes.
@@ -111,6 +124,7 @@ module IOSProfileEnsure
     def register
       IOSProfileBootstrap::Provisioner.new(client: @client, bundle_id: @bundle_id, bundle_name: @register_name,
                                            capabilities: @capabilities, profile_name: profile_name,
+                                           platform: @profile_type[:platform],
                                            certificate_serial: @certificate_serial, logger: @logger,
                                            sleeper: @sleeper).ensure_registration
     end
@@ -119,7 +133,7 @@ module IOSProfileEnsure
       bundle_resource_id = fetch_bundle.fetch("id")
       certificate_id = find_certificate.fetch("id")
       candidates = @client.list("/v1/bundleIds/#{bundle_resource_id}/profiles?limit=200")
-        .select { |profile| profile.dig("attributes", "profileType") == "IOS_APP_STORE" }
+        .select { |profile| profile.dig("attributes", "profileType") == @profile_type_name }
       usable = candidates
         .select { |profile| profile.dig("attributes", "profileState") == "ACTIVE" }
         .sort_by { |profile| profile.dig("attributes", "name") == profile_name ? 0 : 1 }
@@ -168,11 +182,12 @@ module IOSProfileEnsure
     end
 
     def find_certificate
-      certificates = @client.list("/v1/certificates?filter%5BcertificateType%5D=DISTRIBUTION,IOS_DISTRIBUTION&limit=200")
+      types = @profile_type[:certificate_types]
+      certificates = @client.list("/v1/certificates?filter%5BcertificateType%5D=#{types}&limit=200")
       certificate = certificates.find do |candidate|
         candidate.dig("attributes", "serialNumber").to_s.delete(":").upcase.sub(/^0+/, "") == normalized_serial
       end
-      raise ValidationError, "No Apple distribution certificate matched serial #{@certificate_serial}" unless certificate
+      raise ValidationError, "No #{types} certificate matched serial #{@certificate_serial}" unless certificate
 
       certificate
     end
@@ -194,7 +209,7 @@ module IOSProfileEnsure
       body = {
         data: {
           type: "profiles",
-          attributes: { name: profile_name, profileType: "IOS_APP_STORE" },
+          attributes: { name: profile_name, profileType: @profile_type_name },
           relationships: {
             bundleId: { data: { type: "bundleIds", id: bundle_resource_id } },
             certificates: { data: [{ type: "certificates", id: certificate_id }] },
@@ -243,7 +258,7 @@ module IOSProfileEnsure
   end
 
   def self.main(argv)
-    options = { required: {}, preferred: {}, exact: [], capabilities: [] }
+    options = { required: {}, preferred: {}, exact: [], capabilities: [], profile_type: "IOS_APP_STORE" }
     OptionParser.new do |parser|
       parser.on("--bundle-id IDENTIFIER") { |value| options[:bundle_id] = value }
       parser.on("--certificate-serial SERIAL") { |value| options[:certificate_serial] = value }
@@ -252,6 +267,7 @@ module IOSProfileEnsure
       parser.on("--exact KEY") { |value| options[:exact] << value }
       parser.on("--register NAME") { |value| options[:register_name] = value }
       parser.on("--capability TYPE") { |value| options[:capabilities] << value }
+      parser.on("--profile-type TYPE", PROFILE_TYPES.keys) { |value| options[:profile_type] = value }
       parser.on("--output PATH") { |value| options[:output] = value }
     end.parse!(argv)
     missing_options = %i[bundle_id certificate_serial output].reject { |key| options[key] && !options[key].empty? }
@@ -266,7 +282,7 @@ module IOSProfileEnsure
                           bundle_id: options[:bundle_id], certificate_serial: options[:certificate_serial],
                           required: options[:required], preferred: options[:preferred],
                           exact: options[:exact], register_name: options[:register_name],
-                          capabilities: options[:capabilities])
+                          capabilities: options[:capabilities], profile_type: options[:profile_type])
     File.binwrite(options[:output], ensurer.ensure_profile)
   rescue ApiError, ValidationError => error
     abort(error.message)

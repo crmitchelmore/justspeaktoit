@@ -202,6 +202,33 @@ module IOSProfileEnsure
       assert_equal "APP_GROUPS", transport.calls[3].body.dig(:data, :attributes, :capabilityType)
     end
 
+    def test_developer_id_profile_uses_developer_id_certificates_and_registers_a_mac_app_id
+      script = [
+        ["GET", "/v1/bundleIds?filter", 200, { "data" => [] }],
+        ["POST", "/v1/bundleIds", 201, { "data" => { "id" => "B1", "attributes" => { "identifier" => BUNDLE_ID } } }],
+        ["GET", "/v1/bundleIds/B1/bundleIdCapabilities", 200, { "data" => [] }],
+        ["POST", "/v1/bundleIdCapabilities", 201, { "data" => { "id" => "CAP1" } }],
+        ["GET", "/v1/bundleIds?filter", 200, { "data" => [{ "id" => "B1", "attributes" => { "identifier" => BUNDLE_ID } }] }],
+        ["GET", "/v1/certificates?filter%5BcertificateType%5D=DEVELOPER_ID_APPLICATION,DEVELOPER_ID_APPLICATION_G2", 200,
+         { "data" => [{ "id" => "C1", "attributes" => { "serialNumber" => SERIAL } }] }],
+        ["GET", "/v1/bundleIds/B1/profiles", 200, { "data" => [
+          profile("P0", name: "Store", type: "IOS_APP_STORE", containers: %w[iCloud.shared]),
+        ] }],
+        ["POST", "/v1/profiles", 201, { "data" => profile("P5", name: "x", type: "MAC_APP_DIRECT",
+                                                                    containers: %w[iCloud.shared]) }],
+      ]
+      transport = FakeTransport.new(script)
+      subject = Ensurer.new(client: IOSProfileBootstrap::Client.new(transport: transport), bundle_id: BUNDLE_ID,
+                            certificate_serial: SERIAL, required: { ICLOUD => ["iCloud.shared"] }, exact: [ICLOUD],
+                            register_name: "Example Mac", capabilities: ["ICLOUD"], profile_type: "MAC_APP_DIRECT",
+                            logger: ->(_m) {}, sleeper: ->(_seconds) {})
+      assert_equal "com.example.app Developer ID 4EF56789", subject.profile_name
+      assert_includes subject.ensure_profile, "iCloud.shared"
+      assert transport.drained?
+      assert_equal "MAC_OS", transport.calls[1].body.dig(:data, :attributes, :platform)
+      assert_equal "MAC_APP_DIRECT", transport.calls.last.body.dig(:data, :attributes, :profileType)
+    end
+
     def test_unregistered_app_id_fails_without_creating_one
       script = [["GET", "/v1/bundleIds?filter", 200, { "data" => [] }]]
       subject, transport = ensurer(script)

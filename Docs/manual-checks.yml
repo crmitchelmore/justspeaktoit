@@ -2,7 +2,7 @@
 # and the Manual QA results workflow. See Docs/manual-qa.md for the format.
 # Strict YAML subset: 2-space indents, double-quoted strings, integers, booleans.
 version: 1
-updated: "2026-12-11"
+updated: "2026-12-14"
 sessions:
   - id: "mac"
     device: "Mac"
@@ -12,6 +12,23 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
+      - id: "mac-alpha-iphone-history-sync"
+        issues:
+          - 1119
+          - 1981
+        title: "Mac Alpha and iPhone Alpha History appear on both"
+        minutes: 6
+        core: false
+        build: "Direct-download Just Speak to It Alpha for Mac signed for iCloud.com.justspeaktoit.alpha, and the TestFlight Alpha on iPhone"
+        prerequisites:
+          - "Mac and iPhone signed in to the same iCloud account, with iCloud sync on in both apps."
+        steps:
+          - "Install the latest Mac Alpha over the old one and open it. In Settings \u203a iCloud Sync, check \u201cSync History and comparisons with iCloud\u201d is on."
+          - "Record \u201cmac alpha sync one\u201d on the Mac."
+          - "Within a minute, open History on the iPhone Alpha and pull to refresh."
+          - "Record \u201ciphone alpha sync two\u201d on the iPhone, then open History on the Mac."
+        expected: "Each recording appears in the other device's History within a minute, and recordings made before the update appear on both."
+        final_gate: false
       - id: "owner-host-migration-signed-upgrade"
         issues:
           - 1955

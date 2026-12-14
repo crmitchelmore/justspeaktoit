@@ -168,6 +168,12 @@ runs:
         APP_PATH="${{ steps.paths.outputs.app-path }}"
         MAIN_BINARY="$APP_PATH/Contents/MacOS/$PRODUCT_NAME"
 
+        # Restricted CloudKit entitlements are honoured only with the Developer
+        # ID profile that lists them, embedded before the bundle is signed.
+        if [ -n "${MAC_PROVISIONING_PROFILE:-}" ]; then
+          cp "$MAC_PROVISIONING_PROFILE" "$APP_PATH/Contents/embedded.provisionprofile"
+        fi
+
         # Exported app signs correctly for Developer ID but omits runtime option.
         # Re-sign the main binary with runtime, then refresh app bundle signature.
         codesign --force --timestamp --options runtime \
@@ -184,6 +190,12 @@ runs:
         CODESIGN_INFO=$(codesign -dv --verbose=4 "$MAIN_BINARY" 2>&1)
         echo "$CODESIGN_INFO"
         echo "$CODESIGN_INFO" | grep -q "runtime"
+
+    # Fails the release when History sync would be disabled at runtime.
+    - name: Verify CloudKit signing (${{ inputs.variant }})
+      if: env.EXPECTED_CLOUD_CONTAINER != ''
+      shell: bash
+      run: python3 scripts/mac-cloudkit-signing.py verify "${{ steps.paths.outputs.app-path }}" "$EXPECTED_CLOUD_CONTAINER"
 
     - name: Verify Architecture (${{ inputs.variant }})
       shell: bash

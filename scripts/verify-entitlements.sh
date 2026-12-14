@@ -46,11 +46,28 @@ for KEY in "${REQUIRED[@]}"; do
     fi
 done
 
+# --- CloudKit (History sync) ---
+# Release builds set EXPECTED_CLOUD_CONTAINER and must carry it with an
+# embedded Developer ID profile; mac-cloudkit-signing.py checks both.
+if [ -n "${EXPECTED_CLOUD_CONTAINER:-}" ]; then
+    if python3 "$(dirname "$0")/mac-cloudkit-signing.py" verify "$APP_PATH" "$EXPECTED_CLOUD_CONTAINER"; then
+        echo "  ✅ CloudKit container: $EXPECTED_CLOUD_CONTAINER"
+    else
+        echo "  ❌ CloudKit signing does not match $EXPECTED_CLOUD_CONTAINER"
+        FAILED=1
+    fi
+    ICLOUD_FORBIDDEN=()
+else
+    ICLOUD_FORBIDDEN=(
+        "com.apple.developer.icloud-container-identifiers"
+        "com.apple.developer.icloud-services"
+    )
+fi
+
 # --- Forbidden entitlements for Developer ID build ---
 # These cause AMFI "No matching profile found" and launchd spawn failure
 FORBIDDEN=(
-    "com.apple.developer.icloud-container-identifiers"
-    "com.apple.developer.icloud-services"
+    ${ICLOUD_FORBIDDEN[@]+"${ICLOUD_FORBIDDEN[@]}"}
     "com.apple.developer.ubiquity-kvstore-identifier"
     "aps-environment"
     "com.apple.developer.associated-domains"

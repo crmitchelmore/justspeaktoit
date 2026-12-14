@@ -89,7 +89,9 @@ sync disabled" and nothing syncs. `release-mac.yml` fetches that profile
 iPhones read and write), embeds the profile and runs
 `scripts/mac-cloudkit-signing.py verify`. A missing container, wrong
 environment or profile expiring within a year fails the release instead of
-shipping an app that cannot sync. Developer ID profiles last 18 years; an
+shipping an app that cannot sync. Frozen sources that predate
+`scripts/mac-cloudkit-signing.py` cannot be signed this way: they still ship
+without sync, with a release warning. Developer ID profiles last 18 years; an
 expired one stops the app launching.
 
 Owner step: Certificates, Identifiers & Profiles › Identifiers ›

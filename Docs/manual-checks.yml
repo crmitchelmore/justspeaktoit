@@ -23,7 +23,7 @@ sessions:
         prerequisites:
           - "Mac and iPhone signed in to the same iCloud account, with iCloud sync on in both apps."
         steps:
-          - "Install the latest Mac Alpha over the old one and open it. In Settings \u203a iCloud Sync, check it no longer says iCloud is unavailable."
+          - "Install the latest Mac Alpha over the old one and open it. In Settings \u203a iCloud Sync, check \u201cSync History and comparisons with iCloud\u201d is on."
           - "Record \u201cmac alpha sync one\u201d on the Mac."
           - "Within a minute, open History on the iPhone Alpha and pull to refresh."
           - "Record \u201ciphone alpha sync two\u201d on the iPhone, then open History on the Mac."

@@ -190,11 +190,9 @@ final class DistributionBuildIdentityTests: XCTestCase {
         )
         XCTAssertTrue(manifest.contains("infoPlist: iosKeyboardInfoPlist"))
         XCTAssertTrue(manifest.contains("settings: .settings(base: iosTestSettings)"))
-        XCTAssertTrue(
-            manifest.contains(
-                "iosTestResourceElements.append(\"JustSpeakKeyboard/JustSpeakKeyboard.entitlements\")"
-            )
-        )
+        XCTAssertTrue(manifest.contains(".glob(pattern: .relativeToRoot(trainPlistPath(path)))"))
+        let fixture = #"iosTestEntitlements("JustSpeakKeyboard/JustSpeakKeyboard.entitlements")"#
+        XCTAssertTrue(manifest.contains("iosTestResourceElements.append(\(fixture))"))
         XCTAssertTrue(featureFlags.contains("#if IOS_KEYBOARD_FEATURE"))
         XCTAssertTrue(featureFlags.contains("static var iOSKeyboardEnabled: Bool"))
         XCTAssertTrue(featureFlags.contains("static var iOSKeyboardDirectCaptureEnabled: Bool"))

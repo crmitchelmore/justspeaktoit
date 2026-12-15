@@ -1,13 +1,27 @@
-# iOS Custom Keyboard Handoff Verification
+# iOS keyboard verification
 
-This runbook qualifies the keyboard shape that ships today: the extension is
-included and uses Instant Dictation handoff to the containing app. The release
-worker sets `TUIST_IOS_KEYBOARD=1` and, on every train,
-`TUIST_IOS_KEYBOARD_DIRECT_CAPTURE=0`; the keyboard extension does not capture
-audio or request microphone or Speech permission. Apple's
-[open-access rules](https://developer.apple.com/documentation/uikit/configuring-open-access-for-a-custom-keyboard)
-give a custom keyboard no microphone access, even with Full Access, so the
-Alpha direct-capture build (#1547) could only fail to record.
+## Private owner keyboard
+
+Use an iPhone running iOS 26 or later. Verify a live session first. End it,
+allow microphone access in Just Speak and turn on Full Access for the
+keyboard. With the app closed, try Apple Speech only and a downloaded
+Parakeet TDT model in a disposable note. The keyboard should stay visible.
+Check the system microphone indicator before Speak, during recording and
+after Stop. Verify one insertion, no retained temporary clip and no app
+launch. Check first load, a second take, silence, a short push-to-talk,
+a sixty-second Parakeet recording and a change of field before Stop.
+
+Repeat with low memory, missing language assets, denied access and an
+interruption. Verify the keyboard explains the session alternative, stops
+recording, and never substitutes a provider or inserts an unfinished draft.
+Check both panes on Duo. Repeat with polish on and off and with session-free
+dictation disabled. The app session remains available in each case.
+
+## Standard builds and session fallback
+
+The release worker disables native extension audio on every train. Standard
+builds also exclude the WebKit page. The rest of this runbook checks the
+app-owned handoff, including on an owner build with a warm session.
 
 Architecture and path selection are documented in
 [iOS Keyboard v2 design](ios-keyboard-v2-design.md). Instant Dictation behavior

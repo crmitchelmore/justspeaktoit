@@ -153,10 +153,10 @@ public enum IOSLocalTranscriptionModels {
             try await readiness.prepare(model, using: runtime)
             try Task.checkCancellation()
         }
-        let cohere = model.id == FluidAudioLocalModels.cohereTranscribeID && engine is IOSLocalModelPreparing
+        let cohere = FluidAudioLocalModels.isCohere(model.id) && engine is IOSLocalModelPreparing
         let raw: String
         do {
-            if cohere { try readiness.safety.begin(explicit: false, cold: false) }
+            if cohere { try readiness.safety.begin(model.id, explicit: false, cold: false) }
             defer { if cohere { readiness.safety.end() } }
             raw = try await engine.transcribe(fileAt: url, model: model, language: language)
         } catch IOSCohereSafety.Failure.busy {

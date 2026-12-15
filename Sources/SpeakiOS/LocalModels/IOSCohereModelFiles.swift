@@ -1,7 +1,7 @@
 #if os(iOS)
 import Foundation
 
-/// Validate the downloaded March 2026 Q8 bundles before handing them to Core ML.
+/// Validate the downloaded Cohere Q8 bundles before handing them to Core ML.
 /// An incomplete ML program can crash the Neural Engine loader instead of throwing.
 public enum IOSCohereModelFiles {
     private enum Problem: LocalizedError {
@@ -47,9 +47,9 @@ public enum IOSCohereModelFiles {
         try validateProgram(program, weightBytes: fileSize(weights.appendingPathComponent("weight.bin")))
     }
 
-    /// The encoder uses string/uint64 scalars and the decoder wraps them in rank-zero tensors.
+    /// March encoder uses string/uint64 scalars. Both decoders and Nano use rank-zero tensors.
     /// Both reference a single blob file, with a 64-byte header at every declared offset.
-    /// Check the full tensor extent without mapping or reading the two gigabytes of weights.
+    /// Check the full tensor extent without mapping or reading the model weights.
     static func validateProgram(_ program: String, weightBytes: Int) throws {
         let pattern = #"tensor<(fp16|fp32|int8|int32), \[([0-9, ]+)\]>\(BLOBFILE\(path = "#
             + #"(?:tensor<string, \[\]>|string)\("@model_path/weights/weight\.bin"\), offset = "#

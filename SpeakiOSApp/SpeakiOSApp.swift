@@ -61,6 +61,9 @@ final class SpeakiOSAppDelegate: NSObject, UIApplicationDelegate, UNUserNotifica
         // Downloaded transcription models run in process; registering does no
         // file or model work until a model is downloaded or used.
         IOSLocalTranscriptionEngines.register(CompositeIOSLocalTranscriptionEngine())
+        #if IOS_KEYBOARD_WEB_CAPTURE
+        KeyboardModelPublisher.foreground()
+        #endif
         // Downloaded cleanup models run on llama.cpp compiled into the app. The
         // model is loaded per cleanup and freed after it; a memory warning
         // stops a running cleanup, which keeps the original transcript.
@@ -230,9 +233,15 @@ struct SpeakiOSApp: App {
                 runPendingKeyboardConnect()
             }
             .onChange(of: scenePhase) { _, newPhase in
+                #if IOS_KEYBOARD_WEB_CAPTURE
+                if newPhase == .inactive { KeyboardModelPublisher.foreground() }
+                #endif
                 guard newPhase == .active else { return }
                 runPendingCaptureAction()
                 if FeatureFlags.iOSKeyboardEnabled {
+                    #if IOS_KEYBOARD_WEB_CAPTURE
+                    KeyboardModelPublisher.foreground()
+                    #endif
                     keyboardInstantDictation.activate()
                     runPendingKeyboardConnect()
                 }

@@ -9,14 +9,16 @@ final class AppGroupConfigurationTests: XCTestCase {
     func testSharedStateUsesEntitledAppGroup() throws {
         let entitledGroups = try appGroups(inResourceNamed: "SpeakiOS")
 
-        XCTAssertEqual(SharedTranscriptionState.appGroupIdentifier, "group.com.justspeaktoit.ios")
-        XCTAssertTrue(entitledGroups.contains(SharedTranscriptionState.appGroupIdentifier))
+        XCTAssertEqual(ReleaseTrain.stable.iosAppGroup, "group.com.justspeaktoit.ios")
+        XCTAssertEqual(ReleaseTrain.alpha.iosAppGroup, "group.com.justspeaktoit.ios.alpha")
+        XCTAssertEqual(SharedTranscriptionState.appGroupIdentifier, ReleaseTrain.current.iosAppGroup)
+        XCTAssertEqual(entitledGroups, [SharedTranscriptionState.appGroupIdentifier])
     }
 
     func testWidgetUsesSameEntitledAppGroup() throws {
         let entitledGroups = try appGroups(inResourceNamed: "JustSpeakToItWidgetExtension")
 
-        XCTAssertTrue(entitledGroups.contains(SharedTranscriptionState.appGroupIdentifier))
+        XCTAssertEqual(entitledGroups, [SharedTranscriptionState.appGroupIdentifier])
     }
 
     #if IOS_KEYBOARD_FEATURE
@@ -24,7 +26,7 @@ final class AppGroupConfigurationTests: XCTestCase {
         let entitledGroups = try appGroups(inResourceNamed: "JustSpeakKeyboard")
 
         XCTAssertEqual(KeyboardHandoffStore.appGroupIdentifier, SharedTranscriptionState.appGroupIdentifier)
-        XCTAssertTrue(entitledGroups.contains(KeyboardHandoffStore.appGroupIdentifier))
+        XCTAssertEqual(entitledGroups, [KeyboardHandoffStore.appGroupIdentifier])
     }
     #endif
 

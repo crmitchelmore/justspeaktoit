@@ -21,7 +21,7 @@ struct LocalModelPreparationStatus: View {
                         }
                     }
                     .accessibilityIdentifier("localTranscriptionLoading")
-                    Text(model.id == FluidAudioLocalModels.cohereTranscribeID
+                    Text(FluidAudioLocalModels.isCohere(model.id)
                         ? "Testing Cohere with silence. Keep the app open. The first test can take minutes."
                         : "Keep the app open. You can record when the model is ready.")
                         .font(.footnote)

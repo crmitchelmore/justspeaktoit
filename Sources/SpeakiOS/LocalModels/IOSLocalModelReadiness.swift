@@ -48,10 +48,9 @@ final class IOSLocalModelReadiness: ObservableObject {
 
     func phase(for identifier: String) -> Phase? {
         if let refused, refused.id == identifier { return .failed(refused.message) }
-        if identifier == FluidAudioLocalModels.cohereTranscribeID, safety.interrupted, phase != .loading {
-            return .failed(IOSCohereSafety.Failure.interrupted.localizedDescription)
-        }
-        return model?.id == identifier ? phase : nil
+        if model?.id == identifier, let phase { return phase }
+        guard safety.interrupted(identifier) else { return nil }
+        return .failed(IOSCohereSafety.Failure.interrupted.localizedDescription)
     }
 
     /// Keep the previous preference until the new runtime has actually
@@ -144,8 +143,8 @@ final class IOSLocalModelReadiness: ObservableObject {
         _ candidate: LocalTranscriptionModel, using runtime: IOSLocalModelPreparing, explicit: Bool
     ) async throws {
         try Task.checkCancellation()
-        let cohere = candidate.id == FluidAudioLocalModels.cohereTranscribeID
-        if cohere { try safety.begin(explicit: explicit, cold: true) }
+        let cohere = FluidAudioLocalModels.isCohere(candidate.id)
+        if cohere { try safety.begin(candidate.id, explicit: explicit, cold: true) }
         defer { if cohere { safety.end() } }
         let work = Task.detached(priority: .userInitiated) {
             try Task.checkCancellation()
@@ -169,7 +168,7 @@ final class IOSLocalModelReadiness: ObservableObject {
         // A switch publishes its destination before the previous runtime has
         // finished unloading. Do not start another large load in that interval.
         guard loading == nil else { throw IOSCohereSafety.Failure.busy }
-        if model?.id == FluidAudioLocalModels.cohereTranscribeID {
+        if let model, FluidAudioLocalModels.isCohere(model.id) {
             guard transcriptions == 0, !safety.active else {
                 throw IOSCohereSafety.Failure.busy
             }

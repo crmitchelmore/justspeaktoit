@@ -29,10 +29,10 @@ public struct KeyboardSetupView: View {
                         .font(.title2.bold())
                     Text(
                         directCaptureEnabled
-                            ? "This Alpha can try on-device Apple Speech in the keyboard. "
-                                + "Tap the mic, speak, and tap again to insert."
-                            : "iOS requires Just Speak to start the microphone, even for on-device transcription. "
-                                + "Start one session, then dictate from your keyboard while the mic is ready."
+                            ? "Tap Speak to dictate here with Apple Speech or a compatible Parakeet download. "
+                                + "Other models use a keyboard session."
+                            : "This version records through Just Speak. Start a session, then dictate "
+                                + "from the keyboard while the microphone is ready."
                     )
                     .foregroundStyle(.secondary)
                 }
@@ -54,8 +54,8 @@ public struct KeyboardSetupView: View {
                     number: 3,
                     title: "Tap the mic and speak",
                     detail: directCaptureEnabled
-                        ? "Allow the microphone in Just Speak and dictate once using on-device SpeechTranscriber. "
-                            + "Then select Apple in the Just Speak keyboard and tap the mic."
+                        ? "Allow microphone access, switch to Just Speak with the globe key, then tap Speak. "
+                            + "Wait for Listening before you talk. Tap Stop to insert."
                         : "Start a keyboard session below, then hold the globe key in any text field, "
                             + "pick Just Speak, and tap the mic."
                 )
@@ -70,6 +70,8 @@ public struct KeyboardSetupView: View {
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("openKeyboardSettingsButton")
             }
+
+            if directCaptureEnabled { KeyboardRouteGuide() }
 
             Section("Observed Status") {
                 statusRow(
@@ -159,7 +161,8 @@ public struct KeyboardSetupView: View {
                     "The keyboard reads bounded text immediately before and after the cursor only to place "
                         + "dictated words safely, and never stores or transmits that context. "
                         + (directCaptureEnabled
-                            ? "The Apple preview requests no new permissions and transcribes on device."
+                            ? "Session-free dictation uses a local WebKit microphone page after you tap Speak. "
+                                + "Audio stays on this device. A session can use your selected cloud services."
                             : "Just Speak records the audio. The selected model determines where it is transcribed.")
                 )
                 .font(.caption)
@@ -264,7 +267,7 @@ private extension KeyboardSetupView {
         Section("After Inserting") {
             Toggle("Push-to-talk on hold", isOn: pushToTalkEnabled)
                 .accessibilityIdentifier("keyboardPushToTalkToggle")
-            Toggle("Start dictating on keyboard switch", isOn: autoStartOnSwitch)
+            Toggle("Start on keyboard switch during a session", isOn: autoStartOnSwitch)
                 .accessibilityIdentifier("keyboardAutoStartToggle")
             Toggle("Spoken punctuation and lists", isOn: spokenFormattingEnabled)
                 .accessibilityIdentifier("keyboardSpokenFormattingToggle")

@@ -25,11 +25,16 @@ final class IOSCohereSafety {
 
     // A termination cannot run defer. Preserve just the fact that the process
     // left a prediction unfinished, never audio, text, filenames or device data.
-    private static let marker = "ios.cohere.operationInProgress"
+    // Keep the original 2B key so an interrupted load survives an upgrade.
+    private static func marker(for modelID: String) -> String {
+        modelID == FluidAudioLocalModels.cohereTranscribeNanoID
+            ? "ios.cohere.nano.operationInProgress" : "ios.cohere.operationInProgress"
+    }
+
     private let defaults: UserDefaults?
     private let available: () -> Int
-    private(set) var interrupted: Bool
-    private(set) var active = false
+    private var activeMarker: String?
+    var active: Bool { activeMarker != nil }
 
     init(defaults: UserDefaults? = nil, available: @escaping () -> Int = {
         #if targetEnvironment(simulator)
@@ -40,31 +45,38 @@ final class IOSCohereSafety {
     }) {
         self.defaults = defaults
         self.available = available
-        interrupted = defaults?.bool(forKey: Self.marker) == true
     }
 
-    func begin(explicit: Bool, cold: Bool) throws {
+    func interrupted(_ modelID: String) -> Bool {
+        guard FluidAudioLocalModels.isCohere(modelID) else { return false }
+        let marker = Self.marker(for: modelID)
+        return marker != activeMarker && defaults?.bool(forKey: marker) == true
+    }
+
+    func begin(_ modelID: String, explicit: Bool, cold: Bool) throws {
         guard !active, !IOSLocalCleanupModels.all.contains(where: { IOSLocalCleanupModels.isInUse($0.catalogueID) })
         else { throw Failure.busy }
-        guard explicit || !interrupted else { throw Failure.interrupted }
+        guard explicit || !interrupted(modelID) else { throw Failure.interrupted }
         // Reserve headroom for the first prediction and decoder. The Core ML
         // files are memory mapped, so the download size is not a RAM estimate.
-        let minimum = (cold ? 768 : 256) * 1_024 * 1_024
+        let coldHeadroomMB = modelID == FluidAudioLocalModels.cohereTranscribeNanoID ? 512 : 768
+        let minimum = (cold ? coldHeadroomMB : 256) * 1_024 * 1_024
         guard available() >= minimum else { throw Failure.insufficientMemory }
-        interrupted = false
-        active = true
-        defaults?.set(true, forKey: Self.marker)
+        let marker = Self.marker(for: modelID)
+        activeMarker = marker
+        defaults?.set(true, forKey: marker)
     }
 
     func end() {
-        active = false
-        defaults?.removeObject(forKey: Self.marker)
+        guard let activeMarker else { return }
+        defaults?.removeObject(forKey: activeMarker)
+        self.activeMarker = nil
     }
 
-    func resetAfterRemoval() {
-        guard !active else { return }
-        interrupted = false
-        defaults?.removeObject(forKey: Self.marker)
+    func resetAfterRemoval(_ modelID: String) {
+        let marker = Self.marker(for: modelID)
+        guard marker != activeMarker else { return }
+        defaults?.removeObject(forKey: marker)
     }
 }
 #endif

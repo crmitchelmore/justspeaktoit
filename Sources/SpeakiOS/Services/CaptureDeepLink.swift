@@ -68,7 +68,7 @@ public struct CaptureDeepLink: Equatable, Sendable {
 
 public extension CaptureDeepLink {
     /// The URL scheme the app registers (`Project.swift`, `CFBundleURLSchemes`).
-    static let scheme = "justspeaktoit"
+    static let scheme = ReleaseTrain.current.urlScheme
 
     /// Parses a capture verb out of a deep link, or returns `nil` when the URL
     /// is not a capture command (a tab link, or anything else).
@@ -143,6 +143,17 @@ public extension CaptureDeepLink {
         "x-success", "x-error", "x-cancel"
     ]
 
+    // Neither installed train may be the callback destination. A capture
+    // URL there could start a second recording on return.
+    private static func parseCallback(_ items: [URLQueryItem]) throws -> CaptureCallback? {
+        guard let callback = try CaptureCallback.parse(queryItems: items) else { return nil }
+        let schemes = [callback.success, callback.error, callback.cancel].compactMap { $0?.scheme?.lowercased() }
+        guard !ReleaseTrain.allCases.contains(where: { schemes.contains($0.urlScheme) }) else {
+            throw CaptureLinkFailure.invalidCallback
+        }
+        return callback
+    }
+
     private static func resolve(
         action: CaptureDeepLinkAction,
         queryItems: [URLQueryItem]
@@ -179,7 +190,7 @@ public extension CaptureDeepLink {
 
         let callback: CaptureCallback?
         do {
-            callback = try CaptureCallback.parse(queryItems: queryItems)
+            callback = try self.parseCallback(queryItems)
         } catch {
             // The callback itself is the thing that was wrong, so there is
             // nowhere safe to send the error: only the in-app alert reports it.

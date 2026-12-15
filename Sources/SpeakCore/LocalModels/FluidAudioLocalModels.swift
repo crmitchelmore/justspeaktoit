@@ -10,6 +10,9 @@ public enum FluidAudioLocalModels {
         case parakeetTDTv2 = "parakeet-tdt-v2"
         case parakeetTDTv3 = "parakeet-tdt-v3"
         case cohereTranscribe = "cohere-transcribe-03-2026"
+        #if os(iOS)
+        case cohereTranscribeNano = "cohere-transcribe-2.0-nano"
+        #endif
     }
 
     public static let parakeetEOUID = "local/streaming/fluidaudio/parakeet-realtime-eou-120m"
@@ -28,7 +31,9 @@ public enum FluidAudioLocalModels {
     public static let parakeetTDTv3ID = "local/fluidaudio/parakeet-tdt-v3"
     public static let cohereTranscribeID = "local/fluidaudio/cohere-transcribe-03-2026"
 
-    /// ISO 639-1 language codes supported by Cohere Transcribe 03-2026.
+    public static let cohereTranscribeNanoID = "local/fluidaudio/cohere-transcribe-2.0-nano"
+
+    /// ISO 639-1 language codes supported by both Cohere checkpoints.
     public static let cohereSupportedLanguageCodes: Set<String> = [
         "en", "fr", "de", "es", "it", "pt", "nl", "pl", "el", "ar", "ja", "zh", "vi", "ko"
     ]
@@ -69,11 +74,32 @@ public enum FluidAudioLocalModels {
         supportsLiveStreaming: false
     )
 
-    public static let allModels: [LocalTranscriptionModel] = [
-        parakeetTDTv2,
-        parakeetTDTv3,
-        cohereTranscribe
-    ]
+    #if os(iOS)
+    public static let cohereTranscribeNano = LocalTranscriptionModel(
+        id: cohereTranscribeNanoID,
+        displayName: "Cohere Transcribe 2.0 Nano (450M)",
+        modelName: ModelKind.cohereTranscribeNano.rawValue,
+        engine: .fluidAudio,
+        approximateSizeMB: 530,
+        description: "Automatically detects 14 languages and transcribes on device after you stop recording.",
+        tags: [.fast, .privacy],
+        supportsLiveStreaming: false
+    )
+    #endif
+
+    public static let allModels: [LocalTranscriptionModel] = {
+        var models = [parakeetTDTv2, parakeetTDTv3]
+        // Only the iOS adapter loads Nano's v3 encoder and v4 decoder.
+        #if os(iOS)
+        models.append(cohereTranscribeNano)
+        #endif
+        models.append(cohereTranscribe)
+        return models
+    }()
+
+    public static func isCohere(_ modelID: String) -> Bool {
+        modelID == cohereTranscribeID || modelID == cohereTranscribeNanoID
+    }
 
     public static func kind(for modelID: String) -> ModelKind? {
         switch modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
@@ -83,6 +109,10 @@ public enum FluidAudioLocalModels {
             return .parakeetTDTv3
         case cohereTranscribeID:
             return .cohereTranscribe
+        #if os(iOS)
+        case cohereTranscribeNanoID:
+            return .cohereTranscribeNano
+        #endif
         default:
             return nil
         }
@@ -91,14 +121,19 @@ public enum FluidAudioLocalModels {
     /// Resolves a BCP-47 locale or ISO 639-1 language code to a Cohere-supported
     /// 2-letter language code, falling back to `"en"`.
     public static func resolvedCohereLanguageCode(for language: String?) -> String {
+        supportedCohereLanguageCode(for: language) ?? "en"
+    }
+
+    /// Nano can detect the language if no supported locale was requested.
+    public static func supportedCohereLanguageCode(for language: String?) -> String? {
         guard let raw = language?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
-            return "en"
+            return nil
         }
         let primary = raw
             .lowercased()
             .split(whereSeparator: { $0 == "-" || $0 == "_" })
             .first
             .map(String.init) ?? ""
-        return cohereSupportedLanguageCodes.contains(primary) ? primary : "en"
+        return cohereSupportedLanguageCodes.contains(primary) ? primary : nil
     }
 }

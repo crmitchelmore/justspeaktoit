@@ -23,6 +23,7 @@ final class KeyboardDirectCaptureSession {
     var onStateChange: (@MainActor (KeyboardDictationMachine.State, String) -> Void)?
     /// Called after a capture is cancelled, once the machine has settled.
     var onCaptureCancelled: (@MainActor () -> Void)?
+    var onDidInsert: (@MainActor (String) -> Void)?
 
     init(engine: any KeyboardDictationEngineProtocol) {
         self.engine = engine
@@ -99,6 +100,9 @@ final class KeyboardDirectCaptureSession {
             effectiveEvent = event
         }
         dispatch(effectiveEvent)
+        if case .finalized = effectiveEvent, state == .finished, !insertedTextForUndo.isEmpty {
+            onDidInsert?(insertedTextForUndo)
+        }
         switch effectiveEvent {
         case .captureFailed, .finalized:
             if activeRunID == runID {

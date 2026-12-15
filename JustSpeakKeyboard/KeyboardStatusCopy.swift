@@ -61,7 +61,7 @@ enum KeyboardStatusCopy {
         case .waitingForApp:
             if let profile, profile.transcribesOnDevice, endReason == nil {
                 let mode = profile.transcriptionMode == .batch ? "Batch" : "Streaming"
-                return "\(mode) runs on device. iOS needs Just Speak to start the mic."
+                return "\(mode) runs on device. Open Just Speak to start the mic for this session."
             }
             return Self.connectPrompt(endReason)
         case .reconnecting:

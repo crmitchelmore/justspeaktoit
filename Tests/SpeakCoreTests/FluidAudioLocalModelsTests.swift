@@ -53,6 +53,36 @@ final class FluidAudioLocalModelsTests: XCTestCase {
         )
     }
 
+    func testCohereNano_hasIndependentBatchOnlyIOSIdentity() {
+        let identifier = FluidAudioLocalModels.cohereTranscribeNanoID
+        XCTAssertNotEqual(identifier, FluidAudioLocalModels.cohereTranscribeID)
+        XCTAssertTrue(FluidAudioLocalModels.isCohere(identifier))
+        XCTAssertTrue(FluidAudioLocalModels.isCohere(FluidAudioLocalModels.cohereTranscribeID))
+        XCTAssertFalse(FluidAudioLocalModels.isCohere(FluidAudioLocalModels.parakeetTDTv2ID))
+        XCTAssertFalse(ModelCatalog.iOSStreamingDownloads.contains { $0.id == identifier })
+        #if os(iOS)
+        let nano = FluidAudioLocalModels.cohereTranscribeNano
+        XCTAssertTrue(ModelCatalog.iOSLocalTranscription.contains(nano))
+        XCTAssertEqual(FluidAudioLocalModels.kind(for: identifier), .cohereTranscribeNano)
+        XCTAssertNotEqual(nano.modelName, FluidAudioLocalModels.cohereTranscribe.modelName)
+        XCTAssertLessThan(nano.approximateSizeMB, FluidAudioLocalModels.cohereTranscribe.approximateSizeMB)
+        XCTAssertFalse(nano.supportsLiveStreaming)
+        XCTAssertTrue(CaptureParameterResolution.requiresBatchMode(identifier))
+        #else
+        XCTAssertNil(FluidAudioLocalModels.kind(for: identifier))
+        XCTAssertFalse(ModelCatalog.localTranscription.contains { $0.id == identifier })
+        #endif
+    }
+
+    func testCohereLanguageDetection_keepsSupportedLocalesAndLetsNanoDetectTheRest() {
+        XCTAssertEqual(FluidAudioLocalModels.supportedCohereLanguageCode(for: " FR-ca "), "fr")
+        XCTAssertEqual(FluidAudioLocalModels.supportedCohereLanguageCode(for: "zh_Hans"), "zh")
+        for value in [nil, "", "auto", "sv-SE"] {
+            XCTAssertNil(FluidAudioLocalModels.supportedCohereLanguageCode(for: value))
+            XCTAssertEqual(FluidAudioLocalModels.resolvedCohereLanguageCode(for: value), "en")
+        }
+    }
+
     func testCohereTranscribe_appearsInIOSAndMacOSCataloguesAndResolvesLanguages() {
         let iOSIDs = Set(ModelCatalog.iOSLocalTranscription.map(\.id))
         XCTAssertTrue(iOSIDs.contains(FluidAudioLocalModels.cohereTranscribeID))

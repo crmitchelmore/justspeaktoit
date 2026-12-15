@@ -60,9 +60,12 @@ final class KeyboardViewModel: ObservableObject {
     private let corrections: KeyboardCorrectionObserver
     private var undoTracker = KeyboardUndoTracker()
     private var spokenFormattingOptions = SpokenTextFormatterOptions()
-    #if IOS_KEYBOARD_WEB_CAPTURE
-    private let engineReference: any KeyboardDictationEngineProtocol
-    #endif
+    let localEngine: (any KeyboardLocalRoute)?
+    @Published private(set) var localDecision: KeyboardLocalDictation.Decision?
+    private var failedProfile: KeyboardDictationProfileOption?
+    private var localObservation: KeyboardHandoffSignalObservation?
+    var localFailureNotice: String? { failedProfile == captureProfile ? localEngine?.failureNotice : nil }
+    var activeDocumentIdentifier: UUID? { currentDocumentIdentifier }
     private let recovery = KeyboardInterruptedRecoveryCoordinator()
     private let deliveryStore: KeyboardDeliveryStore
 
@@ -91,19 +94,7 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     private static func makeDefaultCapabilities() -> DirectCaptureCapabilities {
-        #if IOS_KEYBOARD_WEB_CAPTURE
-        if #available(macOS 26.0, iOS 26.0, *), KeyboardMemoryBudget.hasDirectCaptureHeadroom {
-            // SpeechAnalyzer runs out-of-process without SFSpeechRecognizer auth;
-            // if its locale asset is not yet installed, KeyboardWebSpeechEngine
-            // fails gracefully and KeyboardViewModel falls back to handoff.
-            return DirectCaptureCapabilities(
-                microphonePermission: KeyboardDictationEngine.microphonePermission(),
-                speechRecognitionPermission: .granted,
-                speechRecognizerAvailable: { _ in true }
-            )
-        }
-        #endif
-        return DirectCaptureCapabilities(
+        DirectCaptureCapabilities(
             microphonePermission: KeyboardDictationEngine.microphonePermission(),
             speechRecognitionPermission: KeyboardDictationEngine.speechRecognitionPermission(),
             speechRecognizerAvailable: {
@@ -123,9 +114,7 @@ final class KeyboardViewModel: ObservableObject {
         corrections: KeyboardCorrectionObserver? = nil
     ) {
         self.corrections = corrections ?? .shared
-        #if IOS_KEYBOARD_WEB_CAPTURE
-        self.engineReference = engine
-        #endif
+        localEngine = engine as? KeyboardLocalRoute
         self.direct = KeyboardDirectCaptureSession(engine: engine)
         self.handoff = handoff
         self.handoffStore = handoffStore
@@ -134,23 +123,10 @@ final class KeyboardViewModel: ObservableObject {
         self.directCaptureCapabilities = directCaptureCapabilities
         self.deliveryStore = deliveryStore
         self.delivery = KeyboardDeliveryCoordinator(store: deliveryStore, handoff: handoffStore)
-        #if IOS_KEYBOARD_WEB_CAPTURE
-        if #available(macOS 26.0, iOS 26.0, *),
-           let webEngine = engine as? KeyboardWebSpeechEngine {
-            webEngine.onPCMChunk = { [weak self] samples, rate in
-                guard let self else { return }
-                self.recovery.appendPCM(
-                    samples: samples,
-                    sampleRate: rate,
-                    localeIdentifier: self.activeLocaleIdentifier,
-                    documentIdentifier: self.currentDocumentIdentifier
-                )
-            }
-            webEngine.onInterruptedCapture = { [weak self] _ in
-                self?.recovery.saveInterruptedIfActive()
-            }
+        localEngine?.onPreview = { [weak self] text in
+            guard let self, self.mode == .direct, self.direct.isCapturing else { return }
+            self.liveText = text
         }
-        #endif
         delivery.context = { [weak self] in
             self?.deliveryContext
         }
@@ -170,12 +146,17 @@ final class KeyboardViewModel: ObservableObject {
             self.liveText = liveText
             if state == .finished, !liveText.isEmpty {
                 self.recovery.discardActive()
-                self.recordUndoableInsertion(self.direct.insertedTextForUndo)
             } else if state == .starting || state == .recording {
                 self.clearUndo()
             } else if state == .idle {
                 self.recovery.discardActive()
             }
+        }
+        direct.onDidInsert = { [weak self] text in
+            guard let self else { return }
+            self.recordUndoableInsertion(text)
+            self.watchForCorrections(of: text)
+            self.delivery.handBackAfterInsertIfPermitted()
         }
         direct.onCaptureCancelled = { [weak self] in
             self?.fallBackToHandoffIfDirectCaptureIsImpossible()
@@ -198,9 +179,7 @@ final class KeyboardViewModel: ObservableObject {
 
     private static var buildDirectCapturePolicy: KeyboardCapturePlanner.DirectCapturePolicy {
         #if IOS_KEYBOARD_WEB_CAPTURE || IOS_KEYBOARD_DIRECT_CAPTURE
-        if #available(macOS 26.0, iOS 26.0, *), KeyboardMemoryBudget.hasDirectCaptureHeadroom {
-            return .enabled
-        }
+        if #available(macOS 26.0, iOS 26.0, *) { return .enabled }
         #endif
         return .disabled
     }
@@ -305,18 +284,20 @@ final class KeyboardViewModel: ObservableObject {
         profileSelection = preferences.profileSelection()
         gesturePreferences = preferences.gesturePreferences()
         spokenFormattingOptions = preferences.spokenFormattingOptions()
-        #if IOS_KEYBOARD_WEB_CAPTURE
-        let audioPreferences = preferences.audioPreferences()
-        if #available(macOS 26.0, iOS 26.0, *),
-           let webEngine = engineReference as? KeyboardWebSpeechEngine {
-            webEngine.voiceIsolationEnabled = audioPreferences.voiceIsolationEnabled
-        }
-        #endif
+        failedProfile = nil
         micGesture.reset()
         delivery.reloadPreferences()
         refreshChips()
 
         delivery.beginAppearance()
+        if localEngine != nil {
+            localObservation = KeyboardHandoffSignal.observeStatusChanges { [weak self] in
+                MainActor.assumeIsolated {
+                    guard self?.mode == .direct else { return }
+                    self?.refreshIdleProfile()
+                }
+            }
+        }
         configureCaptureMode()
         delivery.refresh()
         delivery.startObserving()
@@ -387,12 +368,20 @@ final class KeyboardViewModel: ObservableObject {
             return
         }
 
-        if profileSelection.route == .appHandoff {
-            enterHandoffMode()
-            return
+        let path: KeyboardCapturePlanner.Path
+        if let localEngine, directCapturePolicy == .enabled, !isSecureField {
+            if failedProfile == captureProfile {
+                path = .handoff
+            } else {
+                let decision = localEngine.choose(captureProfile, hasSession: handoff.hasAppSession)
+                localDecision = decision
+                path = decision.recordsHere ? .direct : .handoff
+            }
+        } else if profileSelection.route == .appHandoff || localEngine != nil {
+            path = .handoff
+        } else {
+            path = plannedCapturePath(hasFullAccess: hasFullAccess)
         }
-
-        let path = plannedCapturePath(hasFullAccess: hasFullAccess)
         switch path {
         case .direct:
             handoff.deactivate()
@@ -434,6 +423,10 @@ final class KeyboardViewModel: ObservableObject {
         micGesture.reset()
         delivery.deactivate()
         direct.dispatch(.dismissed)
+        localObservation?.invalidate()
+        localObservation = nil
+        localEngine?.releaseResources()
+        localDecision = nil
         handoff.deactivate()
         proxyInsert = nil
         proxyDeleteBackward = nil
@@ -538,6 +531,7 @@ final class KeyboardViewModel: ObservableObject {
         // A session may become ready in the other pane while the finger
         // is down. Lifting off Setup must never become a recording command.
         if setupTouch {
+            refreshIdleProfile()
             if action == .toggleCapture, mode == .handoff, !isSecureField {
                 handoff.showConnectionInstructions()
             }
@@ -567,6 +561,7 @@ final class KeyboardViewModel: ObservableObject {
 
     private func autoStartIfPreferred() {
         guard gesturePreferences.autoStartOnSwitch, !isSecureField, !isBusy else { return }
+        if mode == .direct, localEngine != nil { return }
         switch mode {
         case .direct:
             micTapped()
@@ -583,8 +578,16 @@ final class KeyboardViewModel: ObservableObject {
         guard !isBusy, !isSecureField, currentDocumentIdentifier != nil,
               mode == .handoff || mode == .direct else { return }
         let latest = preferences.profileSelection()
-        guard latest != profileSelection else { return }
-        let routeChanged = latest.route != profileSelection.route
+        let changed = latest != profileSelection
+        if !changed {
+            if localEngine != nil, mode == .direct || handoff.presentation == .waitingForApp
+                || handoff.presentation == .openAppManually {
+                refreshLocalRoute()
+            }
+            return
+        }
+        failedProfile = nil
+        let routeChanged = latest.route != profileSelection.route || localEngine != nil
         profileSelection = latest
         refreshChips()
         if routeChanged {
@@ -594,9 +597,18 @@ final class KeyboardViewModel: ObservableObject {
         }
     }
 
+    private func refreshLocalRoute() {
+        guard let localEngine, failedProfile != captureProfile else { return }
+        let next = localEngine.choose(captureProfile, hasSession: handoff.hasAppSession)
+        if next != localDecision { configureCaptureMode() }
+    }
+
     func micTapped() {
         guard !isSecureField else { return }
+        let wasSetup = mode == .handoff &&
+            (handoff.presentation == .waitingForApp || handoff.presentation == .openAppManually)
         refreshIdleProfile()
+        if wasSetup && mode == .direct { return }
         switch mode {
         case .direct:
             direct.dispatch(.micTapped)
@@ -693,6 +705,7 @@ final class KeyboardViewModel: ObservableObject {
 
     func selectProfile(_ identifier: String?) {
         guard !isBusy, identifier != nil else { return }
+        failedProfile = nil
         profileSelection = preferences.selectProfile(identifier)
         refreshChips()
         configureCaptureMode()
@@ -751,6 +764,10 @@ final class KeyboardViewModel: ObservableObject {
               case let .failed(failure) = direct.state,
               failure == .microphoneUnavailable || failure == .speechRecognitionUnavailable else {
             return
+        }
+        if localEngine != nil {
+            failedProfile = captureProfile
+            localDecision = failure == .microphoneUnavailable ? .captureFailed : .recognitionFailed
         }
         enterHandoffMode()
     }

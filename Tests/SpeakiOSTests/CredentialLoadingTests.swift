@@ -97,7 +97,7 @@ final class CredentialLoadingTests: XCTestCase {
         for (account, payload) in payloads {
             XCTAssertEqual(KeychainAccess.add([
                 kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: fixture.service,
+                kSecAttrService as String: fixture.effectiveService,
                 kSecAttrAccount as String: account,
                 kSecValueData as String: Data(payload.utf8),
                 kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlocked
@@ -114,7 +114,7 @@ final class CredentialLoadingTests: XCTestCase {
                 var result: CFTypeRef?
                 XCTAssertEqual(KeychainAccess.copyMatching([
                     kSecClass as String: kSecClassGenericPassword,
-                    kSecAttrService as String: fixture.service,
+                    kSecAttrService as String: fixture.effectiveService,
                     kSecAttrAccount as String: account,
                     kSecReturnAttributes as String: true,
                     kSecReturnData as String: true
@@ -309,6 +309,8 @@ private struct Fixture {
     let service = "test.credentials.\(UUID().uuidString.prefix(8))"
     let suite = "CredentialLoadingTests.\(UUID().uuidString)"
     var defaults: UserDefaults { UserDefaults(suiteName: suite)! }
+    // Raw Keychain operations must address the same train as SecureStorage.
+    var effectiveService: String { SecureStorageConfiguration(service: service).service }
 
     func seed() async throws {
         let storage = SecureStorage(configuration: .init(service: service))
@@ -333,7 +335,7 @@ private struct Fixture {
         defaults.removePersistentDomain(forName: suite)
         KeychainAccess.delete([
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service
+            kSecAttrService as String: effectiveService
         ] as CFDictionary)
     }
 }

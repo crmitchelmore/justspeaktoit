@@ -180,8 +180,8 @@ private struct RecommendedSetupCard: View {
             Label("Recommended setup", systemImage: "star.fill")
                 .font(.headline)
                 .foregroundStyle(Color.accentColor)
-            step(1, "In **Transcription**, choose **Remote → Streaming** for live text, "
-                + "or **Local** to keep audio on \(DeviceCopy.thisDevice).")
+            step(1, "In **Transcription**, choose **Local** to keep audio on \(DeviceCopy.thisDevice). "
+                + "Choose **Streaming** for live text or **Batch** for text after Stop.")
             step(2, "For Remote, **add the provider's key** in **Providers & API Keys**.")
             step(3, triggerStep)
         }

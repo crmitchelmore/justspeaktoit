@@ -1002,6 +1002,23 @@ sessions:
           - "Switch to Whisper Tiny and back. While loading, change to Remote in the other pane and verify the late result cannot change the selection."
         expected: "Each local recording stays on device. Successful takes appear once with the right model. Loading shows progress. Failure keeps the prior choice and offers a retry or smaller model. Returning to Remote hides downloads and prevents a stale selection."
         final_gate: false
+      - id: "owner-iphone-keyboard-private-on-device"
+        testflight_build: "pending"
+        issues:
+          - 661
+          - 1650
+        title: "Dictate without a session and check model fallback"
+        minutes: 8
+        core: false
+        build: "Owner-only Alpha on iOS 26 or later with Full Access and microphone permission"
+        steps:
+          - "In Set Up Keyboard, confirm session-free dictation is on. Prepare Apple Speech and download Parakeet TDT v2. Turn off polish. End the app session and close Just Speak."
+          - "Open the keyboard in an unsent note. Check the mic stays off until Speak. Test Apple Speech only, then Model with Parakeet. Wait for Listening and stop after one sentence."
+          - "Repeat with Cancel, changing fields, an interruption and a minute-long Parakeet take. Check the keyboard remains usable and the mic turns off."
+          - "Enable polish, then try skipping polish for session-free dictation. Check that a running app session takes priority. Change models in another pane during a take."
+          - "Choose Local › Batch and download Cohere Transcribe 2.0 Nano. Interrupt and retry. Run offline with automatic language detection. Repeat with a keyboard session, then try Parakeet Realtime."
+        expected: "The selected engine remains clear. Eligible cold takes insert once without an app launch. Low memory or missing assets offer setup. Cohere Nano and Parakeet Realtime keep their selected routes through a session."
+        final_gate: false
       - id: "iphone-keyboard-local-models"
         testflight_build: "pending"
         issues:

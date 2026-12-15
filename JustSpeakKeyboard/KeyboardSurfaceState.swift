@@ -24,6 +24,8 @@ struct KeyboardSurfaceState {
     /// Both quick-switch chips are on the control row.
     let showsBothChips: Bool
     var profile: KeyboardDictationProfileOption?
+    var localDecision: KeyboardLocalDictation.Decision?
+    var localFailureNotice: String?
 
     var showsLiveText: Bool {
         !liveText.isEmpty
@@ -40,8 +42,22 @@ struct KeyboardSurfaceState {
         }
         switch phase {
         case let .direct(state):
+            if let localDecision {
+                switch state {
+                case .idle: return localDecision.idleLabel(for: profile)
+                case .starting: return "Preparing \(profile?.keyboardName ?? "model")… Wait for Listening."
+                case .recording where profile?.transcriptionMode == .batch:
+                    return "Listening · Batch · Up to 60 seconds. Tap Stop for text."
+                case .recording: return "Listening · Live text · Up to two minutes."
+                case .stopping: return "Transcribing on device…"
+                default: break
+                }
+            }
             return KeyboardStatusCopy.direct(state)
         case let .handoff(presentation, endReason):
+            if presentation == .waitingForApp, let localDecision, localDecision != .session {
+                return localFailureNotice ?? localDecision.instruction
+            }
             return KeyboardStatusCopy.handoff(presentation, endReason: endReason, profile: profile)
         case let .blocked(reason):
             return KeyboardStatusCopy.blocked(reason)
@@ -219,7 +235,8 @@ extension KeyboardViewModel {
             liveText: liveText,
             isBusy: isBusy,
             showsBothChips: languageChipLabel != nil && showsLanguageChip && profileChipLabel != nil,
-            profile: statusProfile
+            profile: statusProfile,
+            localDecision: localDecision, localFailureNotice: localFailureNotice
         )
     }
 }

@@ -258,9 +258,13 @@ struct IOSDownloadedModelRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            if model.id == FluidAudioLocalModels.cohereTranscribeID {
+            if model.id == FluidAudioLocalModels.cohereTranscribeNanoID {
+                Text("Detects 14 languages on device. Your transcript appears when you stop recording.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if model.id == FluidAudioLocalModels.cohereTranscribeID {
                 Text("Cohere 2B needs iOS 18 or later. The first load can take minutes and use a lot of memory. "
-                    + "Keep Just Speak open. If memory is tight, use Whisper Tiny.")
+                    + "Keep Just Speak open. If memory is tight, try Cohere Nano.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

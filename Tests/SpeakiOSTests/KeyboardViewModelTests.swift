@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 // swiftlint:disable:next type_body_length
 final class KeyboardViewModelTests: XCTestCase {
-    private final class FakeEngine: KeyboardDictationEngineProtocol {
+    private class FakeEngine: KeyboardDictationEngineProtocol {
         var onEvent: ((UUID, KeyboardDictationMachine.Event) -> Void)?
         private(set) var startedRunIDs: [UUID] = []
         private(set) var stoppedRunIDs: [UUID] = []
@@ -29,6 +29,26 @@ final class KeyboardViewModelTests: XCTestCase {
         func emit(_ event: KeyboardDictationMachine.Event, for runID: UUID) {
             onEvent?(runID, event)
         }
+    }
+
+    private final class LocalEngine: FakeEngine, KeyboardLocalRoute {
+        var onPreview: ((String) -> Void)?
+        var hasMemory = true
+        var installed = true
+        var releases = 0
+
+        func choose(
+            _ profile: KeyboardDictationProfileOption, hasSession: Bool
+        ) -> KeyboardLocalDictation.Decision {
+            KeyboardLocalDictation.decide(
+                profile: profile,
+                preferences: .init(sessionsOnly: false, microphoneGranted: true, skipPolish: false),
+                hasSession: hasSession, hasMemory: hasMemory, modelInstalled: installed
+            )
+        }
+
+        func memoryWarning() { hasMemory = false }
+        func releaseResources() { releases += 1 }
     }
 
     private final class DocumentProxy {
@@ -78,6 +98,115 @@ final class KeyboardViewModelTests: XCTestCase {
         let instantStore: KeyboardInstantDictationStore
         let preferences: KeyboardDictationPreferencesStore
         let deliveryStore: KeyboardDeliveryStore
+    }
+
+    private func makeLocalHarness(_ engine: LocalEngine, warm: Bool = false) -> Harness {
+        makeHarness(engine: engine, configurePreferences: { preferences in
+            preferences.publishAppProfileSelection(configuration: .init(
+                transcriptionMode: .batch, transcriptionModelIdentifier: FluidAudioLocalModels.parakeetTDTv2ID,
+                languageIdentifier: "en-GB", postProcessingEnabled: false, postProcessingModelIdentifier: nil
+            ))
+            preferences.publishGesturePreferences(.init(autoStartOnSwitch: true))
+        }, instantReady: warm)
+    }
+
+    func testLocalBatch_startsOnlyOnTapAndInsertsOnlyConfirmedText() throws {
+        let engine = LocalEngine()
+        let harness = makeLocalHarness(engine)
+        let model = harness.model
+        let document = DocumentProxy(before: "Host")
+        activate(model, document: document)
+        XCTAssertEqual(model.mode, .direct)
+        XCTAssertTrue(engine.startedRunIDs.isEmpty)
+        XCTAssertTrue(model.surface.stripText.contains("Parakeet"))
+        model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.last)
+        engine.emit(.captureStarted, for: id)
+        engine.onPreview?("draft")
+        XCTAssertEqual(model.surface.stripText, "draft")
+        XCTAssertEqual(document.text, "Host")
+        model.micTapped()
+        engine.emit(.finalized("finished"), for: id)
+        XCTAssertEqual(document.text, "Host finished")
+        XCTAssertNil(harness.handoffStore.activeRecord())
+        model.deactivate()
+        XCTAssertEqual(engine.releases, 1)
+    }
+
+    func testLocalBatch_existingSessionKeepsTheOriginalHandoff() {
+        let engine = LocalEngine()
+        let harness = makeLocalHarness(engine, warm: true)
+        harness.preferences.publishGesturePreferences(.init())
+        activate(harness.model, document: DocumentProxy(before: "Host"))
+        XCTAssertEqual(harness.model.mode, .handoff)
+        harness.model.micTapped()
+        XCTAssertTrue(engine.startedRunIDs.isEmpty)
+        XCTAssertEqual(harness.handoffStore.activeRecord()?.profile?.transcriptionModelIdentifier,
+                       FluidAudioLocalModels.parakeetTDTv2ID)
+        harness.model.deactivate()
+    }
+
+    func testWebCaptureFailure_offersSessionAndDoesNotStartAnotherRecording() throws {
+        let engine = LocalEngine()
+        let harness = makeLocalHarness(engine)
+        activate(harness.model, document: DocumentProxy(before: ""))
+        defer { harness.model.deactivate() }
+        harness.model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.first)
+        engine.emit(.captureFailed(.microphoneUnavailable), for: id)
+        XCTAssertEqual(harness.model.mode, .handoff)
+        XCTAssertEqual(harness.model.localDecision, .captureFailed)
+        XCTAssertTrue(harness.model.surface.micConnectsApp)
+        harness.model.micTapped()
+        XCTAssertNil(harness.handoffStore.activeRecord())
+        XCTAssertEqual(engine.startedRunIDs.count, 1)
+    }
+
+    func testLowMemory_blocksLocalAttemptAndASetupTapNeverStartsCapture() {
+        let engine = LocalEngine()
+        engine.hasMemory = false
+        let harness = makeLocalHarness(engine)
+        activate(harness.model, document: DocumentProxy(before: ""))
+        XCTAssertEqual(harness.model.localDecision, .memory)
+        XCTAssertEqual(harness.model.mode, .handoff)
+        engine.hasMemory = true
+        harness.model.micTapped()
+        XCTAssertEqual(harness.model.mode, .direct)
+        XCTAssertTrue(engine.startedRunIDs.isEmpty)
+        harness.model.deactivate()
+    }
+
+    func testSetupOpened_inAnotherPaneReturnsToSpeakWhenTheDownloadArrives() {
+        let engine = LocalEngine()
+        engine.installed = false
+        let harness = makeLocalHarness(engine)
+        activate(harness.model, document: DocumentProxy(before: ""))
+        defer { harness.model.deactivate() }
+        XCTAssertEqual(harness.model.localDecision, .preparing)
+        harness.model.micTapped()
+        XCTAssertEqual(harness.model.handoff.presentation, .openAppManually)
+        engine.installed = true
+        harness.model.handoff.onIdleStatusChange?()
+        XCTAssertEqual(harness.model.mode, .direct)
+        XCTAssertEqual(harness.model.surface.micCaption, "Speak")
+        XCTAssertTrue(engine.startedRunIDs.isEmpty)
+    }
+
+    func testLocalBatch_holdsTheSelectedModelUntilStopThenRefreshes() throws {
+        let engine = LocalEngine()
+        let harness = makeLocalHarness(engine)
+        activate(harness.model, document: DocumentProxy(before: ""))
+        harness.model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.first)
+        engine.emit(.captureStarted, for: id)
+        Self.publishProfileCatalogue(harness.preferences)
+        harness.model.micTapped()
+        XCTAssertEqual(engine.stoppedRunIDs, [id])
+        engine.emit(.finalized("done"), for: id)
+        harness.model.micTapped()
+        XCTAssertEqual(harness.model.mode, .handoff)
+        XCTAssertEqual(engine.startedRunIDs, [id])
+        harness.model.deactivate()
     }
 
     func testDisabledDirectCapture_plansHandoffWithoutReadingPermissions() {

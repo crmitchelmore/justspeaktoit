@@ -82,7 +82,7 @@ public struct KeyboardConnectSheet: View {
         if let error = instantDictation.errorMessage { return error }
         let profile = KeyboardDictationPreferencesStore.shared.profileSelection().selectedProfile
         return "\(profile.keyboardName) · \(profile.transcriptionSummary)\n\n"
-            + "iOS requires Just Speak to start the microphone, even for on-device transcription. "
+            + "Start a session to record through Just Speak with these settings. "
             + "The mic stays ready for five minutes. Idle audio is discarded."
     }
 }

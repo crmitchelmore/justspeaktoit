@@ -41,6 +41,9 @@ final class CompositeIOSLocalTranscriptionEngine: IOSLocalStreamingEngine, @unch
 
     func install(_ model: LocalTranscriptionModel, progress: @escaping @Sendable (Double) -> Void) async throws {
         try await engine(for: model).install(model, progress: progress)
+        #if IOS_KEYBOARD_WEB_CAPTURE
+        if #available(iOS 26, *) { await KeyboardModelPublisher.shared.refresh() }
+        #endif
     }
 
     func prepare(_ model: LocalTranscriptionModel) async throws {
@@ -59,6 +62,9 @@ final class CompositeIOSLocalTranscriptionEngine: IOSLocalStreamingEngine, @unch
 
     func remove(_ model: LocalTranscriptionModel) throws {
         try engine(for: model).remove(model)
+        #if IOS_KEYBOARD_WEB_CAPTURE
+        KeyboardModelPublisher.invalidate(model)
+        #endif
     }
 
     func transcribe(fileAt url: URL, model: LocalTranscriptionModel, language: String?) async throws -> String {

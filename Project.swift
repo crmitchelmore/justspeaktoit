@@ -99,6 +99,13 @@ let iosKeyboardDirectCaptureFlag = (
     ProcessInfo.processInfo.environment["TUIST_IOS_KEYBOARD_DIRECT_CAPTURE"] ?? ""
 ).lowercased()
 let isIOSKeyboardDirectCaptureEnabled = ["1", "true", "yes"].contains(iosKeyboardDirectCaptureFlag)
+// Only the owner-only Alpha worker and its unsigned CI fixture opt in.
+// Never infer WebKit capture from the train or the legacy native flag.
+let isIOSKeyboardWebCaptureEnabled = ProcessInfo.processInfo.environment["TUIST_IOS_KEYBOARD_WEB_CAPTURE"] == "1"
+if isIOSKeyboardWebCaptureEnabled {
+    precondition(isAlphaBuild && isIOSKeyboardEnabled && !isIOSKeyboardDirectCaptureEnabled,
+                 "Web capture requires the Alpha keyboard with native capture disabled")
+}
 // `TUIST_WATCH_APP=1 tuist generate` includes the Apple Watch companion app
 // and defines `WATCH_APP_FEATURE`, which gates the iPhone-side
 // WatchConnectivity receiver (see SpeakiOSApp/FeatureFlags.swift). Off by
@@ -120,27 +127,35 @@ let shareExtensionFlag = (
 let isShareExtensionEnabled = ["1", "true", "yes"].contains(shareExtensionFlag)
 var iosActiveCompilationConditions: [String] = []
 var iosTestSettings: [String: SettingValue] = [:]
+// Bundle the same train-specific entitlements used by the signed targets.
+func iosTestEntitlements(_ path: String) -> ResourceFileElement {
+    .glob(pattern: .relativeToRoot(trainPlistPath(path)))
+}
 var iosTestResourceElements: [ResourceFileElement] = [
-    "SpeakiOS.entitlements",
-    "JustSpeakToItWidgetExtension/JustSpeakToItWidgetExtension.entitlements"
+    iosTestEntitlements("SpeakiOS.entitlements"),
+    iosTestEntitlements("JustSpeakToItWidgetExtension/JustSpeakToItWidgetExtension.entitlements")
 ]
 
 if isIOSKeyboardEnabled {
     iosActiveCompilationConditions.append("IOS_KEYBOARD_FEATURE")
     iosTestSettings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = "$(inherited) IOS_KEYBOARD_FEATURE"
-    iosTestResourceElements.append("JustSpeakKeyboard/JustSpeakKeyboard.entitlements")
+    iosTestResourceElements.append(iosTestEntitlements("JustSpeakKeyboard/JustSpeakKeyboard.entitlements"))
 }
 if isIOSKeyboardEnabled, isIOSKeyboardDirectCaptureEnabled {
     iosActiveCompilationConditions.append("IOS_KEYBOARD_DIRECT_CAPTURE")
     iosTestSettings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] =
         "$(inherited) IOS_KEYBOARD_FEATURE IOS_KEYBOARD_DIRECT_CAPTURE"
 }
+if isIOSKeyboardWebCaptureEnabled {
+    // Unit tests compile the routing code with a fake capture engine.
+    iosActiveCompilationConditions.append("IOS_KEYBOARD_WEB_CAPTURE")
+}
 if isWatchAppEnabled {
     iosActiveCompilationConditions.append("WATCH_APP_FEATURE")
 }
 if isShareExtensionEnabled {
     iosActiveCompilationConditions.append("IOS_SHARE_EXTENSION_FEATURE")
-    iosTestResourceElements.append("JustSpeakShare/JustSpeakShare.entitlements")
+    iosTestResourceElements.append(iosTestEntitlements("JustSpeakShare/JustSpeakShare.entitlements"))
 }
 if !iosActiveCompilationConditions.isEmpty {
     iosAppSettings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = .string(
@@ -211,8 +226,6 @@ var iosShareSettings: [String: SettingValue] = [
 ]
 
 var iosKeyboardSettings: [String: SettingValue] = [
-    // The app owns keyboard audio. Keep both WebKit capture units out of the extension binary.
-    "EXCLUDED_SOURCE_FILE_NAMES": "$(inherited) KeyboardWebAudioCapture.swift KeyboardWebSpeechEngine.swift",
     "APPLICATION_EXTENSION_API_ONLY": "YES",
     "SPEAK_RELEASE_TRAIN": .string(releaseTrain),
     "SPEAK_GIT_COMMIT_SHA": .string(ProcessInfo.processInfo.environment["TUIST_RELEASE_SOURCE"] ?? "development"),
@@ -220,22 +233,25 @@ var iosKeyboardSettings: [String: SettingValue] = [
     "MARKETING_VERSION": "\(version)",
     "SKIP_INSTALL": "YES"
 ]
+var iosKeyboardDependencies: [TargetDependency] = [.package(product: "SpeakCore")]
+if isIOSKeyboardWebCaptureEnabled {
+    iosKeyboardDependencies.append(.package(product: "FluidAudio"))
+} else {
+    iosKeyboardSettings["EXCLUDED_SOURCE_FILE_NAMES"] =
+        "$(inherited) KeyboardWebAudioCapture.swift KeyboardWebSpeechEngine.swift KeyboardParakeet*.swift"
+}
 let keyboardCaptureConditions = [
-    isIOSKeyboardDirectCaptureEnabled ? "IOS_KEYBOARD_DIRECT_CAPTURE" : nil
+    isIOSKeyboardDirectCaptureEnabled ? "IOS_KEYBOARD_DIRECT_CAPTURE" : nil,
+    isIOSKeyboardWebCaptureEnabled ? "IOS_KEYBOARD_WEB_CAPTURE" : nil
 ].compactMap { $0 }
 if !keyboardCaptureConditions.isEmpty {
     iosKeyboardSettings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] =
         .string("$(inherited) " + keyboardCaptureConditions.joined(separator: " "))
 }
 
-// The extension target compiles KeyboardDictationEngine.swift in every
-// configuration, so its binary references AVAudioApplication.requestRecordPermission
-// and SFSpeechRecognizer whether or not direct capture is switched on. An
-// extension whose Info.plist omits the matching purpose strings earns
-// ITMS-90683 on upload and traps the dictation path at runtime, so both
-// configurations ship the one checked-in plist that declares them. Release
-// provenance that used to come from the inline dictionary now arrives through
-// the SPEAK_GIT_COMMIT_SHA build setting below.
+// All keyboard configurations use the same plist. Keep microphone and
+// speech purpose strings in every archive, including app-owned builds.
+// The binary verifier enforces which builds can actually use WebKit.
 let iosKeyboardInfoPlist: InfoPlist = .file(
     path: .relativeToRoot(trainPlistPath("JustSpeakKeyboard/Info.plist"))
 )
@@ -554,9 +570,7 @@ let keyboardTarget: Target = .target(
     sources: ["JustSpeakKeyboard/**/*.swift"],
     resources: ["JustSpeakKeyboard/PrivacyInfo.xcprivacy", "JustSpeakKeyboard/Notices/Ortholinear.txt"],
     entitlements: .file(path: .relativeToRoot(trainPlistPath("JustSpeakKeyboard/JustSpeakKeyboard.entitlements"))),
-    dependencies: [
-        .package(product: "SpeakCore")
-    ],
+    dependencies: iosKeyboardDependencies,
     settings: .settings(base: iosKeyboardSettings)
 )
 
@@ -655,6 +669,7 @@ let iosTestsTarget: Target = .target(
             "JustSpeakKeyboard/KeyboardDocumentSession.swift",
             "JustSpeakKeyboard/KeyboardHandoffController.swift",
             "JustSpeakKeyboard/KeyboardInterruptedRecoveryCoordinator.swift",
+            "JustSpeakKeyboard/KeyboardLocalRoute.swift",
             "JustSpeakKeyboard/KeyboardMemoryBudget.swift",
             "JustSpeakKeyboard/KeyboardProperNounChecker.swift",
             "JustSpeakKeyboard/KeyboardStatusCopy.swift",

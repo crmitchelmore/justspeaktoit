@@ -21,7 +21,7 @@ concurrency:
 env:
   GH_TOKEN: ${{ github.token }}
   APP_STORE_CONNECT_KEY_ID: S747NJ9DZY
-  # The extension ships on every train; only Alpha can opt into WebKit capture.
+  # The extension ships on every train. Only the automatic owner build includes WebKit capture.
   TUIST_IOS_KEYBOARD: "1"
   # #1119: the iPhone syncs through the train's shared container. Current
   # sources always carry it; this keeps frozen sources from before that
@@ -60,11 +60,29 @@ jobs:
             end
           ' "$RUNNER_TEMP/release-manifest.json" >/dev/null
 
-      # The app owns the microphone on both release trains, including when rebuilding older sources.
+      # No caller-controlled capture input. Require the frozen automatic-owner
+      # audience as well as its matching, explicit iOS-only dispatch from main.
       - name: Select keyboard capture policy
+        id: keyboard
+        env:
+          INTERNAL_PIN: ${{ inputs.internal-audience-pin }}
+          UPDATE_VERSION: ${{ inputs.alpha-update-version }}
         run: |
+          web=0
+          if [[ "$INTERNAL_PIN" =~ ^owner-auto\.[0-9a-f]{64}$ ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            test "$GITHUB_REF" = refs/heads/main
+            test "$RELEASE_TRAIN" = alpha
+            test "$BUNDLE_ID" = com.justspeaktoit.ios.alpha
+            jq -e --arg pin "$INTERNAL_PIN" --arg update "$UPDATE_VERSION" --arg sha "$GITHUB_SHA" '
+              .train == "alpha" and .alphaIOSOnly == true and .source == $sha and
+              .internalAudiencePin == $pin and $update != "" and .surfaces.ios.version == $update
+            ' "$RUNNER_TEMP/release-manifest.json" >/dev/null
+            web=1
+          fi
+          echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "TUIST_IOS_KEYBOARD_DIRECT_CAPTURE=0" >> "$GITHUB_ENV"
-          echo "TUIST_IOS_KEYBOARD_WEB_CAPTURE=0" >> "$GITHUB_ENV"
+          echo "TUIST_IOS_KEYBOARD_WEB_CAPTURE=$web" >> "$GITHUB_ENV"
 
       # Alpha TestFlight carries the built-but-unreviewed watch app (with its
       # complication) and Share extension for owner review; Stable never does.
@@ -92,10 +110,6 @@ jobs:
             echo "SHARE_EXTENSION_REASON=$share_reason"
             echo "WATCH_APP_GROUP=$WATCH_APP_GROUP"
           } >> "$GITHUB_ENV"
-
-      - name: Require app-owned keyboard audio for every private Alpha
-        if: inputs.internal-audience-pin != ''
-        run: echo 'TUIST_IOS_KEYBOARD_WEB_CAPTURE=0' >> "$GITHUB_ENV"
 
       - name: Stamp immutable app metadata
         run: python3 scripts/stamp-release-train.py ios
@@ -318,7 +332,7 @@ jobs:
             echo "### Keyboard rollout policy"
             echo "- Extension included: $TUIST_IOS_KEYBOARD"
             echo "- Direct capture enabled: $TUIST_IOS_KEYBOARD_DIRECT_CAPTURE"
-            echo "- Alpha keyboard WebKit capture enabled: $TUIST_IOS_KEYBOARD_WEB_CAPTURE"
+            echo "- Owner-only keyboard WebKit capture enabled: $TUIST_IOS_KEYBOARD_WEB_CAPTURE"
             echo "- Commit: $GITHUB_SHA"
             echo "### Alpha preview targets"
             echo "- Watch app included: $TUIST_WATCH_APP${WATCH_APP_REASON:+ (reason: $WATCH_APP_REASON)}"
@@ -506,6 +520,7 @@ jobs:
         if: steps.preflight.outputs.skip_upload != 'true'
         env:
           POLICY_SHA: ${{ github.workflow_sha }}
+          EXPECTED_WEB: ${{ steps.keyboard.outputs.web }}
           VERSION: ${{ env.RELEASE_VERSION }}
           BUILD_NUMBER: ${{ env.BUILD_NUMBER }}
         run: |
@@ -530,7 +545,7 @@ jobs:
             [ "$KEYBOARD_BUILD" = "$BUILD_NUMBER" ] || { echo "Keyboard build mismatch: expected '$BUILD_NUMBER', got '$KEYBOARD_BUILD'"; exit 1; }
             python3 scripts/verify-keyboard-purpose-strings.py "$KEYBOARD_PATH/Info.plist"
             git show "$POLICY_SHA:scripts/verify-keyboard-capture.py" > "$RUNNER_TEMP/verify-keyboard-capture.py"
-            python3 "$RUNNER_TEMP/verify-keyboard-capture.py" "$KEYBOARD_PATH"
+            python3 "$RUNNER_TEMP/verify-keyboard-capture.py" "$KEYBOARD_PATH" --expect-web "$EXPECTED_WEB"
           else
             [ ! -e "$KEYBOARD_PATH" ] || {
               echo "::error::Keyboard feature is off, but JustSpeakKeyboard.appex was embedded in the archive."
@@ -620,7 +635,16 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           INTERNAL_PIN: ${{ inputs.internal-audience-pin }}
+          EXPECTED_WEB: ${{ steps.keyboard.outputs.web }}
         run: |
+          test "$TUIST_IOS_KEYBOARD" = 1
+          test "$TUIST_IOS_KEYBOARD_DIRECT_CAPTURE" = 0
+          test "$TUIST_IOS_KEYBOARD_WEB_CAPTURE" = "$EXPECTED_WEB"
+          if [ "$EXPECTED_WEB" = 1 ]; then
+            [[ "$INTERNAL_PIN" =~ ^owner-auto\.[0-9a-f]{64}$ ]]
+          else
+            test "$EXPECTED_WEB" = 0
+          fi
           APP_PROFILE_UUID=$(security cms -D -i "$HOME/Library/MobileDevice/Provisioning Profiles/ios-appstore.provisionprofile" | plutil -extract UUID raw -)
           WIDGET_PROFILE_UUID=$(security cms -D -i "$HOME/Library/MobileDevice/Provisioning Profiles/ios-widget-appstore.provisionprofile" | plutil -extract UUID raw -)
           cat > ExportOptions.plist << 'PLIST'
@@ -675,8 +699,6 @@ jobs:
           fi
           
           if [ -n "$INTERNAL_PIN" ]; then
-            test "$TUIST_IOS_KEYBOARD_DIRECT_CAPTURE" = 0
-            test "$TUIST_IOS_KEYBOARD_WEB_CAPTURE" = 0
             archive_info="build/SpeakiOS.xcarchive/Products/Applications/$PRODUCT_NAME.app/Info.plist"
             test "$(plutil -extract DTPlatformName raw "$archive_info")" = iphoneos
             test "$(plutil -extract DTSDKName raw "$archive_info")" = "iphoneos$(xcrun --sdk iphoneos --show-sdk-version)"

@@ -1,5 +1,9 @@
 # iOS keyboard dictation
 
+On the private owner Alpha, compatible iOS 26+ keyboards can use Apple Speech or Parakeet TDT without a session. Choose Settings › Recording & Shortcuts › Set Up Keyboard to change that preference. Tap Speak and wait for Listening. Session-free dictation inserts directly into the field and does not save to History.
+
+## Using an app session
+
 Start a keyboard session in Just Speak. The app requests microphone permission and keeps its foreground-started input available for five minutes, with the system mic indicator visible. Only a tap on Speak in the keyboard starts a dictation. The app discards idle buffers. Opening the app after expiry or process death requires a fresh Start.
 
 In a third-party field, the keyboard uses the App Group to reach the running app. Without a live session, Setup records a two-minute navigation request. Manually open Just Speak, confirm Start Keyboard Session, return to the field and tap Speak. Settings › Recording & Shortcuts › Set Up Keyboard also works after the navigation request expires. The extension can type, delete, return and switch input modes without Full Access.
@@ -20,7 +24,7 @@ The successful [archive and upload job](https://github.com/crmitchelmore/justspe
 
 | Reference | Shipped evidence | Design reviewed |
 | --- | --- | --- |
-| [Hex iOS, 7a3c4f9](https://github.com/anomalyco/hex/tree/7a3c4f99fc681e6113b767cc05d40f3008f231f3/ios) | [Internal Xcode Cloud beta](https://github.com/anomalyco/hex/releases/tag/ios-beta-7a3c4f99fc68) | Setup distinguishes keyboard presence, Full Access and model readiness. Its local WebKit capture and app-opening workarounds do not fit this keyboard. |
+| [Hex iOS, 7a3c4f9](https://github.com/anomalyco/hex/tree/7a3c4f99fc681e6113b767cc05d40f3008f231f3/ios) | [Internal Xcode Cloud beta](https://github.com/anomalyco/hex/releases/tag/ios-beta-7a3c4f99fc68) | Setup distinguishes keyboard presence, Full Access and model readiness. The current owner Alpha experiments with local WebKit capture and keeps explicit session setup for other routes. |
 | [Dictus, 256a030](https://github.com/getdictus/dictus-ios/blob/256a030d02d81a5fd34c3d489465b1f132dc3218/DictusKeyboard/KeyboardState.swift) | [2.0.3 release](https://github.com/getdictus/dictus-ios/releases/tag/v2.0.3) | The app owns a unified audio engine. Session IDs, App Group state, Darwin wake-ups and input liveness reconcile lost notifications. A watchdog surfaces interruption. Delivery tracks previously handled results. Typing keys remain available. |
 | [Muesli, d190d4a](https://github.com/Muesli-HQ/muesli-ios/blob/d190d4a33e85103814e0162342ba95127049cf01/Shared/SharedStore.swift) | [0.1.12 build 1 IPA and checksum](https://github.com/Muesli-HQ/muesli-ios/releases/tag/v0.1.12-build.1) | App-side keyboard sessions track microphone buffers and segment identity. Shared SQLite state pins commands and delivery acknowledgements to a request. The release also includes WebKit capture inside the extension. |
 

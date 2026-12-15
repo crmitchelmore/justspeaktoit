@@ -2,8 +2,9 @@
 import SpeakCore
 import SwiftUI
 
-/// The microphone belongs to the app even when inference is entirely local.
+/// Keep app-owned sessions available for any model.
 struct KeyboardSessionControl: View {
+    @Environment(\.iOSKeyboardDirectCaptureEnabled) private var directEnabled
     @ObservedObject private var session = KeyboardInstantDictationCoordinator.shared
     @ObservedObject private var settings = AppSettings.shared
     @State private var starting = false
@@ -48,6 +49,14 @@ struct KeyboardSessionControl: View {
         )
         let mode = settings.transcriptionMode.displayName
         if session.isReady { return "Keyboard ready · \(name) · \(mode). Tap Speak in your keyboard." }
+        if directEnabled, !KeyboardLocalDictation.sessionsOnly {
+            let choice = KeyboardDictationProfileCatalog.selection(for: profile).selectedProfile
+            if KeyboardLocalDictation.Model(profile: choice) != nil,
+               !choice.polishes || KeyboardLocalDictation.skipPolish {
+                return "\(name) · \(mode). Try Speak in the keyboard first. Start a session here if prompted."
+            }
+            return "\(name) · \(mode). Start a session for these settings or choose Apple Speech only in the keyboard."
+        }
         return "\(name) · \(mode). Start here to keep the mic ready for five minutes. Idle audio is discarded."
     }
 }

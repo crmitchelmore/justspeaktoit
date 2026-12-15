@@ -94,6 +94,22 @@ final class AppSettingsConfigurationTests: XCTestCase {
         XCTAssertEqual(report.changes, [:])
     }
 
+    func testCleanupPrompt_readsLegacyTextAndSavesRawChangesVerbatim() throws {
+        let key = "postProcessingSystemPrompt"
+        let legacy = "  Keep speaker turns.\n"
+        defaults.set(legacy, forKey: key)
+        let settings = makeSettings()
+        let configuration = makeConfiguration(settings)
+        XCTAssertEqual(settings.postProcessingSystemPrompt, legacy)
+        XCTAssertEqual(configuration.currentValues()[key], .string(legacy))
+
+        let updated = "Keep my punctuation.\nUse short paragraphs."
+        try configuration.apply(configuration.validate(changes: [key: .string(updated)]))
+        XCTAssertEqual(makeSettings().postProcessingSystemPrompt, updated)
+        settings.postProcessingSystemPrompt = ""
+        XCTAssertEqual(makeSettings().postProcessingSystemPrompt, "")
+    }
+
     func testAdditionalHotKeys_exportAsAReadOnlyObject() async throws {
         let settings = makeSettings()
         XCTAssertNil(settings.setAdditionalTranscriptionHotKey(.hid(usage: 0x72, modifiers: [.command, .shift])))

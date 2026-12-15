@@ -254,12 +254,14 @@ final class LocalModelManagerTests: XCTestCase {
     }
 
     func testLocalPostProcessingPrompt_keepsTranscriptSeparateFromSystemInstructions() {
-        let systemPrompt = LocalPostProcessingPrompt.systemPrompt("Always output in bullet points.")
+        let custom = "Put a full stop after each word."
+        let policy = TranscriptCleanupPolicy.systemPrompt(customBasePrompt: custom, outputLanguage: "English")
+        let systemPrompt = LocalPostProcessingPrompt.systemPrompt(policy)
         let userPrompt = LocalPostProcessingPrompt.userPrompt(rawText: "hello world")
 
-        XCTAssertTrue(systemPrompt.hasPrefix(TranscriptCleanupPolicy.baseSystemPrompt))
-        XCTAssertFalse(systemPrompt.contains("Always output in bullet points."))
-        XCTAssertFalse(userPrompt.contains("Always output in bullet points."))
+        XCTAssertEqual(systemPrompt, policy + "\n\n" + LocalCleanupPrompt.engineConstraint)
+        XCTAssertTrue(systemPrompt.hasPrefix(custom))
+        XCTAssertFalse(userPrompt.contains(custom))
         XCTAssertFalse(userPrompt.contains("<raw_transcript>"))
         XCTAssertTrue(userPrompt.contains("\"transcript\":\"hello world\""))
         XCTAssertTrue(userPrompt.contains("hello world"))

@@ -12,6 +12,7 @@ enum CleanupPromptPreview {
   /// both post-processing locations (issue #852).
   static func text(
     model: String,
+    customPrompt: String = "",
     outputLanguage: String,
     lexiconRuleCount: Int,
     includeLexiconDirectives: Bool,
@@ -29,6 +30,7 @@ enum CleanupPromptPreview {
     let language = PostProcessingPromptBuilder.outputLanguage(outputLanguage) ?? ""
 
     let effectiveSystemPrompt = TranscriptCleanupPolicy.systemPrompt(
+      customBasePrompt: customPrompt,
       outputLanguage: language,
       lexiconDirectives: includeLexiconDirectives
         ? ["[Example: \(lexiconRuleCount) active correction rules will be inserted here]"]

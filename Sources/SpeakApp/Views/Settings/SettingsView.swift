@@ -24,7 +24,6 @@ struct SettingsView: View, AppSettingsBindingProviding, LocalModelRowPresenting 
   @State private var missingTranscriptionAPIKeyAlert: MissingLiveAPIKeyAlert?
   @State private var settingsSearchHighlightID: String?
   @State var showSystemPromptPreview = false
-  @State var systemPromptPreview = ""
   @State var showingConfigTransfer = false
   @State var showingReleaseNotes = false
   /// Tracks the newest starter-preset download so a stale one cannot activate.
@@ -70,7 +69,6 @@ struct SettingsView: View, AppSettingsBindingProviding, LocalModelRowPresenting 
     .onChange(of: settings.liveTranscriptionModel) { _, newValue in
       let newIsAssembly = newValue.localizedCaseInsensitiveContains("assemblyai")
       if newIsAssembly {
-        settings.postProcessingEnabled = false
         keytermSync.syncFromPronunciation()
       }
     }
@@ -161,16 +159,10 @@ extension SettingsView {
   }
 
   var systemGeneratedPartsHelpText: String {
-    if isCloudPostProcessingModelSelected {
-      return "Choose the language and lexicon context layered into the canonical OpenRouter cleanup policy."
-    }
     if PostProcessingManager.isBuiltInLocalPostProcessingModel(settings.postProcessingModel) {
-      return """
-      These prompt parts apply when you choose a downloaded local LLM model. \
-      The built-in rules cleaner does not use prompts.
-      """
+      return "The built-in rules cleaner ignores the output language and lexicon context."
     }
-    return "Choose the language and lexicon context layered into the canonical local cleanup policy."
+    return "Choose what to include alongside your cleanup instructions and output language."
   }
 
   @MainActor
@@ -308,9 +300,10 @@ extension SettingsView {
   }
 
   @MainActor
-  func generateSystemPromptPreview() {
-    self.systemPromptPreview = CleanupPromptPreview.text(
+  var systemPromptPreview: String {
+    CleanupPromptPreview.text(
       model: settings.postProcessingModel,
+      customPrompt: settings.postProcessingSystemPrompt,
       outputLanguage: settings.postProcessingOutputLanguage,
       lexiconRuleCount: environment.personalLexicon.rules.count,
       includeLexiconDirectives: settings.postProcessingIncludeLexiconDirectives,

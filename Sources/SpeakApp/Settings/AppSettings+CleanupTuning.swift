@@ -6,6 +6,8 @@ import SpeakCore
 @MainActor
 final class CleanupTuningPreferences: ObservableObject {
   private let persistence: AppSettingsPersistence
+  // Keep the original Mac key so an existing custom prompt reappears verbatim.
+  static let promptKey = "postProcessingSystemPrompt"
 
   @Published var postProcessingModel: String {
     didSet {
@@ -29,6 +31,10 @@ final class CleanupTuningPreferences: ObservableObject {
 
   @Published var postProcessingTemperature: Double {
     didSet { persistence.store(postProcessingTemperature, key: .postProcessingTemperature) }
+  }
+
+  @Published var postProcessingSystemPrompt: String {
+    didSet { persistence.storeRaw(postProcessingSystemPrompt, key: Self.promptKey) }
   }
 
   @Published var postProcessingOutputLanguage: String {
@@ -75,6 +81,7 @@ final class CleanupTuningPreferences: ObservableObject {
     postProcessingModel = SharedApplicationPreferences.postProcessingModel.macOS.value(in: defaults)
     cleanupModelDiscoveryEnabled = SharedApplicationPreferences.cleanupModelDiscoveryEnabled.macOS.value(in: defaults)
     postProcessingTemperature = persistence.number(.postProcessingTemperature, default: SpeechDefaults.temperature)
+    postProcessingSystemPrompt = persistence.rawString(Self.promptKey)
     postProcessingOutputLanguage =
       defaults.string(forKey: ApplicationPreferenceKey.postProcessingOutputLanguage.rawValue)
       ?? SpeechDefaults.outputLanguage
@@ -96,6 +103,7 @@ final class CleanupTuningPreferences: ObservableObject {
     postProcessingModel = restored.postProcessingModel
     cleanupModelDiscoveryEnabled = restored.cleanupModelDiscoveryEnabled
     postProcessingTemperature = restored.postProcessingTemperature
+    postProcessingSystemPrompt = restored.postProcessingSystemPrompt
     postProcessingOutputLanguage = restored.postProcessingOutputLanguage
     postProcessingIncludeLexiconDirectives = restored.postProcessingIncludeLexiconDirectives
     postProcessingIncludeContextTags = restored.postProcessingIncludeContextTags
@@ -122,6 +130,11 @@ extension AppSettings {
   var postProcessingTemperature: Double {
     get { cleanupTuning.postProcessingTemperature }
     set { cleanupTuning.postProcessingTemperature = newValue }
+  }
+
+  var postProcessingSystemPrompt: String {
+    get { cleanupTuning.postProcessingSystemPrompt }
+    set { cleanupTuning.postProcessingSystemPrompt = newValue }
   }
 
   var postProcessingOutputLanguage: String {

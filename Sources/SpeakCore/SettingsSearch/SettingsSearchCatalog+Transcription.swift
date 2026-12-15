@@ -113,14 +113,14 @@ extension SettingsSearchCatalog {
     static let postProcessingEntries: [SettingsSearchEntry] = [
         SettingsSearchEntry(
             id: "postProcessing.cleanup", title: "Cleanup", section: .postProcessing, systemImage: "wand.and.stars",
-            summary: "Turn LLM cleanup on and choose a local or cloud model.",
+            summary: "Choose a local or cloud model and edit the custom cleanup prompt.",
             keywords: [
                 "enable post-processing", "polish", "llm", "openrouter", "local llm", "cleanup model", "temperature",
-                "system prompt", "custom prompt", "rewrite", "grammar", "stream cleanup"
+                "system prompt", "custom prompt", "cleanup instructions", "rewrite", "grammar", "stream cleanup"
             ],
             settingKeys: [
                 "postProcessingEnabled", "postProcessingModel", "postProcessingTemperature",
-                "postProcessingStreamingEnabled"
+                "postProcessingStreamingEnabled", "postProcessingSystemPrompt"
             ],
             platforms: .macOS
         ),

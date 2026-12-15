@@ -1,6 +1,6 @@
 # iOS keyboard dictation
 
-On the private owner Alpha, compatible iOS 26+ keyboards can use Apple Speech or Parakeet TDT without a session. Choose Settings › Recording & Shortcuts › Set Up Keyboard to change that preference. Tap Speak and wait for Listening. Session-free dictation inserts directly into the field and does not save to History.
+On the private owner Alpha, compatible iOS 26+ keyboards can use Apple Speech or Parakeet TDT without a session. Choose Settings › Recording & Shortcuts › Set Up Keyboard to change that preference. Tap Speak and wait for Listening. With Parakeet selected, Apple shows live words and Parakeet TDT supplies the final text when available. The keyboard names the actual final model, including when Apple finishes instead. For Realtime, download TDT v2 in Set Up Keyboard to enable the keyboard’s Parakeet pass. Session-free dictation inserts directly into the field and does not save to History.
 
 ## Using an app session
 

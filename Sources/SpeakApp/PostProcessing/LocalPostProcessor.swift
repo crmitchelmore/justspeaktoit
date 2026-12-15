@@ -25,22 +25,27 @@ struct LocalPostProcessor {
     }
   }
 
-  /// Cleans `rawText` with the stock cleanup contract, or returns nil when
+  /// Cleans the transcript with the configured instructions, or returns nil when
   /// `model` is a remote route that this type does not own.
   func process(
     model: String,
     rawText: String,
-    systemPrompt: String
+    systemPrompt: String,
+    customPrompt: String? = nil
   ) async -> Result<PostProcessingOutcome, Error>? {
     switch PostProcessingModelRoute(model: model) {
     case .remote:
       return nil
     case .appleFoundation:
-      return await processWithAppleFoundationModel(model: model, rawText: rawText, systemPrompt: systemPrompt)
+      return await processWithAppleFoundationModel(
+        model: model, rawText: rawText, systemPrompt: systemPrompt, customPrompt: customPrompt
+      )
     case .builtInRules:
       return .success(Self.rulesOutcome(rawText))
     case .downloaded:
-      return await processWithDownloadedModel(model: model, rawText: rawText, systemPrompt: systemPrompt)
+      return await processWithDownloadedModel(
+        model: model, rawText: rawText, systemPrompt: systemPrompt, customPrompt: customPrompt
+      )
     }
   }
 
@@ -87,7 +92,8 @@ struct LocalPostProcessor {
   private func processWithAppleFoundationModel(
     model: String,
     rawText: String,
-    systemPrompt: String
+    systemPrompt: String,
+    customPrompt: String?
   ) async -> Result<PostProcessingOutcome, Error> {
     do {
       let cleaned = try await AppleFoundationModelPolisher.process(
@@ -96,7 +102,7 @@ struct LocalPostProcessor {
       )
       let promptPayload = PostProcessingPromptPayload(
         modelIdentifier: model,
-        customPrompt: nil,
+        customPrompt: customPrompt,
         systemPrompt: systemPrompt,
         userPrompt: TranscriptCleanupPolicy.userMessage(transcript: rawText)
       )
@@ -118,7 +124,8 @@ struct LocalPostProcessor {
   private func processWithDownloadedModel(
     model: String,
     rawText: String,
-    systemPrompt: String
+    systemPrompt: String,
+    customPrompt: String?
   ) async -> Result<PostProcessingOutcome, Error> {
     #if APP_STORE
     return .success(Self.rulesOutcome(rawText))
@@ -132,7 +139,7 @@ struct LocalPostProcessor {
       )
       let promptPayload = PostProcessingPromptPayload(
         modelIdentifier: model,
-        customPrompt: nil,
+        customPrompt: customPrompt,
         systemPrompt: LocalPostProcessingPrompt.systemPrompt(systemPrompt),
         userPrompt: LocalPostProcessingPrompt.userPrompt(rawText: rawText)
       )

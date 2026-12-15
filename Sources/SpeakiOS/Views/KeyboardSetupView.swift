@@ -29,8 +29,8 @@ public struct KeyboardSetupView: View {
                         .font(.title2.bold())
                     Text(
                         directCaptureEnabled
-                            ? "Tap Speak to dictate here with Apple Speech or a compatible Parakeet download. "
-                                + "Other models use a keyboard session."
+                            ? "Tap Speak for live Apple text. Parakeet can refine it when you stop. "
+                                + "Apple finishes the transcript if Parakeet isn’t ready."
                             : "This version records through Just Speak. Start a session, then dictate "
                                 + "from the keyboard while the microphone is ready."
                     )

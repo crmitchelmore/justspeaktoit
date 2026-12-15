@@ -14,9 +14,20 @@ public enum KeyboardLocalDictation {
             }
         }
 
+        /// The Realtime app model is English. Its keyboard uses the compact
+        /// TDT v2 final pass when that separate download is installed.
+        public var displayName: String {
+            switch self {
+            case .apple: return "Apple Speech"
+            case .parakeetV2: return "Parakeet TDT v2"
+            case .parakeetV3: return "Parakeet TDT v3"
+            }
+        }
+
         public init?(profile: KeyboardDictationProfileOption) {
             switch (profile.transcriptionMode, profile.transcriptionModelIdentifier) {
-            case (.batch, FluidAudioLocalModels.parakeetTDTv2ID): self = .parakeetV2
+            case (.batch, FluidAudioLocalModels.parakeetTDTv2ID),
+                 (.streaming, FluidAudioLocalModels.parakeetEOUID): self = .parakeetV2
             case (.batch, FluidAudioLocalModels.parakeetTDTv3ID): self = .parakeetV3
             case (.streaming, let id) where AppleLocalModels.isSpeechAnalyzerModel(id)
                 || profile.route == .directAppleSpeech:
@@ -34,12 +45,12 @@ public enum KeyboardLocalDictation {
         public var instruction: String {
             switch self {
             case .keyboard(.apple): return "Tap Speak for live Apple Speech. No session needed."
-            case .keyboard: return "Tap Speak, then Stop for on-device text. No session needed."
+            case .keyboard(let model): return "Apple live words · \(model.displayName) final when ready."
             case .session: return "Your keyboard session is active."
             case .sessionOnly: return "Session mode is on. Start a session in Just Speak."
             case .microphone: return "Allow microphone access in Just Speak to dictate."
             case .unavailable: return "Check the selected model in Just Speak or choose Apple here."
-            case .polish: return "Polish needs a session. Choose Apple here to dictate without polish."
+            case .polish: return "Start a session for polish, or skip it while this keyboard is open."
             case .unsupported: return "This model needs a session. Choose Apple here to dictate locally."
             case .memory: return "Low keyboard memory. Start a session in Just Speak."
             case .preparing: return "Open Just Speak to prepare Parakeet or choose Apple here."
@@ -59,6 +70,11 @@ public enum KeyboardLocalDictation {
             self.microphoneGranted = microphoneGranted
             self.skipPolish = skipPolish
         }
+
+        /// A one-appearance choice is never written to the shared preferences.
+        public func allowingSkip(_ temporary: Bool) -> Self {
+            Self(sessionsOnly: sessionsOnly, microphoneGranted: microphoneGranted, skipPolish: skipPolish || temporary)
+        }
     }
 
     public static var currentPreferences: Preferences {
@@ -75,10 +91,15 @@ public enum KeyboardLocalDictation {
         guard !profile.polishes || preferences.skipPolish else { return .polish }
         let skipsPolish = profile.polishes && preferences.skipPolish
         let canTranscribe = profile.transcriptionAvailability?.isAvailable ?? profile.isAvailable
-        guard skipsPolish ? canTranscribe : profile.isAvailable else { return .unavailable }
         guard preferences.microphoneGranted else { return .microphone }
         guard hasMemory else { return .memory }
-        if model != .apple && !modelInstalled { return .preparing }
+        if model != .apple && !modelInstalled { return .keyboard(.apple) }
+        // The app's Realtime availability describes EOU weights. The keyboard
+        // instead needs the separately published TDT v2 download checked above.
+        if profile.transcriptionModelIdentifier == FluidAudioLocalModels.parakeetEOUID {
+            return .keyboard(model)
+        }
+        guard skipsPolish ? canTranscribe : profile.isAvailable else { return .unavailable }
         return .keyboard(model)
     }
 

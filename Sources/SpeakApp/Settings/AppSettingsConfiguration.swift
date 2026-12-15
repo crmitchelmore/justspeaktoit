@@ -299,6 +299,7 @@ extension AppSettingsConfiguration {
     string("postProcessingModel", \.postProcessingModel)
     bool("cleanupModelDiscoveryEnabled", \.cleanupModelDiscoveryEnabled)
     double("postProcessingTemperature", \.postProcessingTemperature)
+    string(CleanupTuningPreferences.promptKey, \.postProcessingSystemPrompt)
     string("postProcessingOutputLanguage", \.postProcessingOutputLanguage)
     bool("postProcessingIncludeLexiconDirectives", \.postProcessingIncludeLexiconDirectives)
     bool("postProcessingIncludeContextTags", \.postProcessingIncludeContextTags)
@@ -308,7 +309,6 @@ extension AppSettingsConfiguration {
     int("livePolishMinDeltaChars", \.livePolishMinDeltaChars)
     int("livePolishTailWindowChars", \.livePolishTailWindowChars)
     bool("skipPostProcessingWithLivePolish", \.skipPostProcessingWithLivePolish)
-
     readOnly("selectedHotKey") { settings in
       guard let data = try? JSONEncoder().encode(settings.selectedHotKey),
             let decoded = try? JSONDecoder().decode(AnyCodable.self, from: data)

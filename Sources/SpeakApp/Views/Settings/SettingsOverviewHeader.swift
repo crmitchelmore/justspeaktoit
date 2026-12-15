@@ -43,7 +43,7 @@ struct SettingsOverviewHeader: View {
     [
       HeroFigure(title: "Mode", value: overviewModeValue, systemImage: "waveform"),
       HeroFigure(
-        title: settings.isActiveAssemblyAILiveModel ? "Pre-processing" : "Post-processing",
+        title: "Post-processing",
         value: overviewPostProcessingValue,
         systemImage: "wand.and.stars"
       ),
@@ -61,9 +61,6 @@ struct SettingsOverviewHeader: View {
   }
 
   private var overviewPostProcessingValue: String {
-    if settings.isActiveAssemblyAILiveModel {
-      return "Keyterms only"
-    }
     guard settings.postProcessingEnabled, settings.speedMode == .instant else {
       return "Disabled"
     }

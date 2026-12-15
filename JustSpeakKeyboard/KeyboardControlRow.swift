@@ -150,7 +150,8 @@ struct KeyboardControlRow: View {
     private func profileMenuItem(_ profile: KeyboardDictationProfileOption) -> some View {
         let title = profile.keyboardName
         let mode = profile.transcriptionMode == .batch ? "Batch" : "Streaming"
-        let item = profile.route == .appHandoff ? "\(title) · \(mode)" : title
+        let local = model.mode == .direct && profile.id == model.selectedProfileIdentifier
+        let item = profile.route == .appHandoff && !local ? "\(title) · \(mode)" : title
         let detail = detailForMenu(profile)
         let isSelected = profile.id == model.selectedProfileIdentifier
         let note = isSelected ? model.profileUnavailableNote : profile.unavailableNote

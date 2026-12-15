@@ -95,4 +95,20 @@ final class PostProcessingOutputLanguageTests: XCTestCase {
 
     XCTAssertTrue(preview.contains("does not send a prompt"))
   }
+
+  func testCustomPromptPreview_reflectsTheSelectedModelWithoutChangingTheSavedText() {
+    let custom = "Put a full stop after each word."
+    func preview(_ model: String) -> String {
+      CleanupPromptPreview.text(
+        model: model, customPrompt: custom, outputLanguage: "French", lexiconRuleCount: 0,
+        includeLexiconDirectives: false, includeContextTags: false
+      )
+    }
+    for model in [remoteModelID, localModelID] {
+      XCTAssertTrue(preview(model).contains(custom))
+      XCTAssertTrue(preview(model).contains("French"))
+      XCTAssertEqual(preview(model).contains("never enter thinking mode"), model == localModelID)
+    }
+    XCTAssertFalse(preview(LocalPostProcessingModelManager.builtInRulesModelID).contains(custom))
+  }
 }

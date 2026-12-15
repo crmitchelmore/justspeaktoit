@@ -33,7 +33,9 @@ final class KeyboardViewModelTests: XCTestCase {
 
     private final class LocalEngine: FakeEngine, KeyboardLocalRoute {
         var onPreview: ((String) -> Void)?
+        var onRecognitionChange: ((KeyboardRecognition?) -> Void)?
         var hasMemory = true
+        var skipPolishHere = false
         var canRetryInKeyboard = false
         var installed = true
         var releases = 0
@@ -43,7 +45,7 @@ final class KeyboardViewModelTests: XCTestCase {
         ) -> KeyboardLocalDictation.Decision {
             KeyboardLocalDictation.decide(
                 profile: profile,
-                preferences: .init(sessionsOnly: false, microphoneGranted: true, skipPolish: false),
+                preferences: .init(sessionsOnly: false, microphoneGranted: true, skipPolish: skipPolishHere),
                 hasSession: hasSession, hasMemory: hasMemory, modelInstalled: installed
             )
         }
@@ -111,6 +113,31 @@ final class KeyboardViewModelTests: XCTestCase {
         }, instantReady: warm)
     }
 
+    func testSkipPolishOnKeyboard_isTemporaryAndDoesNotActivateTheMic() {
+        let engine = LocalEngine()
+        let harness = makeHarness(engine: engine, configurePreferences: { preferences in
+            preferences.publishAppProfileSelection(configuration: .init(
+                transcriptionMode: .batch, transcriptionModelIdentifier: FluidAudioLocalModels.parakeetTDTv2ID,
+                languageIdentifier: "en-GB", postProcessingEnabled: true, postProcessingModelIdentifier: "openai/test"
+            ))
+        })
+        let document = DocumentProxy(before: "")
+        activate(harness.model, document: document)
+        XCTAssertEqual(harness.model.localDecision, .polish)
+        harness.model.skipPolishForThisKeyboard()
+        XCTAssertEqual(harness.model.mode, .direct)
+        XCTAssertTrue(harness.model.surface.stripText.contains("No polish"))
+        harness.model.selectProfile(harness.model.selectedProfileIdentifier)
+        XCTAssertTrue(engine.skipPolishHere)
+        XCTAssertEqual(harness.model.mode, .direct)
+        XCTAssertTrue(engine.startedRunIDs.isEmpty)
+        XCTAssertTrue(harness.preferences.profileSelection().selectedProfile.polishes)
+        harness.model.deactivate()
+        activate(harness.model, document: document)
+        XCTAssertEqual(harness.model.localDecision, .polish)
+        harness.model.deactivate()
+    }
+
     func testLocalBatch_startsOnlyOnTapAndInsertsOnlyConfirmedText() throws {
         let engine = LocalEngine()
         let harness = makeLocalHarness(engine)
@@ -123,15 +150,44 @@ final class KeyboardViewModelTests: XCTestCase {
         model.micTapped()
         let id = try XCTUnwrap(engine.startedRunIDs.last)
         engine.emit(.captureStarted, for: id)
+        engine.onRecognitionChange?(.init(model: .parakeetV2, appleLive: true, stage: .listening, fallback: nil))
         engine.onPreview?("draft")
         XCTAssertEqual(model.surface.stripText, "draft")
+        XCTAssertEqual(model.surface.recognitionLabel, "Apple live · Parakeet TDT v2 final")
         XCTAssertEqual(document.text, "Host")
         model.micTapped()
+        XCTAssertEqual(model.surface.stripText, "draft")
+        XCTAssertTrue(model.surface.showsCancel)
+        engine.onRecognitionChange?(.init(model: .parakeetV2, appleLive: true, stage: .inserted, fallback: nil))
         engine.emit(.finalized("finished"), for: id)
+        XCTAssertEqual(model.surface.recognitionLabel, "Final · Parakeet TDT v2")
         XCTAssertEqual(document.text, "Host finished")
         XCTAssertNil(harness.handoffStore.activeRecord())
         model.deactivate()
         XCTAssertEqual(engine.releases, 1)
+    }
+
+    func testAppleFallback_namesTheActualFinalAndKeepsParakeetSelected() throws {
+        let engine = LocalEngine()
+        let harness = makeLocalHarness(engine)
+        let document = DocumentProxy(before: "")
+        activate(harness.model, document: document)
+        defer { harness.model.deactivate() }
+        harness.model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.first)
+        engine.emit(.captureStarted, for: id)
+        engine.onPreview?("draft")
+        engine.onRecognitionChange?(.init(model: .apple, appleLive: true, stage: .listening, fallback: .memory))
+        XCTAssertEqual(harness.model.surface.recognitionLabel, "Apple live · Low memory")
+        XCTAssertEqual(document.text, "")
+        harness.model.micTapped()
+        engine.onRecognitionChange?(.init(model: .apple, appleLive: true, stage: .inserted, fallback: .memory))
+        engine.emit(.finalized("Final words"), for: id)
+        XCTAssertEqual(document.text, "Final words")
+        XCTAssertEqual(harness.model.surface.recognitionLabel, "Apple final · Low memory")
+        let choice = harness.model.selectedProfile.transcriptionModelIdentifier
+        XCTAssertEqual(choice, FluidAudioLocalModels.parakeetTDTv2ID)
+        XCTAssertNil(harness.handoffStore.activeRecord())
     }
 
     func testFinalEditWithMovedCaret_neverReportsInsertionOrHandsBack() throws {
@@ -230,17 +286,18 @@ final class KeyboardViewModelTests: XCTestCase {
         harness.model.deactivate()
     }
 
-    func testSetupOpened_inAnotherPaneReturnsToSpeakWhenTheDownloadArrives() {
+    func testMissingParakeet_usesAppleAndRechecksPublicationWithoutSetup() {
         let engine = LocalEngine()
         engine.installed = false
         let harness = makeLocalHarness(engine)
         activate(harness.model, document: DocumentProxy(before: ""))
         defer { harness.model.deactivate() }
-        XCTAssertEqual(harness.model.localDecision, .preparing)
-        harness.model.micTapped()
-        XCTAssertEqual(harness.model.handoff.presentation, .openAppManually)
+        XCTAssertEqual(harness.model.localDecision, .keyboard(.apple))
+        XCTAssertEqual(harness.model.mode, .direct)
+        XCTAssertTrue(harness.model.surface.stripText.contains("Apple Speech"))
         engine.installed = true
         harness.model.handoff.onIdleStatusChange?()
+        XCTAssertEqual(harness.model.localDecision, .keyboard(.parakeetV2))
         XCTAssertEqual(harness.model.mode, .direct)
         XCTAssertEqual(harness.model.surface.micCaption, "Speak")
         XCTAssertTrue(engine.startedRunIDs.isEmpty)

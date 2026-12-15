@@ -166,6 +166,34 @@ final class PostProcessingManagerTests: XCTestCase {
     XCTAssertTrue(promptPayload.systemPrompt.hasSuffix("Return only the cleaned transcript text."))
   }
 
+  func testCustomPrompt_appliesToRemoteRequestsUnlessAProfileOverridesIt() async throws {
+    let client = SpyChatClient()
+    let settings = makeSettings()
+    let manager = PostProcessingManager(
+      client: client, settings: settings, personalLexicon: makePersonalLexiconService()
+    )
+    let global = "Put a full stop after each word."
+    let profile = "Write one sentence per line."
+    settings.postProcessingSystemPrompt = "  \(global)\n"
+    settings.postProcessingOutputLanguage = "ENGB"
+
+    for override in [nil, profile, nil] {
+      manager.sessionPromptOverride = override
+      let expected = override ?? global
+      let result = await manager.process(rawText: "hello world", context: .empty, corrections: nil)
+      let payload = try XCTUnwrap(result.get().promptPayload)
+      XCTAssertEqual(payload.customPrompt, expected)
+      XCTAssertTrue(payload.systemPrompt.hasPrefix(expected))
+      XCTAssertTrue(payload.systemPrompt.contains("British English"))
+      XCTAssertEqual(payload.systemPrompt, manager.effectiveSystemPrompt())
+      XCTAssertEqual(client.lastSystemPrompt, payload.systemPrompt)
+      XCTAssertEqual(payload.userPrompt, TranscriptCleanupPolicy.userMessage(transcript: "hello world"))
+    }
+
+    settings.postProcessingSystemPrompt = "  \n"
+    XCTAssertTrue(manager.effectiveSystemPrompt().hasPrefix(TranscriptCleanupPolicy.baseSystemPrompt))
+  }
+
   func testMacDefaultPrompt_IsTheSharedCleanupPolicy() {
     XCTAssertEqual(
       PostProcessingManager.defaultPrompt,
@@ -195,6 +223,7 @@ final class PostProcessingManagerTests: XCTestCase {
 private final class SpyChatClient: ChatLLMClient {
   private let responseText: String
   private(set) var sendChatCallCount = 0
+  private(set) var lastSystemPrompt: String?
 
   init(responseText: String = "Cleaned by LLM") {
     self.responseText = responseText
@@ -207,6 +236,7 @@ private final class SpyChatClient: ChatLLMClient {
     temperature: Double
   ) async throws -> ChatResponse {
     sendChatCallCount += 1
+    lastSystemPrompt = systemPrompt
     return ChatResponse(
       messages: messages + [ChatMessage(role: .assistant, content: responseText)],
       finishReason: "stop",

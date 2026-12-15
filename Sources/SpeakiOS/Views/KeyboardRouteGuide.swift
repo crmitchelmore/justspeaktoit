@@ -8,6 +8,7 @@ import SwiftUI
 struct KeyboardRouteGuide: View {
     @Environment(\.scenePhase) private var phase
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var downloads = IOSLocalModelManager.shared
     @State private var observation: KeyboardHandoffSignalObservation?
     @State private var published = Set<KeyboardLocalDictation.Model>()
     @State private var automatic = !KeyboardLocalDictation.sessionsOnly
@@ -42,15 +43,19 @@ struct KeyboardRouteGuide: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("keyboardRouteAdvice")
+            if automatic, let model = KeyboardLocalDictation.Model(profile: profile), model != .apple {
+                finalModelDownload(model == .parakeetV2 ? FluidAudioLocalModels.parakeetTDTv2
+                    : FluidAudioLocalModels.parakeetTDTv3)
+            }
             NavigationLink("Choose a transcription model") {
                 List { TranscriptionSettingsPage() }
                     .navigationTitle("Transcription")
             }
             .accessibilityIdentifier("keyboardChooseTranscriptionModel")
             if automatic {
-                Text("For up to two minutes of live text, choose Apple Speech only in the keyboard. "
-                    + "For text after Stop, choose Local › Batch › Parakeet TDT. "
-                    + "Use a session for Parakeet Realtime, Cohere, Whisper or cloud models.")
+                Text("Apple shows live words for up to two minutes. For takes up to a minute, Parakeet can "
+                    + "transcribe the entire recording when you stop. Apple finishes longer takes and steps in if "
+                    + "Parakeet isn’t ready. Cohere, Whisper and cloud models use a session.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text("Session-free takes go straight into the current field without saving to History. "
@@ -59,7 +64,8 @@ struct KeyboardRouteGuide: View {
                     .foregroundStyle(.secondary)
                 if #available(iOS 26, *) {
                     AppleSpeechPreparationView(
-                        modelID: AppleLocalModels.dictationTranscriberModelID,
+                        modelID: AppleLocalModels.isSpeechAnalyzerModel(profile.transcriptionModelIdentifier)
+                            ? profile.transcriptionModelIdentifier : AppleLocalModels.dictationTranscriberModelID,
                         localeIdentifier: settings.preferredModelLanguage ?? Locale.current.identifier
                     )
                 }
@@ -91,15 +97,37 @@ struct KeyboardRouteGuide: View {
         if model == .apple {
             return "Prepare the selected language in Transcription. Tap Speak in the keyboard for live text."
         }
+        let realtime = profile.transcriptionModelIdentifier == FluidAudioLocalModels.parakeetEOUID
+        let source = realtime ? "Realtime stays selected for app recordings. " : ""
         guard IOSLocalTranscriptionModels.isReady(model.identifier) else {
-            return "Download this model in Local › Batch, then tap Use to prepare it for the keyboard."
+            return source + "The keyboard uses Apple Speech until you download \(model.displayName) for final text."
         }
         guard published.contains(model) else {
-            return "The app has this download. Reopen Just Speak to finish preparing the keyboard copy, "
-                + "or start a session now."
+            return source + "Apple Speech is the fallback while Just Speak prepares \(model.displayName)."
         }
-        return "Ready to try in the keyboard. Tap Speak and wait for Listening. The first load can take a minute. "
-            + "Speak for up to 60 seconds. If memory is low, start a session."
+        return source + "Apple shows live words. \(model.displayName) produces the final text when ready. "
+            + "The first load can take a minute. You can dictate while it loads."
+    }
+
+    @ViewBuilder
+    private func finalModelDownload(_ model: LocalTranscriptionModel) -> some View {
+        switch downloads.state(for: model) {
+        case .installed:
+            EmptyView()
+        case .downloading(let fraction):
+            ProgressView("Downloading \(model.displayName)", value: fraction)
+                .accessibilityIdentifier("keyboardFinalDownloadProgress")
+            Button("Cancel download") { downloads.cancelDownload(model) }
+                .accessibilityIdentifier("keyboardCancelFinalDownload")
+        case .notInstalled, .failed:
+            if case let .failed(reason) = downloads.state(for: model) {
+                Text(reason).font(.footnote).foregroundStyle(.red)
+            }
+            Button("Download \(model.displayName) · about \(model.approximateSizeMB) MB") {
+                downloads.download(model)
+            }
+            .accessibilityIdentifier("keyboardDownloadFinalModel")
+        }
     }
 
     @ViewBuilder

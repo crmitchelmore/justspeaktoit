@@ -24,6 +24,7 @@ final class KeyboardViewModel: ObservableObject {
     @Published private(set) var mode: Mode = .blocked(.fullAccessRequired)
     @Published private(set) var directState: KeyboardDictationMachine.State = .idle
     @Published private(set) var liveText = ""
+    @Published private(set) var recognition: KeyboardRecognition?
     @Published private(set) var languageChipLabel: String?
     @Published private(set) var profileChipLabel: String?
     /// What the keyboard may do with a transcript the app has left pending
@@ -126,6 +127,10 @@ final class KeyboardViewModel: ObservableObject {
         self.directCaptureCapabilities = directCaptureCapabilities
         self.deliveryStore = deliveryStore
         self.delivery = KeyboardDeliveryCoordinator(store: deliveryStore, handoff: handoffStore)
+        localEngine?.onRecognitionChange = { [weak self] status in
+            guard let self, self.mode == .direct, self.direct.isCapturing else { return }
+            self.recognition = status
+        }
         localEngine?.onPreview = { [weak self] text in
             guard let self, self.mode == .direct, self.direct.isCapturing else { return }
             self.liveText = text
@@ -146,7 +151,10 @@ final class KeyboardViewModel: ObservableObject {
         direct.onStateChange = { [weak self] state, liveText in
             guard let self else { return }
             self.directState = state
-            self.liveText = liveText
+            // Keep showing the last preview while the final pass runs.
+            if state != .stopping || self.localEngine == nil { self.liveText = liveText }
+            if state == .idle || state == .starting { self.recognition = nil }
+            if case .failed = state { self.recognition = nil }
             if state == .finished, !liveText.isEmpty {
                 self.recovery.discardActive()
             } else if state == .starting || state == .recording {
@@ -430,7 +438,9 @@ final class KeyboardViewModel: ObservableObject {
         localObservation?.invalidate()
         localObservation = nil
         localEngine?.releaseResources()
+        localEngine?.skipPolishHere = false
         localDecision = nil
+        recognition = nil
         handoff.deactivate()
         proxyInsert = nil
         proxyDeleteBackward = nil
@@ -591,6 +601,7 @@ final class KeyboardViewModel: ObservableObject {
             return
         }
         failedProfile = nil
+        if latest.selectedProfile != profileSelection.selectedProfile { localEngine?.skipPolishHere = false }
         let routeChanged = latest.route != profileSelection.route || localEngine != nil
         profileSelection = latest
         refreshChips()
@@ -703,14 +714,23 @@ final class KeyboardViewModel: ObservableObject {
         configureCaptureMode()
     }
 
+    func skipPolishForThisKeyboard() {
+        guard !isBusy, !isSecureField, mode == .handoff, localDecision == .polish,
+              handoff.presentation == .waitingForApp, let localEngine else { return }
+        localEngine.skipPolishHere = true
+        configureCaptureMode()
+    }
+
     func cycleProfile() {
         selectProfile(profileSelection.nextQuickIdentifier)
     }
 
     func selectProfile(_ identifier: String?) {
         guard !isBusy, identifier != nil else { return }
+        let next = preferences.selectProfile(identifier)
+        if next.selectedProfile != profileSelection.selectedProfile { localEngine?.skipPolishHere = false }
         failedProfile = nil
-        profileSelection = preferences.selectProfile(identifier)
+        profileSelection = next
         refreshChips()
         configureCaptureMode()
     }

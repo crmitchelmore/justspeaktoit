@@ -7,13 +7,17 @@ allow microphone access in Just Speak and turn on Full Access for the
 keyboard. With the app closed, try Apple Speech only and a downloaded
 Parakeet TDT model in a disposable note. The keyboard should stay visible.
 Check the system microphone indicator before Speak, during recording and
-after Stop. Verify one insertion, no retained temporary clip and no app
+after Stop. Confirm live Apple words appear before Stop and compare them
+with the final Parakeet result. Try a cold take while TDT is warming, then a
+second take after it is ready. Confirm the label changes to Apple final
+on memory pressure or when the take passes one minute. Verify there is
+no duplicate insertion, even if the two recognizers disagree. Verify one insertion, no retained temporary clip and no app
 launch. Check first load, a second take, silence, a short push-to-talk,
 a sixty-second Parakeet recording and a change of field before Stop.
 
 Repeat with low memory, missing language assets, denied access and an
 interruption. Verify the keyboard explains the session alternative, stops
-recording, and never substitutes a provider or inserts an unfinished draft.
+recording, and never uploads local audio or inserts an unfinished draft.
 Check both panes on Duo. Repeat with polish on and off and with session-free
 dictation disabled. The app session remains available in each case.
 

@@ -85,7 +85,6 @@ public struct HistoryView: View {
                                 : "line.3.horizontal.decrease.circle"
                         )
                     }
-                    .tint(Color(uiColor: .label))
                     .accessibilityLabel("Filter history")
                     .accessibilityValue(hasActiveFilters ? "Filters active" : "No filters")
                     .accessibilityIdentifier("historyFilterButton")

@@ -13,8 +13,11 @@ final class KeyboardApplePass {
     let audioFormat: AVAudioFormat
     private let analyzer: AppleSpeechAnalyzerLiveSession?
     private var recognizer: SFSpeechRecognizer?
+    private var preview: (@MainActor (String) -> Void)?
+    private var segments = KeyboardAppleSegments()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
+    private var observation: Task<Void, Never>?
     private var terminal: Result<String, Error>?
     private var waiting: CheckedContinuation<String, Error>?
     private var finishing = false
@@ -23,6 +26,14 @@ final class KeyboardApplePass {
     init(analyzer: AppleSpeechAnalyzerLiveSession) {
         self.analyzer = analyzer
         audioFormat = analyzer.audioFormat
+        observation = Task { [weak self] in
+            do {
+                try await analyzer.waitForRecognitionToEnd()
+            } catch {
+                guard let self, !self.cancelled, !self.finishing, !Task.isCancelled else { return }
+                self.complete(.failure(error))
+            }
+        }
     }
 
     init?(offlineLocale: String, preview: @escaping @MainActor (String) -> Void) {
@@ -35,6 +46,11 @@ final class KeyboardApplePass {
         self.recognizer = recognizer
         analyzer = nil
         audioFormat = format
+        self.preview = preview
+    }
+
+    private func beginRequest(_ recognizer: SFSpeechRecognizer) {
+        let id = segments.begin()
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
         request.taskHint = .dictation
@@ -45,23 +61,34 @@ final class KeyboardApplePass {
             let final = result?.isFinal == true
             let failed = error != nil
             Task { @MainActor in
-                guard let self, !self.cancelled, self.terminal == nil else { return }
-                if final, let text {
-                    self.complete(.success(text))
-                } else if failed {
+                guard let self, !self.cancelled, self.terminal == nil, self.segments.active == id else { return }
+                if failed && !final {
                     self.complete(.failure(AppleLocalModelError.speechTranscriberUnavailable))
-                } else if let text, !self.finishing {
-                    preview(text)
+                    return
                 }
+                guard let text, let words = self.segments.receive(text, final: final, from: id) else { return }
+                if final {
+                    self.request = nil
+                    self.task = nil
+                    if self.finishing { self.complete(.success(words)) }
+                }
+                if !self.finishing { self.preview?(words) }
             }
         }
     }
 
     func send(_ buffer: AVAudioPCMBuffer) -> Bool {
         guard !cancelled, !finishing, terminal == nil else { return false }
-        if let analyzer { analyzer.send(buffer) }
-        else if let request { request.append(buffer) }
-        else { return false }
+        if let analyzer {
+            analyzer.send(buffer)
+            return true
+        }
+        if request == nil {
+            guard let recognizer, recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { return false }
+            beginRequest(recognizer)
+        }
+        guard let request else { return false }
+        request.append(buffer)
         return true
     }
 
@@ -70,7 +97,8 @@ final class KeyboardApplePass {
         finishing = true
         if let analyzer { return try await analyzer.finish().text }
         if let terminal { return try terminal.get() }
-        request?.endAudio()
+        guard let request else { return segments.confirmed }
+        request.endAudio()
         task?.finish()
         return try await withCheckedThrowingContinuation { waiting = $0 }
     }
@@ -79,10 +107,13 @@ final class KeyboardApplePass {
         guard !cancelled else { return }
         cancelled = true
         if let analyzer { Task { await analyzer.cancel() } }
+        observation?.cancel()
+        observation = nil
         task?.cancel()
         request = nil
         task = nil
         recognizer = nil
+        preview = nil
         complete(.failure(CancellationError()))
     }
 

@@ -176,3 +176,27 @@ final class KeyboardLocalTake {
         writer = nil
     }
 }
+
+/// An offline Apple request may end at a pause. Only a request's final
+/// result advances the prefix. The next buffer starts a new request.
+struct KeyboardAppleSegments {
+    private(set) var active: UUID?
+    private(set) var confirmed = ""
+
+    mutating func begin() -> UUID {
+        let id = UUID()
+        active = id
+        return id
+    }
+
+    mutating func receive(_ text: String, final: Bool, from id: UUID) -> String? {
+        guard active == id else { return nil }
+        let suffix = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let combined = [confirmed, suffix].filter { !$0.isEmpty }.joined(separator: " ")
+        if final {
+            confirmed = combined
+            active = nil
+        }
+        return combined
+    }
+}

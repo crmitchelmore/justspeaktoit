@@ -127,6 +127,9 @@ final class KeyboardViewModelTests: XCTestCase {
         harness.model.skipPolishForThisKeyboard()
         XCTAssertEqual(harness.model.mode, .direct)
         XCTAssertTrue(harness.model.surface.stripText.contains("No polish"))
+        harness.model.selectProfile(harness.model.selectedProfileIdentifier)
+        XCTAssertTrue(engine.skipPolishHere)
+        XCTAssertEqual(harness.model.mode, .direct)
         XCTAssertTrue(engine.startedRunIDs.isEmpty)
         XCTAssertTrue(harness.preferences.profileSelection().selectedProfile.polishes)
         harness.model.deactivate()
@@ -162,6 +165,29 @@ final class KeyboardViewModelTests: XCTestCase {
         XCTAssertNil(harness.handoffStore.activeRecord())
         model.deactivate()
         XCTAssertEqual(engine.releases, 1)
+    }
+
+    func testAppleFallback_namesTheActualFinalAndKeepsParakeetSelected() throws {
+        let engine = LocalEngine()
+        let harness = makeLocalHarness(engine)
+        let document = DocumentProxy(before: "")
+        activate(harness.model, document: document)
+        defer { harness.model.deactivate() }
+        harness.model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.first)
+        engine.emit(.captureStarted, for: id)
+        engine.onPreview?("draft")
+        engine.onRecognitionChange?(.init(model: .apple, appleLive: true, stage: .listening, fallback: .memory))
+        XCTAssertEqual(harness.model.surface.recognitionLabel, "Apple live · Low memory")
+        XCTAssertEqual(document.text, "")
+        harness.model.micTapped()
+        engine.onRecognitionChange?(.init(model: .apple, appleLive: true, stage: .inserted, fallback: .memory))
+        engine.emit(.finalized("Final words"), for: id)
+        XCTAssertEqual(document.text, "Final words")
+        XCTAssertEqual(harness.model.surface.recognitionLabel, "Apple final · Low memory")
+        let choice = harness.model.selectedProfile.transcriptionModelIdentifier
+        XCTAssertEqual(choice, FluidAudioLocalModels.parakeetTDTv2ID)
+        XCTAssertNil(harness.handoffStore.activeRecord())
     }
 
     func testFinalEditWithMovedCaret_neverReportsInsertionOrHandsBack() throws {

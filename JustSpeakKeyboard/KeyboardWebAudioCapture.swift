@@ -199,7 +199,8 @@ private final class KeyboardAudioMessageTarget: NSObject, WKScriptMessageHandler
 private extension KeyboardWebAudioCapture {
     static let captureHTML = """
     <!doctype html><meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'">
     <script>
     let current;
     const send = (id, type, extra) => webkit.messageHandlers.jsti.postMessage({id, type, ...extra});

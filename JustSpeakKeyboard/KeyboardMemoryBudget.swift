@@ -22,6 +22,17 @@ enum KeyboardMemoryBudget {
         #endif
     }
 
+    @MainActor
+    static func waitForRecovery(
+        ready: () -> Bool = { hasDirectCaptureHeadroom },
+        sleep: () async -> Void = { try? await Task.sleep(for: .milliseconds(50)) }
+    ) async {
+        for _ in 0..<10 {
+            guard !Task.isCancelled, !ready() else { return }
+            await sleep()
+        }
+    }
+
     static var hasDirectCaptureHeadroom: Bool {
         availableBytes >= directCaptureMinimumBytes
     }

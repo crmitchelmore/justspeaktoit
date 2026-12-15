@@ -9,6 +9,22 @@ final class KeyboardLocalTakeTests: XCTestCase {
         FileManager.default.temporaryDirectory.appendingPathComponent("keyboard-\(UUID()).wav")
     }
 
+    func testEarlyAppleFinal_preservesEarlierWordsAndIgnoresOldCallbacks() {
+        var segments = KeyboardAppleSegments()
+        let first = segments.begin()
+        XCTAssertEqual(segments.receive("one", final: false, from: first), "one")
+        XCTAssertTrue(segments.confirmed.isEmpty)
+        XCTAssertEqual(segments.receive("One.", final: true, from: first), "One.")
+        XCTAssertNil(segments.active)
+        let second = segments.begin()
+        XCTAssertNil(segments.receive("late", final: true, from: first))
+        XCTAssertEqual(segments.receive("more", final: false, from: second), "One. more")
+        XCTAssertEqual(segments.confirmed, "One.")
+        XCTAssertEqual(segments.receive("More.", final: true, from: second), "One. More.")
+        XCTAssertNil(segments.receive("duplicate", final: true, from: second))
+        XCTAssertEqual(segments.confirmed, "One. More.")
+    }
+
     func testDualPass_sendsIdenticalAudioToAppleAndTheParakeetFile() async throws {
         let take = KeyboardLocalTake(preferred: .parakeetV2)
         let url = file
@@ -63,6 +79,15 @@ final class KeyboardLocalTakeTests: XCTestCase {
         XCTAssertEqual(result, .init(text: "Still here", model: .apple, fallback: .memory))
     }
 
+    func testMemoryRecovery_stopsAsSoonAsHeadroomReturnsAndIsBounded() async {
+        var polls = 0
+        await KeyboardMemoryBudget.waitForRecovery(ready: { polls >= 3 }, sleep: { polls += 1 })
+        XCTAssertEqual(polls, 3)
+        polls = 0
+        await KeyboardMemoryBudget.waitForRecovery(ready: { false }, sleep: { polls += 1 })
+        XCTAssertEqual(polls, 10)
+    }
+
     func testLongRecording_switchesToAppleWithoutEndingTheLivePreview() async throws {
         let take = KeyboardLocalTake(preferred: .parakeetV2)
         defer { take.discard() }
@@ -86,6 +111,25 @@ final class KeyboardLocalTakeTests: XCTestCase {
         XCTAssertTrue(take.canRecord)
         let result = try await take.finish(confirmedApple: nil) { _ in "Finished" }
         XCTAssertEqual(result.model, .parakeetV3)
+    }
+
+    func testAppleFailureAtTheLimit_keepsTheWAVAndEndsTheParakeetTake() async throws {
+        let take = KeyboardLocalTake(preferred: .parakeetV2)
+        let url = file
+        defer { take.discard() }
+        take.begin(rate: 16_000, file: url, apple: true)
+        take.accept([Int16](repeating: 1, count: 959_000)) { true }
+        take.accept([Int16](repeating: 2, count: 1_024)) { false }
+        XCTAssertFalse(take.appleLive)
+        XCTAssertTrue(take.shouldStop)
+        XCTAssertTrue(take.usesParakeet)
+        let result = try await take.finish(confirmedApple: nil) { file in
+            XCTAssertEqual(file, url)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+            return "All the words"
+        }
+        XCTAssertEqual(result.model, .parakeetV2)
+        XCTAssertEqual(result.text, "All the words")
     }
 
     func testBothPassesFail_doNotPromoteAnUnconfirmedDraft() async {

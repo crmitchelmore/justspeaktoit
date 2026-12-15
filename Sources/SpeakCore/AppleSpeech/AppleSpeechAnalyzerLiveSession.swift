@@ -151,6 +151,12 @@ public final class AppleSpeechAnalyzerLiveSession: @unchecked Sendable {
         }
     }
 
+    /// A second consumer can observe an error while the microphone is
+    /// still active. It neither closes the input nor finalizes the analyzer.
+    public func waitForRecognitionToEnd() async throws {
+        _ = try await resultTask.value
+    }
+
     public func send(_ buffer: AVAudioPCMBuffer) {
         inputContinuation.yield(AnalyzerInput(buffer: buffer))
     }

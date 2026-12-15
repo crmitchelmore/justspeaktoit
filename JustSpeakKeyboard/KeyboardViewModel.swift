@@ -727,9 +727,10 @@ final class KeyboardViewModel: ObservableObject {
 
     func selectProfile(_ identifier: String?) {
         guard !isBusy, identifier != nil else { return }
+        let next = preferences.selectProfile(identifier)
+        if next.selectedProfile != profileSelection.selectedProfile { localEngine?.skipPolishHere = false }
         failedProfile = nil
-        localEngine?.skipPolishHere = false
-        profileSelection = preferences.selectProfile(identifier)
+        profileSelection = next
         refreshChips()
         configureCaptureMode()
     }

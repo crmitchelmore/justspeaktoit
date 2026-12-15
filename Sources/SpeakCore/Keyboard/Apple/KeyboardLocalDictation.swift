@@ -94,6 +94,11 @@ public enum KeyboardLocalDictation {
         guard preferences.microphoneGranted else { return .microphone }
         guard hasMemory else { return .memory }
         if model != .apple && !modelInstalled { return .keyboard(.apple) }
+        // The app's Realtime availability describes EOU weights. The keyboard
+        // instead needs the separately published TDT v2 download checked above.
+        if profile.transcriptionModelIdentifier == FluidAudioLocalModels.parakeetEOUID {
+            return .keyboard(model)
+        }
         guard skipsPolish ? canTranscribe : profile.isAvailable else { return .unavailable }
         return .keyboard(model)
     }

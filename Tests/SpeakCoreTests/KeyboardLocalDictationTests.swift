@@ -74,6 +74,20 @@ final class KeyboardLocalDictationTests: XCTestCase {
         XCTAssertEqual(try selected(), .unavailable)
     }
 
+    func testRealtime_usesKeyboardWeightsEvenIfTheAppDownloadWasRemoved() {
+        var choice = profile(FluidAudioLocalModels.parakeetEOUID, mode: .streaming)
+        choice.availability = TranscriptionModelAvailability(status: .unsupportedOnPlatform, providerName: "Realtime")
+        choice.transcriptionAvailability = choice.availability
+        func route(_ installed: Bool, session: Bool = false) -> Route.Decision {
+            Route.decide(
+                profile: choice, preferences: permitted, hasSession: session, hasMemory: true, modelInstalled: installed
+            )
+        }
+        XCTAssertEqual(route(true), .keyboard(.parakeetV2))
+        XCTAssertEqual(route(false), .keyboard(.apple))
+        XCTAssertEqual(route(true, session: true), .session)
+    }
+
     func testRequirements_reportAnActionableReasonForEachFallback() {
         let choice = profile(FluidAudioLocalModels.parakeetTDTv3ID)
         func check(_ prefs: Route.Preferences, _ expected: Route.Decision, room: Bool = true, installed: Bool = true) {

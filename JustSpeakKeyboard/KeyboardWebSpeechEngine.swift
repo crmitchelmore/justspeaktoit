@@ -29,9 +29,7 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
     private var task: Task<Void, Never>?
     private var deadline: Task<Void, Never>?
     private var permitted: () -> Bool = { false }
-    private var warming: Task<Void, Never>?
-    private var warmingModel: Model?
-    private var warmingID: UUID?
+    private let warmup = KeyboardParakeetWarmup()
 
     func attach(to host: UIView, allowed: @escaping () -> Bool) {
         permitted = allowed
@@ -60,54 +58,16 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
         return decision
     }
 
-    /// Preparing weights is independent of the microphone and of any single
-    /// recording. A short Apple-only first take can leave the next one warm.
     private func warm(_ model: Model) {
-        guard warmingModel != model, !parakeet.isReady(modelID: model.identifier) else { return }
-        let joining = parakeet.isPreparing(modelID: model.identifier)
-        let replacing = Model.allCases.contains { $0 != .apple && $0 != model && parakeet.isReady(modelID: $0.identifier) }
-        if warmingModel != nil || replacing { releaseModel() }
-        guard joining || replacing || KeyboardParakeet.hasLoadHeadroom, KeyboardLocalDictation.isPublished(model),
-              let directory = KeyboardLocalDictation.directory(for: model) else { return }
-        let token = UUID()
-        warmingModel = model
-        warmingID = token
-        warming = Task { [weak self, parakeet] in
-            await Task.yield()
-            guard !Task.isCancelled else { return }
-            do {
-                if parakeet.isPreparing(modelID: model.identifier) {
-                    await parakeet.waitUntilPrepared(modelID: model.identifier)
-                    guard parakeet.isReady(modelID: model.identifier) else { throw KeyboardParakeetError.unavailable }
-                } else {
-                    try await parakeet.prepare(modelID: model.identifier, directory: directory)
-                }
-            } catch {
-                guard self?.warmingID == token else { return }
-                if let take = self?.take, take.preferred == model {
-                    switch error as? KeyboardParakeetError {
-                    case .memory: take.dropParakeet(.memory)
-                    case .busy: take.dropParakeet(.busy)
-                    default: take.dropParakeet(.unavailable)
-                    }
-                }
-            }
-            guard let self, self.warmingID == token else { return }
-            self.warmingModel = nil
-            self.warmingID = nil
-            self.warming = nil
+        warmup.start(model) { [weak self] reason in
+            guard let self, let take = self.take, take.preferred == model else { return }
+            if let reason { take.dropParakeet(reason) }
             self.publishRecognition()
         }
     }
 
     private func releaseModel() {
-        warmingID = nil
-        if Self.owner == nil || Self.owner === self {
-            warming?.cancel()
-            parakeet.release()
-        }
-        warming = nil
-        warmingModel = nil
+        warmup.release(retireRuntime: Self.owner == nil || Self.owner === self)
     }
 
     func start(runID: UUID, localeIdentifier: String) {
@@ -131,7 +91,7 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
         if model != .apple {
             if KeyboardLocalDictation.isPublished(model) {
                 warm(model)
-                if !canUseOrWarm(model) { take.dropParakeet(.memory) }
+                if !warmup.isPendingOrReady(model) { take.dropParakeet(.memory) }
             } else {
                 take.dropParakeet(.missing)
             }
@@ -146,24 +106,23 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
             // available. Never wait for a cold load when Apple is ready.
             if self.liveSession == nil, take.usesParakeet {
                 self.onRecognitionChange?(.init(model: model, appleLive: false, stage: .listening, fallback: nil))
-                await self.warming?.value
+                await self.warmup.task?.value
             }
             guard self.activeRunID == runID, !Task.isCancelled else { return }
-            self.openMic(id: runID, take: take)
+            await self.openMic(id: runID, take: take)
         }
     }
 
-    private func canUseOrWarm(_ model: Model) -> Bool {
-        warmingModel == model || parakeet.isPreparing(modelID: model.identifier)
-            || parakeet.isReady(modelID: model.identifier)
-    }
-
-    private func openMic(id: UUID, take: KeyboardLocalTake) {
+    private func openMic(id: UUID, take: KeyboardLocalTake) async {
         deadline?.cancel()
         if !KeyboardMemoryBudget.hasDirectCaptureHeadroom, liveSession != nil {
             take.dropParakeet(.memory)
             releaseModel()
+            // Core ML releases its buffers off the main actor. Give the
+            // Apple path a bounded chance to recover the required headroom.
+            await KeyboardMemoryBudget.waitForRecovery()
         }
+        guard activeRunID == id, !Task.isCancelled else { return }
         guard KeyboardMemoryBudget.hasDirectCaptureHeadroom else {
             failureNotice = KeyboardLocalDictation.Decision.memory.instruction
             fail(.speechRecognitionUnavailable, id: id)
@@ -221,6 +180,12 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
         }
     }
 
+}
+
+// MARK: - Capture, finalization and cancellation
+
+@available(iOS 26, *)
+extension KeyboardWebSpeechEngine {
     private func bindCapture(id: UUID) {
         capture.onStarted = { [weak self] rate in
             guard let self, self.activeRunID == id, let take = self.take else { return }
@@ -312,12 +277,12 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
 
     private func readParakeet(id: UUID, take: KeyboardLocalTake, file: URL, hasApple: Bool) async throws -> String? {
         let model = take.preferred
-        if !parakeet.isReady(modelID: model.identifier), let warming {
+        if !parakeet.isReady(modelID: model.identifier), let warming = warmup.task {
             _ = try await CaptureDeadline.result(of: { await warming.value }, orNilAfter: hasApple ? 0.6 : 6)
         }
         guard activeRunID == id, !Task.isCancelled, take.usesParakeet else { throw CancellationError() }
         guard parakeet.isReady(modelID: model.identifier) else {
-            take.dropParakeet(canUseOrWarm(model) ? .loading : .unavailable)
+            take.dropParakeet(warmup.isPendingOrReady(model) ? .loading : .unavailable)
             return nil
         }
         publishRecognition()

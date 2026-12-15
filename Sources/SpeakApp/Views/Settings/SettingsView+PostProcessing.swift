@@ -9,14 +9,8 @@ extension SettingsView {
     SpeakDensitySettingsSection(density: settings.visualDensity) {
       if settings.isActiveAssemblyAILiveModel {
         AssemblyAIPreprocessingSettings()
-      } else {
-        fullPostProcessingSettings
       }
-    }
-  }
 
-  private var fullPostProcessingSettings: some View {
-    Group {
       SettingsCard(title: "Cleanup", systemImage: "wand.and.stars", tint: Color.brandAccentWarm) {
         VStack(alignment: .leading, spacing: 12) {
           settingsToggle(
@@ -35,6 +29,11 @@ extension SettingsView {
 
           outputLanguageSection
 
+          CleanupPromptEditor(
+            prompt: settingsBinding(\AppSettings.postProcessingSystemPrompt),
+            model: settings.postProcessingModel
+          )
+
           if hidesModelSelection {
             Text(paidAccess.simpleModelChoicesPolicy.explanation)
               .font(.caption)
@@ -47,7 +46,7 @@ extension SettingsView {
                 .foregroundStyle(.secondary)
               PostProcessingLocationPicker()
 
-              Text("Choose whether cleanup runs locally on this Mac or remotely through OpenRouter.")
+              Text("Choose whether cleanup runs on this Mac or with a remote provider.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
@@ -74,9 +73,6 @@ extension SettingsView {
               isOn: settingsBinding(\AppSettings.postProcessingIncludeLexiconDirectives),
               tint: .brandAccentDeep
             )
-            .onChange(of: settings.postProcessingIncludeLexiconDirectives) { _, _ in
-              generateSystemPromptPreview()
-            }
             Text("Automatically applies your personal corrections and name normalizations to the transcript.")
               .font(.caption)
               .foregroundStyle(.secondary)
@@ -89,9 +85,6 @@ extension SettingsView {
               isOn: settingsBinding(\AppSettings.postProcessingIncludeContextTags),
               tint: .brandAccentDeep
             )
-            .onChange(of: settings.postProcessingIncludeContextTags) { _, _ in
-              generateSystemPromptPreview()
-            }
             Text("Adds context tags to help the model understand the setting and adjust output accordingly.")
               .font(.caption)
               .foregroundStyle(.secondary)
@@ -104,11 +97,6 @@ extension SettingsView {
           VStack(alignment: .leading, spacing: 8) {
             Button {
               showSystemPromptPreview.toggle()
-              if showSystemPromptPreview {
-                DispatchQueue.main.async {
-                  generateSystemPromptPreview()
-                }
-              }
             } label: {
               HStack {
                 Image(systemName: showSystemPromptPreview ? "eye.slash" : "eye")
@@ -116,10 +104,11 @@ extension SettingsView {
               }
             }
             .buttonStyle(.bordered)
+            .accessibilityIdentifier("postProcessingPromptPreviewToggle")
 
             if showSystemPromptPreview {
               VStack(alignment: .leading, spacing: 8) {
-                Text("Current System Prompt Preview:")
+                Text("Current System Prompt Preview")
                   .font(.caption.bold())
                   .foregroundStyle(.secondary)
 
@@ -139,6 +128,7 @@ extension SettingsView {
                 .overlay(
                   RoundedRectangle(cornerRadius: 8)
                     .stroke(Color.brandAccentWarm.opacity(0.2), lineWidth: 1)
+                    .allowsHitTesting(false)
                 )
 
                 Text("Scroll to view the full prompt.")
@@ -184,11 +174,6 @@ extension SettingsView {
       })
       .settingsMenuPicker()
       .speakTooltip("Let Speak know which language you want your polished transcript delivered in.")
-      .onChange(of: settings.postProcessingOutputLanguage) { _, _ in
-        if showSystemPromptPreview {
-          generateSystemPromptPreview()
-        }
-      }
 
       Text("The language that the transcription will be output in.")
         .font(.caption)

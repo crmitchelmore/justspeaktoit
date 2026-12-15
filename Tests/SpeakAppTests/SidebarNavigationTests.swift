@@ -91,7 +91,7 @@ final class SidebarNavigationTests: XCTestCase {
     func testPostProcessingRowTitle_followsTheActiveLiveModel() {
         let item = SidebarItem.settings(.postProcessing)
         XCTAssertEqual(item.title(isAssemblyAI: false), "Post-processing")
-        XCTAssertEqual(item.title(isAssemblyAI: true), "Pre-processing")
+        XCTAssertEqual(item.title(isAssemblyAI: true), "Pre- & Post-processing")
     }
 
     // MARK: - Selection clamping

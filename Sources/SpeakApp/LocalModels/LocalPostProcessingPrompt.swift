@@ -8,10 +8,13 @@ enum LocalPostProcessingPrompt {
     LocalCleanupPrompt.userMessage(transcript: rawText)
   }
 
-  /// The user's prompt when it already extends the cleanup policy, otherwise
-  /// the stock cleanup policy, followed by the local-engine constraint.
-  static func systemPrompt(_ userSystemPrompt: String = "") -> String {
-    LocalCleanupPrompt.systemPrompt(userSystemPrompt)
+  /// The app already built this policy from the user's settings. A custom base
+  /// replaces the stock prefix, so checking for that prefix would discard it.
+  static func systemPrompt(_ cleanupPolicy: String = "") -> String {
+    guard !cleanupPolicy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      return LocalCleanupPrompt.systemPrompt()
+    }
+    return LocalCleanupPrompt.explicitSystemPrompt(cleanupPolicy)
   }
 
   /// System prompt for the explicit-prompt path: the caller's prompt verbatim,

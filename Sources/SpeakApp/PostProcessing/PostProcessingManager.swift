@@ -64,12 +64,14 @@ final class PostProcessingManager: ObservableObject {
       return .success(passthrough(rawText, processed: rawText))
     }
 
-    let systemPrompt = prompts.systemPrompt(
+    let prompt = prompts.sessionPrompt(
       override: sessionPromptOverride, context: context, corrections: corrections
     )
     let model = resolvedModel()
 
-    if let localResult = await local.process(model: model, rawText: rawText, systemPrompt: systemPrompt) {
+    if let localResult = await local.process(
+      model: model, rawText: rawText, systemPrompt: prompt.system, customPrompt: prompt.custom
+    ) {
       return localResult
     }
 
@@ -81,8 +83,8 @@ final class PostProcessingManager: ObservableObject {
 
     let promptPayload = PostProcessingPromptPayload(
       modelIdentifier: model,
-      customPrompt: nil,
-      systemPrompt: systemPrompt,
+      customPrompt: prompt.custom,
+      systemPrompt: prompt.system,
       userPrompt: TranscriptCleanupPolicy.userMessage(transcript: rawText)
     )
 

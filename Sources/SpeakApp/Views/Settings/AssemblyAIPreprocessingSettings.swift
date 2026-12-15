@@ -2,8 +2,7 @@ import AppKit
 import SpeakCore
 import SwiftUI
 
-/// What replaces post-processing settings while an AssemblyAI live model is
-/// active: what the integration sends, and the keyterms field it sends.
+/// Recognition hints shown alongside post-processing for AssemblyAI live models.
 struct AssemblyAIPreprocessingSettings: View, AppSettingsBindingProviding {
     @EnvironmentObject var settings: AppSettings
 

@@ -173,13 +173,15 @@ extension ProfileEditorView {
       if draft.useCustomPrompt {
         TextEditor(text: $draft.customPrompt)
           .accessibilityLabel("Custom polish prompt")
+          .accessibilityIdentifier("profileCustomPolishPrompt")
           .font(.body.monospaced())
           .frame(minHeight: 120)
           .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
               .strokeBorder(Color.secondary.opacity(0.3))
+              .allowsHitTesting(false)
           )
-        Text("Replaces the built-in cleanup instructions for this profile.")
+        Text("Replaces the app’s cleanup instructions for this profile.")
           .font(.caption)
           .foregroundStyle(.secondary)
       }

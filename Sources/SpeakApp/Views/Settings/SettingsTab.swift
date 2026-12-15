@@ -26,7 +26,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable {
     switch self {
     case .general: return "General"
     case .transcription: return "Transcription"
-    case .postProcessing: return isAssemblyAI ? "Pre-processing" : "Post-processing"
+    case .postProcessing: return isAssemblyAI ? "Pre- & Post-processing" : "Post-processing"
     case .profiles: return "Profiles"
     case .voiceOutput: return "Voice Output"
     case .pronunciation: return "Pronunciation"

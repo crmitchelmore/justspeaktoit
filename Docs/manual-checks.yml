@@ -2,7 +2,7 @@
 # and the Manual QA results workflow. See Docs/manual-qa.md for the format.
 # Strict YAML subset: 2-space indents, double-quoted strings, integers, booleans.
 version: 1
-updated: "2026-12-14"
+updated: "2026-12-15"
 sessions:
   - id: "mac"
     device: "Mac"
@@ -12,6 +12,19 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
+      - id: "mac-custom-prompt-editor"
+        issues:
+          - 577
+        title: "Edit and save a custom cleanup prompt on Mac"
+        minutes: 4
+        core: false
+        build: "Mac with the editable Custom cleanup prompt field"
+        steps:
+          - "Search for custom prompt in Settings. Open Cleanup and enter a two-line formatting instruction. Click elsewhere, reopen Settings and confirm the preview and editor retain the changes."
+          - "Try a short transcript with a downloaded AI model and a remote one. Switch to a profile with a different prompt."
+          - "Try the built-in rules, then clear the global field and check the default preview."
+        expected: "The prompt is editable for both AI routes. Profile instructions win, built-in rules explain why they ignore it and clearing the field restores the default."
+        final_gate: false
       - id: "mac-alpha-iphone-history-sync"
         issues:
           - 1119
@@ -1002,6 +1015,20 @@ sessions:
           - "Switch to Whisper Tiny and back. While loading, change to Remote in the other pane and verify the late result cannot change the selection."
         expected: "Each local recording stays on device. Successful takes appear once with the right model. Loading shows progress. Failure keeps the prior choice and offers a retry or smaller model. Returning to Remote hides downloads and prevents a stale selection."
         final_gate: false
+      - id: "owner-iphone-keyboard-live-final"
+        testflight_build: "pending"
+        issues:
+          - 661
+        title: "Apple live words, Parakeet final and automatic fallback"
+        minutes: 5
+        core: false
+        build: "Private owner Alpha on iOS 26 or later with Full Access and microphone permission"
+        steps:
+          - "Prepare Apple Speech and download Parakeet TDT v2. Turn off polish or enable Skip polish. End the app session, open the keyboard in a blank note and dictate two short sentences."
+          - "Check the live words and model label while speaking. Tap Stop and verify a single insertion. Repeat after Parakeet has warmed, then with TDT v3."
+          - "Try Parakeet Realtime with and without the TDT v2 keyboard download. Try a recording over a minute. Move the caret before Stop and check that the new field stays intact."
+        expected: "Apple previews live text without a session. The final label matches Parakeet or the Apple fallback. Only confirmed text enters the original field."
+        final_gate: false
       - id: "owner-iphone-keyboard-private-on-device"
         testflight_build: "pending"
         issues:
@@ -1017,7 +1044,7 @@ sessions:
           - "Repeat with Cancel, changing fields, an interruption and a minute-long Parakeet take. Check the keyboard remains usable and the mic turns off."
           - "Enable polish, then try skipping polish for session-free dictation. Check that a running app session takes priority. Change models in another pane during a take."
           - "Choose Local › Batch and download Cohere Transcribe 2.0 Nano. Interrupt and retry. Run offline with automatic language detection. Repeat with a keyboard session, then try Parakeet Realtime."
-        expected: "The selected engine remains clear. Eligible cold takes insert once without an app launch. Low memory or missing assets offer setup. Cohere Nano and Parakeet Realtime keep their selected routes through a session."
+        expected: "The selected engine remains clear. Eligible cold takes insert once without an app launch. When possible Apple Speech takes over under memory pressure. An active session keeps the selected app model."
         final_gate: false
       - id: "iphone-keyboard-local-models"
         testflight_build: "pending"

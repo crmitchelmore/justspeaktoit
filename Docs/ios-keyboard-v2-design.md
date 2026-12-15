@@ -16,9 +16,12 @@ compatibility require [device checks](ios-keyboard-mvp-verification.md).
 | Secure field, missing Full Access or missing App Group | No local recording starts. |
 | Active session or pending app request | Keep the app recording and its original model and destination. |
 | Apple Speech only or a compatible Apple streaming selection | Check the installed language, display live text for up to two minutes and insert only the final text. |
-| Downloaded Parakeet TDT v2 or v3 | Check the keyboard’s memory allowance, shared files and Neural Engine. Wait for Listening, then record up to a minute. |
+| Downloaded Parakeet TDT v2 or v3 | Apple Speech supplies the live preview while the keyboard prepares TDT. On Stop, TDT provides the final when ready. The label identifies the engine that produced the text. |
+| Parakeet Realtime | The app retains Realtime. Without a session the keyboard uses the English TDT v2 download for final text, or Apple Speech alone if TDT v2 is missing. |
 | Polish enabled | Keep the session unless the user explicitly allows skipping polish for session-free dictation. |
-| Cohere, WhisperKit, Parakeet Realtime or cloud | Start a session to run the chosen model and preserve its mode. Apple Speech only is a separate user choice. |
+| Cohere, WhisperKit or cloud | Start a session to run the chosen model and preserve its mode. Apple Speech only is a separate user choice. |
+
+The keyboard records the same samples into a temporary file for TDT and sends them to Apple's installed speech recognizer. It never inserts the live hypothesis. If the file, Neural Engine, load budget or final inference fails, use the completed Apple transcript. At one minute a live Apple take continues on Apple alone, up to two minutes. If no Apple language is ready, TDT can still finish a one-minute take without a preview. When neither can run, offer the app session.
 
 The local WebKit page opens only on a mic gesture. It has no network
 connections and receives no keyboard document text. Only the page’s own

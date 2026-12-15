@@ -6,6 +6,8 @@ import SpeakCore
 @MainActor
 protocol KeyboardLocalRoute: KeyboardDictationEngineProtocol {
     var onPreview: ((String) -> Void)? { get set }
+    var skipPolishHere: Bool { get set }
+    var onRecognitionChange: ((KeyboardRecognition?) -> Void)? { get set }
     var failureNotice: String? { get }
     var canRetryInKeyboard: Bool { get }
     func choose(_ profile: KeyboardDictationProfileOption, hasSession: Bool) -> KeyboardLocalDictation.Decision
@@ -26,12 +28,151 @@ extension KeyboardLocalDictation.Decision {
 
     func idleLabel(for profile: KeyboardDictationProfileOption?) -> String {
         guard let profile else { return instruction }
-        let name = profile.keyboardName
-        let mode = profile.transcriptionMode == .batch ? "Batch" : "Streaming"
-        if case .keyboard = self {
+        if case let .keyboard(model) = self {
             let polish = profile.polishes ? " · No polish" : ""
-            return "\(name) · \(mode)\(polish). Tap Speak."
+            if model == .apple, KeyboardLocalDictation.Model(profile: profile) != .apple {
+                return "Apple Speech · Parakeet unavailable\(polish). Tap Speak."
+            }
+            if model == .apple { return "Apple Speech · Live and final\(polish). Tap Speak." }
+            return "Apple live · \(model.displayName) final when ready\(polish)."
         }
         return instruction
+    }
+}
+
+/// This describes what really ran on one take. It never changes the saved
+/// model, which is also used by the app and by later recordings.
+struct KeyboardRecognition: Equatable {
+    typealias Model = KeyboardLocalDictation.Model
+
+    enum Reason: Equatable {
+        case loading, memory, missing, unavailable, busy, longRecording
+
+        var label: String {
+            switch self {
+            case .loading: return "Parakeet loading"
+            case .memory: return "Low memory"
+            case .missing: return "TDT not downloaded"
+            case .busy: return "Parakeet busy"
+            case .unavailable: return "Parakeet unavailable"
+            case .longRecording: return "Long recording"
+            }
+        }
+    }
+
+    enum Stage: Equatable {
+        case listening, finishing, inserted
+    }
+
+    let model: Model
+    let appleLive: Bool
+    let stage: Stage
+    let fallback: Reason?
+
+    var label: String {
+        if model == .apple, let fallback {
+            let role = stage == .listening ? "Apple live" : "Apple final"
+            return "\(role) · \(fallback.label)"
+        }
+        switch stage {
+        case .listening:
+            if model == .apple { return "Apple Speech · Live and final" }
+            return appleLive ? "Apple live · \(model.displayName) final" : "\(model.displayName) · No preview"
+        case .finishing: return "Finishing · \(model.displayName)"
+        case .inserted: return "Final · \(model.displayName)"
+        }
+    }
+}
+
+/// Both decoders receive the same samples. A disk failure or memory warning
+/// may drop the file branch, but must leave an intact preview and final.
+@MainActor
+final class KeyboardLocalTake {
+    typealias Model = KeyboardLocalDictation.Model
+    typealias Reason = KeyboardRecognition.Reason
+    struct Result: Equatable {
+        let text: String
+        let model: Model
+        let fallback: Reason?
+    }
+
+    let preferred: Model
+    private(set) var fallback: Reason?
+    private(set) var appleLive = false
+    private(set) var started = false
+    private var writer: KeyboardPCM16WAVWriter?
+    private var discarded = false
+
+    init(preferred: Model, fallback: Reason? = nil) {
+        self.preferred = preferred
+        self.fallback = fallback
+    }
+
+    var usesParakeet: Bool { preferred != .apple && fallback == nil && !discarded }
+    var canRecord: Bool { !discarded && (usesParakeet || appleLive) }
+
+    func begin(rate: Double, file: URL, apple: Bool) {
+        started = true
+        appleLive = apple
+        guard usesParakeet else { return }
+        guard rate.isFinite, (8_000...48_000).contains(rate),
+              let fileWriter = try? KeyboardPCM16WAVWriter(url: file, sampleRate: Int(rate.rounded())) else {
+            return dropParakeet(.unavailable)
+        }
+        writer = fileWriter
+    }
+
+    func accept(_ samples: [Int16], sendToApple: () -> Bool) {
+        guard !discarded else { return }
+        if appleLive, !sendToApple() { appleLive = false }
+        guard let writer else { return }
+        let expected = writer.sampleCount + samples.count
+        if expected > writer.sampleRate * 60, appleLive {
+            dropParakeet(.longRecording)
+            return
+        }
+        writer.append(samples: samples)
+        if writer.sampleCount != expected { dropParakeet(.unavailable) }
+    }
+
+    var shouldStop: Bool {
+        guard let writer, !appleLive else { return false }
+        return writer.sampleCount >= writer.sampleRate * 60
+    }
+
+    func dropParakeet(_ reason: Reason) {
+        guard usesParakeet else { return }
+        fallback = reason
+        writer?.discard()
+        writer = nil
+    }
+
+    /// An Apple preview never becomes a result. Only a completed Apple pass
+    /// may back up an unavailable, failed, slow or empty Parakeet result.
+    func finish(
+        confirmedApple: String?,
+        transcribe: @MainActor (URL) async throws -> String?
+    ) async throws -> Result {
+        try Task.checkCancellation()
+        guard !discarded else { throw CancellationError() }
+        let apple = confirmedApple?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let writer, usesParakeet, writer.finalize() > 0 {
+            let parakeet = try? await transcribe(writer.url)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            try Task.checkCancellation()
+            guard !discarded else { throw CancellationError() }
+            if usesParakeet, let parakeet, !parakeet.isEmpty {
+                return Result(text: parakeet, model: preferred, fallback: nil)
+            }
+            if usesParakeet { dropParakeet(.unavailable) }
+            if apple == nil, parakeet == "" { return Result(text: "", model: preferred, fallback: nil) }
+        }
+        guard let apple else { throw AppleLocalModelError.speechTranscriberUnavailable }
+        return Result(text: apple, model: .apple, fallback: fallback)
+    }
+
+    func discard() {
+        discarded = true
+        writer?.discard()
+        writer = nil
     }
 }

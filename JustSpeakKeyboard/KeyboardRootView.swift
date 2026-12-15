@@ -60,16 +60,33 @@ struct KeyboardRootView: View {
                 .foregroundStyle(Self.tint(surface.stripTone))
                 .padding(.top, 2)
                 .accessibilityHidden(true)
-            Text(statusText(surface))
-                .font(.subheadline.weight(surface.showsLiveText ? .medium : .regular))
-                .foregroundStyle(surface.showsLiveText ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.updatesFrequently)
-                .accessibilityLabel(surface.showsLiveText ? surface.stripAccessibilityLabel : statusText(surface))
-                .accessibilityIdentifier("keyboardLiveTranscript")
-            if case .handoff(.targetChanged, _) = surface.phase, let id = model.handoff.savedElsewhere {
+            VStack(alignment: .leading, spacing: 3) {
+                if let label = surface.recognitionLabel {
+                    Text(label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                        .accessibilityIdentifier("keyboardRecognitionModels")
+                }
+                Text(statusText(surface))
+                    .font(.subheadline.weight(surface.showsLiveText ? .medium : .regular))
+                    .foregroundStyle(surface.showsLiveText ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                    .lineLimit(surface.recognitionLabel == nil ? 3 : 2)
+                    .truncationMode(surface.showsLiveText ? .head : .tail)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .accessibilityLabel(surface.showsLiveText ? surface.stripAccessibilityLabel : statusText(surface))
+                    .accessibilityIdentifier("keyboardLiveTranscript")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if surface.localDecision == .polish, surface.micConnectsApp {
+                Button("Skip polish") { model.skipPolishForThisKeyboard() }
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityHint("Use this keyboard without polish until you switch away.")
+                    .accessibilityIdentifier("keyboardSkipPolishHere")
+            } else if case .handoff(.targetChanged, _) = surface.phase, let id = model.handoff.savedElsewhere {
                 Button("Keep in History") {
                     model.handoff.keepInHistory(id)
                 }

@@ -23,7 +23,7 @@ final class KeyboardLocalDictationTests: XCTestCase {
             (profile(FluidAudioLocalModels.parakeetTDTv2ID), .keyboard(.parakeetV2)),
             (profile(FluidAudioLocalModels.parakeetTDTv3ID), .keyboard(.parakeetV3)),
             (profile(FluidAudioLocalModels.parakeetTDTv2ID, mode: .streaming), .unsupported),
-            (profile(FluidAudioLocalModels.parakeetEOUID, mode: .streaming), .unsupported),
+            (profile(FluidAudioLocalModels.parakeetEOUID, mode: .streaming), .keyboard(.parakeetV2)),
             (profile(FluidAudioLocalModels.cohereTranscribeNanoID), .unsupported),
             (profile(FluidAudioLocalModels.cohereTranscribeID), .unsupported),
             (profile("local/whisperkit/tiny"), .unsupported),
@@ -85,7 +85,7 @@ final class KeyboardLocalDictationTests: XCTestCase {
         }
         check(.init(sessionsOnly: true, microphoneGranted: true, skipPolish: false), .sessionOnly)
         check(.init(sessionsOnly: false, microphoneGranted: false, skipPolish: false), .microphone)
-        check(permitted, .preparing, installed: false)
+        check(permitted, .keyboard(.apple), installed: false)
         check(permitted, .memory, room: false)
     }
 }

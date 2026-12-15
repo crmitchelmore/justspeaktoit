@@ -26,6 +26,12 @@ struct KeyboardSurfaceState {
     var profile: KeyboardDictationProfileOption?
     var localDecision: KeyboardLocalDictation.Decision?
     var localFailureNotice: String?
+    var recognition: KeyboardRecognition?
+
+    var recognitionLabel: String? {
+        guard case .direct = phase else { return nil }
+        return recognition?.label
+    }
 
     var showsLiveText: Bool {
         if case .direct(.failed) = phase { return false }
@@ -47,10 +53,10 @@ struct KeyboardSurfaceState {
                 switch state {
                 case .idle: return localDecision.idleLabel(for: profile)
                 case .failed where localFailureNotice != nil: return localFailureNotice ?? localDecision.instruction
-                case .starting: return "Preparing \(profile?.keyboardName ?? "model")… Wait for Listening."
-                case .recording where profile?.transcriptionMode == .batch:
-                    return "Listening · Batch · Up to 60 seconds. Tap Stop for text."
-                case .recording: return "Listening · Live text · Up to two minutes."
+                case .starting:
+                    return recognition == nil ? "Preparing live text…" : "Preparing Parakeet…"
+                case .recording:
+                    return recognition?.appleLive == false ? "Listening · Tap Stop for text." : "Listening…"
                 case .stopping: return "Transcribing on device…"
                 default: break
                 }
@@ -127,7 +133,7 @@ struct KeyboardSurfaceState {
     var showsCancel: Bool {
         switch phase {
         case let .direct(state):
-            return state == .recording || state == .starting
+            return state == .recording || state == .starting || (state == .stopping && localDecision != nil)
         case let .handoff(presentation, _):
             return presentation == .starting || presentation == .recording || presentation == .transcribing
         case .blocked:
@@ -238,7 +244,8 @@ extension KeyboardViewModel {
             isBusy: isBusy,
             showsBothChips: languageChipLabel != nil && showsLanguageChip && profileChipLabel != nil,
             profile: statusProfile,
-            localDecision: localDecision, localFailureNotice: localFailureNotice
+            localDecision: localDecision, localFailureNotice: localFailureNotice,
+            recognition: recognition
         )
     }
 }

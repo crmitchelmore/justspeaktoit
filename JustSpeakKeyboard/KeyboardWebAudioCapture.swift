@@ -1,4 +1,5 @@
 #if IOS_KEYBOARD_WEB_CAPTURE && canImport(UIKit) && canImport(WebKit)
+@preconcurrency import AVFoundation
 import Foundation
 import UIKit
 import WebKit
@@ -265,5 +266,67 @@ private extension KeyboardWebAudioCapture {
     }
     </script>
     """
+}
+@available(iOS 26, *)
+@MainActor
+final class KeyboardSpeechConverter {
+    private var converter: AVAudioConverter?
+    private var converterInputRate: Double = 0
+
+    func makeAnalyzerBuffer(
+        samples: [Int16],
+        sampleRate: Double,
+        targetFormat: AVAudioFormat
+    ) -> AVAudioPCMBuffer? {
+        guard !samples.isEmpty,
+              let inputFormat = AVAudioFormat(
+                  commonFormat: .pcmFormatInt16,
+                  sampleRate: sampleRate,
+                  channels: 1,
+                  interleaved: true
+              ),
+              let inputBuffer = AVAudioPCMBuffer(
+                  pcmFormat: inputFormat,
+                  frameCapacity: AVAudioFrameCount(samples.count)
+              ) else {
+            return nil
+        }
+        inputBuffer.frameLength = AVAudioFrameCount(samples.count)
+        if let channelData = inputBuffer.int16ChannelData {
+            samples.withUnsafeBufferPointer { source in
+                guard let base = source.baseAddress else { return }
+                channelData[0].update(from: base, count: samples.count)
+            }
+        }
+        if inputFormat == targetFormat {
+            return inputBuffer
+        }
+        if converter == nil || converterInputRate != sampleRate {
+            converter = AVAudioConverter(from: inputFormat, to: targetFormat)
+            converterInputRate = sampleRate
+        }
+        guard let converter else { return nil }
+        let ratio = targetFormat.sampleRate / sampleRate
+        let outCapacity = AVAudioFrameCount(max(1, Int(ceil(Double(samples.count) * ratio)) + 16))
+        guard let outputBuffer = AVAudioPCMBuffer(
+            pcmFormat: targetFormat,
+            frameCapacity: outCapacity
+        ) else {
+            return nil
+        }
+        var consumed = false
+        var error: NSError?
+        converter.convert(to: outputBuffer, error: &error) { _, outStatus in
+            if consumed {
+                outStatus.pointee = .noDataNow
+                return nil
+            }
+            consumed = true
+            outStatus.pointee = .haveData
+            return inputBuffer
+        }
+        guard error == nil, outputBuffer.frameLength > 0 else { return nil }
+        return outputBuffer
+    }
 }
 #endif

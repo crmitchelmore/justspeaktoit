@@ -23,7 +23,7 @@ struct KeyboardSessionControl: View {
                 }
             } label: {
                 Label(
-                    session.session == nil ? "Start Keyboard Session" : "End Keyboard Session",
+                    buttonTitle,
                     systemImage: session.session == nil ? "keyboard" : "stop.circle"
                 )
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -39,6 +39,19 @@ struct KeyboardSessionControl: View {
         }
     }
 
+    private var directModel: KeyboardLocalDictation.Model? {
+        guard directEnabled, !KeyboardLocalDictation.sessionsOnly else { return nil }
+        let config = settings.keyboardProfileConfiguration
+        let profile = KeyboardDictationProfileCatalog.selection(for: config).selectedProfile
+        guard !profile.polishes || KeyboardLocalDictation.skipPolish else { return nil }
+        return KeyboardLocalDictation.Model(profile: profile)
+    }
+
+    private var buttonTitle: String {
+        if session.session != nil { return "End Keyboard Session" }
+        return directModel == nil ? "Start Keyboard Session" : "Use an App Session Instead"
+    }
+
     private var status: String {
         if starting { return "Starting the microphone…" }
         if let error = session.errorMessage { return error }
@@ -50,10 +63,15 @@ struct KeyboardSessionControl: View {
         let mode = settings.transcriptionMode.displayName
         if session.isReady { return "Keyboard ready · \(name) · \(mode). Tap Speak in your keyboard." }
         if directEnabled, !KeyboardLocalDictation.sessionsOnly {
-            let choice = KeyboardDictationProfileCatalog.selection(for: profile).selectedProfile
-            if KeyboardLocalDictation.Model(profile: choice) != nil,
-               !choice.polishes || KeyboardLocalDictation.skipPolish {
-                return "\(name) · \(mode). Try Speak in the keyboard first. Start a session here if prompted."
+            if let model = directModel {
+                guard KeyboardLocalDictation.microphoneGranted else {
+                    return "Allow microphone access in Set Up Keyboard to dictate without a session."
+                }
+                if model == .apple { return "Tap Speak in the keyboard for live Apple Speech." }
+                if KeyboardLocalDictation.isPublished(model) {
+                    return "Keyboard · Apple live · \(model.displayName) final when ready. Apple finishes otherwise."
+                }
+                return "Keyboard · Apple Speech. Download \(model.displayName) in Set Up Keyboard for final text."
             }
             return "\(name) · \(mode). Start a session for these settings or choose Apple Speech only in the keyboard."
         }

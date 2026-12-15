@@ -11,10 +11,20 @@ enum KeyboardParakeetMemory {
     private static let mebibyte = 1_048_576
 
     static var hasLoadHeadroom: Bool {
+        // Standalone Apple silicon probes peaked at ~70 MiB on a cold
+        // TDT load. The pre-27 compute plan needs additional working space.
+        let minimumFree: Int
+        if #available(iOS 27, macOS 27, *) {
+            minimumFree = 80 * mebibyte
+        } else {
+            minimumFree = 96 * mebibyte
+        }
         let free = KeyboardMemoryBudget.availableBytes
-        guard free >= KeyboardMemoryBudget.neuralEngineModelMinimumBytes,
+        guard free >= minimumFree,
               let footprint = SystemInfo.currentPhysicalFootprintBytes() else { return false }
-        return footprint + UInt64(free) >= UInt64(128 * mebibyte)
+        // Leave room in the process limit for the keyboard, WebKit and live
+        // Apple Speech alongside the loaded weights and first prediction.
+        return footprint + UInt64(free) >= UInt64(125 * mebibyte)
     }
 
     static func checkRecording(seconds: Double) throws {
@@ -24,7 +34,8 @@ enum KeyboardParakeetMemory {
         guard KeyboardMemoryBudget.availableBytes >= required else { throw KeyboardParakeetError.memory }
     }
 
-    static func checkDevice(in directory: URL) async throws {
+    /// Returns the pre-load Neural Engine footprint when the OS reports it.
+    static func checkDevice(in directory: URL) async throws -> Int? {
         let available = MLModel.availableComputeDevices.contains { device in
             if case .neuralEngine = device { return true }
             return false
@@ -38,6 +49,7 @@ enum KeyboardParakeetMemory {
             let configuration = MLModelConfiguration()
             configuration.computeUnits = .cpuAndNeuralEngine
             let plan = try await MLComputePlan.load(contentsOf: url, configuration: configuration)
+            try Task.checkCancellation()
             guard case .program(let program) = plan.modelStructure,
                   let operations = program.functions["main"]?.block.operations else {
                 throw KeyboardParakeetError.accelerator
@@ -52,18 +64,26 @@ enum KeyboardParakeetMemory {
                 }
             }
             guard total > 0, neural >= total * 0.95 else { throw KeyboardParakeetError.accelerator }
+            // The plan can take several seconds. Recheck space for the
+            // compiled weights and one prediction while Apple is recording.
+            guard KeyboardMemoryBudget.availableBytes >= 40 * mebibyte else { throw KeyboardParakeetError.memory }
+            return nil
         }
+        guard let neuralBytes else { throw KeyboardParakeetError.accelerator }
+        return neuralBytes
     }
 
-    static func checkLoadedEncoder() throws {
+    static func checkLoadedEncoder(baseline: Int?) throws {
         if #available(iOS 27, macOS 27, *) {
-            // Both supported encoders have ~425 MiB of weights. The much
-            // smaller decoder and joint alone cannot satisfy this test.
-            guard neuralBytes >= 300 * mebibyte else { throw KeyboardParakeetError.accelerator }
+            // Both supported encoders have ~425 MiB of weights. Discount
+            // any Neural Engine allocations already used by Apple Speech.
+            guard let baseline, let neuralBytes, neuralBytes - baseline >= 300 * mebibyte else {
+                throw KeyboardParakeetError.accelerator
+            }
         }
     }
 
-    private static var neuralBytes: Int {
+    private static var neuralBytes: Int? {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / MemoryLayout<integer_t>.size)
         let result = withUnsafeMutablePointer(to: &info) { pointer in
@@ -71,7 +91,8 @@ enum KeyboardParakeetMemory {
                 task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), words, &count)
             }
         }
-        return result == KERN_SUCCESS ? Int(info.ledger_tag_neural_nofootprint) : 0
+        guard result == KERN_SUCCESS, info.ledger_tag_neural_nofootprint >= 0 else { return nil }
+        return Int(info.ledger_tag_neural_nofootprint)
     }
 }
 #endif

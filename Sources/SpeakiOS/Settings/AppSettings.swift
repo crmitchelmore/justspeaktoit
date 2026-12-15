@@ -137,6 +137,7 @@ public final class AppSettings: ObservableObject {
     let secrets: AppSettingsSecrets
     @Published public private(set) var credentialsAvailable = false
     var lastPublishedKeyboardAvailability: TranscriptionModelAvailability?
+    var lastPublishedTranscriptionAvailability: TranscriptionModelAvailability?
     var keyboardAvailabilityObservation: AnyCancellable?
 
     /// Opt-in (issue #999): re-transcribe offline on-device captures with the

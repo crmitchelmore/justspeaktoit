@@ -23,6 +23,7 @@ final class KeyboardDirectCaptureSession {
     var onStateChange: (@MainActor (KeyboardDictationMachine.State, String) -> Void)?
     /// Called after a capture is cancelled, once the machine has settled.
     var onCaptureCancelled: (@MainActor () -> Void)?
+    var onDidInsert: (@MainActor (String) -> Void)?
 
     init(engine: any KeyboardDictationEngineProtocol) {
         self.engine = engine
@@ -73,10 +74,14 @@ final class KeyboardDirectCaptureSession {
     }
 
     func dispatch(_ event: KeyboardDictationMachine.Event) {
-        let effects = machine.handle(event)
-        onStateChange?(machine.state, machine.liveText)
-        for effect in effects {
-            perform(effect)
+        if case .finalized = event {
+            guard commitFinal(event) else { return }
+        } else {
+            let effects = machine.handle(event)
+            onStateChange?(machine.state, machine.liveText)
+            for effect in effects {
+                perform(effect)
+            }
         }
         // Every failure that can follow a started capture must clean up the
         // session-owned separator. An interruption or a target change after a
@@ -90,6 +95,28 @@ final class KeyboardDirectCaptureSession {
         }
     }
 
+    /// A host may have edited the field since the last UIKit callback.
+    /// Commit the machine's success state only after the edit was accepted.
+    private func commitFinal(_ event: KeyboardDictationMachine.Event) -> Bool {
+        guard let runID = activeRunID, machine.isCapturing else { return false }
+        var proposed = machine
+        let effects = proposed.handle(event)
+        guard let documentSession, documentSession.anchorIsCurrent() else {
+            dispatch(.captureFailed(.targetChanged))
+            return false
+        }
+        for case let .applyEdit(edit) in effects {
+            guard documentSession.apply(edit) == .applied else {
+                dispatch(.captureFailed(.targetChanged))
+                return false
+            }
+        }
+        guard activeRunID == runID else { return false }
+        machine = proposed
+        onStateChange?(machine.state, machine.liveText)
+        return true
+    }
+
     private func receiveEngineEvent(runID: UUID, event: KeyboardDictationMachine.Event) {
         guard activeRunID == runID else { return }
         let effectiveEvent: KeyboardDictationMachine.Event
@@ -99,6 +126,9 @@ final class KeyboardDirectCaptureSession {
             effectiveEvent = event
         }
         dispatch(effectiveEvent)
+        if case .finalized = effectiveEvent, state == .finished, !insertedTextForUndo.isEmpty {
+            onDidInsert?(insertedTextForUndo)
+        }
         switch effectiveEvent {
         case .captureFailed, .finalized:
             if activeRunID == runID {

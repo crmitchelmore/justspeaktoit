@@ -41,6 +41,7 @@ final class IOSLocalModelReadinessTests: XCTestCase {
     }
 
     private let cohere = FluidAudioLocalModels.cohereTranscribe
+    private let nano = FluidAudioLocalModels.cohereTranscribeNano
     private let other = FluidAudioLocalModels.parakeetTDTv3
     private let suite = "IOSLocalModelReadinessTests.\(UUID().uuidString)"
     private var settings: AppSettings!
@@ -71,14 +72,49 @@ final class IOSLocalModelReadinessTests: XCTestCase {
     func testInterruptedCohereRun_requiresExplicitRetryAndDoesNotTouchOtherModels() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let terminated = IOSCohereSafety(defaults: defaults, available: { .max })
-        try terminated.begin(explicit: true, cold: true)
+        try terminated.begin(cohere.id, explicit: true, cold: true)
         let afterRelaunch = IOSCohereSafety(defaults: defaults, available: { .max })
-        XCTAssertTrue(afterRelaunch.interrupted)
-        XCTAssertThrowsError(try afterRelaunch.begin(explicit: false, cold: true))
-        try afterRelaunch.begin(explicit: true, cold: true)
-        XCTAssertThrowsError(try afterRelaunch.begin(explicit: false, cold: false))
+        XCTAssertTrue(afterRelaunch.interrupted(cohere.id))
+        XCTAssertThrowsError(try afterRelaunch.begin(cohere.id, explicit: false, cold: true))
+        try afterRelaunch.begin(cohere.id, explicit: true, cold: true)
+        XCTAssertThrowsError(try afterRelaunch.begin(cohere.id, explicit: false, cold: false))
         afterRelaunch.end()
-        XCTAssertFalse(IOSCohereSafety(defaults: defaults).interrupted)
+        XCTAssertFalse(IOSCohereSafety(defaults: defaults).interrupted(cohere.id))
+    }
+
+    func testInterruptedNano_doesNotBlockOrGetResetBy2B() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let terminated = IOSCohereSafety(defaults: defaults, available: { .max })
+        try terminated.begin(nano.id, explicit: true, cold: true)
+        XCTAssertFalse(terminated.interrupted(nano.id))
+        let safety = IOSCohereSafety(defaults: defaults, available: { .max })
+        XCTAssertTrue(safety.interrupted(nano.id))
+        XCTAssertFalse(safety.interrupted(cohere.id))
+        try safety.begin(cohere.id, explicit: false, cold: true)
+        safety.end()
+        safety.resetAfterRemoval(cohere.id)
+        XCTAssertThrowsError(try safety.begin(nano.id, explicit: false, cold: true))
+        safety.resetAfterRemoval(nano.id)
+        XCTAssertFalse(safety.interrupted(nano.id))
+    }
+
+    func testNano_hasLowerColdMemoryRequirementAndIsReleasedBeforePolish() async throws {
+        let safety = IOSCohereSafety(available: { 600 * 1_024 * 1_024 })
+        XCTAssertThrowsError(try safety.begin(cohere.id, explicit: true, cold: true))
+        let state = IOSLocalModelReadiness(safety: safety)
+        let engine = Engine()
+        let use = Task { await state.use(nano, settings: settings, engine: engine) }
+        try await waitForStart(engine)
+        XCTAssertTrue(safety.active)
+        await engine.loader.release()
+        await use.value
+        XCTAssertFalse(safety.active)
+        XCTAssertEqual(settings.transcriptionMode, .batch)
+        XCTAssertEqual(settings.selectedRecoveryModel(), nano.id)
+        try await state.makeRoomForPolish()
+        let events = await engine.loader.events
+        XCTAssertEqual(events, [nano.id, "unload"])
+        XCTAssertNil(state.phase)
     }
 
     func testLowMemory_refusesCohereBeforeLoadingOrChangingTheSelection() async {

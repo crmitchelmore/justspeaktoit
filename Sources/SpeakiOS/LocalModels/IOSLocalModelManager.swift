@@ -200,8 +200,8 @@ public final class IOSLocalModelManager: ObservableObject {
             IOSLocalModelReadiness.shared.release()
         }
         try engine.remove(model)
-        if model.id == FluidAudioLocalModels.cohereTranscribeID {
-            IOSLocalModelReadiness.shared.safety.resetAfterRemoval()
+        if FluidAudioLocalModels.isCohere(model.id) {
+            IOSLocalModelReadiness.shared.safety.resetAfterRemoval(model.id)
         }
         sizes[model.id] = nil
         states[model.id] = .notInstalled

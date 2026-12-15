@@ -8,12 +8,36 @@ the worker does not accept manual version, keyboard-inclusion, or direct-capture
 inputs.
 
 The worker always sets `TUIST_IOS_KEYBOARD=1` and keeps the legacy native capture
-flag `TUIST_IOS_KEYBOARD_DIRECT_CAPTURE=0`. Current Alpha and Stable sources use the app-owned microphone session. The keyboard does not request audio permissions.
+flag `TUIST_IOS_KEYBOARD_DIRECT_CAPTURE=0`. Stable, ordinary Alpha, unpinned
+iOS updates and manually assigned internal builds use app-owned audio.
+Their keyboard extensions must contain no WebKit capture code.
 
 Alpha builds also carry two preview targets for owner review: the Apple Watch
 app with its complication (`TUIST_WATCH_APP=1`) and the Share extension
 (`TUIST_IOS_SHARE_EXTENSION=1`). Stable sets both to `0`. See
 [Alpha preview targets](#alpha-preview-targets).
+
+## Automatic owner preview
+
+Only an explicit `owner-auto` dispatch on main with a matching iOS-only Alpha
+manifest, source, version and automatic owner audience pin sets
+`TUIST_IOS_KEYBOARD_WEB_CAPTURE=1`. The worker still requires Apple's
+internal-only export option and verifies the pinned audience before upload.
+The read-only owner check does not build or distribute anything.
+
+This setting compiles the preview into the Alpha app and keyboard. Only the
+preview keyboard links FluidAudio for offline Parakeet recognition. The archive
+check requires the Alpha keyboard identity and verifies that the signed
+extension links WebKit and contains both capture and Parakeet code. CI also
+builds and checks the unsigned preview separately from the ordinary Alpha
+handoff build.
+
+On iOS 26 and later, session-free dictation is available by default for
+eligible models. The owner can turn it off in Set Up Keyboard. Microphone
+access requires permission and a deliberate mic gesture. iOS can deny access.
+An active app-owned session takes priority. The preview must preserve the
+selected model and offer a session when capture or local inference is
+unavailable.
 
 ## Release controllers and identifiers
 
@@ -102,7 +126,8 @@ Developer portal (see [Watch provisioning](watch-provisioning.md)), then rerun
    - all three products retain `IOS_APP_GROUP`, and the app retains
      `IOS_CLOUD_CONTAINER`;
    - the archive contains `JustSpeakKeyboard.appex` and the step summary
-     reports direct capture disabled; and
+     reports native capture disabled and WebKit capture enabled only for
+     the automatic owner preview; and
    - export and App Store Connect upload succeed.
 4. Keep upload, Apple processing, beta review, and public TestFlight availability
    as distinct states. Confirm the exact Alpha version/build reaches the intended
@@ -191,9 +216,14 @@ equivalent identity and entitlement checks before archiving.
    secure-field, globe, accessibility, and memory behavior through the complete
    [physical shipping matrix](ios-keyboard-mvp-verification.md#physical-shipping-matrix).
 
-The supported path is keyboard → containing app microphone/transcription →
-nonce-scoped App Group result → document-proxy insertion. Separately, verify
-the Alpha Local preview after force-quitting Just Speak on physical iOS 26+.
+For the automatic owner preview, also test with Full Access and microphone
+permission granted, session-only mode off and no active session. Prepare the
+local model in the app first, then close the app and use the keyboard in Notes.
+Test live Apple Speech and batch Parakeet TDT v2 or v3 separately. Check that
+the chosen model appears, capture starts only on request, and stopping inserts
+one result. Verify that a denied microphone, unavailable model or low memory
+offers recovery without sending audio to a different provider. Re-enable
+session-only mode and repeat the app-owned checks.
 
 ## Build-based rollback
 

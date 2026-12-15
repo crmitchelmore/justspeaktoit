@@ -71,6 +71,17 @@ final class IOSCohereModelFilesTests: XCTestCase {
         }
     }
 
+    func testNanoV3EncoderAndV4Decoder_lastTensorMustFit() throws {
+        // The final tensor in each published Q8 program reaches the end of its own weight file.
+        for (extent, offset, size) in [(1024, 359_975_616, 359_977_728), (16384, 167_948_288, 167_981_120)] {
+            let blob = "tensor<fp16, [\(extent)]>(BLOBFILE(path = tensor<string, []>("
+                + #""@model_path/weights/weight.bin"), "#
+                + "offset = tensor<uint64, []>(\(offset))))"
+            try IOSCohereModelFiles.validateProgram(blob, weightBytes: size)
+            XCTAssertThrowsError(try IOSCohereModelFiles.validateProgram(blob, weightBytes: size - 1))
+        }
+    }
+
     func testMalformedOffsetsAndUnexpectedWeightPaths_areRefused() {
         let blob = #"tensor<int8, [1]>(BLOBFILE(path = string("@model_path/weights/weight.bin"), offset = uint64(64)))"#
         for invalid in [

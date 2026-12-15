@@ -1,14 +1,33 @@
 # iOS Keyboard v2: In-Keyboard Dictation Design
 
-> **Shipping status:** the keyboard extension is included in iOS release builds
-> and uses Instant Dictation handoff. The containing app owns microphone capture
-> and transcription, and returns a nonce-scoped result through the selected
-> release train's App Group. Shipping builds set `TUIST_IOS_KEYBOARD=1` and
-> `TUIST_IOS_KEYBOARD_DIRECT_CAPTURE=0`, so the extension neither reads nor asks
-> for microphone or Speech permission. Physical handoff qualification remains
-> required by [iOS keyboard verification](ios-keyboard-mvp-verification.md).
+## Private owner Alpha on iOS 26 or later
 
-## Shipping decision
+The [automatic owner-only release](ios-testflight-release.md) can include
+`IOS_KEYBOARD_WEB_CAPTURE`. This is a separate build from the native
+`AVAudioEngine` experiment. The release worker verifies the owner manifest,
+the matching source and the signed extension. Other builds use the handoff
+described below. Apple does not document an extension microphone entitlement
+for third-party keyboards. [Hex's implementation](https://github.com/anomalyco/hex/blob/dev/ios/docs/dictation.md)
+informed this experiment. Success on a particular iPhone and future OS
+compatibility require [device checks](ios-keyboard-mvp-verification.md).
+
+| Situation | What happens |
+| --- | --- |
+| Secure field, missing Full Access or missing App Group | No local recording starts. |
+| Active session or pending app request | Keep the app recording and its original model and destination. |
+| Apple Speech only or a compatible Apple streaming selection | Check the installed language, display live text for up to two minutes and insert only the final text. |
+| Downloaded Parakeet TDT v2 or v3 | Check the keyboard’s memory allowance, shared files and Neural Engine. Wait for Listening, then record up to a minute. |
+| Polish enabled | Keep the session unless the user explicitly allows skipping polish for session-free dictation. |
+| Cohere, WhisperKit, Parakeet Realtime or cloud | Start a session to run the chosen model and preserve its mode. Apple Speech only is a separate user choice. |
+
+The local WebKit page opens only on a mic gesture. It has no network
+connections and receives no keyboard document text. Only the page’s own
+main frame may request audio during the active take. Dismissal, permission
+loss, a target change and cancellation tear down capture. The keyboard
+removes its temporary Parakeet audio after use. Local takes do not go to app
+History. Use a session for History, longer recordings or app-side processing.
+
+## Standard handoff builds
 
 `KeyboardCapturePlanner` requires Full Access and a shared container. With the
 shipping direct-capture policy disabled it selects handoff before inspecting
@@ -121,7 +140,7 @@ container. Without it, the keyboard shows the blocked state and may write only
 the observation record used by the setup screen; it creates no request,
 transcript, or audio.
 
-## Retained direct-capture experiment
+## Retained native direct-capture experiment
 
 The direct implementation remains behind `IOS_KEYBOARD_DIRECT_CAPTURE`, and CI
 compiles that flagged shape to prevent source rot. In the shipping shape,

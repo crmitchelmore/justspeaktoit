@@ -61,6 +61,12 @@ final class KeyboardHandoffController: ObservableObject {
         refresh()
     }
 
+    var hasAppSession: Bool {
+        if instantSessionStore.activeSession() != nil || requestID != nil { return true }
+        guard let record = store.activeRecord() else { return false }
+        return record.phase != .failed && record.phase != .cancelled
+    }
+
     func updateIdleProfile(_ profile: KeyboardDictationProfileOption) {
         self.profile = profile
     }

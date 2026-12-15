@@ -232,17 +232,9 @@ jobs:
     # Follows the simulator job in the same macOS lane.
     # Runs after its predecessor fails, but not when fail-fast skipped it.
     if: ${{ !cancelled() && needs.build-ios.result != 'skipped' }}
-    # Renamed from "Build iOS Keyboard (direct capture)" (issue #991). It is
-    # not a required status check, so the rename costs nothing, and the old
-    # name had become misleading: the job now builds the *shipping* hand-off
-    # shape first and the flagged direct-capture shape second.
-    #
-    # The job is kept rather than removed. The `JustSpeakKeyboard` scheme is
-    # the only place `APPLICATION_EXTENSION_API_ONLY=YES` is enforced against
-    # this code, so it catches extension-unsafe API that the SpeakiOS app build
-    # does not. Until this change the shipping shape was never built through
-    # that scheme at all — only the direct-capture one was — so the shape users
-    # actually receive had the weaker check. Both are built here now.
+    # The standalone keyboard scheme enforces APPLICATION_EXTENSION_API_ONLY.
+    # Also build the owner preview inside its containing app so both sides of
+    # the guarded integration compile and the embedded keyboard can be verified.
     name: Build iOS Keyboard
     runs-on: ${{ fromJSON(((github.repository == 'crmitchelmore/justspeaktoit' && github.ref == 'refs/heads/main' && github.event_name == 'push' && (github.actor == 'crmitchelmore' || github.actor == 'bravostation') && (github.triggering_actor == 'crmitchelmore' || github.triggering_actor == 'bravostation') && vars.JSTI_SELF_HOSTED_MAIN != 'off') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.JSTI_NATIVE_APPROVED_SHA == github.event.pull_request.head.sha)) && (vars.JSTI_NATIVE_RUNNER_LABELS || '["jsti-reviewed-local","macOS"]') || '["macos-latest"]') }}
     timeout-minutes: 30
@@ -257,10 +249,9 @@ jobs:
           install-tuist: "true"
 
       - name: Build Keyboard Extension, hand-off shape (unsigned)
-        # The Stable shape: no in-extension capture engine, and
-        # therefore no AVFoundation or Speech linked into the appex (#991).
         env:
           TUIST_IOS_KEYBOARD: "1"
+          TUIST_IOS_KEYBOARD_WEB_CAPTURE: "0"
           TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"
         run: scripts/ci/xcode-unsigned-build.sh JustSpeakKeyboard generic/platform=iOS
 
@@ -278,6 +269,20 @@ jobs:
           keyboard=$(jq -er '.[] | select(.target == "JustSpeakKeyboard") | .buildSettings |
             .TARGET_BUILD_DIR + "/" + .FULL_PRODUCT_NAME' <<< "$settings")
           python3 scripts/verify-keyboard-capture.py "$keyboard"
+
+      - name: Build iOS owner-only keyboard preview (unsigned)
+        env:
+          TUIST_IOS_KEYBOARD: "1"
+          TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"
+          TUIST_RELEASE_TRAIN: alpha
+          TUIST_IOS_KEYBOARD_WEB_CAPTURE: "1"
+        run: |
+          scripts/ci/xcode-unsigned-build.sh SpeakiOS generic/platform=iOS
+          settings=$(xcodebuild -workspace "Just Speak to It.xcworkspace" -scheme SpeakiOS \
+            -destination generic/platform=iOS -showBuildSettings -json)
+          app=$(jq -er '.[] | select(.target == "SpeakiOS") | .buildSettings |
+            .TARGET_BUILD_DIR + "/" + .FULL_PRODUCT_NAME' <<< "$settings")
+          python3 scripts/verify-keyboard-capture.py "$app/PlugIns/JustSpeakKeyboard.appex" --expect-web 1
 
       - name: Build watchOS App (feature-flagged)
         # Keep unsigned device builds together, outside the simulator test budget.

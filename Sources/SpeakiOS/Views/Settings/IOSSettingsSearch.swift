@@ -8,14 +8,20 @@ enum IOSSettingsSearch {
 
     /// Catalogue entries this build renders; sections behind an off feature flag
     /// are left out so search never offers a destination that isn't there.
-    static func catalogEntries(keyboardEnabled: Bool) -> [SettingsSearchEntry] {
-        SettingsSearchCatalog.entries(for: .iOS).filter { entry in
+    static func catalogEntries(keyboardEnabled: Bool, localKeyboard: Bool = false) -> [SettingsSearchEntry] {
+        let entries = SettingsSearchCatalog.entries(for: .iOS).filter { entry in
             switch entry.id {
             case "apiKeys.subscription": return PaidAccessFeature.isAvailableOnIOS
             case "ios.keyboard": return keyboardEnabled
+            case _ where opensKeyboardGuide(entry): return keyboardEnabled && localKeyboard
             default: return true
             }
         }
+        return keyboardEnabled && localKeyboard ? entries + SettingsSearchCatalog.localKeyboardEntries : entries
+    }
+
+    static func opensKeyboardGuide(_ entry: SettingsSearchEntry) -> Bool {
+        entry.id.hasPrefix("ios.keyboard.")
     }
 
     /// One entry per provider key, generated from the API Keys page's own list.

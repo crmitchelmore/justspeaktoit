@@ -41,7 +41,7 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalModelPreparing, @uncheck
         switch FluidAudioLocalModels.kind(for: model.id) {
         case .parakeetTDTv2: return root.appendingPathComponent(Repo.parakeetV2.folderName)
         case .parakeetTDTv3: return root.appendingPathComponent(Repo.parakeetV3.folderName)
-        case .cohereTranscribe, nil: return slot(for: model)
+        case .cohereTranscribe, .cohereTranscribeNano, nil: return slot(for: model)
         }
     }
 
@@ -65,7 +65,7 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalModelPreparing, @uncheck
             // 2B INT8 hybrid model runs best on 6 GB+ devices (iPhone 15 Pro / newer iPads).
             return ProcessInfo.processInfo.physicalMemory >= 5_500_000_000
         }
-        // Parakeet TDT models run well on all modern Apple Neural Engine iPhones/iPads.
+        // Nano and Parakeet TDT have similarly sized Core ML downloads.
         return ProcessInfo.processInfo.physicalMemory >= 3_500_000_000
     }
 
@@ -73,7 +73,6 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalModelPreparing, @uncheck
         guard let kind = FluidAudioLocalModels.kind(for: model.id) else {
             throw IOSLocalTranscriptionError.unknownModel(model.id)
         }
-        if kind == .cohereTranscribe { try checkCohereSupport() }
         let dir = try prepareSlot(for: model)
         let installedMB = Int((weightBytes(for: model) ?? 0) / 1_048_576)
         let neededMB = max(0, model.approximateSizeMB - installedMB) + 64
@@ -95,37 +94,12 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalModelPreparing, @uncheck
             guard AsrModels.modelsExist(at: dir, version: version) else {
                 throw IOSLocalTranscriptionError.notDownloaded(model.displayName)
             }
-        case .cohereTranscribe:
-            try await ModelHub.download(
-                .cohereTranscribeCoreml,
-                to: dir,
-                config: DownloadConfig(timeout: 90, minStallBytes: 32_768, stallWindow: 45),
-                // ModelHub reserves the second half for compilation. It
-                // verifies the required bundles and vocabulary before return.
-                progressHandler: { progress(min(max($0.fractionCompleted * 2, 0), 1)) }
-            )
-            try Task.checkCancellation()
-            do {
-                try validateCohereFiles(in: dir)
-            } catch {
-                // A completed but invalid transfer is not a resumable partial.
-                // Do not keep reusing invalid files on the next Download tap.
-                ModelHub.clearCache(for: .cohereTranscribeCoreml, directory: dir)
-                throw error
-            }
+        case .cohereTranscribe, .cohereTranscribeNano:
+            try await CohereCheckpoint(kind: kind, slot: dir).download(progress)
         }
         try Task.checkCancellation()
         try writeMarker(Marker(version: 1, modelID: model.id), for: model)
         progress(1)
-    }
-
-    private func checkCohereSupport() throws {
-        guard #available(iOS 18, *) else { throw CoherePreparationError.unsupportedOS }
-    }
-
-    private func validateCohereFiles(in slot: URL) throws {
-        let directory = slot.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName)
-        try IOSCohereModelFiles.validate(in: directory, required: ModelNames.CohereTranscribe.requiredModels)
     }
 
     func remove(_ model: LocalTranscriptionModel) throws {
@@ -164,35 +138,9 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalModelPreparing, @uncheck
                 let manager = AsrManager(config: .default)
                 try await manager.loadModels(models)
                 return .parakeet(manager)
-            case .cohereTranscribe:
-                return .cohere(try await self.prepareCohere(in: dir))
+            case .cohereTranscribe, .cohereTranscribeNano:
+                return .cohere(try await CohereCheckpoint(kind: kind, slot: dir).prepare())
             }
-        }
-    }
-
-    private func prepareCohere(in dir: URL) async throws -> CoherePipeline.LoadedModels {
-        try checkCohereSupport()
-        // Recheck previous installations before Core ML sees either bundle.
-        try validateCohereFiles(in: dir)
-        try Task.checkCancellation()
-        let folder = dir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName, isDirectory: true)
-        do {
-            let models = try await CoherePipeline.loadModels(
-                encoderDir: folder, decoderDir: folder, vocabDir: folder,
-                model: .transcribeMarch2026, computeUnits: .cpuAndNeuralEngine, wordTimestamps: false
-            )
-            try Task.checkCancellation()
-            // Core ML may defer compilation until prediction. Exercise the
-            // encoder and decoder once without using a microphone or saving text.
-            _ = try await CoherePipeline().transcribe(
-                audio: [Float](repeating: 0, count: CohereAsrConfig.sampleRate),
-                models: models, language: .english, maxNewTokens: 1
-            )
-            try Task.checkCancellation()
-            return models
-        } catch {
-            try Task.checkCancellation()
-            throw CoherePreparationError.loadFailed((error as NSError).code)
         }
     }
 
@@ -206,8 +154,9 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalModelPreparing, @uncheck
             return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
         case let .cohere(loaded):
             let samples = try AudioConverter().resampleAudioFile(url)
-            let code = FluidAudioLocalModels.resolvedCohereLanguageCode(for: language)
-            let cohereLanguage = CohereAsrConfig.Language(rawValue: code) ?? .english
+            let code = FluidAudioLocalModels.supportedCohereLanguageCode(for: language)
+            let cohereLanguage = code.flatMap(CohereAsrConfig.Language.init(rawValue:))
+                ?? (loaded.model.detectsLanguage ? nil : .english)
             let result = try await CoherePipeline().transcribeLong(
                 audio: samples,
                 models: loaded,
@@ -238,6 +187,89 @@ final class FluidAudioLocalTranscriptionEngine: IOSLocalModelPreparing, @uncheck
     }
 }
 
+/// Keep the checkpoint, its on-disk location and its validated files together.
+/// The March export stores its vocabulary at the repo root. Nano uses q8 throughout.
+private struct CohereCheckpoint {
+    let checkpoint: CohereAsrConfig.Model
+    let slot: URL
+
+    init(kind: FluidAudioLocalModels.ModelKind, slot: URL) throws {
+        if kind == .cohereTranscribeNano {
+            checkpoint = .transcribe2Nano
+        } else {
+            guard #available(iOS 18, *) else { throw CoherePreparationError.unsupportedOS }
+            checkpoint = .transcribeMarch2026
+        }
+        self.slot = slot
+    }
+
+    private var folder: URL { slot.appendingPathComponent(checkpoint.repo.folderName, isDirectory: true) }
+
+    private var required: Set<String> {
+        guard checkpoint == .transcribe2Nano else { return ModelNames.CohereTranscribe.requiredModels }
+        return [
+            ModelNames.CohereTranscribe.encoderV3CompiledFile,
+            ModelNames.CohereTranscribe.decoderCacheExternalV4CompiledFile,
+            ModelNames.CohereTranscribe.vocab
+        ]
+    }
+
+    func download(_ progress: @escaping @Sendable (Double) -> Void) async throws {
+        let config = DownloadConfig(timeout: 90, minStallBytes: 32_768, stallWindow: 45)
+        if checkpoint == .transcribe2Nano {
+            // The SDK's full Nano download includes unused word alignment models.
+            // Its older "base" exports can misdecode on the Neural Engine. Fetch
+            // only the corrected encoder, decoder and vocabulary, with range resume.
+            let files = required
+            try await ModelHub.download(
+                checkpoint.repo, subdirectory: "q8", to: folder.deletingLastPathComponent(), config: config,
+                progressHandler: { progress(min(max($0.fractionCompleted, 0), 1)) },
+                shouldSkip: { path in
+                    !files.contains { path == "q8/" + $0 || path.hasPrefix("q8/" + $0 + "/") }
+                }
+            )
+        } else {
+            // Full repo downloads reserve the second half for compilation.
+            try await ModelHub.download(
+                checkpoint.repo, to: slot, config: config,
+                progressHandler: { progress(min(max($0.fractionCompleted * 2, 0), 1)) }
+            )
+        }
+        try Task.checkCancellation()
+        do {
+            try IOSCohereModelFiles.validate(in: folder, required: required)
+        } catch {
+            // A completed but invalid transfer is not a resumable partial.
+            ModelHub.clearCache(for: checkpoint.repo, directory: slot)
+            throw error
+        }
+    }
+
+    func prepare() async throws -> CoherePipeline.LoadedModels {
+        // Recheck previous installations before Core ML sees either bundle.
+        try IOSCohereModelFiles.validate(in: folder, required: required)
+        try Task.checkCancellation()
+        do {
+            let models = try await CoherePipeline.loadModels(
+                encoderDir: folder, decoderDir: folder, vocabDir: folder,
+                model: checkpoint, computeUnits: .cpuAndNeuralEngine, wordTimestamps: false
+            )
+            try Task.checkCancellation()
+            // Core ML may defer compilation until prediction. Exercise the
+            // encoder and decoder once without using a microphone or saving text.
+            _ = try await CoherePipeline().transcribe(
+                audio: [Float](repeating: 0, count: CohereAsrConfig.sampleRate),
+                models: models, language: .english, maxNewTokens: 1
+            )
+            try Task.checkCancellation()
+            return models
+        } catch {
+            try Task.checkCancellation()
+            throw CoherePreparationError.loadFailed((error as NSError).code)
+        }
+    }
+}
+
 private enum CoherePreparationError: LocalizedError {
     case unsupportedOS
     case loadFailed(Int)
@@ -245,9 +277,9 @@ private enum CoherePreparationError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unsupportedOS:
-            return "Cohere 2B needs iOS 18 or later. Choose Whisper Tiny or Apple Speech."
+            return "Cohere 2B needs iOS 18 or later. Choose Cohere Nano or Whisper Tiny."
         case .loadFailed(let code):
-            return "Cohere 2B couldn’t run its on-device test (error \(code)). "
+            return "Cohere couldn’t run its on-device test (error \(code)). "
                 + "Close other apps and retry, or choose Whisper Tiny. The download is still here."
         }
     }

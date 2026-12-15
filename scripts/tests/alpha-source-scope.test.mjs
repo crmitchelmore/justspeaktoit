@@ -83,11 +83,32 @@ test('internal export pins the manifest, restricts the IPA and checks audience b
     const source = workflow.indexOf('Check private release source immediately before export');
     assert.ok(source > 0 && source < internal);
     assert.match(workflow.slice(source, internal), /git\/ref\/heads\/main/);
-    for (const mode of ['DIRECT', 'WEB']) {
-        const flag = `TUIST_IOS_KEYBOARD_${mode}_CAPTURE`;
-        assert.ok(workflow.slice(policy, stamp).includes(`echo "${flag}=0" >> "$GITHUB_ENV"`), `${flag} disabled before stamping`);
-        assert.ok(workflow.slice(source, internal).includes(`test "$${flag}" = 0`), `${flag} checked before export`);
-    }
+    const selection = workflow.slice(policy, stamp);
+    assert.ok(selection.includes('echo "TUIST_IOS_KEYBOARD_DIRECT_CAPTURE=0" >> "$GITHUB_ENV"'));
+    assert.ok(selection.includes('echo "TUIST_IOS_KEYBOARD_WEB_CAPTURE=$web" >> "$GITHUB_ENV"'));
+    assert.ok(selection.includes('echo "web=$web" >> "$GITHUB_OUTPUT"'));
+    const metadata = workflow.slice(workflow.indexOf('Verify Archived App Metadata'), source);
+    const expected = 'EXPECTED_WEB: ${{ steps.keyboard.outputs.web }}';
+    assert.ok(metadata.includes(expected));
+    assert.ok(metadata.includes('git show "$POLICY_SHA:scripts/verify-keyboard-capture.py"'));
+    assert.ok(metadata.includes('python3 "$RUNNER_TEMP/verify-keyboard-capture.py" "$KEYBOARD_PATH" --expect-web "$EXPECTED_WEB"'));
+    const beforeExport = workflow.slice(workflow.indexOf('      - name: Export IPA'), internal);
+    assert.ok(beforeExport.includes(expected));
+    const recheck = beforeExport.split('        run: |\n')[1].split('          APP_PROFILE_UUID=')[0];
+    const owner = 'owner-auto.' + 'a'.repeat(64);
+    const exportStatus = (pin, expectedWeb, web = expectedWeb, direct = '0') =>
+        spawnSync('bash', ['-e', '-c', recheck], { env: {
+            INTERNAL_PIN: pin, EXPECTED_WEB: expectedWeb, TUIST_IOS_KEYBOARD: '1',
+            TUIST_IOS_KEYBOARD_WEB_CAPTURE: web, TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: direct,
+        } }).status;
+    assert.equal(exportStatus(owner, '1'), 0);
+    assert.equal(exportStatus('', '0'), 0);
+    assert.notEqual(exportStatus('', '1'), 0);
+    assert.notEqual(exportStatus('a'.repeat(64), '1'), 0);
+    assert.notEqual(exportStatus(owner, '1', '0'), 0);
+    assert.notEqual(exportStatus('', '0', '1'), 0);
+    assert.notEqual(exportStatus(owner, '1', '1', '1'), 0);
+    assert.notEqual(exportStatus('', ''), 0);
     const audit = workflow.indexOf('ruby scripts/release-apple.rb check-internal-audience');
     const upload = workflow.indexOf('xcodebuild -exportArchive');
     assert.ok(match > 0 && match < internal && internal < audit && audit < upload);

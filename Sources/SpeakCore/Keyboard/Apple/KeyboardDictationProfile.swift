@@ -38,6 +38,9 @@ public struct KeyboardDictationProfileOption: Identifiable, Codable, Equatable, 
     /// extension cannot read credentials. `nil` (older payloads, the Apple
     /// profile) means nothing unavailable was reported.
     public var availability: TranscriptionModelAvailability?
+    /// A user may skip polish on the local path. Older snapshots use the
+    /// combined status until the app publishes a new projection.
+    public var transcriptionAvailability: TranscriptionModelAvailability?
 
     public init(
         id: String,
@@ -117,6 +120,7 @@ public struct KeyboardAppProfileConfiguration: Equatable, Sendable {
     /// Whether the app can run this configuration with the credentials and
     /// routes it has now. The keyboard shows it; the app still re-checks at start.
     public var availability: TranscriptionModelAvailability = .available
+    public var transcriptionAvailability: TranscriptionModelAvailability?
 
     public init(
         transcriptionMode: KeyboardDictationTranscriptionMode,
@@ -179,6 +183,7 @@ public enum KeyboardDictationProfileCatalog {
             postProcessingModelIdentifier: configuration.postProcessingModelIdentifier
         )
         app.availability = configuration.availability
+        app.transcriptionAvailability = configuration.transcriptionAvailability
         return KeyboardProfileSelection(
             selectedIdentifier: selectedIdentifier ?? appIdentifier,
             availableProfiles: [direct, app],

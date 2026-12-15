@@ -374,7 +374,13 @@ test('iOS workloads are partitioned without extending budgets or dropping tests'
   assert.match(alphaKeyboard, /TUIST_RELEASE_TRAIN: alpha/);
   assert.match(alphaKeyboard, /TUIST_IOS_KEYBOARD_WEB_CAPTURE: "0"/);
   assert.match(alphaKeyboard, /scripts\/ci\/xcode-unsigned-build\.sh JustSpeakKeyboard generic\/platform=iOS/);
-  assert.match(alphaKeyboard, /python3 scripts\/verify-keyboard-capture\.py "\$keyboard"/);
+  assert.match(alphaKeyboard, /python3 scripts\/verify-keyboard-capture\.py "\$keyboard"\s*$/);
+  const ownerKeyboard = devices.split('name: Build iOS owner-only keyboard preview (unsigned)')[1].split('- name:')[0];
+  assert.match(ownerKeyboard, /TUIST_IOS_KEYBOARD_DIRECT_CAPTURE: "0"/);
+  assert.match(ownerKeyboard, /TUIST_RELEASE_TRAIN: alpha/);
+  assert.match(ownerKeyboard, /TUIST_IOS_KEYBOARD_WEB_CAPTURE: "1"/);
+  assert.match(ownerKeyboard, /scripts\/ci\/xcode-unsigned-build\.sh SpeakiOS generic\/platform=iOS/);
+  assert.match(ownerKeyboard, /python3 scripts\/verify-keyboard-capture\.py "\$app\/PlugIns\/JustSpeakKeyboard.appex" --expect-web 1/);
 });
 
 test('iOS selection prefers an available Pro before starting preparation', () => {

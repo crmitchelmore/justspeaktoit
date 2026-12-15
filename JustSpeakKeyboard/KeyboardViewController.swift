@@ -53,8 +53,12 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         #if IOS_KEYBOARD_WEB_CAPTURE && canImport(WebKit)
-        if #available(iOS 26.0, *), hasFullAccess, KeyboardMemoryBudget.hasDirectCaptureHeadroom {
-            KeyboardWebAudioCapture.shared.preload(in: view)
+        if #available(iOS 26, *), let engine = model.localEngine as? KeyboardWebSpeechEngine {
+            engine.attach(to: view) { [weak self] in
+                guard let self else { return false }
+                return self.hasFullAccess && !self.documentIsSecure && self.viewIfLoaded?.window != nil
+                    && self.textDocumentProxy.documentIdentifier == self.model.activeDocumentIdentifier
+            }
         }
         #endif
         model.activate(
@@ -99,8 +103,18 @@ final class KeyboardViewController: UIInputViewController {
         )
     }
 
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        model.localEngine?.memoryWarning()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        if model.localEngine != nil { model.deactivate() }
+        super.viewWillDisappear(animated)
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
-        model.deactivate()
+        if model.localEngine == nil { model.deactivate() }
         super.viewDidDisappear(animated)
     }
 

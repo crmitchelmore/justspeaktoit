@@ -64,7 +64,10 @@ final class KeyboardViewModel: ObservableObject {
     @Published private(set) var localDecision: KeyboardLocalDictation.Decision?
     private var failedProfile: KeyboardDictationProfileOption?
     private var localObservation: KeyboardHandoffSignalObservation?
-    var localFailureNotice: String? { failedProfile == captureProfile ? localEngine?.failureNotice : nil }
+    var localFailureNotice: String? {
+        if mode == .direct, localEngine?.canRetryInKeyboard == true { return localEngine?.failureNotice }
+        return failedProfile == captureProfile ? localEngine?.failureNotice : nil
+    }
     var activeDocumentIdentifier: UUID? { currentDocumentIdentifier }
     private let recovery = KeyboardInterruptedRecoveryCoordinator()
     private let deliveryStore: KeyboardDeliveryStore
@@ -220,7 +223,8 @@ final class KeyboardViewModel: ObservableObject {
 
     /// Why the selected profile cannot run, as reported by the app; `nil` when it can.
     var profileUnavailableNote: String? {
-        profileSelection.selectedProfile.unavailableNote
+        if mode == .direct, localDecision?.recordsHere == true { return nil }
+        return profileSelection.selectedProfile.unavailableNote
     }
 
     var profileOptions: [KeyboardDictationProfileOption] {
@@ -581,7 +585,7 @@ final class KeyboardViewModel: ObservableObject {
         let changed = latest != profileSelection
         if !changed {
             if localEngine != nil, mode == .direct || handoff.presentation == .waitingForApp
-                || handoff.presentation == .openAppManually {
+                || handoff.presentation == .openAppManually || (localDecision == .session && !handoff.hasAppSession) {
                 refreshLocalRoute()
             }
             return
@@ -765,6 +769,7 @@ final class KeyboardViewModel: ObservableObject {
               failure == .microphoneUnavailable || failure == .speechRecognitionUnavailable else {
             return
         }
+        if localEngine?.canRetryInKeyboard == true { return }
         if localEngine != nil {
             failedProfile = captureProfile
             localDecision = failure == .microphoneUnavailable ? .captureFailed : .recognitionFailed

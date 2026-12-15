@@ -131,9 +131,16 @@ struct KeyboardControlRow: View {
         .accessibilityIdentifier("keyboardProfileChip")
     }
 
+    private func detailForMenu(_ profile: KeyboardDictationProfileOption) -> String {
+        guard profile.id == model.selectedProfileIdentifier, model.mode == .direct,
+              model.localDecision?.recordsHere == true, profile.polishes else { return profile.transcriptionSummary }
+        let mode = profile.transcriptionMode == .batch ? "Batch" : "Streaming"
+        return "On device · \(mode) · No polish"
+    }
+
     private var profileChipAccessibilityLabel: String {
         let profile = model.selectedProfile
-        let base = "\(profile.route.displayName), \(profile.keyboardName), \(profile.transcriptionSummary)."
+        let base = "\(profile.route.displayName), \(profile.keyboardName), \(detailForMenu(profile))."
         guard let note = model.profileUnavailableNote else { return base + " Choose profile." }
         return base + " \(note). Choose profile."
     }
@@ -144,9 +151,9 @@ struct KeyboardControlRow: View {
         let title = profile.keyboardName
         let mode = profile.transcriptionMode == .batch ? "Batch" : "Streaming"
         let item = profile.route == .appHandoff ? "\(title) · \(mode)" : title
-        let detail = profile.transcriptionSummary
+        let detail = detailForMenu(profile)
         let isSelected = profile.id == model.selectedProfileIdentifier
-        let note = profile.unavailableNote
+        let note = isSelected ? model.profileUnavailableNote : profile.unavailableNote
         let symbol = isSelected ? "checkmark" : note == nil ? "circle" : "exclamationmark.triangle"
         return Button {
             model.selectProfile(profile.id)

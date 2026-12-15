@@ -7,6 +7,7 @@ import SpeakCore
 protocol KeyboardLocalRoute: KeyboardDictationEngineProtocol {
     var onPreview: ((String) -> Void)? { get set }
     var failureNotice: String? { get }
+    var canRetryInKeyboard: Bool { get }
     func choose(_ profile: KeyboardDictationProfileOption, hasSession: Bool) -> KeyboardLocalDictation.Decision
     func releaseResources()
     func memoryWarning()
@@ -14,6 +15,7 @@ protocol KeyboardLocalRoute: KeyboardDictationEngineProtocol {
 
 extension KeyboardLocalRoute {
     var failureNotice: String? { nil }
+    var canRetryInKeyboard: Bool { false }
 }
 
 extension KeyboardLocalDictation.Decision {

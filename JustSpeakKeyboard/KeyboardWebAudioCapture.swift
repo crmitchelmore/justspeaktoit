@@ -204,6 +204,7 @@ private extension KeyboardWebAudioCapture {
     const send = (id, type, extra) => webkit.messageHandlers.jsti.postMessage({id, type, ...extra});
     const close = (r) => {
       if (r === current) current = null;
+      clearTimeout(r.muteTimer);
       if (r.tail) r.tail();
       if (r.node) { r.node.onaudioprocess = null; r.node.disconnect(); }
       if (r.source) r.source.disconnect();
@@ -225,14 +226,18 @@ private extension KeyboardWebAudioCapture {
         if (r !== current) return close(r);
         const track = r.stream.getAudioTracks()[0];
         track.onended = () => fail(r);
-        track.onmute = () => fail(r);
+        track.onmute = () => {
+          if (current !== r || r.muteTimer) return;
+          r.muteTimer = setTimeout(() => fail(r), 3000);
+        };
+        track.onunmute = () => { clearTimeout(r.muteTimer); r.muteTimer = null; };
         try { r.ctx = new AudioContext({sampleRate:16000}); } catch { r.ctx = new AudioContext(); }
         await r.ctx.resume();
         if (r !== current) return close(r);
         r.source = r.ctx.createMediaStreamSource(r.stream);
         r.node = r.ctx.createScriptProcessor(r.ctx.sampleRate <= 24000 ? 1024 : 4096, 1, 1);
         r.node.onaudioprocess = event => {
-          if (r !== current) return;
+          if (r !== current || r.muteTimer) return;
           const input = event.inputBuffer.getChannelData(0);
           const pcm = new Int16Array(input.length);
           for (let i = 0; i < input.length; i++) {

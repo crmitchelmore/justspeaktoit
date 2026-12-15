@@ -34,6 +34,7 @@ final class KeyboardViewModelTests: XCTestCase {
     private final class LocalEngine: FakeEngine, KeyboardLocalRoute {
         var onPreview: ((String) -> Void)?
         var hasMemory = true
+        var canRetryInKeyboard = false
         var installed = true
         var releases = 0
 
@@ -131,6 +132,59 @@ final class KeyboardViewModelTests: XCTestCase {
         XCTAssertNil(harness.handoffStore.activeRecord())
         model.deactivate()
         XCTAssertEqual(engine.releases, 1)
+    }
+
+    func testFinalEditWithMovedCaret_neverReportsInsertionOrHandsBack() throws {
+        for interim in [false, true] {
+            let engine = LocalEngine()
+            let harness = makeLocalHarness(engine)
+            let document = DocumentProxy(before: "Original")
+            var handBacks = 0
+            activate(harness.model, document: document, activeInputModeCount: 2, handBack: { handBacks += 1 })
+            harness.model.micTapped()
+            let id = try XCTUnwrap(engine.startedRunIDs.last)
+            engine.emit(.captureStarted, for: id)
+            if interim { engine.emit(.hypothesis("draft"), for: id) }
+            harness.model.micTapped()
+            document.before = "Host edit"
+            engine.emit(.finalized("finished"), for: id)
+            XCTAssertEqual(document.text, "Host edit")
+            XCTAssertEqual(harness.model.directState, .failed(.targetChanged))
+            XCTAssertFalse(harness.model.canUndoLastDictation)
+            XCTAssertEqual(handBacks, 0)
+            harness.model.deactivate()
+        }
+    }
+
+    func testExpiredSession_replansBeforeTheNextTake() throws {
+        let engine = LocalEngine()
+        let harness = makeLocalHarness(engine, warm: true)
+        harness.preferences.publishGesturePreferences(.init())
+        activate(harness.model, document: DocumentProxy(before: "Host"))
+        defer { harness.model.deactivate() }
+        XCTAssertEqual(harness.model.mode, .handoff)
+        harness.instantStore.end()
+        harness.model.micTapped()
+        XCTAssertEqual(harness.model.mode, .direct)
+        XCTAssertEqual(engine.startedRunIDs.count, 1)
+        XCTAssertNil(harness.handoffStore.activeRecord())
+    }
+
+    func testBusyDecoder_keepsAnExplicitLocalRetryAvailable() throws {
+        let engine = LocalEngine()
+        let harness = makeLocalHarness(engine)
+        activate(harness.model, document: DocumentProxy(before: "Host"))
+        defer { harness.model.deactivate() }
+        harness.model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.last)
+        engine.canRetryInKeyboard = true
+        engine.emit(.captureFailed(.speechRecognitionUnavailable), for: id)
+        XCTAssertEqual(harness.model.mode, .direct)
+        XCTAssertFalse(harness.model.isBusy)
+        engine.canRetryInKeyboard = false
+        harness.model.micTapped()
+        XCTAssertEqual(engine.startedRunIDs.count, 2)
+        XCTAssertNil(harness.handoffStore.activeRecord())
     }
 
     func testLocalBatch_existingSessionKeepsTheOriginalHandoff() {

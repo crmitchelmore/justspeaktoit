@@ -13,6 +13,7 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
     var onEvent: ((UUID, KeyboardDictationMachine.Event) -> Void)?
     var onPreview: ((String) -> Void)?
     private(set) var failureNotice: String?
+    private(set) var canRetryInKeyboard = false
 
     // An idle controller in a second window must not evict a running
     // controller's model or open a second microphone.
@@ -34,6 +35,7 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
         permitted = allowed
         capture.attach(to: host) {
             allowed() && !KeyboardLocalDictation.sessionsOnly && KeyboardLocalDictation.microphoneGranted
+                && KeyboardInstantDictationStore.shared.activeSession() == nil
         }
     }
 
@@ -56,18 +58,20 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
     }
 
     func start(runID: UUID, localeIdentifier: String) {
+        canRetryInKeyboard = false
+        failureNotice = nil
         guard activeRunID == nil, permitted(), let chosen, let model = Model(profile: chosen) else {
             onEvent?(runID, .captureFailed(.microphoneUnavailable))
             return
         }
         guard Self.owner == nil else {
-            failureNotice = "Finish dictating in the other keyboard first."
+            canRetryInKeyboard = true
+            failureNotice = "Finish dictating in the other keyboard, then tap Speak."
             onEvent?(runID, .captureFailed(.microphoneUnavailable))
             return
         }
         Self.owner = self
         activeRunID = runID
-        failureNotice = nil
         isStopping = false
         bindCapture(id: runID, model: model)
         expire(runID, after: model == .apple ? 12 : 90)
@@ -105,6 +109,7 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
     private func modelFailed(_ error: Error, id: UUID) {
         guard activeRunID == id else { return }
         if let error = error as? KeyboardParakeetError {
+            if case .busy = error { canRetryInKeyboard = true }
             failureNotice = error.errorDescription
         } else if let chosen, Model(profile: chosen) == .apple {
             failureNotice = "Prepare Apple Speech in Just Speak or start a session."

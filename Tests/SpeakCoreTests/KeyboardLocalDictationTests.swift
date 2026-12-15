@@ -52,6 +52,28 @@ final class KeyboardLocalDictationTests: XCTestCase {
         ), .session)
     }
 
+    func testSkipPolish_checksTranscriptionEvenWhenTheCombinedProfileIsUnavailable() throws {
+        let skip = Route.Preferences(sessionsOnly: false, microphoneGranted: true, skipPolish: true)
+        var config = KeyboardAppProfileConfiguration(
+            transcriptionMode: .batch, transcriptionModelIdentifier: FluidAudioLocalModels.parakeetTDTv2ID,
+            languageIdentifier: "en-GB", postProcessingEnabled: true, postProcessingModelIdentifier: "openai/gpt-5-mini"
+        )
+        config.availability = TranscriptionModelAvailability(status: .missingCredential, providerName: "OpenAI")
+        func selected() throws -> Route.Decision {
+            let profile = KeyboardDictationProfileCatalog.selection(for: config).selectedProfile
+            let data = try JSONEncoder().encode(profile)
+            let decoded = try JSONDecoder().decode(KeyboardDictationProfileOption.self, from: data)
+            return Route.decide(
+                profile: decoded, preferences: skip, hasSession: false, hasMemory: true, modelInstalled: true
+            )
+        }
+        XCTAssertEqual(try selected(), .unavailable, "Old snapshots fail closed")
+        config.transcriptionAvailability = .available
+        XCTAssertEqual(try selected(), .keyboard(.parakeetV2))
+        config.transcriptionAvailability = config.availability
+        XCTAssertEqual(try selected(), .unavailable)
+    }
+
     func testRequirements_reportAnActionableReasonForEachFallback() {
         let choice = profile(FluidAudioLocalModels.parakeetTDTv3ID)
         func check(_ prefs: Route.Preferences, _ expected: Route.Decision, room: Bool = true, installed: Bool = true) {

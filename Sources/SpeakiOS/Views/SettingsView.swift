@@ -25,10 +25,13 @@ public struct SettingsView: View {
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var historySync = HistorySyncEngine.shared
     @Environment(\.iOSKeyboardEnabled) private var iOSKeyboardEnabled
+    @Environment(\.iOSKeyboardDirectCaptureEnabled) private var localKeyboard
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingAPIKeys = false
     @State private var revealTarget: IOSSettingsRevealTarget?
     @State private var rootHighlightID: String?
+    @State private var showingKeyboardGuide = false
+    @State private var keyboardHighlightID: String?
     @State private var searchQuery = ""
     @State private var searchIndex = SettingsSearchIndex(
         entries: IOSSettingsSearch.catalogEntries(keyboardEnabled: false)
@@ -59,7 +62,9 @@ public struct SettingsView: View {
             }
             .onAppear {
                 searchIndex = SettingsSearchIndex(
-                    entries: IOSSettingsSearch.catalogEntries(keyboardEnabled: iOSKeyboardEnabled)
+                    entries: IOSSettingsSearch.catalogEntries(
+                        keyboardEnabled: iOSKeyboardEnabled, localKeyboard: localKeyboard
+                    )
                         + IOSSettingsSearch.pageEntries()
                         + IOSSettingsSearch.apiKeyEntries(APIKeysView.entries(for: settings))
                 )
@@ -101,6 +106,20 @@ public struct SettingsView: View {
         )
         .navigationDestination(item: $revealTarget) { target in
             IOSSettingsPageView(page: target.page, revealEntryID: target.entryID)
+        }
+        .navigationDestination(isPresented: $showingKeyboardGuide) {
+            ScrollViewReader { reader in
+                KeyboardSetupView()
+                    .environment(\.settingsSearchHighlightID, keyboardHighlightID)
+                    .task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        guard !Task.isCancelled else { return }
+                        reader.scrollTo("ios.keyboard.dictation", anchor: .top)
+                        keyboardHighlightID = "ios.keyboard.dictation"
+                        try? await Task.sleep(for: .seconds(2.5))
+                        keyboardHighlightID = nil
+                    }
+            }
         }
         .navigationDestination(isPresented: $showingAPIKeys) {
             APIKeysView(settings: settings)
@@ -155,6 +174,10 @@ public struct SettingsView: View {
             SettingsSearchRecents.recording(entry.id, in: SettingsSearchRecents.decode(storedSearchRecents))
         )
         searchQuery = ""
+        if IOSSettingsSearch.opensKeyboardGuide(entry) {
+            showingKeyboardGuide = iOSKeyboardEnabled && localKeyboard
+            return
+        }
         if IOSSettingsSearch.opensAPIKeys(entry) {
             showingAPIKeys = true
             return

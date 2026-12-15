@@ -28,7 +28,8 @@ struct KeyboardSurfaceState {
     var localFailureNotice: String?
 
     var showsLiveText: Bool {
-        !liveText.isEmpty
+        if case .direct(.failed) = phase { return false }
+        return !liveText.isEmpty
     }
 
     var isBlocked: Bool {
@@ -45,6 +46,7 @@ struct KeyboardSurfaceState {
             if let localDecision {
                 switch state {
                 case .idle: return localDecision.idleLabel(for: profile)
+                case .failed where localFailureNotice != nil: return localFailureNotice ?? localDecision.instruction
                 case .starting: return "Preparing \(profile?.keyboardName ?? "model")… Wait for Listening."
                 case .recording where profile?.transcriptionMode == .batch:
                     return "Listening · Batch · Up to 60 seconds. Tap Stop for text."

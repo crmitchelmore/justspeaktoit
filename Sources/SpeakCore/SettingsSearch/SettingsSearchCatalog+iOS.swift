@@ -4,6 +4,26 @@ import Foundation
 /// the sections on those pages. Settings on screens opened from a section are
 /// indexed as keywords of that section.
 extension SettingsSearchCatalog {
+    /// The owner build adds these to its search index at runtime, like
+    /// provider rows. Device-local keyboard preferences never belong to the
+    /// transferable settings schema or to another platform’s export.
+    public static let localKeyboardEntries: [SettingsSearchEntry] = [
+        SettingsSearchEntry(
+            id: "ios.keyboard.automatic", title: "Dictate without a session when possible",
+            section: .shortcuts, systemImage: "mic",
+            summary: "Use Apple Speech or Parakeet directly from the keyboard.",
+            keywords: ["automatic keyboard", "without opening the app", "on device", "local", "session-free"],
+            settingKeys: ["keyboard.sessionOnly.v1", "sessionsOnly"], platforms: .iOS
+        ),
+        SettingsSearchEntry(
+            id: "ios.keyboard.skipPolish", title: "Skip polish for session-free dictation",
+            section: .shortcuts, systemImage: "text.bubble",
+            summary: "Keep the app’s polish setting while dictating locally without polish in the keyboard.",
+            keywords: ["keyboard polish", "without polish", "session-free", "cleanup", "post-processing"],
+            settingKeys: ["keyboard.localSkipPolish.v1", "skipPolish"], platforms: .iOS
+        )
+    ]
+
     static let iOSEntries: [SettingsSearchEntry] = [
         SettingsSearchEntry(
             id: "ios.transcription", title: "Transcription", section: .transcription, systemImage: "waveform",
@@ -71,6 +91,13 @@ extension SettingsSearchCatalog {
                 "spoken punctuation", "spoken lists", "dictation style", "verbatim", "casual", "polished", "notes",
                 "warm mic", "voice isolation", "apple intelligence", "foundation models"
             ],
+            platforms: .iOS
+        ),
+        SettingsSearchEntry(
+            id: "ios.keyboard.dictation", title: "Keyboard dictation", section: .shortcuts, systemImage: "keyboard",
+            summary: "Choose when to use a keyboard session and prepare Apple Speech.",
+            keywords: ["keyboard microphone", "allow microphone access", "Parakeet TDT", "session-free", "WebKit",
+                       "prepare Apple model", "choose a transcription model", "Full Access"],
             platforms: .iOS
         ),
         SettingsSearchEntry(

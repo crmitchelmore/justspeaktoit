@@ -15,6 +15,25 @@ final class IOSSettingsPageTests: XCTestCase {
         XCTAssertEqual(unreachable.map(\.id), [], "Add these section titles to an IOSSettingsPage")
     }
 
+    func testLocalKeyboardSearch_indexesBothControlsOnlyWhenTheBuildCanShowThem() {
+        let titles = [
+            "Dictate without a session when possible": "keyboard.sessionOnly.v1",
+            "Skip polish for session-free dictation": "keyboard.localSkipPolish.v1"
+        ]
+        let enabled = IOSSettingsSearch.catalogEntries(keyboardEnabled: true, localKeyboard: true)
+        let index = SettingsSearchIndex(entries: enabled)
+        for (title, key) in titles {
+            let result = index.search(title, limit: 1).first?.entry
+            XCTAssertEqual(result?.title, title)
+            XCTAssertTrue(result?.settingKeys.contains(key) == true)
+            XCTAssertTrue(result.map(IOSSettingsSearch.opensKeyboardGuide) == true)
+        }
+        for (keyboard, local) in [(false, true), (true, false), (false, false)] {
+            let entries = IOSSettingsSearch.catalogEntries(keyboardEnabled: keyboard, localKeyboard: local)
+            XCTAssertFalse(entries.contains(where: IOSSettingsSearch.opensKeyboardGuide))
+        }
+    }
+
     func testEveryPageSectionHasASearchEntryOnOnePage() {
         var owners: [String: IOSSettingsPage] = [:]
         for page in IOSSettingsPage.allCases {

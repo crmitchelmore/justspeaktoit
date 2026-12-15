@@ -12,6 +12,7 @@ function capture({ denied = false } = {}) {
     let opens = 0, stops = 0, node;
     const messages = [];
     const listeners = {};
+    const timers = new Set();
     const track = { stop() { stops++; } };
     const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
     class FakeContext {
@@ -33,12 +34,14 @@ function capture({ denied = false } = {}) {
             return stream;
         } } },
         webkit: { messageHandlers: { jsti: { postMessage(event) { messages.push(event); } } } },
-        btoa, setTimeout, clearTimeout,
+        btoa,
+        setTimeout(fn, ms) { const item = {fn, ms}; timers.add(item); return item; },
+        clearTimeout(item) { timers.delete(item); },
     });
     vm.runInContext(script, context);
     return {
         start: context.jstiStart, stop: context.jstiStop, listeners, messages, track,
-        opens: () => opens, stops: () => stops,
+        opens: () => opens, stops: () => stops, timers,
         buffer: () => node?.onaudioprocess?.({ inputBuffer: { getChannelData: () => [-1, 0, 1] } }),
     };
 }
@@ -69,7 +72,7 @@ test('a denied request sends one generic failure and no audio', async () => {
 });
 
 test('hiding the keyboard or losing the input stops capture without reopening it', async () => {
-    for (const event of ['pagehide', 'onmute', 'onended']) {
+    for (const event of ['pagehide', 'onended']) {
         const mic = capture();
         await mic.start('C', false);
         if (event === 'pagehide') mic.listeners.pagehide();
@@ -79,4 +82,25 @@ test('hiding the keyboard or losing the input stops capture without reopening it
         assert.equal(mic.stops(), 1);
         assert.deepEqual(mic.messages.map(m => m.type), ['started', 'error']);
     }
+});
+
+test('a brief mute resumes the same track, while a sustained mute fails once', async () => {
+    const mic = capture();
+    await mic.start('D', true);
+    mic.track.onmute();
+    mic.track.onmute();
+    assert.equal(mic.timers.size, 1);
+    mic.buffer();
+    assert.equal(mic.messages.length, 1);
+    mic.track.onunmute();
+    assert.equal(mic.timers.size, 0);
+    mic.buffer();
+    mic.track.onmute();
+    const timer = [...mic.timers][0];
+    assert.equal(timer.ms, 3000);
+    timer.fn();
+    mic.track.onended();
+    assert.equal(mic.opens(), 1);
+    assert.equal(mic.stops(), 1);
+    assert.deepEqual(mic.messages.map(m => m.type), ['started', 'pcm', 'error']);
 });

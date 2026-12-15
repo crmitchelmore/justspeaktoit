@@ -173,6 +173,7 @@ extension AppSettings {
     func publishKeyboardSelection(followModel: Bool) {
         let configuration = keyboardProfileConfiguration
         lastPublishedKeyboardAvailability = configuration.availability
+        lastPublishedTranscriptionAvailability = configuration.transcriptionAvailability
         KeyboardDictationPreferencesStore.shared.publishAppProfileSelection(configuration: configuration)
         if followModel {
             KeyboardDictationPreferencesStore.shared.selectProfile(KeyboardDictationProfileCatalog.appIdentifier)
@@ -184,7 +185,9 @@ extension AppSettings {
     /// saved, synced or removed key reaches the profile menu without churning
     /// the catalogue revision on every unrelated settings change.
     func publishKeyboardProfileSelectionIfAvailabilityChanged() {
-        guard keyboardProfileConfiguration.availability != lastPublishedKeyboardAvailability else { return }
+        let current = keyboardProfileConfiguration
+        guard current.availability != lastPublishedKeyboardAvailability
+            || current.transcriptionAvailability != lastPublishedTranscriptionAvailability else { return }
         publishKeyboardProfileSelection()
     }
 
@@ -206,11 +209,13 @@ extension AppSettings {
             postProcessingEnabled: postProcessingEnabled,
             postProcessingModelIdentifier: postProcessingModel
         )
-        configuration.availability = profileAvailability(
-            transcriptionModel: model,
-            usesBatch: usesBatch,
-            postProcessingModel: postProcessingEnabled ? postProcessingModel : nil
-        )
+        let transcription = transcriptionAvailability(for: model, usesBatch: usesBatch)
+        configuration.transcriptionAvailability = transcription
+        configuration.availability = transcription
+        if postProcessingEnabled, !postProcessingModel.isEmpty {
+            let polish = postProcessingAvailability(for: postProcessingModel)
+            configuration.availability = .first(of: [transcription, polish])
+        }
         return configuration
     }
 

@@ -52,6 +52,7 @@ final class SettingsSearchCoverageTests: XCTestCase {
         // The root list and every Settings sub-page that hosts top-level sections.
         let paths = [
             "Sources/SpeakiOS/Views/SettingsView.swift",
+            "Sources/SpeakiOS/Views/KeyboardRouteGuide.swift",
             "Sources/SpeakiOS/Views/FocusCaptureSettingsSection.swift",
             "Sources/SpeakiOS/Views/Settings/TranscriptionSettingsPage.swift",
             "Sources/SpeakiOS/Views/Settings/RecordingSettingsPage.swift",

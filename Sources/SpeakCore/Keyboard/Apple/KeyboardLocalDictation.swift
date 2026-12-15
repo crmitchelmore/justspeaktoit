@@ -41,7 +41,7 @@ public enum KeyboardLocalDictation {
             case .unavailable: return "Check the selected model in Just Speak or choose Apple here."
             case .polish: return "Polish needs a session. Choose Apple here to dictate without polish."
             case .unsupported: return "This model needs a session. Choose Apple here to dictate locally."
-            case .memory: return "Low keyboard memory. Start a session or try Apple Speech."
+            case .memory: return "Low keyboard memory. Start a session in Just Speak."
             case .preparing: return "Open Just Speak to prepare Parakeet or choose Apple here."
             case .captureFailed: return "Keyboard mic unavailable. Start a session in Just Speak."
             case .recognitionFailed: return "Model unavailable here. Start a session or check your downloads."
@@ -73,7 +73,9 @@ public enum KeyboardLocalDictation {
         if preferences.sessionsOnly { return .sessionOnly }
         guard let model = Model(profile: profile) else { return .unsupported }
         guard !profile.polishes || preferences.skipPolish else { return .polish }
-        guard profile.isAvailable else { return .unavailable }
+        let skipsPolish = profile.polishes && preferences.skipPolish
+        let canTranscribe = profile.transcriptionAvailability?.isAvailable ?? profile.isAvailable
+        guard skipsPolish ? canTranscribe : profile.isAvailable else { return .unavailable }
         guard preferences.microphoneGranted else { return .microphone }
         guard hasMemory else { return .memory }
         if model != .apple && !modelInstalled { return .preparing }

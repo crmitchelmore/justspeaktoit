@@ -4,8 +4,8 @@ The owner chose `iCloud.com.justspeaktoit` (Alpha: `iCloud.com.justspeaktoit.alp
 as the one container for History and encrypted API-key sync. Windows and Linux
 already use it through CloudKit Web Services, and the retired Mac App Store
 build wrote it. The iPhone has moved into it; nothing on the Mac side changed.
-The direct-download Mac build still ships without CloudKit entitlements, so it
-joins only once it has a provisioning profile that carries them.
+The direct-download Mac build joins through an embedded Developer ID
+provisioning profile that carries the container (see [Direct-download Mac](#direct-download-mac)).
 
 ## Configuration
 
@@ -73,10 +73,32 @@ off; they still copy legacy History once and re-enable key sync by hand.
    `iCloud.com.justspeaktoit.ios` Production schema has. If one is missing,
    deploy the Development schema to Production.
 4. **Check.** Run `iphone-shared-icloud-container` and
-   `iphone-legacy-container-migration` on <https://justspeaktoit.com/qa>. The
-   direct-download Mac app has no CloudKit entitlement, so the checks read the
-   shared container in CloudKit Console (or on a Windows/Linux build with sync
-   configured) rather than on the Mac.
+   `iphone-legacy-container-migration` on <https://justspeaktoit.com/qa>, and
+   `mac-alpha-iphone-history-sync` once a direct Mac build signed for the
+   container ships.
+
+## Direct-download Mac
+
+Developer ID apps may carry CloudKit entitlements only with an embedded
+Developer ID provisioning profile that lists the container; without the
+entitlement `HistorySyncEngine` logs "CloudKit entitlement missing; history
+sync disabled" and nothing syncs. `release-mac.yml` fetches that profile
+(`MAC_APP_DIRECT`) through the App Store Connect API with
+`scripts/ensure-ios-app-store-profile.rb`, signs with the train's container,
+`CloudKit` and the `Production` environment (where TestFlight and App Store
+iPhones read and write), embeds the profile and runs
+`scripts/mac-cloudkit-signing.py verify`. A missing container, wrong
+environment or profile expiring within a year fails the release instead of
+shipping an app that cannot sync. Frozen sources that predate
+`scripts/mac-cloudkit-signing.py` cannot be signed this way: they still ship
+without sync, with a release warning. Developer ID profiles last 18 years; an
+expired one stops the app launching.
+
+Owner step: Certificates, Identifiers & Profiles › Identifiers ›
+`com.justspeaktoit.mac` must have iCloud (CloudKit) with
+`iCloud.com.justspeaktoit` ticked, and `com.justspeaktoit.mac.alpha` with
+`iCloud.com.justspeaktoit.alpha`. The API cannot assign containers. Run the
+**Apple App IDs and profiles** workflow to check both before a release.
 
 After the checks pass on Stable, a later release can drop the legacy
 entitlement entry, `SyncContainerFamily.iOS`, the migration and the deprecated

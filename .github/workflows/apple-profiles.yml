@@ -4,7 +4,10 @@ name: Apple App IDs and profiles
 # checks their entitlements (#1119); release-ios.yml fetches them the same way
 # at build time. For Alpha it also registers and probes the watch app, its
 # complication and the Share extension, which only Alpha TestFlight carries;
-# a missing one is reported without failing the run. Optionally enables Sign in with Apple on the direct-download
+# a missing one is reported without failing the run. It also fetches the
+# direct-download Mac app's Developer ID profile, which must list the train's
+# iCloud container for History sync (release-mac.yml fails without it).
+# Optionally enables Sign in with Apple on the direct-download
 # Mac App ID, which the Paid Access web flow uses as its primary App ID.
 on:
   workflow_dispatch:
@@ -114,6 +117,56 @@ jobs:
               "JustSpeakToIt Watch Complication"
           fi
           rm -f "$APP_STORE_CONNECT_KEY_PATH"
+
+  mac-developer-id-profiles:
+    runs-on: macos-15
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        train: [alpha, stable]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ensure and check the Developer ID CloudKit profile
+        env:
+          TRAIN: ${{ matrix.train }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APPLE_DEVELOPER_ID_APPLICATION: ${{ secrets.APPLE_DEVELOPER_ID_APPLICATION }}
+          APPLE_DEVELOPER_ID_APPLICATION_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_APPLICATION_PASSWORD }}
+        run: |
+          set -o pipefail
+          # The App Store Connect API cannot assign an iCloud container (and
+          # refuses to add the iCloud capability without one), so this only checks.
+          read -r BUNDLE_ID CONTAINER < <(python3 -c 'import json, os
+          c = json.load(open("Sources/SpeakCore/Resources/ReleaseTrains.json"))[os.environ["TRAIN"]]
+          print(c["directMacBundleIdentifier"], c["cloudContainer"])')
+          export APP_STORE_CONNECT_KEY_PATH=$RUNNER_TEMP/AuthKey.p8
+          echo "$APP_STORE_CONNECT_API_KEY" | base64 --decode > "$APP_STORE_CONNECT_KEY_PATH"
+          # Only the public certificate's serial is read; the key is never extracted.
+          echo -n "$APPLE_DEVELOPER_ID_APPLICATION" | base64 --decode -o "$RUNNER_TEMP/developer-id.p12"
+          SERIAL=$(openssl pkcs12 -in "$RUNNER_TEMP/developer-id.p12" -clcerts -nokeys \
+            -passin "pass:$APPLE_DEVELOPER_ID_APPLICATION_PASSWORD" | openssl x509 -noout -serial | cut -d= -f2)
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          PROFILE="$RUNNER_TEMP/developer-id.provisionprofile"
+          echo "### $TRAIN Developer ID profile ($BUNDLE_ID)" >> "$GITHUB_STEP_SUMMARY"
+          if ruby scripts/ensure-ios-app-store-profile.rb --profile-type MAC_APP_DIRECT \
+            --bundle-id "$BUNDLE_ID" --certificate-serial "$SERIAL" --output "$PROFILE" \
+            --require "com.apple.developer.icloud-container-identifiers=$CONTAINER" 2>&1 | tee "$RUNNER_TEMP/ensure.log"
+          then
+            python3 scripts/mac-cloudkit-signing.py entitlements Config/SpeakMacOS.entitlements "$PROFILE" \
+              "$CONTAINER" "$RUNNER_TEMP/check.entitlements"
+            echo "- ready: lists $CONTAINER" >> "$GITHUB_STEP_SUMMARY"
+          else
+            { echo "- **not ready**: $(tail -1 "$RUNNER_TEMP/ensure.log")"
+              echo "- In Certificates, Identifiers & Profiles › Identifiers › $BUNDLE_ID, enable iCloud (CloudKit) and tick $CONTAINER, then rerun."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          rm -f "$APP_STORE_CONNECT_KEY_PATH" "$PROFILE"
 
   mac-sign-in-with-apple:
     if: inputs.enable_mac_sign_in_with_apple

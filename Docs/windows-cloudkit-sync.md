@@ -51,12 +51,12 @@ API keys) come across.
 
 | Container | Written by | Windows |
 |---|---|---|
-| `iCloud.com.justspeaktoit` | iPhone and Mac App Store builds (Stable) | Joined: History, API keys |
-| `iCloud.com.justspeaktoit.alpha` | iPhone and Mac App Store Alpha | Not used: Windows builds have no Alpha identity yet and resolve the Stable train |
+| `iCloud.com.justspeaktoit` | iPhone and direct-download Mac builds (Stable) | Joined: History, API keys |
+| `iCloud.com.justspeaktoit.alpha` | iPhone and direct-download Mac Alpha | Not used: Windows builds have no Alpha identity yet and resolve the Stable train |
 | `iCloud.com.justspeaktoit.ios` (`.alpha`) | iPhone builds before #1119 | Not joined. iPhones now copy it once into the shared container ([cloudkit-shared-container.md](cloudkit-shared-container.md)) |
 
-The direct (Developer ID) Mac build ships without CloudKit entitlements, so its
-History is not in iCloud. Windows chooses the container from
+The direct (Developer ID) Mac build reaches the same container through an
+embedded Developer ID profile ([cloudkit-shared-container.md](cloudkit-shared-container.md#direct-download-mac)). Windows chooses the container from
 `ReleaseTrains.json` through `SyncContainerFamily.macOS`.
 
 ## Record format

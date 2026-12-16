@@ -199,6 +199,8 @@ final class DesktopSettingsSearchTests: XCTestCase {
             "rememberedLocalTranscriptionSource": state, "rememberedRemoteTranscriptionMode": state,
             "showStatusBarIconInDockOnly": appleOnly, "trackedKeyIdentifiers": state,
             "additionalTranscriptionHotKeys": "macOS-only until Windows/Linux parity in #1967.",
+            "identifySpeakersInSystemAudio": "Always on for Windows and Linux until the native editors can add "
+                + "a switch (#1994).",
             "deepgramStopGracePeriod": "Legacy key migrated to liveStopGracePeriod.",
             "mistralTTSModel": appleOnly, "ttsSpeed": appleOnly, "ttsPitch": appleOnly, "ttsAutoPlay": appleOnly,
             "ttsSaveToDirectory": appleOnly, "ttsUseSSML": appleOnly, "livePolishTailWindowChars": state,

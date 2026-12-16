@@ -173,8 +173,11 @@ public struct GladiaBatchClient: Sendable {
         let resultURL: URL
     }
 
-    static func requestBody(audioURL: String, language: String?) -> [String: Any] {
+    static func requestBody(
+        audioURL: String, language: String?, diarize: Bool = SpeakerDiarization.isRequested
+    ) -> [String: Any] {
         var body: [String: Any] = ["audio_url": audioURL, "model": Self.modelName]
+        if diarize { body["diarization"] = true }
         let languages = GladiaLive.languageCode(for: language).map { [$0] } ?? []
         body["language_config"] = ["languages": languages, "code_switching": languages.isEmpty]
         return body
@@ -237,12 +240,15 @@ public struct GladiaBatchClient: Sendable {
         }
     }
 
-    static func decodeTranscript(_ data: Data) throws -> TranscriptionResult {
+    static func decodeTranscript(
+        _ data: Data, diarize: Bool = SpeakerDiarization.isRequested
+    ) throws -> TranscriptionResult {
         struct Utterance: Decodable {
             let start: Double?
             let end: Double?
             let text: String
             let confidence: Double?
+            let speaker: Int?
         }
         struct Transcription: Decodable {
             let fullTranscript: String?
@@ -260,7 +266,10 @@ public struct GladiaBatchClient: Sendable {
             throw TranscriptionProviderError.invalidResponse
         }
         let utterances = transcription.utterances ?? []
-        let text = transcription.fullTranscript
+        let labelled = diarize ? SpeakerDiarization.labelledTranscript(
+            utterances.map { .init(speaker: $0.speaker.map(String.init), text: " " + $0.text) }
+        ) : nil
+        let text = labelled ?? transcription.fullTranscript
             ?? utterances.map(\.text).joined(separator: " ")
         let segments = utterances.map {
             TranscriptionSegment(startTime: $0.start ?? 0, endTime: $0.end ?? 0, text: $0.text)

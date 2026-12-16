@@ -394,6 +394,7 @@
     "hotKeyActivation",
     "hotKeyActivationStyle",
     "hudSizePreference",
+    "identifySpeakersInSystemAudioEnabled",
     "liveActivitiesEnabled",
     "livePolishDebounceMs",
     "livePolishMinDeltaChars",

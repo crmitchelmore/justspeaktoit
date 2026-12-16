@@ -152,6 +152,16 @@ extension SettingsSearchCatalog {
             settingKeys: ["assemblyAIKeyterms", "transcriptionKeywords"], platforms: .macOS
         ),
         SettingsSearchEntry(
+            id: "transcription.speakerLabels", title: "Speaker labels", section: .transcription,
+            systemImage: "person.2.wave.2",
+            summary: "Label who said what in recordings that include system audio.",
+            keywords: [
+                "speaker labels", "speaker identification", "diarization", "diarisation", "meeting", "call",
+                "who said what", "system audio", "speakers"
+            ],
+            settingKeys: ["identifySpeakersInSystemAudioEnabled"], platforms: .macOS
+        ),
+        SettingsSearchEntry(
             id: "postProcessing.modulate", title: "Modulate features", section: .postProcessing,
             systemImage: "person.wave.2",
             summary: "Speaker diarisation, emotion, accent and PII tagging for Modulate models.",

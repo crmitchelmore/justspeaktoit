@@ -101,6 +101,10 @@ final class HistoryManager: ObservableObject {
   /// Fired after a local removal, so history sync can delete the remote copy.
   var onItemRemoved: ((UUID) -> Void)?
 
+  /// Called after the user edits an item's transcript (for example naming a
+  /// speaker), so History sync uploads the new text.
+  var onItemEdited: ((HistoryItem) -> Void)?
+
   private var migrationInProgress = false
   private var migrationWaiters: [CheckedContinuation<Void, Never>] = []
 
@@ -258,6 +262,15 @@ final class HistoryManager: ObservableObject {
 
     // Write to WAL instead of directly to disk
     await persistence.record(WALEntry(operation: .update, item: item))
+  }
+
+  /// Names a speaker in a speaker-labelled transcript and syncs the change.
+  func renameSpeaker(_ label: String, to name: String, in item: HistoryItem) async {
+    // A row can hold a stale copy; rename the current item so earlier names survive.
+    let current = self.item(id: item.id) ?? item
+    guard let updated = current.renamingSpeaker(label, to: name) else { return }
+    await update(updated)
+    onItemEdited?(updated)
   }
 
   func remove(id: UUID) async {

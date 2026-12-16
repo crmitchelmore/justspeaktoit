@@ -37,6 +37,7 @@ extension SettingsView {
       if isRemoteStreamingTranscriptionSelected {
         processingSpeedCard
       }
+      SpeakerLabelsSettingsCard()
       if settings.hasSelectedModulateModel {
         ModulateFeatureSettingsCard()
       }

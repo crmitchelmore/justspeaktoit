@@ -193,6 +193,8 @@ private extension HistoryListRow {
         VStack(alignment: .leading, spacing: density.isCompact ? 8 : 20) {
           transcriptSection
 
+          HistoryItemSpeakersSection(item: item)
+
           if !item.errors.isEmpty {
             HistoryItemErrorSection(item: item, onReviewIssueReport: presentIssueReport)
           }
@@ -220,6 +222,8 @@ private extension HistoryListRow {
         }
 
         transcriptSection
+
+        HistoryItemSpeakersSection(item: item)
 
         if !item.errors.isEmpty {
           HistoryItemErrorSection(item: item, onReviewIssueReport: presentIssueReport)

@@ -137,8 +137,13 @@ final class SessionCompletionPipeline {
         return false
       }
     }
-    let result = try await self.transcription.transcribeFile(at: summary.url) { [weak host] receipt in
-      MainManager.retainBatchDiagnostic(receipt, for: session, activeSession: host?.activeSession)
+    let diarize = SpeakerDiarization.shouldRequest(
+      for: session.captureSource, enabled: self.settings.identifySpeakersInSystemAudioEnabled
+    )
+    let result = try await SpeakerDiarization.$isRequested.withValue(diarize) {
+      try await self.transcription.transcribeFile(at: summary.url) { [weak host] receipt in
+        MainManager.retainBatchDiagnostic(receipt, for: session, activeSession: host?.activeSession)
+      }
     }
     guard host.sessionProcessingShouldContinue(session) else { return false }
     session.recordFileTranscription(

@@ -66,6 +66,24 @@ extension AppSettings {
             || (transcriptionMode == .localModel && localTranscriptionMode == .streaming)
     }
 
+    /// The model the current transcription mode would run.
+    var activeTranscriptionModelIdentifier: String {
+        switch transcriptionMode {
+        case .liveNative: return liveTranscriptionModel
+        case .batchRemote: return batchTranscriptionModel
+        case .localModel:
+            return localTranscriptionMode == .streaming ? localStreamingModelSource : localTranscriptionModel
+        }
+    }
+
+    /// The warning to show when system audio is recorded with a model that
+    /// cannot label speakers, or nil when speaker labels will work (or are off).
+    var systemAudioSpeakerLabelWarning: String? {
+        let model = activeTranscriptionModelIdentifier
+        guard identifySpeakersInSystemAudioEnabled, !SpeakerDiarization.supports(modelID: model) else { return nil }
+        return SpeakerDiarization.unsupportedWarning(modelName: ModelCatalog.friendlyName(for: model))
+    }
+
     var transcriptionLocation: TranscriptionLocation {
         isLocalTranscriptionSelected ? .local : .remote
     }

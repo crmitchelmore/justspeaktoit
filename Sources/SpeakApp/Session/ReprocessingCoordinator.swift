@@ -68,7 +68,9 @@ final class ReprocessingCoordinator {
     host.publish(.processing)
     hud.beginTranscribing(subheadline: SessionCompletionPipeline.rawTranscriptionSubheadline(settings: settings))
 
-    let session = ActiveSession(gesture: .uiButton, hotKeyDescription: item.trigger.hotKeyDescription)
+    let session = ActiveSession(
+      gesture: .uiButton, hotKeyDescription: item.trigger.hotKeyDescription, captureSource: item.captureSource ?? .mic
+    )
     session.diagnosticContext = host.makeDiagnosticContext()
     host.adopt(session)
     recordReprocessRequest(of: item, audioURL: url, on: session)
@@ -82,8 +84,13 @@ final class ReprocessingCoordinator {
           description: isLocalTranscription ? "Submitting to local model" : "Submitting to batch model"
         )
       )
-      let result = try await transcription.transcribeFile(at: url) { [weak host] receipt in
-        MainManager.retainBatchDiagnostic(receipt, for: session, activeSession: host?.activeSession)
+      let diarize = SpeakerDiarization.shouldRequest(
+        for: item.captureSource, enabled: settings.identifySpeakersInSystemAudioEnabled
+      )
+      let result = try await SpeakerDiarization.$isRequested.withValue(diarize) {
+        try await transcription.transcribeFile(at: url) { [weak host] receipt in
+          MainManager.retainBatchDiagnostic(receipt, for: session, activeSession: host?.activeSession)
+        }
       }
       session.recordFileTranscription(result, fileName: url.lastPathComponent, isLocal: isLocalTranscription)
 

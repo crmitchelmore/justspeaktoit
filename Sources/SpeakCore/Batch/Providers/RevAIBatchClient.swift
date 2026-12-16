@@ -184,6 +184,15 @@ public struct RevAIBatchClient: TranscriptionProvider {
       .flatMap { $0.elements }
       .compactMap { $0.value }
       .joined(separator: " ") ?? ""
+    // Rev's punctuation elements carry their own spacing, so a turn's values join as-is.
+    let labelled = SpeakerDiarization.isRequested ? SpeakerDiarization.labelledTranscript(
+      (transcript.monologues ?? []).map { monologue in
+        .init(
+          speaker: monologue.speaker.map(String.init),
+          text: " " + monologue.elements.compactMap(\.value).joined()
+        )
+      }
+    ) : nil
 
     // Build segments from monologues
     var segments: [TranscriptionSegment] = []
@@ -200,7 +209,7 @@ public struct RevAIBatchClient: TranscriptionProvider {
       }
     }
 
-    return .batch(text: fullText, segments: segments, duration: duration, model: model, payload: nil)
+    return .batch(text: labelled ?? fullText, segments: segments, duration: duration, model: model, payload: nil)
   }
 
 }

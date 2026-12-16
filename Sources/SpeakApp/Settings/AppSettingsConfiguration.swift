@@ -284,6 +284,7 @@ extension AppSettingsConfiguration {
     string("transcriptionKeywords", \.transcriptionKeywords)
     strings("assemblyAIIgnoredPronunciationTerms", \.assemblyAIIgnoredPronunciationTerms)
     bool("modulateSpeakerDiarizationEnabled", \.modulateSpeakerDiarizationEnabled)
+    bool("identifySpeakersInSystemAudioEnabled", \.identifySpeakersInSystemAudioEnabled)
     bool("modulateEmotionSignalEnabled", \.modulateEmotionSignalEnabled)
     bool("modulateAccentSignalEnabled", \.modulateAccentSignalEnabled)
     bool("modulatePIIPhiTaggingEnabled", \.modulatePIIPhiTaggingEnabled)
@@ -292,7 +293,6 @@ extension AppSettingsConfiguration {
     bool("connectionPreWarmingEnabled", \.connectionPreWarmingEnabled)
     bool("audioPreWarmingEnabled", \.audioPreWarmingEnabled)
     bool("warmMicrophoneOnKeyPress", \.warmMicrophoneOnKeyPress)
-
     // Speed and cleanup
     choice("speedMode", \.speedMode)
     bool("postProcessingEnabled", \.postProcessingEnabled)

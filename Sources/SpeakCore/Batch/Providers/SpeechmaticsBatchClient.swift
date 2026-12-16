@@ -185,13 +185,17 @@ public struct SpeechmaticsBatchClient: Sendable {
     /// `operating_point` selects the quality tier. Speechmatics documents
     /// `auto` as the language-identification value, which is what "Automatic"
     /// in the picker maps to.
-    static func configJSON(model: String, language: String?, keywords: [String] = []) throws -> String {
+    static func configJSON(
+        model: String, language: String?, keywords: [String] = [],
+        diarize: Bool = SpeakerDiarization.isRequested
+    ) throws -> String {
         let tier = model == Self.standardCatalogID ? "standard" : "enhanced"
         var transcription: [String: Any] = [
             "language": BatchTranscriptionJob.languageCode(from: language) ?? "auto", "operating_point": tier
         ]
         let terms = TranscriptionKeywordPolicy.bounded(keywords, count: 100, length: 100)
         if !terms.isEmpty { transcription["additional_vocab"] = terms.map { ["content": $0] } }
+        if diarize { transcription["diarization"] = "speaker" }
         let config: [String: Any] = [
             "type": "transcription",
             "transcription_config": transcription
@@ -242,28 +246,17 @@ public struct SpeechmaticsBatchClient: Sendable {
     /// punctuation (an opening bracket or quote) takes the space *before* it
     /// and suppresses the one that would otherwise follow, so an opening
     /// parenthesis reads `Hello (world` rather than `Hello ( world`.
-    static func decodeTranscript(_ data: Data, model: String) throws -> TranscriptionResult {
-        struct Alternative: Decodable {
-            let content: String
-            let confidence: Double?
-        }
-        struct Item: Decodable {
-            let type: String?
-            let startTime: Double?
-            let endTime: Double?
-            let attachesTo: String?
-            let alternatives: [Alternative]?
-        }
-        struct Job: Decodable { let duration: Double? }
-        struct Response: Decodable {
-            let job: Job?
-            let results: [Item]?
-        }
-        guard let response = try? Self.decoder.decode(Response.self, from: data), let items = response.results else {
+    static func decodeTranscript(
+        _ data: Data, model: String, diarize: Bool = SpeakerDiarization.isRequested
+    ) throws -> TranscriptionResult {
+        guard let response = try? Self.decoder.decode(SpeechmaticsTranscriptResponse.self, from: data),
+              let items = response.results else {
             throw TranscriptionProviderError.invalidResponse
         }
 
         var text = ""
+        var pieces: [SpeakerDiarization.Piece] = []
+        var pendingOpening = ""
         var segments: [TranscriptionSegment] = []
         var confidences: [Double] = []
         var attachesToFollowing = false
@@ -272,20 +265,27 @@ public struct SpeechmaticsBatchClient: Sendable {
             let isPunctuation = item.type == "punctuation"
             if isPunctuation, item.attachesTo != "next" {
                 text += alternative.content
+                pieces.append(.init(speaker: nil, text: alternative.content))
                 continue
             }
-            if !text.isEmpty, !attachesToFollowing { text += " " }
-            text += alternative.content
+            let spacing = !text.isEmpty && !attachesToFollowing ? " " : ""
+            text += spacing + alternative.content
+            // Opening punctuation joins the word after it, so it stays with that word's speaker.
             attachesToFollowing = isPunctuation
-            if !isPunctuation {
-                segments.append(TranscriptionSegment(
-                    startTime: item.startTime ?? 0, endTime: item.endTime ?? 0, text: alternative.content))
-                if let confidence = alternative.confidence { confidences.append(confidence) }
+            if isPunctuation {
+                pendingOpening += spacing + alternative.content
+                continue
             }
+            pieces.append(.init(speaker: alternative.speaker, text: pendingOpening + spacing + alternative.content))
+            pendingOpening = ""
+            segments.append(TranscriptionSegment(
+                startTime: item.startTime ?? 0, endTime: item.endTime ?? 0, text: alternative.content))
+            if let confidence = alternative.confidence { confidences.append(confidence) }
         }
+        pieces.append(.init(speaker: nil, text: pendingOpening))
 
         return TranscriptionResult(
-            text: text,
+            text: (diarize ? SpeakerDiarization.labelledTranscript(pieces) : nil) ?? text,
             segments: segments,
             confidence: confidences.isEmpty ? nil : confidences.reduce(0, +) / Double(confidences.count),
             duration: response.job?.duration ?? segments.map(\.endTime).max() ?? 0,
@@ -302,3 +302,26 @@ public struct SpeechmaticsBatchClient: Sendable {
         return decoder
     }()
 }
+
+/// The `json-v2` transcript fields the decoder reads.
+private enum SpeechmaticsTranscriptWire {
+    struct Alternative: Decodable {
+        let content: String
+        let confidence: Double?
+        let speaker: String?
+    }
+    struct Item: Decodable {
+        let type: String?
+        let startTime: Double?
+        let endTime: Double?
+        let attachesTo: String?
+        let alternatives: [Alternative]?
+    }
+    struct Job: Decodable { let duration: Double? }
+    struct Root: Decodable {
+        let job: Job?
+        let results: [Item]?
+    }
+}
+
+private typealias SpeechmaticsTranscriptResponse = SpeechmaticsTranscriptWire.Root

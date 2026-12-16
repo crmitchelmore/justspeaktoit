@@ -147,7 +147,8 @@ private struct ElevenLabsTranscriptionResponse: Decodable {
         let end: TimeInterval?
         let speakerID: String?
 
-        enum CodingKeys: String, CodingKey {
+        // swiftlint:disable:next nesting
+        enum CodingKeys: String, CodingKey { // `speaker_id` is set when `diarize=true`.
             case text, type, start, end
             case speakerID = "speaker_id"
         }

@@ -212,7 +212,8 @@ private struct MistralTranscriptionResponse: Decodable {
     let speaker: MistralSpeaker?
     let speakerID: String?
 
-    enum CodingKeys: String, CodingKey {
+    // swiftlint:disable:next nesting
+    enum CodingKeys: String, CodingKey { // `speaker_id` comes from `diarize=true`.
       case start, end, text, speaker
       case speakerID = "speaker_id"
     }

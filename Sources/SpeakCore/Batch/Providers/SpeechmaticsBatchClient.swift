@@ -249,24 +249,8 @@ public struct SpeechmaticsBatchClient: Sendable {
     static func decodeTranscript(
         _ data: Data, model: String, diarize: Bool = SpeakerDiarization.isRequested
     ) throws -> TranscriptionResult {
-        struct Alternative: Decodable {
-            let content: String
-            let confidence: Double?
-            let speaker: String?
-        }
-        struct Item: Decodable {
-            let type: String?
-            let startTime: Double?
-            let endTime: Double?
-            let attachesTo: String?
-            let alternatives: [Alternative]?
-        }
-        struct Job: Decodable { let duration: Double? }
-        struct Response: Decodable {
-            let job: Job?
-            let results: [Item]?
-        }
-        guard let response = try? Self.decoder.decode(Response.self, from: data), let items = response.results else {
+        guard let response = try? Self.decoder.decode(SpeechmaticsTranscriptResponse.self, from: data),
+              let items = response.results else {
             throw TranscriptionProviderError.invalidResponse
         }
 
@@ -313,3 +297,26 @@ public struct SpeechmaticsBatchClient: Sendable {
         return decoder
     }()
 }
+
+/// The `json-v2` transcript fields the decoder reads.
+private enum SpeechmaticsTranscriptWire {
+    struct Alternative: Decodable {
+        let content: String
+        let confidence: Double?
+        let speaker: String?
+    }
+    struct Item: Decodable {
+        let type: String?
+        let startTime: Double?
+        let endTime: Double?
+        let attachesTo: String?
+        let alternatives: [Alternative]?
+    }
+    struct Job: Decodable { let duration: Double? }
+    struct Root: Decodable {
+        let job: Job?
+        let results: [Item]?
+    }
+}
+
+private typealias SpeechmaticsTranscriptResponse = SpeechmaticsTranscriptWire.Root

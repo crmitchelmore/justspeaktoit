@@ -293,7 +293,6 @@ extension AppSettingsConfiguration {
     bool("connectionPreWarmingEnabled", \.connectionPreWarmingEnabled)
     bool("audioPreWarmingEnabled", \.audioPreWarmingEnabled)
     bool("warmMicrophoneOnKeyPress", \.warmMicrophoneOnKeyPress)
-
     // Speed and cleanup
     choice("speedMode", \.speedMode)
     bool("postProcessingEnabled", \.postProcessingEnabled)

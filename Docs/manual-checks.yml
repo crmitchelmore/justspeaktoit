@@ -3061,7 +3061,7 @@ sessions:
         title: "Speaker labels for system audio on Windows"
         minutes: 4
         core: false
-        build: "Windows Alpha with \u201cLabel speakers in system audio\u201d in Transcription settings"
+        build: "Windows Alpha with \u00b7 Speakers in the model picker"
         steps:
           - "Pick a batch model whose name ends in \u00b7 Speakers and has a working key. Record a made-up two-person clip with system-only capture."
           - "Open the recording in History and check the transcript lines."
@@ -3312,7 +3312,7 @@ sessions:
         title: "Speaker labels for system audio on Linux"
         minutes: 4
         core: false
-        build: "Linux Alpha with \u201cLabel speakers in system audio\u201d in Transcription settings"
+        build: "Linux Alpha with \u00b7 Speakers in the model picker"
         steps:
           - "Pick a batch model whose name ends in \u00b7 Speakers and has a working key. Record a made-up two-person clip with system-only capture."
           - "Open the recording in History and check the transcript lines."

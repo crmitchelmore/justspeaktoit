@@ -159,14 +159,23 @@ struct KeyboardComposer {
         guard offset >= 0, offset < text.utf16.count else { return nil }
         let position = String.Index(utf16Offset: offset, in: text)
         guard let index = position.samePosition(in: text), index < text.endIndex else { return nil }
-        func part(_ char: Character) -> Bool {
-            char.isLetter || char.isNumber || char == "'" || char == "’" || char == "-"
+        let first = text.index(index, offsetBy: -64, limitedBy: text.startIndex) ?? text.startIndex
+        let last = text.index(index, offsetBy: 64, limitedBy: text.endIndex) ?? text.endIndex
+        var current: Range<String.Index>?
+        var result: Range<String.Index>?
+        text.enumerateSubstrings(in: first..<last, options: [.byWords, .localized]) { _, word, _, stop in
+            // Keep an explicit connector inside e.g. “well-known”. An empty
+            // gap is a real boundary for Japanese, Thai and other scripts.
+            if let previous = current, ["-", "’", "'"].contains(String(text[previous.upperBound..<word.lowerBound])) {
+                current = previous.lowerBound..<word.upperBound
+            } else {
+                if result != nil { stop = true; return }
+                current = word
+            }
+            if current?.contains(index) == true { result = current }
         }
-        guard part(text[index]) else { return nil }
-        var start = index
-        var end = text.index(after: index)
-        while start > text.startIndex, part(text[text.index(before: start)]) { text.formIndex(before: &start) }
-        while end < text.endIndex, part(text[end]) { text.formIndex(after: &end) }
-        return NSRange(start..<end, in: text)
+        if let result { return NSRange(result, in: text) }
+        guard text[index].isLetter || text[index].isNumber else { return nil }
+        return NSRange(index..<text.index(after: index), in: text)
     }
 }

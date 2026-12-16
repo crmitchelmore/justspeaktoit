@@ -59,7 +59,7 @@ struct KeyboardControlRow: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                 }
-                ForEach(model.composer.choices) { choice in
+                ForEach(Array(model.composer.choices.enumerated()), id: \.element.id) { slot, choice in
                     Button {
                         model.chooseWord(choice)
                     } label: {
@@ -71,7 +71,7 @@ struct KeyboardControlRow: View {
                             .background(keyBackground)
                     }
                     .accessibilityLabel("Replace with \(choice.word)")
-                    .accessibilityIdentifier("keyboardWordChoice")
+                    .accessibilityIdentifier("keyboardWordChoice-\(slot)")
                 }
                 Button(action: model.clearWordSelection) {
                     Image(systemName: "xmark.circle.fill")
@@ -86,7 +86,7 @@ struct KeyboardControlRow: View {
                 Text(model.liveText.isEmpty ? "Keep speaking" : "Tap a word to edit")
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
-                Text(model.offersSend ? "Send keeps listening" : "Insert keeps listening")
+                Text(model.partHint)
             }
             .font(.footnote)
             .lineLimit(1)

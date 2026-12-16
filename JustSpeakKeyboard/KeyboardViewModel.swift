@@ -26,6 +26,7 @@ final class KeyboardViewModel: ObservableObject {
     @Published private(set) var liveText = ""
     @Published private(set) var composer = KeyboardComposer()
     @Published private(set) var offersSend = false
+    @Published private var acceptsPart = false
     @Published private(set) var continuing: KeyboardPartDelivery?
     @Published private(set) var partNotice: String?
     private var insertedPartField: UUID?
@@ -84,23 +85,14 @@ final class KeyboardViewModel: ObservableObject {
         capabilities: (@MainActor () -> DirectCaptureCapabilities)? = nil
     ) {
         self.init(
-            engine: engine ?? Self.makeDefaultEngine(),
+            engine: engine ?? KeyboardDirectCaptureSession.makeDefaultEngine(),
             handoff: KeyboardHandoffController(),
             handoffStore: .shared,
             preferences: .shared,
             deliveryStore: .shared,
-            directCapturePolicy: Self.buildDirectCapturePolicy,
+            directCapturePolicy: KeyboardDirectCaptureSession.buildDirectCapturePolicy,
             directCaptureCapabilities: capabilities ?? Self.makeDefaultCapabilities
         )
-    }
-
-    private static func makeDefaultEngine() -> any KeyboardDictationEngineProtocol {
-        #if IOS_KEYBOARD_WEB_CAPTURE
-        if #available(macOS 26.0, iOS 26.0, *) {
-            return KeyboardWebSpeechEngine()
-        }
-        #endif
-        return KeyboardDictationEngine()
     }
 
     private static func makeDefaultCapabilities() -> DirectCaptureCapabilities {
@@ -172,8 +164,8 @@ final class KeyboardViewModel: ObservableObject {
         }
         direct.transformFinalTranscript = { [weak self] text in
             guard let self else { return text }
-            let formatted = SpokenTextFormatter.format(text, options: self.spokenFormattingOptions)
-            return self.composer.draft.applyingEdits(to: formatted)
+            let edited = self.composer.draft.applyingEdits(to: text)
+            return SpokenTextFormatter.format(edited, options: self.spokenFormattingOptions)
         }
         direct.onStateChange = { [weak self] state, text in self?.directChanged(state, text: text) }
         direct.onDidInsert = { [weak self] text in
@@ -202,13 +194,6 @@ final class KeyboardViewModel: ObservableObject {
         }
         if state == .starting || state == .recording { clearUndo() }
         if state == .idle || (state == .finished && !text.isEmpty) { recovery.discardActive() }
-    }
-
-    private static var buildDirectCapturePolicy: KeyboardCapturePlanner.DirectCapturePolicy {
-        #if IOS_KEYBOARD_WEB_CAPTURE || IOS_KEYBOARD_DIRECT_CAPTURE
-        if #available(macOS 26.0, iOS 26.0, *) { return .enabled }
-        #endif
-        return .disabled
     }
 
     var isCapturing: Bool {
@@ -863,16 +848,26 @@ extension KeyboardViewModel {
     }
 
     var canFinishPart: Bool {
-        guard canSplit, !composer.draft.erased else { return false }
+        guard canSplit, acceptsPart, !composer.draft.erased else { return false }
         return !liveText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || recognition?.appleLive == false
+    }
+
+    var partHint: String {
+        guard acceptsPart || continuing != nil else { return "Use Stop in this field" }
+        return offersSend ? "Send keeps listening" : "Insert keeps listening"
+    }
+
+    func canEditHost(_ document: UUID?) -> Bool {
+        guard let document, !isBusy, !isSecureField, document == currentDocumentIdentifier else { return false }
+        return fieldTraits()?.document == document
     }
 
     func refreshEditor() {
         let field = isSecureField ? nil : fieldTraits()
+        let reads = field?.document == currentDocumentIdentifier ? documentReads() : nil
         offersSend = field?.offersSend == true
-        guard !isBusy else { return }
-        guard field?.document == currentDocumentIdentifier else { composer.clearSelection(); return }
-        composer.observeHost(documentReads(), language: activeLocaleIdentifier)
+        acceptsPart = KeyboardPartDelivery.accepts(field, start: reads)
+        if !isBusy { composer.observeHost(reads, language: activeLocaleIdentifier) }
     }
 
     private func handleDraftState(_ state: KeyboardDictationMachine.State, final: String) {
@@ -930,7 +925,7 @@ extension KeyboardViewModel {
         guard canFinishPart, let engine = localEngine as? KeyboardSegmenting,
               let field = fieldTraits(), field.offersSend == send, field.document == currentDocumentIdentifier,
               let initial = documentReads(), direct.documentAnchorIsCurrent,
-              let part = KeyboardPartDelivery(target: field, start: initial) else { return }
+              let part = KeyboardPartDelivery(target: field, start: initial) else { refreshEditor(); return }
         continuing = part
         engine.continueAfterStop()
         direct.dispatch(.stopTapped)

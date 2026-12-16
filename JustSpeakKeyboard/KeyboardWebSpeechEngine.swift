@@ -210,17 +210,7 @@ extension KeyboardWebSpeechEngine {
         }
         capture.onPCM = { [weak self] samples, rate in
             guard let self, self.activeRunID == id, let take = self.take else { return }
-            let wasWriting = take.usesParakeet
-            let wasLive = take.appleLive
-            take.accept(samples) {
-                guard let session = self.liveSession, let buffer = self.converter.makeAnalyzerBuffer(
-                    samples: samples, sampleRate: rate, targetFormat: session.audioFormat
-                ) else { return false }
-                return session.send(buffer)
-            }
-            if wasLive && !take.appleLive { self.closeApple() }
-            if wasWriting != take.usesParakeet || wasLive != take.appleLive { self.publishRecognition() }
-            guard take.canRecord else { self.fail(.speechRecognitionUnavailable, id: id); return }
+            self.feed(samples, rate: rate, into: take, id: id)
         }
         capture.onError = { [weak self] in self?.fail(.microphoneUnavailable, id: id) }
         capture.onInterruption = { [weak self] in self?.continuationFailed(id: id) }
@@ -228,6 +218,21 @@ extension KeyboardWebSpeechEngine {
             guard let self, self.activeRunID == id, self.isStopping else { return }
             self.finish(id)
         }
+    }
+
+    private func feed(_ samples: [Int16], rate: Double, into take: KeyboardLocalTake, id: UUID) {
+        let wasWriting = take.usesParakeet
+        let wasLive = take.appleLive
+        take.accept(samples) {
+            guard let session = self.liveSession, let buffer = self.converter.makeAnalyzerBuffer(
+                samples: samples, sampleRate: rate, targetFormat: session.audioFormat
+            ) else { return false }
+            return session.send(buffer)
+        }
+        if wasLive && !take.appleLive { self.closeApple() }
+        if wasWriting != take.usesParakeet || wasLive != take.appleLive { self.publishRecognition() }
+        guard take.canRecord else { self.fail(.speechRecognitionUnavailable, id: id); return }
+        if take.appleLimitReached, !self.isStopping { self.onEvent?(id, .stopTapped) }
     }
 
     private func publishRecognition() {

@@ -85,6 +85,7 @@ final class KeyboardEditableDraftTests: XCTestCase {
         draft.update("no")
         draft.edit(NSRange(location: 0, length: 2), replacement: "")
         XCTAssertEqual(draft.applyingEdits(to: "No!"), "")
+        XCTAssertEqual(draft.applyingEdits(to: "No, more words."), "more words.")
         draft.update("no more words")
         XCTAssertEqual(draft.text, "more words")
         XCTAssertEqual(draft.applyingEdits(to: "No, more words."), "more words.")
@@ -99,15 +100,60 @@ final class KeyboardEditableDraftTests: XCTestCase {
         XCTAssertEqual(draft.applyingEdits(to: "call Alice tomorrow"), "call tomorrow")
     }
 
+    func testReplacementSurvivesASecondEditDuringRetraction() {
+        var draft = KeyboardEditableDraft()
+        draft.update("their parcel")
+        draft.edit(NSRange(location: 0, length: 5), replacement: "there")
+        draft.update("parcel")
+        XCTAssertEqual(draft.text, "parcel")
+        draft.edit(NSRange(location: 6, length: 0), replacement: " ")
+        XCTAssertEqual(draft.text, "parcel ")
+        XCTAssertEqual(draft.applyingEdits(to: "parcel delivery"), "parcel delivery")
+        XCTAssertEqual(draft.applyingEdits(to: "their parcel arrived"), "there parcel arrived")
+        draft.update("their parcel")
+        XCTAssertEqual(draft.text, "there parcel ")
+        XCTAssertEqual(draft.originalWord(at: NSRange(location: 0, length: 5)), "their")
+    }
+
+    func testNonSpaceScript_preservesReplacementAndAdjacentWords() {
+        var draft = KeyboardEditableDraft()
+        draft.update("我爱你")
+        draft.edit(NSRange(location: 2, length: 1), replacement: "他")
+        XCTAssertEqual(draft.text, "我爱他")
+        XCTAssertEqual(draft.applyingEdits(to: "我爱你。"), "我爱他。")
+    }
+
+    func testConnectedWord_preservesEntireOriginalForSelection() {
+        var draft = KeyboardEditableDraft()
+        draft.update("well-known person")
+        draft.edit(NSRange(location: 0, length: 10), replacement: "famous")
+        XCTAssertEqual(draft.originalWord(at: NSRange(location: 0, length: 6)), "well-known")
+        XCTAssertEqual(draft.applyingEdits(to: "Well-known author."), "famous author.")
+    }
+
     func testDeletedCompoundCannotResurfaceFromTheFinal() {
         var draft = KeyboardEditableDraft()
         draft.update("icecream")
         draft.edit(NSRange(location: 0, length: 8), replacement: "")
         XCTAssertTrue(draft.erased)
         XCTAssertEqual(draft.applyingEdits(to: "Ice cream."), "")
+        XCTAssertEqual(draft.applyingEdits(to: "Ice cream tomorrow."), "tomorrow.")
         draft.update("ice cream tomorrow")
         XCTAssertEqual(draft.text, "tomorrow")
         XCTAssertEqual(draft.applyingEdits(to: "Ice cream tomorrow."), "tomorrow.")
+    }
+
+    func testDeletedCompound_staysErasedAcrossRetractionAndAnotherEdit() {
+        for preview in ["ice cream now", "now"] {
+            var draft = KeyboardEditableDraft()
+            draft.update("icecream now")
+            draft.edit(NSRange(location: 0, length: 9), replacement: "")
+            draft.update(preview)
+            XCTAssertEqual(draft.text, "now")
+            draft.edit(NSRange(location: 3, length: 0), replacement: " ")
+            XCTAssertEqual(draft.applyingEdits(to: "Ice cream now please"), "now please")
+            XCTAssertEqual(draft.applyingEdits(to: "Icecream now please"), "now please")
+        }
     }
 
     func testSeparatorInWord_doesNotRepeatWhenFinalContainsSplit() {
@@ -157,6 +203,25 @@ final class KeyboardEditableDraftTests: XCTestCase {
         draft.update(prefix + "four")
         draft.edit(NSRange(location: prefix.utf16.count, length: 4), replacement: "for")
         XCTAssertEqual(draft.applyingEdits(to: prefix + "four now"), prefix + "for now")
+    }
+
+    func testLongTake_locatesEditedWordAfterPrependAndLeavesAbsentTargetAlone() {
+        var draft = KeyboardEditableDraft()
+        let tail = String(repeating: " word", count: 510)
+        draft.update("their" + tail)
+        draft.edit(NSRange(location: 0, length: 5), replacement: "there")
+        XCTAssertEqual(draft.applyingEdits(to: "Well their" + tail), "Well there" + tail)
+        XCTAssertEqual(draft.applyingEdits(to: "Well my" + tail), "Well my" + tail)
+    }
+
+    func testLongTake_usesDistinctContextForRepeatedTargets() {
+        var draft = KeyboardEditableDraft()
+        let middle = String(repeating: " word", count: 520)
+        draft.update("their house" + middle + " leave their parcel")
+        let target = (draft.text as NSString).range(of: "their", options: .backwards)
+        draft.edit(target, replacement: "there")
+        let final = "Well their house" + middle + " leave their parcel tomorrow"
+        XCTAssertEqual(draft.applyingEdits(to: final), "Well their house" + middle + " leave there parcel tomorrow")
     }
 }
 #endif

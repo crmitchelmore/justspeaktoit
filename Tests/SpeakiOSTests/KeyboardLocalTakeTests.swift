@@ -118,6 +118,17 @@ final class KeyboardLocalTakeTests: XCTestCase {
         XCTAssertEqual(take.extraDecodeSeconds, 0)
     }
 
+    func testMidRecordingFallbackUsesElapsedAudioForAppleOnlyStop() {
+        let take = KeyboardLocalTake(preferred: .parakeetV2)
+        defer { take.discard() }
+        take.begin(rate: 8_000, file: file, apple: true)
+        let audio = [Int16](repeating: 1, count: 8_000)
+        for _ in 0..<120 { take.accept(audio) { true } }
+        XCTAssertFalse(take.appleLimitReached)
+        take.dropParakeet(.memory)
+        XCTAssertTrue(take.appleLimitReached)
+    }
+
     func testPreviewFailure_canStillReturnParakeet() async throws {
         let take = KeyboardLocalTake(preferred: .parakeetV3)
         defer { take.discard() }

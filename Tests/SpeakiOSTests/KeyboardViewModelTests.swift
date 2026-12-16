@@ -1469,4 +1469,71 @@ extension KeyboardViewModelTests {
         XCTAssertFalse(composer.choices.contains { $0.word == "orchid" })
     }
 }
+
+extension KeyboardViewModelTests {
+    func testSendIsUnavailableUntilHostSelectionIsResolved() throws {
+        let engine = LocalEngine()
+        let model = makeLocalHarness(engine).model
+        let document = DocumentProxy(before: "Current ")
+        document.offersSend = true
+        document.selected = "selection"
+        activate(model, document: document)
+        defer { model.deactivate() }
+        model.micTapped()
+        engine.emit(.captureStarted, for: try XCTUnwrap(engine.startedRunIDs.first))
+        engine.onPreview?("replacement")
+        XCTAssertFalse(model.canFinishPart)
+        XCTAssertEqual(model.partHint, "Use Stop in this field")
+        model.finishPart(send: true)
+        XCTAssertEqual(engine.splits, 0)
+        XCTAssertTrue(document.sent.isEmpty)
+    }
+
+    func testEditingSpokenPunctuationHappensBeforeFormatting() throws {
+        let engine = LocalEngine()
+        let harness = makeLocalHarness(engine)
+        let model = harness.model
+        let document = DocumentProxy(before: "")
+        harness.preferences.publishSpokenFormattingOptions(.init(enabled: true, spokenPunctuation: true))
+        activate(model, document: document)
+        defer { model.deactivate() }
+        model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.first)
+        engine.emit(.captureStarted, for: id)
+        engine.onPreview?("hello comma world")
+        model.selectPreview(at: 8, in: model.liveText)
+        model.editPreview(delete: true)
+        model.micTapped()
+        engine.emit(.finalized("hello comma world"), for: id)
+        XCTAssertEqual(document.text.lowercased(), "hello world")
+    }
+
+    func testWordSelectionHonoursLocalBoundariesAndConnectors() throws {
+        var composer = KeyboardComposer()
+        composer.update("今日は雨です")
+        composer.select(offset: 3, language: "ja-JP")
+        XCTAssertEqual(composer.selection, NSRange(location: 3, length: 1))
+        composer.deleteBackward()
+        XCTAssertEqual(composer.draft.text, "今日はです")
+        let text = "there’s a well-known test"
+        for (word, offset) in [("there’s", 1), ("well-known", 15)] {
+            XCTAssertEqual(KeyboardComposer.wordRange(at: offset, in: text), (text as NSString).range(of: word))
+        }
+        let preview = KeyboardPreviewText.Transcript()
+        preview.render("café here", selection: nil)
+        preview.render("cafe\u{301} here", selection: nil)
+        XCTAssertEqual(preview.text.utf16.count, 10)
+    }
+
+    func testOldEditingCallbacksAreInvalidImmediatelyWhenFocusChanges() {
+        let model = makeLocalHarness(LocalEngine()).model
+        let document = DocumentProxy(before: "Host")
+        activate(model, document: document)
+        defer { model.deactivate() }
+        let target = model.activeDocumentIdentifier
+        XCTAssertTrue(model.canEditHost(target))
+        model.updateDocumentContext(documentIdentifier: UUID(), selectionChanged: true, isSecureField: false)
+        XCTAssertFalse(model.canEditHost(target))
+    }
+}
 #endif

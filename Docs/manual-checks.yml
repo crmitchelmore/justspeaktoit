@@ -1028,7 +1028,7 @@ sessions:
           - "Tap Insert and immediately speak a second sentence. Tap Stop. Check that the first correction survived, each sentence appeared once, and no Return was added. Select one inserted word in the note and try a suggestion."
           - "In a conversation with yourself that offers Send on Return, dictate a test phrase and tap Send once. Start a new phrase immediately. Tap Stop on the second phrase. Try again using Cancel, changing fields, then dismissing the keyboard."
           - "With TDT v2 or v3 ready, speak different short phrases at the start, after a minute and after two minutes. Tap Stop and confirm Parakeet returns all three in order."
-        expected: "Live edits affect the draft only. Send requests submission of the whole first message once. Stop leaves the second phrase unsent. In other apps Insert keeps listening. Changing fields never submits or restarts in another field."
+        expected: "Live edits affect the draft only. Only the first message is sent. Stop leaves the second phrase unsent. In other apps Insert keeps listening. Changing fields never submits or restarts in another field."
         final_gate: false
       - id: "owner-iphone-keyboard-live-final"
         testflight_build: "pending"

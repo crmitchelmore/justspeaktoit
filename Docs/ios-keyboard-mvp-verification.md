@@ -26,8 +26,9 @@ dictation disabled. The app session remains available in each case.
 In a disposable note, [edit a live word](ios-keyboard-instant-dictation.md#editing-and-continuing)
 and use Insert twice without pausing between sentences. Verify that the next
 sentence begins with the first spoken word. Try Send in a conversation with
-yourself. Confirm exactly one request per tap, no additional message on Stop,
-and no retry if the host inserts a newline. Repeat with a keyboard dismissal
+yourself. Confirm one message is sent per tap and Stop sends no additional
+message. In a test field that advertises Send but inserts a newline, confirm
+one newline appears and listening stops. Repeat with a keyboard dismissal
 and a secure field change during finalisation. Confirm that the recording
 indicator turns off and the new field stays untouched.
 

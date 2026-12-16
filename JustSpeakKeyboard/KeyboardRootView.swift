@@ -16,6 +16,13 @@ struct KeyboardRootView: View {
 
     var body: some View {
         let surface = model.surface
+        let document = model.activeDocumentIdentifier
+        let insert: (String) -> Void = { text in
+            if model.canEditHost(document) { insertText(text) }
+        }
+        let delete: () -> Void = {
+            if model.canEditHost(document) { deleteBackward() }
+        }
         VStack(spacing: 8) {
             if case let .chip(chip) = model.pickupOffering, !model.isBusy {
                 KeyboardPickupChipRow(
@@ -25,7 +32,7 @@ struct KeyboardRootView: View {
                 )
             }
             if typesManually {
-                KeyboardTypingRows(page: $typingPage, insert: insertText, delete: deleteBackward)
+                KeyboardTypingRows(page: $typingPage, insert: insert, delete: delete)
                     .id(model.activeDocumentIdentifier)
             } else {
                 transcriptStrip(surface)
@@ -40,8 +47,8 @@ struct KeyboardRootView: View {
                     setTypingHeight(typesManually)
                 },
                 showsInputModeSwitch: showsInputModeSwitch,
-                insertText: insertText,
-                deleteBackward: deleteBackward,
+                insertText: insert,
+                deleteBackward: delete,
                 showInputModeList: showInputModeList
             )
             .id(model.activeDocumentIdentifier)

@@ -42,7 +42,7 @@ struct KeyboardPreviewText: UIViewRepresentable {
         override var canBecomeFirstResponder: Bool { false }
 
         func render(_ content: String, selection: NSRange?) {
-            guard content != text || selection != selected else { return }
+            guard !content.utf16.elementsEqual((text ?? "").utf16) || selection != selected else { return }
             let hasSelectionChange = selection != selected
             let nearBottom = contentSize.height - contentOffset.y <= bounds.height + 10
             followEnd = selection == nil && (hasSelectionChange || nearBottom)

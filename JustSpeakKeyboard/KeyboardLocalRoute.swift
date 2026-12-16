@@ -108,6 +108,8 @@ final class KeyboardLocalTake {
     private(set) var appleLive = false
     private(set) var started = false
     private var writer: KeyboardPCM16WAVWriter?
+    private var received = 0
+    private var rate: Double = 0
     private var discarded = false
 
     init(preferred: Model, fallback: Reason? = nil) {
@@ -120,6 +122,7 @@ final class KeyboardLocalTake {
 
     func begin(rate: Double, file: URL, apple: Bool) {
         started = true
+        self.rate = rate
         appleLive = apple
         guard usesParakeet else { return }
         guard rate.isFinite, (8_000...48_000).contains(rate),
@@ -131,6 +134,7 @@ final class KeyboardLocalTake {
 
     func accept(_ samples: [Int16], sendToApple: () -> Bool) {
         guard !discarded else { return }
+        received += samples.count
         if appleLive, !sendToApple() { appleLive = false }
         guard let writer else { return }
         let expected = writer.sampleCount + samples.count
@@ -141,8 +145,13 @@ final class KeyboardLocalTake {
         if writer.sampleCount != expected { dropParakeet(.unavailable) }
     }
 
-    /// Only Apple-only recordings keep their existing duration policy.
+    /// Include elapsed audio if a real failure drops the TDT path mid-take.
     var appleOnlyLimit: Int? { usesParakeet ? nil : 120 }
+
+    var appleLimitReached: Bool {
+        guard let appleOnlyLimit, appleLive, rate > 0 else { return false }
+        return Double(received) >= rate * Double(appleOnlyLimit)
+    }
 
     /// Give each additional five seconds of audio another second to decode
     /// after Stop. No inference timer runs while the user is speaking.

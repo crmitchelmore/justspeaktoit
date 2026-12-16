@@ -8,6 +8,22 @@ import SpeakCore
 /// engine run is dropped here rather than reaching the machine.
 @MainActor
 final class KeyboardDirectCaptureSession {
+    static func makeDefaultEngine() -> any KeyboardDictationEngineProtocol {
+        #if IOS_KEYBOARD_WEB_CAPTURE
+        if #available(macOS 26.0, iOS 26.0, *) {
+            return KeyboardWebSpeechEngine()
+        }
+        #endif
+        return KeyboardDictationEngine()
+    }
+
+    static var buildDirectCapturePolicy: KeyboardCapturePlanner.DirectCapturePolicy {
+        #if IOS_KEYBOARD_WEB_CAPTURE || IOS_KEYBOARD_DIRECT_CAPTURE
+        if #available(macOS 26.0, iOS 26.0, *) { return .enabled }
+        #endif
+        return .disabled
+    }
+
     private var machine = KeyboardDictationMachine()
     private let engine: any KeyboardDictationEngineProtocol
     private var activeRunID: UUID?

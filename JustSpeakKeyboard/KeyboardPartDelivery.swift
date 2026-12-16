@@ -27,10 +27,14 @@ final class KeyboardPartDelivery {
     private var complete = false
     private var task: Task<Void, Never>?
 
+    static func accepts(_ target: KeyboardFieldTraits?, start: KeyboardDocumentReads?) -> Bool {
+        guard let target, let start, !start.isSecureField, start.documentIdentifier == target.document,
+              start.selected?.isEmpty != false else { return false }
+        return !target.offersSend || !target.hasText || !Self.isEmpty(start)
+    }
+
     init?(target: KeyboardFieldTraits, start: KeyboardDocumentReads) {
-        guard !start.isSecureField, start.documentIdentifier == target.document,
-              start.selected?.isEmpty != false,
-              !target.offersSend || !target.hasText || !Self.isEmpty(start) else { return nil }
+        guard Self.accepts(target, start: start) else { return nil }
         self.target = target
         self.start = start
     }

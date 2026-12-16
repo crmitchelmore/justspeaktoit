@@ -9,13 +9,15 @@ final class KeyboardDocumentSession {
     struct Snapshot: Equatable {
         let beforeInput: String?
         let afterInput: String?
+        let selectedText: String?
 
         static func == (lhs: Snapshot, rhs: Snapshot) -> Bool {
             Self.scalarExact(lhs.beforeInput, rhs.beforeInput)
                 && Self.scalarExact(lhs.afterInput, rhs.afterInput)
+                && Self.scalarExact(lhs.selectedText, rhs.selectedText)
         }
 
-        fileprivate static func scalarExact(_ lhs: String?, _ rhs: String?) -> Bool {
+        static func scalarExact(_ lhs: String?, _ rhs: String?) -> Bool {
             switch (lhs, rhs) {
             case let (.some(lhs), .some(rhs)):
                 lhs.unicodeScalars.elementsEqual(rhs.unicodeScalars)
@@ -48,6 +50,7 @@ final class KeyboardDocumentSession {
         deleteBackward: @escaping () -> Void,
         contextBeforeInput: @escaping () -> String?,
         contextAfterInput: @escaping () -> String?,
+        selectedText: @escaping () -> String? = { nil },
         isProperNoun: ((String) -> Bool)? = nil
     ) {
         self.insertText = insertText
@@ -56,7 +59,8 @@ final class KeyboardDocumentSession {
         self.readSnapshot = {
             Snapshot(
                 beforeInput: contextBeforeInput(),
-                afterInput: contextAfterInput()
+                afterInput: contextAfterInput(),
+                selectedText: selectedText()
             )
         }
     }

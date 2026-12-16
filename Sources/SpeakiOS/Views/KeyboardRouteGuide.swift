@@ -53,13 +53,14 @@ struct KeyboardRouteGuide: View {
             }
             .accessibilityIdentifier("keyboardChooseTranscriptionModel")
             if automatic {
-                Text("Apple shows live words for up to two minutes. For takes up to a minute, Parakeet can "
-                    + "transcribe the entire recording when you stop. Apple finishes longer takes and steps in if "
-                    + "Parakeet isn’t ready. Cohere, Whisper and cloud models use a session.")
+                Text("Parakeet records until you tap Stop, even for longer messages. Apple Speech shows live words "
+                    + "and can finish if Parakeet isn’t ready. Apple-only takes last up to two minutes. "
+                    + "Cohere, Whisper and cloud models use a session.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text("Session-free takes go straight into the current field without saving to History. "
-                    + "Switching fields or closing the keyboard cancels the take. Use a session for longer recordings.")
+                    + "Tap a word to edit it. Send or Insert finishes one part and keeps listening. "
+                    + "Switching fields or closing the keyboard cancels the take.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 if #available(iOS 26, *) {

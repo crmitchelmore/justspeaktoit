@@ -17,7 +17,7 @@ struct KeyboardRootView: View {
     var body: some View {
         let surface = model.surface
         VStack(spacing: 8) {
-            if case let .chip(chip) = model.pickupOffering {
+            if case let .chip(chip) = model.pickupOffering, !model.isBusy {
                 KeyboardPickupChipRow(
                     chip: chip,
                     insert: { model.insertPendingPickup() },
@@ -26,6 +26,7 @@ struct KeyboardRootView: View {
             }
             if typesManually {
                 KeyboardTypingRows(page: $typingPage, insert: insertText, delete: deleteBackward)
+                    .id(model.activeDocumentIdentifier)
             } else {
                 transcriptStrip(surface)
             }
@@ -43,6 +44,7 @@ struct KeyboardRootView: View {
                 deleteBackward: deleteBackward,
                 showInputModeList: showInputModeList
             )
+            .id(model.activeDocumentIdentifier)
         }
         .padding(.horizontal, 10)
         .padding(.top, 8)
@@ -60,26 +62,7 @@ struct KeyboardRootView: View {
                 .foregroundStyle(Self.tint(surface.stripTone))
                 .padding(.top, 2)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                if let label = surface.recognitionLabel {
-                    Text(label)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.72)
-                        .accessibilityIdentifier("keyboardRecognitionModels")
-                }
-                Text(statusText(surface))
-                    .font(.subheadline.weight(surface.showsLiveText ? .medium : .regular))
-                    .foregroundStyle(surface.showsLiveText ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-                    .lineLimit(surface.recognitionLabel == nil ? 3 : 2)
-                    .truncationMode(surface.showsLiveText ? .head : .tail)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.updatesFrequently)
-                    .accessibilityLabel(surface.showsLiveText ? surface.stripAccessibilityLabel : statusText(surface))
-                    .accessibilityIdentifier("keyboardLiveTranscript")
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            transcriptContent(surface)
             if surface.localDecision == .polish, surface.micConnectsApp {
                 Button("Skip polish") { model.skipPolishForThisKeyboard() }
                     .font(.footnote.weight(.semibold))
@@ -93,7 +76,7 @@ struct KeyboardRootView: View {
                 .font(.footnote.weight(.semibold))
                 .accessibilityHint("Leaves the previous dictation in History so you can start a new one here.")
                 .accessibilityIdentifier("keyboardKeepInHistory")
-            } else if surface.showsCancel {
+            } else if surface.showsCancel || model.continuing != nil {
                 Button("Cancel") {
                     model.cancelTapped()
                 }
@@ -111,13 +94,47 @@ struct KeyboardRootView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.vertical, 7)
         .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
         .background(.background.opacity(0.72), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .animation(.easeInOut(duration: 0.15), value: surface.stripText)
+
+    }
+
+    private func transcriptContent(_ surface: KeyboardSurfaceState) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            let label = model.continuing == nil ? surface.recognitionLabel : "Listening · Finishing previous part…"
+            if let label {
+                Text(label)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .accessibilityIdentifier("keyboardRecognitionModels")
+            }
+            if model.editsPreview, !model.liveText.isEmpty {
+                let rendered = model.liveText
+                KeyboardPreviewText(text: rendered, selection: model.composer.selection) { offset, caret in
+                    model.selectPreview(at: offset, in: rendered, caret: caret)
+                }
+                .frame(minHeight: 48, maxHeight: 62)
+                .clipped()
+            } else {
+                Text(statusText(surface))
+                    .font(.subheadline.weight(surface.showsLiveText ? .medium : .regular))
+                    .foregroundStyle(surface.showsLiveText ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                    .lineLimit(surface.recognitionLabel == nil ? 3 : 2)
+                    .truncationMode(surface.showsLiveText ? .head : .tail)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .accessibilityLabel(model.partNotice ?? surface.stripAccessibilityLabel)
+                    .accessibilityIdentifier("keyboardLiveTranscript")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func statusText(_ surface: KeyboardSurfaceState) -> String {
+        if let notice = model.partNotice { return notice }
         guard !surface.showsLiveText else { return surface.stripText }
         switch surface.phase {
         case .handoff(.targetChanged, _) where model.handoff.savedElsewhere != nil:

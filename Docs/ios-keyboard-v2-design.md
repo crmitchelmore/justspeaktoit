@@ -21,7 +21,7 @@ compatibility require [device checks](ios-keyboard-mvp-verification.md).
 | Polish enabled | Keep the session unless the user explicitly allows skipping polish for session-free dictation. |
 | Cohere, WhisperKit or cloud | Start a session to run the chosen model and preserve its mode. Apple Speech only is a separate user choice. |
 
-The keyboard records the same samples into a temporary file for TDT and sends them to Apple's installed speech recognizer. It never inserts the live hypothesis. If the file, Neural Engine, load budget or final inference fails, use the completed Apple transcript. At one minute a live Apple take continues on Apple alone, up to two minutes. If no Apple language is ready, TDT can still finish a one-minute take without a preview. When neither can run, offer the app session.
+The keyboard records the same samples into a temporary file for TDT and sends them to Apple's installed speech recognizer. It never inserts the live hypothesis. If the file, Neural Engine, load budget or final inference fails, use the completed Apple transcript. Parakeet records until Stop, including when no Apple preview is available. Takes longer than the 15-second decoder window use FluidAudio’s disk-backed processing. The post-stop timeout grows with the amount of audio. Apple-only takes retain a two-minute limit. When neither can run, offer the app session.
 
 The local WebKit page opens only on a mic gesture. It has no network
 connections and receives no keyboard document text. Only the page’s own

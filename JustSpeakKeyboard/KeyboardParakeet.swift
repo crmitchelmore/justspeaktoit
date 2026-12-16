@@ -104,12 +104,18 @@ final class KeyboardParakeet {
             guard fileURL.isFileURL else { throw KeyboardParakeetError.recording }
             let file = try AVAudioFile(forReading: fileURL)
             let rate = file.processingFormat.sampleRate
-            // The recorder stops at 60 seconds. Allow for its final buffer.
             guard file.processingFormat.channelCount == 1, (8_000...48_000).contains(rate),
-                  file.length > 0, Double(file.length) <= 61 * rate else { throw KeyboardParakeetError.recording }
-            try KeyboardParakeetMemory.checkRecording(seconds: Double(file.length) / rate)
+                  file.length > 0 else { throw KeyboardParakeetError.recording }
+            let duration = Double(file.length) / rate
+            try KeyboardParakeetMemory.checkRecording(seconds: duration)
             try Task.checkCancellation()
             var decoder = try TdtDecoderState()
+            // Decode long takes in overlapping windows. The URL stays on disk
+            // and FluidAudio merges the windows into one transcript.
+            if duration > KeyboardParakeetMemory.windowSeconds {
+                let result = try await loaded.manager.transcribeDiskBacked(fileURL, decoderState: &decoder)
+                return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
             let result = try await loaded.manager.transcribe(fileURL, decoderState: &decoder)
             return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -133,7 +139,9 @@ final class KeyboardParakeet {
         let worker = running?.worker
         cleanup = Task.detached {
             await worker?.value
+            let retiring = KeyboardParakeetMemory.encoderFootprint
             await manager.cleanup()
+            await KeyboardParakeetMemory.waitForEncoderRelease(from: retiring)
         }
     }
 
@@ -220,7 +228,7 @@ enum KeyboardParakeetError: LocalizedError {
         case .load: return "The keyboard couldn’t load Parakeet. Check the download in Just Speak."
         case .interrupted: return "Parakeet was interrupted. Try again in five minutes or start a session."
         case .busy: return "Parakeet is still finishing the previous request."
-        case .recording: return "Record up to one minute with Parakeet in the keyboard."
+        case .recording: return "Parakeet couldn’t read the recording. Try again."
         case .recognition: return "Parakeet couldn’t transcribe this recording."
         }
     }

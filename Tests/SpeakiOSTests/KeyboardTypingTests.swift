@@ -54,6 +54,23 @@ final class KeyboardTypingTests: XCTestCase {
         XCTAssertEqual(field.text, "q")
     }
 
+    func testDeletePressCannotBeRedirectedToAnotherTarget() {
+        let key = TypingButton(type: .custom)
+        var draft = 0
+        var host = 0
+        key.repeats = true
+        key.action = { draft += 1 }
+        key.sendActions(for: .touchDown)
+        key.action = { host += 1 }
+        key.sendActions(for: .touchUpInside)
+        XCTAssertEqual(draft, 1)
+        XCTAssertEqual(host, 0)
+        key.sendActions(for: .touchDown)
+        key.endPress()
+        key.sendActions(for: .touchUpInside)
+        XCTAssertEqual(host, 0)
+    }
+
     func testKeyTitlesMeetContrastAtRestAndWhileHeld() throws {
         let key = TypingButton(type: .custom)
         key.setTitle("A", for: .normal)

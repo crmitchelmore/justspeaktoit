@@ -2,6 +2,22 @@
 
 On the private owner Alpha, compatible iOS 26+ keyboards can use Apple Speech or Parakeet TDT without a session. Choose Settings › Recording & Shortcuts › Set Up Keyboard to change that preference. Tap Speak and wait for Listening. With Parakeet selected, Apple shows live words and Parakeet TDT supplies the final text when available. The keyboard names the actual final model, including when Apple finishes instead. For Realtime, download TDT v2 in Set Up Keyboard to enable the keyboard’s Parakeet pass. Session-free dictation inserts directly into the field and does not save to History.
 
+Parakeet keeps recording until you stop or finish a part. It uses a temporary file to transcribe long takes in sections. Time alone never switches a Parakeet take to Apple Speech. Apple-only takes retain a two-minute limit.
+
+## Editing and continuing
+
+On the private owner Alpha, tap a live word to see replacements. Tap a replacement to use it, or tap the word again to position the cursor. Space and Delete edit the preview. With a word highlighted, Delete removes that word. Close the suggestions to go back to the end. Corrections are matched to the confirmed transcript before insertion. If recognition fails, the keyboard never submits the unconfirmed preview. You can also select a word in the host app after insertion to see local alternatives.
+
+![A highlighted word and three replacement suggestions above the Space, Delete and Send controls](ios-keyboard-typing/live-edit.png)
+
+The keyboard can offer the original recognition, similar words in the sentence, common English sound-alikes and spelling suggestions. Only the selected word goes to the device spell checker. These suggestions use no network service.
+
+- **Stop** finishes the current take and inserts the result once.
+- **Insert** finishes one part in an ordinary field and keeps listening. Use the app’s own control to send the message.
+- **Send** appears in fields whose Return key is configured for sending. While recording, tapping it finishes the current part, inserts the result, and requests Return once for the entire message, including any text already in the field. The app decides whether that sends. If the field clears, listening continues. If it stays filled, check the message in the app before resuming. No further message is submitted automatically.
+
+The microphone stays open at the boundary. While waiting for the previous result and the next recognizer, the keyboard holds up to eight seconds of new audio in memory. An interruption or full buffer stops continuation and discards that audio. Cancel, moving to another field or dismissing the keyboard ends the take. App sessions still use their own Stop and insert flow.
+
 ## Using an app session
 
 Start a keyboard session in Just Speak. The app requests microphone permission and keeps its foreground-started input available for five minutes, with the system mic indicator visible. Only a tap on Speak in the keyboard starts a dictation. The app discards idle buffers. Opening the app after expiry or process death requires a fresh Start.

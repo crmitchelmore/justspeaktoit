@@ -4,11 +4,13 @@ import Foundation
 import SpeakCore
 import UIKit
 
+extension KeyboardWebAudioCapture: KeyboardPCMSource {}
+
 /// One WebKit microphone feeds the on-device Apple preview and the local
 /// Parakeet recording. Only a confirmed final can reach the document.
 @available(iOS 26, *)
 @MainActor
-final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
+final class KeyboardWebSpeechEngine: KeyboardSegmenting {
     typealias Model = KeyboardLocalDictation.Model
     var onEvent: ((UUID, KeyboardDictationMachine.Event) -> Void)?
     var onPreview: ((String) -> Void)?
@@ -18,7 +20,8 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
     private(set) var canRetryInKeyboard = false
 
     private static weak var owner: KeyboardWebSpeechEngine?
-    private let capture = KeyboardWebAudioCapture()
+    private let microphone = KeyboardWebAudioCapture()
+    private lazy var capture = KeyboardContinuationAudio(source: microphone)
     private let parakeet = KeyboardParakeet.shared
     private var chosen: KeyboardDictationProfileOption?
     private var activeRunID: UUID?
@@ -33,7 +36,7 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
 
     func attach(to host: UIView, allowed: @escaping () -> Bool) {
         permitted = allowed
-        capture.attach(to: host) {
+        microphone.attach(to: host) {
             allowed() && !KeyboardLocalDictation.sessionsOnly && KeyboardLocalDictation.microphoneGranted
                 && KeyboardInstantDictationStore.shared.activeSession() == nil
         }
@@ -74,10 +77,12 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
         canRetryInKeyboard = false
         failureNotice = nil
         guard activeRunID == nil, permitted(), let chosen, let model = Model(profile: chosen) else {
+            if activeRunID == nil { discardContinuation() }
             onEvent?(runID, .captureFailed(.microphoneUnavailable))
             return
         }
-        guard Self.owner == nil else {
+        guard Self.owner == nil || (Self.owner === self && capture.waitingForNextRun) else {
+            discardContinuation()
             canRetryInKeyboard = true
             failureNotice = "Finish dictating in the other keyboard, then tap Speak."
             onEvent?(runID, .captureFailed(.microphoneUnavailable))
@@ -85,17 +90,11 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
         }
         Self.owner = self
         activeRunID = runID
+        guard capture.prepare() else { continuationFailed(id: runID); return }
         isStopping = false
         let take = KeyboardLocalTake(preferred: model)
         self.take = take
-        if model != .apple {
-            if KeyboardLocalDictation.isPublished(model) {
-                warm(model)
-                if !warmup.isPendingOrReady(model) { take.dropParakeet(.memory) }
-            } else {
-                take.dropParakeet(.missing)
-            }
-        }
+        prepareParakeet(take)
         bindCapture(id: runID)
         expire(runID, after: 40)
         task = Task { [weak self] in
@@ -111,6 +110,14 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
             guard self.activeRunID == runID, !Task.isCancelled else { return }
             await self.openMic(id: runID, take: take)
         }
+    }
+
+    private func prepareParakeet(_ take: KeyboardLocalTake) {
+        let model = take.preferred
+        guard model != .apple else { return }
+        guard KeyboardLocalDictation.isPublished(model) else { take.dropParakeet(.missing); return }
+        warm(model)
+        if !warmup.isPendingOrReady(model) { take.dropParakeet(.memory) }
     }
 
     private func openMic(id: UUID, take: KeyboardLocalTake) async {
@@ -187,12 +194,17 @@ final class KeyboardWebSpeechEngine: KeyboardLocalRoute {
 @available(iOS 26, *)
 extension KeyboardWebSpeechEngine {
     private func bindCapture(id: UUID) {
-        capture.onStarted = { [weak self] rate in
+        capture.onStarted = { [weak self] rate, bufferedSeconds in
             guard let self, self.activeRunID == id, let take = self.take else { return }
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("take-\(id.uuidString).wav")
             take.begin(rate: rate, file: url, apple: self.liveSession != nil)
             guard take.canRecord else { self.fail(.speechRecognitionUnavailable, id: id); return }
-            self.boundDuration(id: id, seconds: take.appleLive ? 120 : 60)
+            if let limit = take.appleOnlyLimit {
+                self.expire(id, after: limit - bufferedSeconds, stop: true)
+            }
+        }
+        capture.onReady = { [weak self] in
+            guard let self, self.activeRunID == id else { return }
             self.onEvent?(id, .captureStarted)
             self.publishRecognition()
         }
@@ -209,9 +221,9 @@ extension KeyboardWebSpeechEngine {
             if wasLive && !take.appleLive { self.closeApple() }
             if wasWriting != take.usesParakeet || wasLive != take.appleLive { self.publishRecognition() }
             guard take.canRecord else { self.fail(.speechRecognitionUnavailable, id: id); return }
-            if take.shouldStop && !self.isStopping { self.onEvent?(id, .stopTapped) }
         }
         capture.onError = { [weak self] in self?.fail(.microphoneUnavailable, id: id) }
+        capture.onInterruption = { [weak self] in self?.continuationFailed(id: id) }
         capture.onStopped = { [weak self] in
             guard let self, self.activeRunID == id, self.isStopping else { return }
             self.finish(id)
@@ -228,11 +240,24 @@ extension KeyboardWebSpeechEngine {
         ))
     }
 
+    func continueAfterStop() { capture.continueAfterStop() }
+
+    func discardContinuation() {
+        capture.discardContinuation()
+        if activeRunID == nil, Self.owner === self { Self.owner = nil }
+    }
+
+    private func continuationFailed(id: UUID) {
+        canRetryInKeyboard = true
+        failureNotice = "Listening was interrupted. Tap Speak and repeat the next message."
+        fail(.audioInterrupted, id: id)
+    }
+
     func stop(runID: UUID) {
         guard activeRunID == runID, !isStopping else { return }
         isStopping = true
         publishRecognition()
-        expire(runID, after: 28)
+        expire(runID, after: 28 + (take?.extraDecodeSeconds ?? 0))
         capture.stop()
     }
 
@@ -259,7 +284,7 @@ extension KeyboardWebSpeechEngine {
                 let status = KeyboardRecognition(
                     model: result.model, appleLive: take.appleLive, stage: .inserted, fallback: result.fallback
                 )
-                self.teardown()
+                self.teardown(allowContinuation: !result.text.isEmpty)
                 self.onRecognitionChange?(status)
                 self.onEvent?(id, .finalized(result.text))
             } catch {
@@ -290,28 +315,19 @@ extension KeyboardWebSpeechEngine {
             return try await CaptureDeadline.result(of: { [weak self] in
                 guard let self, self.activeRunID == id else { throw CancellationError() }
                 return try await self.parakeet.transcribe(fileURL: file, modelID: model.identifier)
-            }, orNilAfter: hasApple ? 5 : 15)
+            }, orNilAfter: Double(take.extraDecodeSeconds + (hasApple ? 5 : 15)))
         } catch KeyboardParakeetError.memory {
             take.dropParakeet(.memory)
             return nil
         }
     }
 
-    private func boundDuration(id: UUID, seconds: Int) {
+    private func expire(_ id: UUID, after seconds: Int, stop: Bool = false) {
         deadline?.cancel()
         deadline = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled, let self, self.activeRunID == id, !self.isStopping else { return }
-            self.onEvent?(id, .stopTapped)
-        }
-    }
-
-    private func expire(_ id: UUID, after seconds: Int) {
-        deadline?.cancel()
-        deadline = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled else { return }
-            self?.fail(.speechRecognitionUnavailable, id: id)
+            guard !Task.isCancelled, let self, self.activeRunID == id else { return }
+            if stop { self.onEvent?(id, .stopTapped) } else { self.fail(.speechRecognitionUnavailable, id: id) }
         }
     }
 
@@ -328,6 +344,7 @@ extension KeyboardWebSpeechEngine {
     }
 
     func memoryWarning() {
+        capture.interruptIfBuffering()
         if let id = activeRunID, let take {
             guard liveSession != nil || (isStopping && take.appleLive) else {
                 failureNotice = "Low keyboard memory. Start a session in Just Speak."
@@ -348,15 +365,20 @@ extension KeyboardWebSpeechEngine {
         converter = KeyboardSpeechConverter()
     }
 
-    private func teardown() {
-        if Self.owner === self { Self.owner = nil }
+    private func teardown(allowContinuation: Bool = false) {
+        let retaining = allowContinuation && capture.holdForRestart { [weak self] in
+            if Self.owner === self { Self.owner = nil }
+        }
+        if !retaining {
+            if Self.owner === self { Self.owner = nil }
+            capture.cancel()
+        }
         activeRunID = nil
         isStopping = false
         deadline?.cancel()
         deadline = nil
         task?.cancel()
         task = nil
-        capture.cancel()
         take?.discard()
         take = nil
         closeApple()

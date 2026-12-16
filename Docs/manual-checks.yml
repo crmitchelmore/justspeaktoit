@@ -1015,6 +1015,21 @@ sessions:
           - "Switch to Whisper Tiny and back. While loading, change to Remote in the other pane and verify the late result cannot change the selection."
         expected: "Each local recording stays on device. Successful takes appear once with the right model. Loading shows progress. Failure keeps the prior choice and offers a retry or smaller model. Returning to Remote hides downloads and prevents a stale selection."
         final_gate: false
+      - id: "owner-iphone-keyboard-edits"
+        testflight_build: "pending"
+        issues:
+          - 661
+        title: "Edit live words and keep dictating between messages"
+        minutes: 7
+        core: false
+        build: "Private iOS 26+ Alpha with Full Access, microphone permission, Apple Speech and Parakeet TDT"
+        steps:
+          - "Turn on session-free dictation, skip polish and end any app session. In a blank note, dictate a short sentence. Tap a word such as their, choose a replacement, then keep speaking. Tap a word twice to position the cursor and try Space and Delete."
+          - "Tap Insert and immediately speak a second sentence. Tap Stop. Check that the first correction survived, each sentence appeared once, and no Return was added. Select one inserted word in the note and try a suggestion."
+          - "In a conversation with yourself that offers Send on Return, dictate a test phrase and tap Send once. Start a new phrase immediately. Tap Stop on the second phrase. Try again using Cancel, changing fields, then dismissing the keyboard."
+          - "With TDT v2 or v3 ready, speak different short phrases at the start, after a minute and after two minutes. Tap Stop and confirm Parakeet returns all three in order."
+        expected: "Live edits affect the draft only. Send requests submission of the whole first message once. Stop leaves the second phrase unsent. In other apps Insert keeps listening. Changing fields never submits or restarts in another field."
+        final_gate: false
       - id: "owner-iphone-keyboard-live-final"
         testflight_build: "pending"
         issues:

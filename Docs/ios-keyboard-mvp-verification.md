@@ -10,16 +10,26 @@ Check the system microphone indicator before Speak, during recording and
 after Stop. Confirm live Apple words appear before Stop and compare them
 with the final Parakeet result. Try a cold take while TDT is warming, then a
 second take after it is ready. Confirm the label changes to Apple final
-on memory pressure or when the take passes one minute. Verify there is
-no duplicate insertion, even if the two recognizers disagree. Verify one insertion, no retained temporary clip and no app
-launch. Check first load, a second take, silence, a short push-to-talk,
-a sixty-second Parakeet recording and a change of field before Stop.
+on memory pressure. With each TDT model dictate past two minutes. Include
+distinct phrases at the beginning, around one minute and after two minutes.
+Check all three phrases and the final model. Repeat without an Apple preview.
+Verify a single insertion, no retained temporary clip and no app launch.
+Check first load, a second take, silence, a short push-to-talk and a change
+of field before Stop.
 
 Repeat with low memory, missing language assets, denied access and an
 interruption. Verify the keyboard explains the session alternative, stops
 recording, and never uploads local audio or inserts an unfinished draft.
 Check both panes on Duo. Repeat with polish on and off and with session-free
 dictation disabled. The app session remains available in each case.
+
+In a disposable note, [edit a live word](ios-keyboard-instant-dictation.md#editing-and-continuing)
+and use Insert twice without pausing between sentences. Verify that the next
+sentence begins with the first spoken word. Try Send in a conversation with
+yourself. Confirm exactly one request per tap, no additional message on Stop,
+and no retry if the host inserts a newline. Repeat with a keyboard dismissal
+and a secure field change during finalisation. Confirm that the recording
+indicator turns off and the new field stays untouched.
 
 ## Standard builds and session fallback
 

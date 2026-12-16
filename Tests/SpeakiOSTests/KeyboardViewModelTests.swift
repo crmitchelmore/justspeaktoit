@@ -2,6 +2,8 @@
 import Foundation
 import SpeakCore
 import XCTest
+import SwiftUI
+import UIKit
 
 // swiftlint:disable file_length
 
@@ -31,7 +33,11 @@ final class KeyboardViewModelTests: XCTestCase {
         }
     }
 
-    private final class LocalEngine: FakeEngine, KeyboardLocalRoute {
+    private final class LocalEngine: FakeEngine, KeyboardSegmenting {
+        var splits = 0
+        var discards = 0
+        func continueAfterStop() { splits += 1 }
+        func discardContinuation() { discards += 1 }
         var onPreview: ((String) -> Void)?
         var onRecognitionChange: ((KeyboardRecognition?) -> Void)?
         var hasMemory = true
@@ -57,6 +63,9 @@ final class KeyboardViewModelTests: XCTestCase {
     private final class DocumentProxy {
         var before: String
         var after: String
+        var offersSend = false
+        var sent: [String] = []
+        var selected: String?
         var deletesScalars = false
         var contextLimit: Int?
 
@@ -73,6 +82,13 @@ final class KeyboardViewModelTests: XCTestCase {
         }
 
         func insertText(_ text: String) {
+            selected = nil
+            if text == "\n", offersSend {
+                sent.append(before + after)
+                before = ""
+                after = ""
+                return
+            }
             before += text
         }
 
@@ -1175,8 +1191,282 @@ final class KeyboardViewModelTests: XCTestCase {
             insertText: document.insertText,
             deleteBackward: document.deleteBackward,
             contextBeforeInput: { document.contextBeforeInput },
-            contextAfterInput: { document.after }
+            contextAfterInput: { document.after },
+            selectedText: { document.selected },
+            fieldTraits: {
+                KeyboardFieldTraits(document: documentIdentifier ?? Self.documentID,
+                                    offersSend: document.offersSend, hasText: !document.text.isEmpty)
+            }
         )
+    }
+}
+
+extension KeyboardViewModelTests {
+    func testEditingLivePreviewSurvivesParakeetFinalWithoutProvisionalInsertion() throws {
+        let engine = LocalEngine()
+        let model = makeLocalHarness(engine).model
+        let document = DocumentProxy(before: "")
+        activate(model, document: document)
+        defer { model.deactivate() }
+        model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.last)
+        engine.emit(.captureStarted, for: id)
+        engine.onPreview?("See you over their")
+        model.selectPreview(at: 15, in: model.liveText)
+        let choice = try XCTUnwrap(model.composer.choices.first { $0.word == "there" })
+        engine.onPreview?("See you over their today")
+        model.chooseWord(choice)
+        XCTAssertEqual(model.liveText, "See you over there today")
+        XCTAssertEqual(document.text, "")
+        model.micTapped()
+        engine.emit(.finalized("See you over their today."), for: id)
+        XCTAssertEqual(document.text, "See you over there today.")
+    }
+
+    func testDeleteSpaceAndCaretAffectPreviewOnlyAndCancelErasesChanges() throws {
+        let engine = LocalEngine()
+        let model = makeLocalHarness(engine).model
+        let document = DocumentProxy(before: "original")
+        activate(model, document: document)
+        defer { model.deactivate() }
+        model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.last)
+        engine.emit(.captureStarted, for: id)
+        engine.onPreview?("note book 🌼")
+        model.editPreview(delete: true)
+        XCTAssertEqual(model.liveText, "note book ")
+        model.selectPreview(at: 5, in: model.liveText, caret: true)
+        model.editPreview(delete: true)
+        XCTAssertEqual(model.liveText, "notebook ")
+        model.editPreview(delete: false)
+        XCTAssertEqual(model.liveText, "note book ")
+        model.cancelTapped()
+        XCTAssertEqual(model.liveText, "")
+        XCTAssertFalse(model.composer.draft.hasEdits)
+        XCTAssertEqual(document.text, "original")
+    }
+
+    func testExplicitSendOnceRestartsSameFieldAndNormalStopDoesNotSend() async throws {
+        let engine = LocalEngine()
+        let model = makeLocalHarness(engine).model
+        let document = DocumentProxy(before: "Hello")
+        document.offersSend = true
+        activate(model, document: document)
+        defer { model.deactivate() }
+        model.micTapped()
+        let first = try XCTUnwrap(engine.startedRunIDs.last)
+        engine.emit(.captureStarted, for: first)
+        engine.onPreview?("there")
+        model.finishPart(send: true)
+        model.finishPart(send: true)
+        XCTAssertEqual(engine.splits, 1)
+        XCTAssertEqual(document.text, "Hello")
+        engine.emit(.finalized("There"), for: first)
+        for _ in 0..<60 where engine.startedRunIDs.count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(document.sent, ["Hello there"])
+        XCTAssertEqual(engine.startedRunIDs.count, 2)
+        let second = try XCTUnwrap(engine.startedRunIDs.last)
+        XCTAssertNotEqual(first, second)
+        engine.emit(.captureStarted, for: second)
+        engine.emit(.finalized("late"), for: first)
+        engine.onPreview?("next")
+        model.micTapped()
+        engine.emit(.finalized("Next"), for: second)
+        XCTAssertEqual(document.sent, ["Hello there"])
+        XCTAssertEqual(document.text, "Next")
+    }
+
+    func testInsertAndContinueNeverPressesReturnInAnOrdinaryField() async throws {
+        let engine = LocalEngine()
+        let model = makeLocalHarness(engine).model
+        let document = DocumentProxy(before: "")
+        activate(model, document: document)
+        defer { model.deactivate() }
+        model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.last)
+        engine.emit(.captureStarted, for: id)
+        engine.onPreview?("One")
+        model.finishPart(send: true)
+        XCTAssertEqual(engine.splits, 0)
+        model.finishPart(send: false)
+        engine.emit(.finalized("One"), for: id)
+        for _ in 0..<50 where engine.startedRunIDs.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(document.text, "One")
+        XCTAssertTrue(document.sent.isEmpty)
+        XCTAssertEqual(engine.startedRunIDs.count, 2)
+        let second = try XCTUnwrap(engine.startedRunIDs.last)
+        engine.emit(.captureStarted, for: second)
+        engine.onPreview?("next part")
+        document.before = ""
+        model.updateDocumentContext(documentIdentifier: Self.documentID, selectionChanged: false, isSecureField: false)
+        XCTAssertEqual(model.directState, .recording)
+        model.micTapped()
+        engine.emit(.finalized("Second"), for: second)
+        XCTAssertEqual(document.text, "Second")
+        XCTAssertTrue(document.sent.isEmpty)
+    }
+
+    func testCancelledOrFailedSegmentNeverSendsOrRestarts() async throws {
+        for finish in ["cancel", "switch", "secure", "silence", "dismiss", "failed"] {
+            let engine = LocalEngine()
+            let model = makeLocalHarness(engine).model
+            let document = DocumentProxy(before: "Keep")
+            document.offersSend = true
+            activate(model, document: document)
+            defer { model.deactivate() }
+            model.micTapped()
+            let id = try XCTUnwrap(engine.startedRunIDs.last)
+            engine.emit(.captureStarted, for: id)
+            engine.onPreview?("draft")
+            model.finishPart(send: true)
+            switch finish {
+            case "cancel": model.cancelTapped()
+            case "switch": model.updateDocumentContext(documentIdentifier: UUID(), selectionChanged: true,
+                                                        isSecureField: false)
+            case "secure": model.updateDocumentContext(documentIdentifier: Self.documentID, selectionChanged: false,
+                                                        isSecureField: true)
+            case "dismiss": model.deactivate()
+            case "failed": engine.emit(.captureFailed(.audioInterrupted), for: id)
+            default: break
+            }
+            engine.emit(.finalized(finish == "silence" ? "" : "Late"), for: id)
+            await Task.yield()
+            XCTAssertEqual(document.text, "Keep", finish)
+            XCTAssertTrue(document.sent.isEmpty, finish)
+            XCTAssertEqual(engine.startedRunIDs.count, 1, finish)
+            XCTAssertNil(model.continuing, finish)
+            XCTAssertEqual(engine.discards, 1, finish)
+        }
+    }
+
+    func testHostSelectionOffersReplacementsOnlyInTheSameNonsecureContext() throws {
+        let engine = LocalEngine()
+        let model = makeLocalHarness(engine).model
+        let document = DocumentProxy(before: "Over ")
+        document.selected = "their"
+        activate(model, document: document)
+        defer { model.deactivate() }
+        let choice = try XCTUnwrap(model.composer.choices.first { $0.word == "there" })
+        document.before = "Elsewhere "
+        model.chooseWord(choice)
+        XCTAssertEqual(document.before, "Elsewhere ")
+        model.updateDocumentContext(documentIdentifier: Self.documentID, selectionChanged: true, isSecureField: false)
+        model.chooseWord(try XCTUnwrap(model.composer.choices.first { $0.word == "there" }))
+        XCTAssertEqual(document.before, "Elsewhere there")
+        document.selected = "their"
+        model.updateDocumentContext(documentIdentifier: Self.documentID, selectionChanged: true, isSecureField: true)
+        XCTAssertTrue(model.composer.choices.isEmpty)
+    }
+}
+
+extension KeyboardViewModelTests {
+    func testEditingSurfaceFitsCompactAndStandardKeyboards() throws {
+        let engine = LocalEngine()
+        let model = makeLocalHarness(engine).model
+        let document = DocumentProxy(before: "")
+        document.offersSend = true
+        activate(model, document: document)
+        defer { model.deactivate() }
+        model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.first)
+        engine.emit(.captureStarted, for: id)
+        engine.onRecognitionChange?(.init(model: .parakeetV2, appleLive: true, stage: .listening, fallback: nil))
+        engine.onPreview?("I left the parcel over their by the front door.")
+        model.selectPreview(at: 25, in: model.liveText)
+        XCTAssertFalse(model.composer.choices.isEmpty)
+        for size in [CGSize(width: 320, height: 222), CGSize(width: 393, height: 222),
+                     CGSize(width: 690, height: 202)] {
+            let root = KeyboardRootView(model: model, showsInputModeSwitch: true, insertText: { _ in },
+                                        deleteBackward: {}, showInputModeList: { _, _ in }, setTypingHeight: { _ in })
+            let scheme: ColorScheme = size.width == 393 ? .dark : .light
+            let host = UIHostingController(rootView: root.environment(\.colorScheme, scheme))
+            // Measure the area inside the input view, with no simulated
+            // phone status bar or home indicator inside the keyboard.
+            host.safeAreaRegions = []
+            let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+            window.rootViewController = host
+            window.overrideUserInterfaceStyle = size.width == 393 ? .dark : .light
+            window.isHidden = false
+            defer { window.isHidden = true }
+            let bounds = CGRect(origin: .zero, size: size)
+            host.view.frame = bounds
+            host.view.setNeedsLayout()
+            host.view.layoutIfNeeded()
+            let fitting = host.sizeThatFits(in: size)
+            XCTAssertLessThanOrEqual(fitting.width, size.width + 1)
+            XCTAssertLessThanOrEqual(fitting.height, size.height + 1)
+            let image = UIGraphicsImageRenderer(size: size).image { _ in
+                host.view.drawHierarchy(in: bounds, afterScreenUpdates: true)
+            }
+            let attachment = XCTAttachment(image: image)
+            attachment.name = "keyboard-edit-\(Int(size.width))"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+}
+
+extension KeyboardViewModelTests {
+    func testSendRequiresVisibleFinalAndNeverRetriesReturn() throws {
+        let field = KeyboardFieldTraits(document: Self.documentID, offersSend: true, hasText: true)
+        func read(_ prefix: String, word: String? = nil) -> KeyboardDocumentReads {
+            .init(documentIdentifier: Self.documentID, isSecureField: false, before: prefix, selected: word, after: "")
+        }
+        XCTAssertNil(KeyboardPartDelivery(target: field, start: read("")))
+        let start = read("First ")
+        let part = try XCTUnwrap(KeyboardPartDelivery(target: field, start: start))
+        XCTAssertEqual(part.next(inserted: "one", field: field, reads: start), .wait)
+        XCTAssertEqual(part.next(inserted: "one", field: field, reads: read("First one")), .requestSend)
+        let hidden = KeyboardDocumentReads(documentIdentifier: Self.documentID, isSecureField: false,
+                                           before: nil, after: nil)
+        XCTAssertEqual(part.next(inserted: "one", field: field, reads: hidden), .wait)
+        XCTAssertEqual(part.next(inserted: "one", field: field, reads: read("First one")), .wait)
+        XCTAssertEqual(part.next(inserted: "one", field: field, reads: read("First one\n")), .stop)
+        XCTAssertEqual(part.next(inserted: "one", field: field, reads: read("")), .stop)
+        for invalid in [read("one"), read("Another one"), read("First one", word: "selected"), read("First")] {
+            let changed = try XCTUnwrap(KeyboardPartDelivery(target: field, start: start))
+            XCTAssertEqual(changed.next(inserted: "one", field: field, reads: invalid), .stop)
+        }
+        let changed = try XCTUnwrap(KeyboardPartDelivery(target: field, start: start))
+        XCTAssertEqual(changed.next(inserted: "one", field: nil, reads: read("First one")), .stop)
+    }
+
+    func testSelectionChangeWithoutMovingSurroundingTextCancelsPendingSend() throws {
+        let engine = LocalEngine()
+        let model = makeLocalHarness(engine).model
+        let document = DocumentProxy(before: "Hello ")
+        document.offersSend = true
+        activate(model, document: document)
+        defer { model.deactivate() }
+        model.micTapped()
+        let id = try XCTUnwrap(engine.startedRunIDs.last)
+        engine.emit(.captureStarted, for: id)
+        engine.onPreview?("there")
+        model.finishPart(send: true)
+        document.selected = "changed"
+        engine.emit(.finalized("there"), for: id)
+        XCTAssertEqual(document.text, "Hello ")
+        XCTAssertTrue(document.sent.isEmpty)
+        XCTAssertNil(model.continuing)
+    }
+
+    func testOriginalPreviewWordIsOfferedForHostSelectionButNotAfterFieldChange() throws {
+        var composer = KeyboardComposer()
+        composer.update("Bring the orchid tomorrow")
+        composer.finish(final: "Bring the package tomorrow")
+        let selection = KeyboardDocumentReads(documentIdentifier: Self.documentID, isSecureField: false,
+                                               before: "Bring the ", selected: "package", after: " tomorrow")
+        composer.observeHost(selection, language: "en-GB")
+        let original = try XCTUnwrap(composer.choices.first)
+        XCTAssertEqual(original.word, "orchid")
+        let different = KeyboardDocumentReads(documentIdentifier: UUID(), isSecureField: false,
+                                               before: "Bring the ", selected: "package", after: " tomorrow")
+        XCTAssertNil(composer.replacement(original, in: different))
+        let cleared = KeyboardDocumentReads(documentIdentifier: Self.documentID, isSecureField: false,
+                                             before: nil, after: nil)
+        composer.observeHost(cleared, language: "en-GB")
+        composer.observeHost(selection, language: "en-GB")
+        XCTAssertFalse(composer.choices.contains { $0.word == "orchid" })
     }
 }
 #endif

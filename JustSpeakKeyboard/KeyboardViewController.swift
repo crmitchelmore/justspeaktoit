@@ -87,6 +87,12 @@ final class KeyboardViewController: UIInputViewController {
             selectedText: { [weak self] in
                 self?.textDocumentProxy.selectedText
             },
+            fieldTraits: { [weak self] in
+                guard let self, self.viewIfLoaded?.window != nil, !self.documentIsSecure else { return nil }
+                let proxy = self.textDocumentProxy
+                return KeyboardFieldTraits(document: proxy.documentIdentifier,
+                                           offersSend: proxy.returnKeyType == .send, hasText: proxy.hasText)
+            },
             // Provisional text, as Apple dictation and CJK input use (#1004).
             // The caret is placed at the end of the marked range so the user
             // can keep speaking; `unmarkText()` is what commits it, and
@@ -101,6 +107,11 @@ final class KeyboardViewController: UIInputViewController {
                 self?.textDocumentProxy.unmarkText()
             }
         )
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        model.refreshEditor()
     }
 
     override func didReceiveMemoryWarning() {
@@ -162,8 +173,8 @@ final class KeyboardViewController: UIInputViewController {
     private func updatePreferredHeight() {
         let shortWindow = traitCollection.verticalSizeClass == .compact
         let wideWindow = traitCollection.horizontalSizeClass == .regular
-        var height: CGFloat = shortWindow ? 145 : 170
-        if showsTypingRows { height += shortWindow ? 38 : 50 }
+        var height: CGFloat = shortWindow ? 202 : 222
+        if showsTypingRows { height = shortWindow ? 183 : 220 }
         if wideWindow {
             height += 15
         }

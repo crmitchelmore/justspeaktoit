@@ -15,6 +15,14 @@ protocol KeyboardLocalRoute: KeyboardDictationEngineProtocol {
     func memoryWarning()
 }
 
+/// Only engines that can retain audio across an explicit boundary expose
+/// the keyboard's "and continue" action.
+@MainActor
+protocol KeyboardSegmenting: KeyboardLocalRoute {
+    func continueAfterStop()
+    func discardContinuation()
+}
+
 extension KeyboardLocalRoute {
     var failureNotice: String? { nil }
     var canRetryInKeyboard: Bool { false }
@@ -46,7 +54,7 @@ struct KeyboardRecognition: Equatable {
     typealias Model = KeyboardLocalDictation.Model
 
     enum Reason: Equatable {
-        case loading, memory, missing, unavailable, busy, longRecording
+        case loading, memory, missing, unavailable, busy
 
         var label: String {
             switch self {
@@ -55,7 +63,6 @@ struct KeyboardRecognition: Equatable {
             case .missing: return "TDT not downloaded"
             case .busy: return "Parakeet busy"
             case .unavailable: return "Parakeet unavailable"
-            case .longRecording: return "Long recording"
             }
         }
     }
@@ -101,6 +108,8 @@ final class KeyboardLocalTake {
     private(set) var appleLive = false
     private(set) var started = false
     private var writer: KeyboardPCM16WAVWriter?
+    private var received = 0
+    private var rate: Double = 0
     private var discarded = false
 
     init(preferred: Model, fallback: Reason? = nil) {
@@ -113,6 +122,7 @@ final class KeyboardLocalTake {
 
     func begin(rate: Double, file: URL, apple: Bool) {
         started = true
+        self.rate = rate
         appleLive = apple
         guard usesParakeet else { return }
         guard rate.isFinite, (8_000...48_000).contains(rate),
@@ -124,20 +134,30 @@ final class KeyboardLocalTake {
 
     func accept(_ samples: [Int16], sendToApple: () -> Bool) {
         guard !discarded else { return }
+        received += samples.count
         if appleLive, !sendToApple() { appleLive = false }
         guard let writer else { return }
         let expected = writer.sampleCount + samples.count
-        if expected > writer.sampleRate * 60, appleLive {
-            dropParakeet(.longRecording)
-            return
-        }
+        // RIFF encodes the data size in a 32-bit field. Never finalize
+        // a truncated prefix if a write would overflow the file format.
+        guard expected <= Int(UInt32.max - 36) / 2 else { return dropParakeet(.unavailable) }
         writer.append(samples: samples)
         if writer.sampleCount != expected { dropParakeet(.unavailable) }
     }
 
-    var shouldStop: Bool {
-        guard let writer, !appleLive else { return false }
-        return writer.sampleCount >= writer.sampleRate * 60
+    /// Include elapsed audio if a real failure drops the TDT path mid-take.
+    var appleOnlyLimit: Int? { usesParakeet ? nil : 120 }
+
+    var appleLimitReached: Bool {
+        guard let appleOnlyLimit, appleLive, rate > 0 else { return false }
+        return Double(received) >= rate * Double(appleOnlyLimit)
+    }
+
+    /// Give each additional five seconds of audio another second to decode
+    /// after Stop. No inference timer runs while the user is speaking.
+    var extraDecodeSeconds: Int {
+        guard let writer else { return 0 }
+        return writer.sampleCount / (writer.sampleRate * 5)
     }
 
     func dropParakeet(_ reason: Reason) {

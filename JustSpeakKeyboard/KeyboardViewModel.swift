@@ -24,6 +24,13 @@ final class KeyboardViewModel: ObservableObject {
     @Published private(set) var mode: Mode = .blocked(.fullAccessRequired)
     @Published private(set) var directState: KeyboardDictationMachine.State = .idle
     @Published private(set) var liveText = ""
+    @Published private(set) var composer = KeyboardComposer()
+    @Published private(set) var offersSend = false
+    @Published private var acceptsPart = false
+    @Published private(set) var continuing: KeyboardPartDelivery?
+    @Published private(set) var partNotice: String?
+    private var insertedPartField: UUID?
+    private var fieldTraits: () -> KeyboardFieldTraits? = { nil }
     @Published private(set) var recognition: KeyboardRecognition?
     @Published private(set) var languageChipLabel: String?
     @Published private(set) var profileChipLabel: String?
@@ -78,23 +85,14 @@ final class KeyboardViewModel: ObservableObject {
         capabilities: (@MainActor () -> DirectCaptureCapabilities)? = nil
     ) {
         self.init(
-            engine: engine ?? Self.makeDefaultEngine(),
+            engine: engine ?? KeyboardDirectCaptureSession.makeDefaultEngine(),
             handoff: KeyboardHandoffController(),
             handoffStore: .shared,
             preferences: .shared,
             deliveryStore: .shared,
-            directCapturePolicy: Self.buildDirectCapturePolicy,
+            directCapturePolicy: KeyboardDirectCaptureSession.buildDirectCapturePolicy,
             directCaptureCapabilities: capabilities ?? Self.makeDefaultCapabilities
         )
-    }
-
-    private static func makeDefaultEngine() -> any KeyboardDictationEngineProtocol {
-        #if IOS_KEYBOARD_WEB_CAPTURE
-        if #available(macOS 26.0, iOS 26.0, *) {
-            return KeyboardWebSpeechEngine()
-        }
-        #endif
-        return KeyboardDictationEngine()
     }
 
     private static func makeDefaultCapabilities() -> DirectCaptureCapabilities {
@@ -127,51 +125,7 @@ final class KeyboardViewModel: ObservableObject {
         self.directCaptureCapabilities = directCaptureCapabilities
         self.deliveryStore = deliveryStore
         self.delivery = KeyboardDeliveryCoordinator(store: deliveryStore, handoff: handoffStore)
-        localEngine?.onRecognitionChange = { [weak self] status in
-            guard let self, self.mode == .direct, self.direct.isCapturing else { return }
-            self.recognition = status
-        }
-        localEngine?.onPreview = { [weak self] text in
-            guard let self, self.mode == .direct, self.direct.isCapturing else { return }
-            self.liveText = text
-        }
-        delivery.context = { [weak self] in
-            self?.deliveryContext
-        }
-        delivery.onOfferingChange = { [weak self] offering in
-            self?.pickupOffering = offering
-        }
-        direct.localeIdentifier = { [weak self] in
-            self?.activeLocaleIdentifier ?? ""
-        }
-        direct.transformFinalTranscript = { [weak self] text in
-            guard let self else { return text }
-            return SpokenTextFormatter.format(text, options: self.spokenFormattingOptions)
-        }
-        direct.onStateChange = { [weak self] state, liveText in
-            guard let self else { return }
-            self.directState = state
-            // Keep showing the last preview while the final pass runs.
-            if state != .stopping || self.localEngine == nil { self.liveText = liveText }
-            if state == .idle || state == .starting { self.recognition = nil }
-            if case .failed = state { self.recognition = nil }
-            if state == .finished, !liveText.isEmpty {
-                self.recovery.discardActive()
-            } else if state == .starting || state == .recording {
-                self.clearUndo()
-            } else if state == .idle {
-                self.recovery.discardActive()
-            }
-        }
-        direct.onDidInsert = { [weak self] text in
-            guard let self else { return }
-            self.recordUndoableInsertion(text)
-            self.watchForCorrections(of: text)
-            self.delivery.handBackAfterInsertIfPermitted()
-        }
-        direct.onCaptureCancelled = { [weak self] in
-            self?.fallBackToHandoffIfDirectCaptureIsImpossible()
-        }
+        connectCapture()
         // Republish nested handoff changes so the shared root view refreshes.
         handoffForwarder = handoff.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
@@ -188,23 +142,69 @@ final class KeyboardViewModel: ObservableObject {
         }
     }
 
-    private static var buildDirectCapturePolicy: KeyboardCapturePlanner.DirectCapturePolicy {
-        #if IOS_KEYBOARD_WEB_CAPTURE || IOS_KEYBOARD_DIRECT_CAPTURE
-        if #available(macOS 26.0, iOS 26.0, *) { return .enabled }
-        #endif
-        return .disabled
+    private func connectCapture() {
+        localEngine?.onRecognitionChange = { [weak self] status in
+            guard let self, self.mode == .direct, self.direct.isCapturing else { return }
+            self.recognition = status
+        }
+        localEngine?.onPreview = { [weak self] text in
+            guard let self, self.mode == .direct, self.direct.isCapturing else { return }
+            guard self.directState == .recording else { return }
+            self.composer.update(text)
+            self.liveText = self.composer.draft.text
+        }
+        delivery.context = { [weak self] in
+            self?.deliveryContext
+        }
+        delivery.onOfferingChange = { [weak self] offering in
+            self?.pickupOffering = offering
+        }
+        direct.localeIdentifier = { [weak self] in
+            self?.activeLocaleIdentifier ?? ""
+        }
+        direct.transformFinalTranscript = { [weak self] text in
+            guard let self else { return text }
+            let edited = self.composer.draft.applyingEdits(to: text)
+            return SpokenTextFormatter.format(edited, options: self.spokenFormattingOptions)
+        }
+        direct.onStateChange = { [weak self] state, text in self?.directChanged(state, text: text) }
+        direct.onDidInsert = { [weak self] text in
+            guard let self else { return }
+            if let part = self.continuing {
+                self.completePart(part, inserted: text)
+                return
+            }
+            self.recordUndoableInsertion(text)
+            self.watchForCorrections(of: text)
+            self.delivery.handBackAfterInsertIfPermitted()
+        }
+        direct.onCaptureCancelled = { [weak self] in
+            self?.fallBackToHandoffIfDirectCaptureIsImpossible()
+        }
+    }
+
+    private func directChanged(_ state: KeyboardDictationMachine.State, text: String) {
+        directState = state
+        handleDraftState(state, final: text)
+        // Keep showing the last preview while the final pass runs.
+        if state != .stopping || localEngine == nil { liveText = text }
+        switch state {
+        case .idle, .starting, .failed: recognition = nil
+        default: break
+        }
+        if state == .starting || state == .recording { clearUndo() }
+        if state == .idle || (state == .finished && !text.isEmpty) { recovery.discardActive() }
     }
 
     var isCapturing: Bool {
         direct.isCapturing
     }
 
-    /// Capture or app handoff is in flight; the quick-switch chips and editing
-    /// keys stay disabled until it settles.
+    /// Model selection and direct host edits pause during capture.
     var isBusy: Bool {
         switch mode {
         case .direct:
-            return direct.isCapturing
+            return direct.isCapturing || continuing != nil
         case .handoff:
             return handoff.presentation == .starting || handoff.presentation == .recording
                 || handoff.presentation == .transcribing
@@ -248,9 +248,11 @@ final class KeyboardViewModel: ObservableObject {
     var showsLanguageChip: Bool {
         profileSelection.route == .directAppleSpeech
     }
+}
 
-    // MARK: - Lifecycle from the input view controller
+// MARK: - Lifecycle from the input view controller
 
+extension KeyboardViewModel {
     // swiftlint:disable:next function_parameter_count
     func activate(
         hasFullAccess: Bool,
@@ -266,6 +268,7 @@ final class KeyboardViewModel: ObservableObject {
         contextBeforeInput: @escaping () -> String?,
         contextAfterInput: @escaping () -> String?,
         selectedText: @escaping () -> String? = { nil },
+        fieldTraits: @escaping () -> KeyboardFieldTraits? = { nil },
         setMarkedText: ((String) -> Void)? = nil,
         unmarkText: (() -> Void)? = nil
     ) {
@@ -276,6 +279,9 @@ final class KeyboardViewModel: ObservableObject {
         self.handBack = handBack
         self.proxyInsert = insertText
         self.proxyDeleteBackward = deleteBackward
+        self.fieldTraits = fieldTraits
+        self.composer = KeyboardComposer()
+        self.partNotice = nil
         self.proxySetMarkedText = setMarkedText
         self.proxyUnmarkText = unmarkText
         self.readContext = KeyboardProxyReader(
@@ -288,7 +294,8 @@ final class KeyboardViewModel: ObservableObject {
             insertText: insertText,
             deleteBackward: deleteBackward,
             contextBeforeInput: contextBeforeInput,
-            contextAfterInput: contextAfterInput
+            contextAfterInput: contextAfterInput,
+            selectedText: selectedText
         ))
         handoffStore.recordExtensionObservation(hasFullAccess: hasFullAccess)
 
@@ -311,6 +318,7 @@ final class KeyboardViewModel: ObservableObject {
             }
         }
         configureCaptureMode()
+        refreshEditor()
         delivery.refresh()
         delivery.startObserving()
         recoverInterruptedDictationIfNeeded(documentIdentifier: documentIdentifier)
@@ -361,7 +369,7 @@ final class KeyboardViewModel: ObservableObject {
             isBlocked: isBlocked,
             documentIdentifier: currentDocumentIdentifier,
             isSecureField: isSecureField,
-            captureInFlight: handoff.isInFlight || direct.isCapturing,
+            captureInFlight: handoff.isInFlight || direct.isCapturing || continuing != nil,
             activeInputModeCount: activeInputModeCount,
             insertText: proxyInsert,
             contextBeforeInput: readContext?.before ?? { nil },
@@ -430,6 +438,10 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     func deactivate() {
+        discardPart()
+        fieldTraits = { nil }
+        composer = KeyboardComposer()
+        partNotice = nil
         // First, so nothing the teardown below triggers can advertise a target
         // or evaluate an offer for this appearance.
         micGesture.reset()
@@ -456,6 +468,16 @@ final class KeyboardViewModel: ObservableObject {
         direct.detachDocument()
     }
 
+    private func withdrawFromSecureField() {
+        delivery.withdrawForSecureField()
+        if mode == .direct, direct.isCapturing {
+            direct.invalidateDocument()
+            direct.dispatch(.targetChanged)
+        } else if mode == .handoff, handoff.isInFlight {
+            handoff.cancel()
+        }
+    }
+
     /// Every host callback carries the *current* secure-entry answer, not the
     /// one that was true when the keyboard appeared. A field can turn into a
     /// password field — or focus can move to one — without the keyboard being
@@ -469,22 +491,17 @@ final class KeyboardViewModel: ObservableObject {
         let becameSecure = isSecureField && !self.isSecureField
         currentDocumentIdentifier = documentIdentifier
         self.isSecureField = isSecureField
+        if changedDocument || isSecureField {
+            insertedPartField = nil
+            discardPart()
+            composer = KeyboardComposer()
+            partNotice = nil
+            if mode == .direct, !direct.isCapturing { direct.reset() }
+        }
+        refreshEditor()
         refreshUndoAvailability()
         noteDocumentChangeForCorrections()
-        if becameSecure {
-            // Nothing may keep aiming at a field that is now collecting a
-            // secret: withdraw the advertisement, drop the chip, and abandon
-            // any capture that was going to write into it.
-            delivery.withdrawForSecureField()
-            switch mode {
-            case .direct:
-                if direct.isCapturing { direct.dispatch(.targetChanged) }
-            case .handoff:
-                if handoff.isInFlight { handoff.cancel() }
-            case .blocked:
-                break
-            }
-        }
+        if becameSecure { withdrawFromSecureField() }
         defer { delivery.refresh() }
         switch mode {
         case .direct:
@@ -493,6 +510,7 @@ final class KeyboardViewModel: ObservableObject {
             // the bounded replacement region unprovable and pauses the run.
             if direct.isCapturing,
                changedDocument || !direct.documentAnchorIsCurrent {
+                if !changedDocument, followHostSend() { return }
                 // A new field means the proxy now reads a document this session
                 // never wrote to. Drop the anchor first, so the `.targetChanged`
                 // failure path cannot delete separator whitespace from the new
@@ -512,11 +530,13 @@ final class KeyboardViewModel: ObservableObject {
             break
         }
     }
+}
 
-    // MARK: - User intents
+// MARK: - User intents
 
+extension KeyboardViewModel {
     func micTouchDown(at timestamp: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        guard !isSecureField else { return }
+        guard !isSecureField, continuing == nil else { return }
         setupTouch = mode == .handoff && handoff.presentation == .waitingForApp
         let supportsPreRoll: Bool
         let isIdle: Bool
@@ -619,7 +639,7 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     func micTapped() {
-        guard !isSecureField else { return }
+        guard !isSecureField, continuing == nil else { return }
         let wasSetup = mode == .handoff &&
             (handoff.presentation == .waitingForApp || handoff.presentation == .openAppManually)
         refreshIdleProfile()
@@ -659,6 +679,7 @@ final class KeyboardViewModel: ObservableObject {
     }
 
     func cancelTapped() {
+        discardPart()
         switch mode {
         case .direct:
             direct.dispatch(.dismissed)
@@ -681,6 +702,7 @@ final class KeyboardViewModel: ObservableObject {
             canUndoLastDictation = false
             return
         }
+        composer = KeyboardComposer()
         for _ in 0..<deleteCount {
             proxyDeleteBackward()
         }
@@ -814,25 +836,150 @@ final class KeyboardViewModel: ObservableObject {
     }
 }
 
+// MARK: - Editing a session-free take or a selected word in the host
+
+extension KeyboardViewModel {
+    var editsPreview: Bool {
+        mode == .direct && localEngine != nil && directState == .recording && continuing == nil
+    }
+
+    var canSplit: Bool {
+        editsPreview && localEngine is KeyboardSegmenting && !isSecureField
+    }
+
+    var canFinishPart: Bool {
+        guard canSplit, acceptsPart, !composer.draft.erased else { return false }
+        return !liveText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || recognition?.appleLive == false
+    }
+
+    var partHint: String {
+        guard acceptsPart || continuing != nil else { return "Use Stop in this field" }
+        return offersSend ? "Send keeps listening" : "Insert keeps listening"
+    }
+
+    func canEditHost(_ document: UUID?) -> Bool {
+        guard let document, !isBusy, !isSecureField, document == currentDocumentIdentifier else { return false }
+        return fieldTraits()?.document == document
+    }
+
+    func refreshEditor() {
+        let field = isSecureField ? nil : fieldTraits()
+        let reads = field?.document == currentDocumentIdentifier ? documentReads() : nil
+        offersSend = field?.offersSend == true
+        acceptsPart = KeyboardPartDelivery.accepts(field, start: reads)
+        if !isBusy { composer.observeHost(reads, language: activeLocaleIdentifier) }
+    }
+
+    private func handleDraftState(_ state: KeyboardDictationMachine.State, final: String) {
+        switch state {
+        case .starting, .idle, .failed:
+            insertedPartField = nil
+            composer = KeyboardComposer()
+            discardPart()
+            partNotice = nil
+        case .stopping:
+            composer.clearSelection()
+        case .finished:
+            composer.finish(final: final)
+        case .recording:
+            break
+        }
+    }
+
+    func selectPreview(at offset: Int, in renderedText: String, caret: Bool = false) {
+        guard editsPreview, liveText.utf8.elementsEqual(renderedText.utf8) else { return }
+        if caret {
+            composer.placeCaret(at: offset)
+        } else {
+            composer.select(offset: offset, language: activeLocaleIdentifier)
+        }
+    }
+
+    func clearWordSelection() {
+        composer.clearSelection()
+    }
+
+    func chooseWord(_ choice: KeyboardComposer.Choice) {
+        guard !isSecureField, let field = fieldTraits(), field.document == currentDocumentIdentifier else { return }
+        if editsPreview {
+            composer.replace(choice)
+            liveText = composer.draft.text
+        } else if !isBusy, let word = composer.replacement(choice, in: documentReads()) {
+            clearUndo()
+            proxyInsert?(word)
+            if mode == .direct { direct.reset() }
+        }
+    }
+
+    func editPreview(delete: Bool) {
+        guard editsPreview else { return }
+        if delete { composer.deleteBackward() } else { composer.insertSpace() }
+        liveText = composer.draft.text
+    }
+}
+
+// MARK: - One explicit segment boundary
+
+extension KeyboardViewModel {
+    func finishPart(send: Bool) {
+        guard canFinishPart, let engine = localEngine as? KeyboardSegmenting,
+              let field = fieldTraits(), field.offersSend == send, field.document == currentDocumentIdentifier,
+              let initial = documentReads(), direct.documentAnchorIsCurrent,
+              let part = KeyboardPartDelivery(target: field, start: initial) else { refreshEditor(); return }
+        continuing = part
+        engine.continueAfterStop()
+        direct.dispatch(.stopTapped)
+    }
+
+    private func completePart(_ part: KeyboardPartDelivery, inserted: String) {
+        part.deliver(inserted: inserted, field: fieldTraits, reads: { [weak self] in
+            self?.documentReads()
+        }, submit: { [weak self] in self?.proxyInsert?("\n") }, onFinish: { [weak self] resume in
+            guard let self, self.continuing === part else { return }
+            guard resume else { self.stopAfterPart(part); return }
+            self.continuing = nil
+            self.direct.dispatch(.micTapped)
+            if !part.offersSend, self.direct.isCapturing {
+                self.insertedPartField = self.currentDocumentIdentifier
+            }
+        })
+    }
+
+    /// An app with its own Send button may clear the previous Insert while
+    /// the next local draft is still entirely in the keyboard. Follow this
+    /// one clear only. Any other edit or document change cancels as usual.
+    private func followHostSend() -> Bool {
+        guard let insertedPartField, insertedPartField == currentDocumentIdentifier,
+              let field = fieldTraits(), field.document == insertedPartField, !field.hasText, !isSecureField,
+              let reads = documentReads(), KeyboardPartDelivery.isEmpty(reads),
+              direct.followClearedField() else { return false }
+        self.insertedPartField = nil
+        return true
+    }
+
+    private func stopAfterPart(_ part: KeyboardPartDelivery) {
+        guard continuing === part else { return }
+        discardPart()
+        partNotice = part.offersSend
+            ? "Check the message in the app. Tap Speak to resume."
+            : "Check the text in the app. Tap Speak to resume."
+    }
+
+    private func discardPart() {
+        guard continuing != nil else { return }
+        continuing?.cancel()
+        continuing = nil
+        (localEngine as? KeyboardSegmenting)?.discardContinuation()
+    }
+}
+
 // MARK: - Learned corrections (#1651)
 
 extension KeyboardViewModel {
     /// What the proxy can read of the open field right now; `nil` when no
     /// field is open to this appearance. A password field is never read.
     private func documentReads() -> KeyboardDocumentReads? {
-        guard let currentDocumentIdentifier, let readContext else { return nil }
-        guard !isSecureField else {
-            return KeyboardDocumentReads(
-                documentIdentifier: currentDocumentIdentifier, isSecureField: true, before: nil, after: nil
-            )
-        }
-        return KeyboardDocumentReads(
-            documentIdentifier: currentDocumentIdentifier,
-            isSecureField: false,
-            before: readContext.before(),
-            selected: readContext.selected(),
-            after: readContext.after()
-        )
+        readContext?.reads(document: currentDocumentIdentifier, secure: isSecureField)
     }
 
     private func noteDocumentChangeForCorrections() {
@@ -844,11 +991,4 @@ extension KeyboardViewModel {
         guard let reads = documentReads() else { return }
         corrections.didInsert(text, into: reads)
     }
-}
-
-/// The proxy reads a learned-correction watch needs (#1651).
-private struct KeyboardProxyReader {
-    let before: () -> String?
-    let selected: () -> String?
-    let after: () -> String?
 }

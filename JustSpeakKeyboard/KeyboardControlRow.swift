@@ -2,11 +2,8 @@ import SpeakCore
 import SwiftUI
 import UIKit
 
-/// The keyboard's single control row:
-/// globe · language chip · profile chip · mic/stop · delete · return.
-///
-/// Each chip appears only when it has somewhere to switch to, and the mic
-/// drops its caption once both are present so the row never wraps.
+/// Keep the mic, spacing, deletion and submission keys in the same row
+/// throughout dictation. Suggestions take the place of the model picker.
 struct KeyboardControlRow: View {
     @ObservedObject var model: KeyboardViewModel
     let surface: KeyboardSurfaceState
@@ -19,69 +16,166 @@ struct KeyboardControlRow: View {
     let showInputModeList: (UIButton, UIEvent) -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
-            if showsInputModeSwitch {
-                InputModeSwitchButton(action: showInputModeList)
-                    .frame(width: 46, height: 46)
-                    .background(keyBackground)
-                    .accessibilityLabel("Next keyboard")
-                    .accessibilityHint("Touch and hold to choose another keyboard")
+        VStack(spacing: 6) {
+            if !typesManually {
+                accessory
             }
-
-            Button(action: toggleTyping) {
-                Image(systemName: typesManually ? "waveform" : "keyboard")
-                    .frame(minWidth: 36, minHeight: 46)
-            }
-            .background(keyBackground)
-            .disabled(model.isBusy)
-            .accessibilityLabel("Keyboard mode")
-            .accessibilityValue(typesManually ? "Typing" : "Dictation")
-            .accessibilityIdentifier("keyboardTypingToggle")
-
-            if !typesManually, let chip = model.languageChipLabel, model.showsLanguageChip, !surface.isBlocked {
-                chipButton(
-                    label: chip,
-                    accessibilityLabel: "Dictation language \(chip). Tap to switch.",
-                    identifier: "keyboardLanguageChip",
-                    action: model.cycleLanguage
-                )
-            }
-
-            if !typesManually, let chip = model.profileChipLabel, !surface.isBlocked {
-                profileMenu(label: chip)
-            }
-
-            if typesManually {
-                KeyboardTypingBottomRow(page: $typingPage, insert: insertText)
-            } else {
-                micButton
-
-                Button {
-                    deleteBackward()
-                } label: {
-                    Image(systemName: "delete.left")
-                        .font(.body.weight(.medium))
-                        .frame(width: 46, height: 46)
+            HStack(spacing: 4) {
+                if showsInputModeSwitch {
+                    InputModeSwitchButton(action: showInputModeList)
+                        .frame(width: 44, height: 46)
+                        .background(keyBackground)
+                        .accessibilityLabel("Next keyboard")
+                        .accessibilityHint("Touch and hold to choose another keyboard")
+                }
+                Button(action: toggleTyping) {
+                    Image(systemName: typesManually ? "waveform" : "keyboard")
+                        .frame(width: 44, height: 46)
                 }
                 .background(keyBackground)
-                .disabled(surface.controlsDisabled)
-                .accessibilityLabel("Delete backward")
-                .accessibilityIdentifier("keyboardDeleteButton")
+                .disabled(model.isBusy)
+                .accessibilityLabel("Keyboard mode")
+                .accessibilityValue(typesManually ? "Typing" : "Dictation")
+                .accessibilityIdentifier("keyboardTypingToggle")
 
-                Button {
-                    insertText("\n")
-                } label: {
-                    Image(systemName: "return")
-                        .font(.body.weight(.medium))
-                        .frame(width: 46, height: 46)
+                if typesManually {
+                    KeyboardTypingBottomRow(page: $typingPage, insert: insertText)
+                } else {
+                    micButton
+                    editingKeys
                 }
-                .background(keyBackground)
-                .disabled(surface.controlsDisabled)
-                .accessibilityLabel("Return")
-                .accessibilityIdentifier("keyboardReturnButton")
             }
         }
         .foregroundStyle(.primary)
+    }
+
+    @ViewBuilder
+    private var accessory: some View {
+        if !model.composer.choices.isEmpty || model.composer.selection != nil {
+            HStack(spacing: 4) {
+                if model.composer.choices.isEmpty {
+                    Text(model.composer.selection?.length == 0 ? "Editing here" : "Tap again to place the cursor")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+                ForEach(Array(model.composer.choices.enumerated()), id: \.element.id) { slot, choice in
+                    Button {
+                        model.chooseWord(choice)
+                    } label: {
+                        Text(choice.word)
+                            .font(.body.weight(.medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(keyBackground)
+                    }
+                    .accessibilityLabel("Replace with \(choice.word)")
+                    .accessibilityIdentifier("keyboardWordChoice-\(slot)")
+                }
+                Button(action: model.clearWordSelection) {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Dismiss suggestions")
+                .accessibilityIdentifier("keyboardDismissSuggestions")
+            }
+        } else if model.canSplit || model.continuing != nil {
+            HStack(spacing: 8) {
+                Text(model.liveText.isEmpty ? "Keep speaking" : "Tap a word to edit")
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                Text(model.partHint)
+            }
+            .font(.footnote)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .padding(.horizontal, 4)
+            .frame(height: 40)
+        } else if !surface.isBlocked {
+            HStack(spacing: 6) {
+                if let chip = model.languageChipLabel, model.showsLanguageChip {
+                    chipButton(
+                        label: chip,
+                        accessibilityLabel: "Dictation language \(chip). Tap to switch.",
+                        identifier: "keyboardLanguageChip",
+                        action: model.cycleLanguage
+                    )
+                }
+                if let chip = model.profileChipLabel {
+                    profileMenu(label: chip)
+                }
+            }
+        }
+    }
+
+    private var acceptsEdit: Bool {
+        if model.editsPreview { return !model.liveText.isEmpty }
+        return !surface.controlsDisabled && model.continuing == nil
+    }
+
+    @ViewBuilder
+    private var editingKeys: some View {
+        let editing = model.editsPreview
+        Button {
+            if editing { model.editPreview(delete: false) } else if !model.isBusy { insertText(" ") }
+        } label: {
+            Image(systemName: "space")
+                .font(.title2)
+                .frame(width: 48, height: 46)
+        }
+        .background(keyBackground)
+        .disabled(!acceptsEdit)
+        .accessibilityLabel("Space")
+        .accessibilityIdentifier("keyboardSpaceButton")
+
+        KeyboardTypingKey(title: "⌫", label: "Delete backward", identifier: "keyboardDeleteButton",
+                          modifier: true, repeats: true) {
+            if editing { model.editPreview(delete: true) } else if !model.isBusy { deleteBackward() }
+        }
+        // A held key must never switch its repeat action from draft to host.
+        .id(editing)
+        .frame(width: 44, height: 46)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .disabled(!acceptsEdit)
+        .opacity(acceptsEdit ? 1 : 0.45)
+
+        if model.canSplit || model.continuing != nil {
+            continueButton(send: model.offersSend)
+        } else {
+            Button {
+                if !model.isBusy { insertText("\n") }
+            } label: {
+                Image(systemName: model.offersSend ? "paperplane.fill" : "return")
+                    .font(.body.weight(.medium))
+                    .frame(width: 56, height: 46)
+            }
+            .background(keyBackground)
+            .disabled(surface.controlsDisabled)
+            .accessibilityLabel(model.offersSend ? "Send" : "Return")
+            .accessibilityIdentifier("keyboardReturnButton")
+        }
+    }
+
+    private func continueButton(send: Bool) -> some View {
+        Button {
+            model.finishPart(send: send)
+        } label: {
+            Text(send ? "Send" : "Insert")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .frame(width: 56, height: 46)
+                .background(Color.accentColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 12))
+        }
+        .foregroundStyle(Color.accentColor)
+        .disabled(!model.canFinishPart)
+        .accessibilityLabel(send ? "Send and continue" : "Insert and continue")
+        .accessibilityHint(send
+            ? "Asks the app to send the entire message and keeps listening."
+            : "Inserts this part into the field and keeps listening. Use the app to send.")
+        .accessibilityIdentifier("keyboardContinueButton")
     }
 
     /// One quick-switch chip: a key-sized button whose single tap advances the
@@ -169,22 +263,24 @@ struct KeyboardControlRow: View {
     }
 
     @State private var micTouchActive = false
+}
 
-    private var micButton: some View {
+private extension KeyboardControlRow {
+    var micButton: some View {
         HStack(spacing: 8) {
-            if surface.micShowsProgress {
+            if surface.micShowsProgress || model.continuing != nil {
                 ProgressView()
             } else {
                 Image(systemName: surface.micSymbol)
                     .font(.title3.weight(.semibold))
             }
-            if let caption = surface.micCaption {
+            if let caption = surface.micCaption, !showsInputModeSwitch {
                 Text(caption)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 46)
+        .frame(minWidth: 44, maxWidth: .infinity, minHeight: 46)
         .foregroundStyle(.white)
         .background(
             micTint,
@@ -195,7 +291,7 @@ struct KeyboardControlRow: View {
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { value in
-                    guard !surface.micDisabled else { return }
+                    guard !surface.micDisabled, model.continuing == nil else { return }
                     if !micTouchActive {
                         micTouchActive = true
                         model.micTouchDown()
@@ -216,7 +312,7 @@ struct KeyboardControlRow: View {
             ? "Shows how to start the microphone in Just Speak."
             : "Tap to toggle dictation, or press and hold for push-to-talk.")
         .accessibilityAction {
-            guard !surface.micDisabled else { return }
+            guard !surface.micDisabled, model.continuing == nil else { return }
             model.micTapped()
         }
         .accessibilityIdentifier("keyboardMicButton")

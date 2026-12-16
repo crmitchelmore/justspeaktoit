@@ -88,18 +88,45 @@ final class KeyboardLocalTakeTests: XCTestCase {
         XCTAssertEqual(polls, 10)
     }
 
-    func testLongRecording_switchesToAppleWithoutEndingTheLivePreview() async throws {
+    func testLongParakeetTakes_keepEverySampleWithAndWithoutApplePreview() async throws {
+        for apple in [true, false] {
+            let take = KeyboardLocalTake(preferred: apple ? .parakeetV2 : .parakeetV3)
+            let url = file
+            defer { take.discard() }
+            take.begin(rate: 16_000, file: url, apple: apple)
+            XCTAssertNil(take.appleOnlyLimit)
+            let second = [Int16](repeating: 1, count: 16_000)
+            for _ in 0..<151 { take.accept(second) { true } }
+            take.accept([42]) { true }
+            XCTAssertTrue(take.usesParakeet)
+            XCTAssertEqual(take.appleLive, apple)
+            XCTAssertEqual(take.extraDecodeSeconds, 30)
+            let result = try await take.finish(confirmedApple: apple ? "Apple" : nil) { wav in
+                let data = try Data(contentsOf: wav)
+                XCTAssertEqual(data.count, 44 + (151 * 16_000 + 1) * 2)
+                XCTAssertEqual(Array(data.suffix(2)), [42, 0])
+                return "Whole recording"
+            }
+            XCTAssertEqual(result.model, apple ? .parakeetV2 : .parakeetV3)
+            XCTAssertNil(result.fallback)
+        }
+    }
+
+    func testAppleOnlyKeepsItsOwnLimit() {
+        let take = KeyboardLocalTake(preferred: .apple)
+        XCTAssertEqual(take.appleOnlyLimit, 120)
+        XCTAssertEqual(take.extraDecodeSeconds, 0)
+    }
+
+    func testMidRecordingFallbackUsesElapsedAudioForAppleOnlyStop() {
         let take = KeyboardLocalTake(preferred: .parakeetV2)
         defer { take.discard() }
         take.begin(rate: 8_000, file: file, apple: true)
-        take.accept([Int16](repeating: 0, count: 480_001)) { true }
-        XCTAssertFalse(take.shouldStop)
-        XCTAssertEqual(take.fallback, .longRecording)
-        let result = try await take.finish(confirmedApple: "Full transcript") { _ in
-            XCTFail("Do not insert the first minute alone")
-            return nil
-        }
-        XCTAssertEqual(result.model, .apple)
+        let audio = [Int16](repeating: 1, count: 8_000)
+        for _ in 0..<120 { take.accept(audio) { true } }
+        XCTAssertFalse(take.appleLimitReached)
+        take.dropParakeet(.memory)
+        XCTAssertTrue(take.appleLimitReached)
     }
 
     func testPreviewFailure_canStillReturnParakeet() async throws {
@@ -113,7 +140,7 @@ final class KeyboardLocalTakeTests: XCTestCase {
         XCTAssertEqual(result.model, .parakeetV3)
     }
 
-    func testAppleFailureAtTheLimit_keepsTheWAVAndEndsTheParakeetTake() async throws {
+    func testAppleFailureAfterOneMinute_keepsRecordingForParakeet() async throws {
         let take = KeyboardLocalTake(preferred: .parakeetV2)
         let url = file
         defer { take.discard() }
@@ -121,7 +148,8 @@ final class KeyboardLocalTakeTests: XCTestCase {
         take.accept([Int16](repeating: 1, count: 959_000)) { true }
         take.accept([Int16](repeating: 2, count: 1_024)) { false }
         XCTAssertFalse(take.appleLive)
-        XCTAssertTrue(take.shouldStop)
+        XCTAssertNil(take.appleOnlyLimit)
+        take.accept([Int16](repeating: 3, count: 8_000)) { false }
         XCTAssertTrue(take.usesParakeet)
         let result = try await take.finish(confirmedApple: nil) { file in
             XCTAssertEqual(file, url)

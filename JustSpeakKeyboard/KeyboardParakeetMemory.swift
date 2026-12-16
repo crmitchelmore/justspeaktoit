@@ -27,10 +27,13 @@ enum KeyboardParakeetMemory {
         return footprint + UInt64(free) >= UInt64(125 * mebibyte)
     }
 
+    static let windowSeconds: Double = 15
+
     static func checkRecording(seconds: Double) throws {
-        // Leave room for a single 15 s prediction, plus two copies of the
-        // downsampled float samples in case the WAV needs conversion.
-        let required = KeyboardMemoryBudget.directCaptureMinimumBytes + Int(ceil(seconds)) * 131_072
+        // The disk-backed decoder keeps one window in memory. Reserve the
+        // conversion buffers for that window even on a multi-minute take.
+        let window = min(seconds, windowSeconds)
+        let required = KeyboardMemoryBudget.directCaptureMinimumBytes + Int(ceil(window)) * 131_072
         guard KeyboardMemoryBudget.availableBytes >= required else { throw KeyboardParakeetError.memory }
     }
 
@@ -80,6 +83,24 @@ enum KeyboardParakeetMemory {
             guard let baseline, let neuralBytes, neuralBytes - baseline >= 300 * mebibyte else {
                 throw KeyboardParakeetError.accelerator
             }
+        }
+    }
+
+    static var encoderFootprint: Int? {
+        if #available(iOS 27, macOS 27, *) { return neuralBytes }
+        return nil
+    }
+
+    /// The Neural Engine ledger can lag behind cleanup. A new baseline
+    /// that still includes the retired encoder would make a healthy swap
+    /// look like a CPU load. Only wait in the detached retirement task.
+    static func waitForEncoderRelease(from retiring: Int?) async {
+        let minimumDrop = 300 * mebibyte
+        guard let retiring, retiring >= minimumDrop else { return }
+        for _ in 0..<40 {
+            guard !Task.isCancelled, let current = encoderFootprint,
+                  retiring - current < minimumDrop else { return }
+            try? await Task.sleep(for: .milliseconds(25))
         }
     }
 

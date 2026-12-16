@@ -14,6 +14,8 @@ struct KeyboardTypingKey: UIViewRepresentable {
     func makeUIView(context: Context) -> TypingButton { TypingButton(type: .custom) }
 
     func updateUIView(_ button: TypingButton, context: Context) {
+        if !context.environment.isEnabled { button.endPress() }
+        button.isEnabled = context.environment.isEnabled
         button.setTitle(title, for: .normal)
         button.titleLabel?.font = .preferredFont(forTextStyle: modifier ? .callout : .title3,
                                                  compatibleWith: button.traitCollection)
@@ -54,6 +56,7 @@ final class TypingButton: UIButton {
 
     private var repeatTimer: Timer?
     private var didRepeat = false
+    private var pressedAction: (() -> Void)?
     private var began = Date()
 
     override init(frame: CGRect) {
@@ -71,7 +74,7 @@ final class TypingButton: UIButton {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
+    required init?(coder: NSCoder) { nil }
 
     override var isHighlighted: Bool {
         didSet {
@@ -92,6 +95,9 @@ final class TypingButton: UIButton {
 
     @objc private func startPress() {
         endPress()
+        // SwiftUI can reconfigure a key between touch-down and release.
+        // Never redirect the remainder of this press into a different target.
+        pressedAction = action
         guard repeats else { return }
         began = Date()
         scheduleRepeat(after: DeleteRepeat.initialDelay)
@@ -102,7 +108,8 @@ final class TypingButton: UIButton {
             MainActor.assumeIsolated {
                 guard let self, self.window != nil, self.isTracking, self.isTouchInside else { return }
                 self.didRepeat = true
-                self.action?()
+                self.pressedAction?()
+                guard self.pressedAction != nil else { return }
                 self.scheduleRepeat(after: DeleteRepeat.interval(heldFor: Date().timeIntervalSince(self.began)))
             }
         }
@@ -111,9 +118,9 @@ final class TypingButton: UIButton {
     }
 
     @objc private func commitPress() {
-        let commit = !didRepeat
+        let commit = didRepeat ? nil : pressedAction
         endPress()
-        if commit { action?() }
+        if isEnabled { commit?() }
     }
 
     override func accessibilityActivate() -> Bool {
@@ -129,6 +136,7 @@ final class TypingButton: UIButton {
 
     @objc func endPress() {
         stopRepeat()
+        pressedAction = nil
         didRepeat = false
     }
 

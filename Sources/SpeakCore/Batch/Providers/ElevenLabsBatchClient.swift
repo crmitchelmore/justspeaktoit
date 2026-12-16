@@ -63,6 +63,8 @@ public struct ElevenLabsBatchClient: TranscriptionProvider {
             .init(name: "timestamps_granularity", value: "word")
         ]
         if let language { fields.append(.init(name: "language_code", value: language.localeLanguageCode)) }
+        let diarize = SpeakerDiarization.isRequested
+        if diarize { fields.append(.init(name: "diarize", value: "true")) }
         if ["scribe_v2", "scribe_v3"].contains(extractModelID(from: model)) {
             fields += ElevenLabsLiveProtocol.boundedKeyterms(keywords)
                 .map { .init(name: "keyterms", value: $0) }
@@ -82,7 +84,8 @@ public struct ElevenLabsBatchClient: TranscriptionProvider {
             response: decoded,
             audioURL: url,
             model: model,
-            payload: data
+            payload: data,
+            diarize: diarize
         )
     }
 
@@ -109,10 +112,16 @@ public struct ElevenLabsBatchClient: TranscriptionProvider {
         response: ElevenLabsTranscriptionResponse,
         audioURL: URL,
         model: String,
-        payload: Data
+        payload: Data,
+        diarize: Bool
     ) async throws -> TranscriptionResult {
         let duration = try await durationResolver(audioURL)
 
+        // Word and spacing tokens carry their own spacing; audio events are skipped.
+        let labelled = diarize ? SpeakerDiarization.labelledTranscript(
+            (response.words ?? []).filter { $0.type != "audio_event" }
+                .map { .init(speaker: $0.type == "word" ? $0.speakerID : nil, text: $0.text) }
+        ) : nil
         let segments = response.words?.compactMap { word -> TranscriptionSegment? in
             guard word.type == "word" else { return nil }
             return TranscriptionSegment(
@@ -121,7 +130,9 @@ public struct ElevenLabsBatchClient: TranscriptionProvider {
                 text: word.text
             )
         } ?? []
-        return .batch(text: response.text, segments: segments, duration: duration, model: model, payload: payload)
+        return .batch(
+            text: labelled ?? response.text, segments: segments, duration: duration, model: model, payload: payload
+        )
     }
 
 }
@@ -134,6 +145,12 @@ private struct ElevenLabsTranscriptionResponse: Decodable {
         let type: String
         let start: TimeInterval?
         let end: TimeInterval?
+        let speakerID: String?
+
+        enum CodingKeys: String, CodingKey {
+            case text, type, start, end
+            case speakerID = "speaker_id"
+        }
     }
 
     let text: String

@@ -118,6 +118,8 @@ public struct AssemblyAIBatchClient: TranscriptionProvider {
       }
     }
 
+    if SpeakerDiarization.isRequested { body["speaker_labels"] = true }
+
     if let language {
       body["language_code"] = language.localeLanguageCode
     } else {
@@ -191,7 +193,10 @@ public struct AssemblyAIBatchClient: TranscriptionProvider {
     duration: TimeInterval,
     model: String
   ) -> TranscriptionResult {
-    let text = response.text ?? ""
+    let labelled = SpeakerDiarization.isRequested ? SpeakerDiarization.labelledTranscript(
+      (response.utterances ?? []).map { .init(speaker: $0.speaker, text: " " + $0.text) }
+    ) : nil
+    let text = labelled ?? response.text ?? ""
     let segments = (response.words ?? []).map { word in
       TranscriptionSegment(
         startTime: TimeInterval(word.start) / 1000.0,
@@ -267,12 +272,18 @@ private struct AssemblyAITranscriptResult: Decodable {
   let text: String?
   let confidence: Double?
   let words: [AssemblyAIBatchWord]?
+  let utterances: [AssemblyAIBatchUtterance]?
   let audioDuration: Double?
 
   private enum CodingKeys: String, CodingKey {
-    case id, status, text, confidence, words
+    case id, status, text, confidence, words, utterances
     case audioDuration = "audio_duration"
   }
+}
+
+private struct AssemblyAIBatchUtterance: Decodable {
+  let text: String
+  let speaker: String?
 }
 
 private struct AssemblyAIBatchWord: Decodable {

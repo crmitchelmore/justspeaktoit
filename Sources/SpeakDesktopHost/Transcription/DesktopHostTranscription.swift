@@ -49,9 +49,18 @@ extension DesktopHostController {
             request.modulateFeatures = modulateFeatures
             noteKeywordLimitation(&record, keywords: request.keywords)
             let effects = self.effects
+            let diarize = SpeakerDiarization.shouldRequest(
+                for: record.captureSource,
+                enabled: settings.configuration?.enabled(
+                    ApplicationPreferenceKey.identifySpeakersInSystemAudio.rawValue
+                ) ?? true
+            )
+            noteSpeakerLimitation(&record, requested: diarize)
             let task = Task {
                 try Task.checkCancellation()
-                return try await effects.transcribe(request, with: self)
+                return try await SpeakerDiarization.$isRequested.withValue(diarize) {
+                    try await effects.transcribe(request, with: self)
+                }
             }
             transcriptionTask = task
             defer { transcriptionTask = nil }
@@ -90,6 +99,17 @@ extension DesktopHostController {
         let snapshot = options ?? settings.configuration?.liveOptions ?? .desktopDefaults
         return DesktopTranscription.provider(for: model)?.id == "assemblyai"
             ? snapshot.assemblyAIKeyterms : snapshot.keywords
+    }
+
+    /// System audio with a model that can't tell speakers apart says so, once.
+    private func noteSpeakerLimitation(_ record: inout DesktopRecordingStore.Record, requested: Bool) {
+        guard requested, !SpeakerDiarization.supports(modelID: record.modelIdentifier) else { return }
+        let name = DesktopHostModels.all.first { $0.id == record.modelIdentifier }?.displayName
+            ?? record.modelIdentifier
+        let notice = SpeakerDiarization.unsupportedWarning(modelName: name)
+        record.profileNotes?.removeAll { $0 == notice }
+        record.profileNotes = (record.profileNotes ?? []) + [notice]
+        update("Transcribing… " + notice, state: 2)
     }
 
     private func noteKeywordLimitation(_ record: inout DesktopRecordingStore.Record, keywords: [String]) {

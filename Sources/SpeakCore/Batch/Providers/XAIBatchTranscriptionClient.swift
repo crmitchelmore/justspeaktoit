@@ -58,7 +58,8 @@ public struct XAIBatchTranscriptionClient: Sendable {
         url: URL,
         apiKey: String,
         language: String?,
-        keywords: [String]
+        keywords: [String],
+        diarize: Bool = SpeakerDiarization.isRequested
     ) throws -> (request: URLRequest, file: URL) {
         let extensionName = url.pathExtension.lowercased()
         guard let mimeType = XAISpeechToText.containerMIMETypes[extensionName] else {
@@ -83,6 +84,7 @@ public struct XAIBatchTranscriptionClient: Sendable {
             body.appendFormField(named: "language", value: code, boundary: boundary)
             body.appendFormField(named: "format", value: "true", boundary: boundary)
         }
+        if diarize { body.appendFormField(named: "diarize", value: "true", boundary: boundary) }
         for keyterm in XAISpeechToText.boundedKeyterms(keywords) {
             body.appendFormField(named: "keyterm", value: keyterm, boundary: boundary)
         }
@@ -95,7 +97,7 @@ public struct XAIBatchTranscriptionClient: Sendable {
         return (request, file)
     }
 
-    static func decode(_ data: Data) throws -> TranscriptionResult {
+    static func decode(_ data: Data, diarize: Bool = SpeakerDiarization.isRequested) throws -> TranscriptionResult {
         struct Word: Decodable {
             let text: String
             let start: Double?
@@ -122,7 +124,10 @@ public struct XAIBatchTranscriptionClient: Sendable {
             .compactMap { $0.text?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
-        let text = [response.text, channelText, words.map(\.text).joined(separator: " ")]
+        let labelled = diarize ? SpeakerDiarization.labelledTranscript(
+            SpeakerDiarization.wordPieces(words, speaker: { $0.speaker.map(String.init) }, text: \.text)
+        ) : nil
+        let text = [labelled, response.text, channelText, words.map(\.text).joined(separator: " ")]
             .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .first { !$0.isEmpty } ?? ""
         guard !text.isEmpty else { throw XAISpeechToTextError.emptyTranscript }

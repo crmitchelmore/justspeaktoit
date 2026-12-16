@@ -114,8 +114,10 @@ package enum DesktopHostModels {
     package static func label(for entry: DesktopModelSlots.Entry, localLabels: [String: String] = [:]) -> String {
         let trimmed = uiText(entry.option.displayName).trimmingCharacters(in: .whitespacesAndNewlines)
         let name = trimmed.isEmpty ? entry.option.id : trimmed
+        let speakers = SpeakerDiarization.supports(modelID: entry.option.id)
+            ? " \u{00B7} \(SpeakerDiarization.badge)" : ""
         let suffix = entry.isLocal ? localLabels[entry.option.id].map { " \u{2014} \($0)" } ?? ""
-            : (entry.isAvailable ? "" : " (not in current catalogue)")
+            : speakers + (entry.isAvailable ? "" : " (not in current catalogue)")
         return (isOpenRouterBatch(entry) ? OpenRouterModelBrowserCatalog.selectionLabel(name: name) : name) + suffix
     }
 

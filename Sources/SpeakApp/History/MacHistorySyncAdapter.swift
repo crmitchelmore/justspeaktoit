@@ -49,6 +49,9 @@ final class MacHistorySyncAdapter: HistorySyncDelegate {
         historyManager.onItemAppended = { [weak self] item in
             self?.uploadNewItem(item)
         }
+        historyManager.onItemEdited = { [weak self] item in
+            self?.uploadNewItem(item)
+        }
         historyManager.onItemRemoved = { [weak self] id in
             self?.deleteItem(id: id)
         }

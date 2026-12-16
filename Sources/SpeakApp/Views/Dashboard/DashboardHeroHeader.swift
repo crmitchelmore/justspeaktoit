@@ -292,5 +292,11 @@ private extension DashboardHeroHeader {
       Label("Mic + System Audio", systemImage: "waveform.and.mic")
     }
     .accessibilityIdentifier("dashboardRecordBothAudioOption")
+
+    if let warning = environment.settings.systemAudioSpeakerLabelWarning {
+      Divider()
+      Text(warning)
+        .accessibilityIdentifier("dashboardSystemAudioSpeakerWarning")
+    }
   }
 }

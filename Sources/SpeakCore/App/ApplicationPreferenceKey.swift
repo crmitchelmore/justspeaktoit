@@ -85,6 +85,7 @@ public enum ApplicationPreferenceKey: String, CaseIterable, Sendable {
     case recoveredTranscriptionKeywords
     case assemblyAIIgnoredPronunciationTerms
     case modulateSpeakerDiarization
+    case identifySpeakersInSystemAudio
     case modulateEmotionSignal
     case modulateAccentSignal
     case modulatePIIPhiTagging

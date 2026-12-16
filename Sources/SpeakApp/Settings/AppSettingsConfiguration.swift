@@ -284,6 +284,7 @@ extension AppSettingsConfiguration {
     string("transcriptionKeywords", \.transcriptionKeywords)
     strings("assemblyAIIgnoredPronunciationTerms", \.assemblyAIIgnoredPronunciationTerms)
     bool("modulateSpeakerDiarizationEnabled", \.modulateSpeakerDiarizationEnabled)
+    bool("identifySpeakersInSystemAudioEnabled", \.identifySpeakersInSystemAudioEnabled)
     bool("modulateEmotionSignalEnabled", \.modulateEmotionSignalEnabled)
     bool("modulateAccentSignalEnabled", \.modulateAccentSignalEnabled)
     bool("modulatePIIPhiTaggingEnabled", \.modulatePIIPhiTaggingEnabled)

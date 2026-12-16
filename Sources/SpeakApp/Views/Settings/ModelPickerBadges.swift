@@ -47,6 +47,26 @@ struct ModelTagBadges: View {
   }
 }
 
+/// Marks models that label speakers (`SpeakerDiarization`), so a model for
+/// recording meetings and calls from system audio is easy to find.
+struct ModelSpeakerBadge: View {
+  let modelID: String
+
+  var body: some View {
+    if SpeakerDiarization.supports(modelID: modelID) {
+      Label(SpeakerDiarization.badge, systemImage: "person.2.fill")
+        .labelStyle(.titleAndIcon)
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(Color.purple)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Capsule(style: .continuous).fill(Color.purple.opacity(0.12)))
+        .accessibilityLabel("Labels speakers")
+        .speakTooltip("Labels who said what when a recording includes system audio.")
+    }
+  }
+}
+
 /// Context length and price for a model that publishes them.
 struct ModelPricingBadges: View {
   let option: ModelCatalog.Option

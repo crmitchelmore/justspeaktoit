@@ -82,8 +82,13 @@ final class ReprocessingCoordinator {
           description: isLocalTranscription ? "Submitting to local model" : "Submitting to batch model"
         )
       )
-      let result = try await transcription.transcribeFile(at: url) { [weak host] receipt in
-        MainManager.retainBatchDiagnostic(receipt, for: session, activeSession: host?.activeSession)
+      let diarize = SpeakerDiarization.shouldRequest(
+        for: item.captureSource, enabled: settings.identifySpeakersInSystemAudioEnabled
+      )
+      let result = try await SpeakerDiarization.$isRequested.withValue(diarize) {
+        try await transcription.transcribeFile(at: url) { [weak host] receipt in
+          MainManager.retainBatchDiagnostic(receipt, for: session, activeSession: host?.activeSession)
+        }
       }
       session.recordFileTranscription(result, fileName: url.lastPathComponent, isLocal: isLocalTranscription)
 

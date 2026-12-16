@@ -101,8 +101,11 @@ public struct GeminiInteractionsClient: Sendable {
         guard !transcript.isEmpty else { throw GeminiBatchError.emptyTranscript }
 
         let duration = await self.durationResolver(url)
+        let labelled = SpeakerDiarization.isRequested ? SpeakerDiarization.labelledTranscript(
+            SpeakerDiarization.wordPieces(decoded.wordAnnotations, speaker: \.speaker, text: \.text)
+        ) : nil
         return TranscriptionResult(
-            text: transcript,
+            text: labelled ?? transcript,
             segments: Self.segments(from: decoded, transcript: transcript, duration: duration),
             confidence: nil,
             duration: duration,

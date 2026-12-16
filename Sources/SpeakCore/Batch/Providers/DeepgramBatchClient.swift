@@ -55,6 +55,8 @@ public struct DeepgramBatchClient: TranscriptionProvider {
             URLQueryItem(name: "numerals", value: "true"),
             URLQueryItem(name: "utterances", value: "true")
         ]
+        let diarize = SpeakerDiarization.isRequested
+        if diarize { queryItems.append(URLQueryItem(name: "diarize", value: "true")) }
         if let language {
             let languageCode = language.localeLanguageCode
             queryItems.append(URLQueryItem(name: "language", value: languageCode))
@@ -92,7 +94,8 @@ public struct DeepgramBatchClient: TranscriptionProvider {
             response: decoded,
             audioURL: url,
             model: model,
-            payload: data
+            payload: data,
+            diarize: diarize
         )
     }
 
@@ -128,7 +131,8 @@ public struct DeepgramBatchClient: TranscriptionProvider {
         response: DeepgramBatchResponse,
         audioURL: URL,
         model: String,
-        payload: Data
+        payload: Data,
+        diarize: Bool
     ) async throws -> TranscriptionResult {
         let duration = try await durationResolver(audioURL)
 
@@ -149,8 +153,13 @@ public struct DeepgramBatchClient: TranscriptionProvider {
         let segments = (alternative.words ?? []).map { word in
             TranscriptionSegment(startTime: word.start, endTime: word.end, text: word.word)
         }
+        let labelled = diarize ? SpeakerDiarization.labelledTranscript(
+            (response.results?.utterances ?? []).map {
+                .init(speaker: $0.speaker.map(String.init), text: " " + $0.transcript)
+            }
+        ) : nil
         return .batch(
-            text: alternative.transcript, segments: segments, confidence: alternative.confidence,
+            text: labelled ?? alternative.transcript, segments: segments, confidence: alternative.confidence,
             duration: duration, model: model, payload: payload
         )
     }
@@ -165,6 +174,12 @@ private struct DeepgramBatchResponse: Decodable {
 
 private struct DeepgramBatchResults: Decodable {
     let channels: [DeepgramBatchChannel]
+    let utterances: [DeepgramBatchUtterance]?
+}
+
+private struct DeepgramBatchUtterance: Decodable {
+    let transcript: String
+    let speaker: Int?
 }
 
 private struct DeepgramBatchChannel: Decodable {

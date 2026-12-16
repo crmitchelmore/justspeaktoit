@@ -109,6 +109,7 @@ struct ModelChooserSheet: View {
             )
           )
           ModelTagBadges(tags: option.tags, compact: true)
+          ModelSpeakerBadge(modelID: option.id)
           LatencyBadgeCompact(option: option)
         }
 

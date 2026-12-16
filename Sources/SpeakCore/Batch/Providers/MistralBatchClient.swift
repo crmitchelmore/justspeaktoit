@@ -158,6 +158,10 @@ public struct MistralBatchClient: TranscriptionProvider {
       fields += TranscriptionKeywordPolicy.bounded(keywords, count: 100, length: 100)
         .map { (name: "context_bias", value: $0) }
     }
+    // Mistral rejects `diarize` without segment timestamps (422).
+    if SpeakerDiarization.isRequested {
+      fields += [(name: "diarize", value: "true"), (name: "timestamp_granularities", value: "segment")]
+    }
     let mimeType = sourceURL.pathExtension.lowercased() == "m4a"
       ? "audio/m4a" : BatchTranscriptionJob.mimeType(for: sourceURL) ?? "audio/m4a"
     return try staging.writeMultipart(
@@ -206,6 +210,12 @@ private struct MistralTranscriptionResponse: Decodable {
     let end: TimeInterval?
     let text: String?
     let speaker: MistralSpeaker?
+    let speakerID: String?
+
+    enum CodingKeys: String, CodingKey {
+      case start, end, text, speaker
+      case speakerID = "speaker_id"
+    }
   }
 
   struct Word: Decodable {
@@ -222,6 +232,13 @@ private struct MistralTranscriptionResponse: Decodable {
   let words: [Word]?
 
   var transcriptText: String {
+    // `speaker_id` (from `diarize=true`) is numbered from 1, so it is renumbered
+    // by first appearance rather than read as a zero-based index.
+    if let labelled = SpeakerDiarization.labelledTranscript(
+      (segments ?? []).map { .init(speaker: $0.speakerID, text: " " + ($0.text ?? "")) }
+    ) {
+      return labelled
+    }
     if shouldLabelSpeakers {
       return segments?.compactMap(segmentText(for:)).joined(separator: "\n") ?? ""
     }

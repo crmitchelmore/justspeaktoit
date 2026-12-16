@@ -1,0 +1,110 @@
+import Foundation
+import XCTest
+
+@testable import SpeakCore
+
+final class SpeakerDiarizationTests: XCTestCase {
+    func testLabelledTranscript_numbersSpeakersByFirstAppearanceAndMergesTurns() {
+        let text = SpeakerDiarization.labelledTranscript([
+            .init(speaker: "B", text: "Hi"), .init(speaker: nil, text: "."), .init(speaker: "B", text: " All good?"),
+            .init(speaker: "A", text: " Yes"), .init(speaker: "B", text: " Great")
+        ])
+        XCTAssertEqual(text, "Speaker 1: Hi. All good?\nSpeaker 2: Yes\nSpeaker 1: Great")
+    }
+
+    func testLabelledTranscript_singleSpeakerStaysUnlabelled() {
+        XCTAssertNil(SpeakerDiarization.labelledTranscript([
+            .init(speaker: "0", text: "Just"), .init(speaker: "0", text: " me")
+        ]))
+    }
+
+    func testShouldRequest_onlyForSystemAudioWhenEnabled() {
+        XCTAssertTrue(SpeakerDiarization.shouldRequest(for: .system, enabled: true))
+        XCTAssertTrue(SpeakerDiarization.shouldRequest(for: .both, enabled: true))
+        XCTAssertFalse(SpeakerDiarization.shouldRequest(for: .mic, enabled: true))
+        XCTAssertFalse(SpeakerDiarization.shouldRequest(for: nil, enabled: true))
+        XCTAssertFalse(SpeakerDiarization.shouldRequest(for: .system, enabled: false))
+    }
+
+    func testEverySupportedBatchModelIsInTheCatalogue() {
+        let batchIDs = Set(ModelCatalog.scheduledBatchTranscription.map(\.id))
+        XCTAssertEqual(SpeakerDiarization.batchModelIDs.subtracting(batchIDs), [])
+    }
+
+    func testSpeechmatics_requestsAndLabelsSpeakersOnlyWhenAsked() throws {
+        let model = "speechmatics/enhanced"
+        let config = try SpeechmaticsBatchClient.configJSON(model: model, language: nil, diarize: true)
+        XCTAssertTrue(config.contains(#""diarization":"speaker""#))
+        let plain = try SpeechmaticsBatchClient.configJSON(model: model, language: nil, diarize: false)
+        XCTAssertFalse(plain.contains("diarization"))
+
+        let json = """
+        {"job":{"duration":2},"results":[
+          {"type":"word","start_time":0,"end_time":0.4,"alternatives":[{"content":"Hello","speaker":"S1"}]},
+          {"type":"punctuation","attaches_to":"previous","alternatives":[{"content":".","speaker":"S1"}]},
+          {"type":"word","start_time":0.5,"end_time":0.9,"alternatives":[{"content":"Hi","speaker":"S2"}]}]}
+        """
+        let labelled = try SpeechmaticsBatchClient.decodeTranscript(Data(json.utf8), model: "m", diarize: true)
+        XCTAssertEqual(labelled.text, "Speaker 1: Hello.\nSpeaker 2: Hi")
+        let unlabelled = try SpeechmaticsBatchClient.decodeTranscript(Data(json.utf8), model: "m", diarize: false)
+        XCTAssertEqual(unlabelled.text, "Hello. Hi")
+    }
+
+    func testGladia_requestsAndLabelsSpeakers() throws {
+        XCTAssertEqual(GladiaBatchClient.requestBody(audioURL: "u", language: nil, diarize: true)["diarization"]
+            as? Bool, true)
+        XCTAssertNil(GladiaBatchClient.requestBody(audioURL: "u", language: nil, diarize: false)["diarization"])
+        let json = """
+        {"result":{"transcription":{"full_transcript":"Hello there. Hi.","utterances":[
+          {"start":0,"end":1,"text":"Hello there.","speaker":0},{"start":1,"end":2,"text":"Hi.","speaker":1}]}}}
+        """
+        let result = try GladiaBatchClient.decodeTranscript(Data(json.utf8), diarize: true)
+        XCTAssertEqual(result.text, "Speaker 1: Hello there.\nSpeaker 2: Hi.")
+    }
+
+    func testXAI_labelsDiarizedWords() throws {
+        let json = """
+        {"text":"Hello. Hi there.","words":[
+          {"text":"Hello.","start":0,"end":0.4,"speaker":0},
+          {"text":"Hi","start":0.8,"end":1,"speaker":1},{"text":"there.","start":1,"end":1.3,"speaker":1}]}
+        """
+        XCTAssertEqual(
+            try XAIBatchTranscriptionClient.decode(Data(json.utf8), diarize: true).text,
+            "Speaker 1: Hello.\nSpeaker 2: Hi there.")
+        XCTAssertEqual(try XAIBatchTranscriptionClient.decode(Data(json.utf8), diarize: false).text, "Hello. Hi there.")
+    }
+
+    func testSpeakerTranscript_findsAndRenamesSpeakers() {
+        let text = "Speaker 1: Hello.\nSpeaker 2: Hi.\nSpeaker 1: Bye."
+        XCTAssertEqual(SpeakerTranscript.speakers(in: text), ["Speaker 1", "Speaker 2"])
+        let renamed = SpeakerTranscript.renaming("Speaker 1", to: " Alice ", in: text)
+        XCTAssertEqual(renamed, "Alice: Hello.\nSpeaker 2: Hi.\nAlice: Bye.")
+        XCTAssertEqual(SpeakerTranscript.speakers(in: renamed), ["Alice", "Speaker 2"])
+        XCTAssertEqual(SpeakerTranscript.renaming("Speaker 2", to: "Bad: name", in: text), text)
+    }
+
+    func testSpeakerTranscript_ignoresOrdinaryDictation() {
+        XCTAssertEqual(SpeakerTranscript.speakers(in: "Note: buy milk"), [])
+        XCTAssertEqual(SpeakerTranscript.speakers(in: "Note: buy milk\nand eggs"), [])
+        XCTAssertEqual(SpeakerTranscript.speakers(in: "Speaker 1: only one\nSpeaker 1: voice"), [])
+    }
+
+    func testHistoryItem_renamingSpeakerUpdatesBothTranscriptsAndKeepsSource() throws {
+        var item = ApplicationHistoryItem(
+            modelsUsed: ["deepgram/nova-3"], rawTranscription: "Speaker 1: a\nSpeaker 2: b",
+            postProcessedTranscription: "Speaker 1: A.\nSpeaker 2: B.", recordingDuration: 1, cost: nil,
+            audioFileURL: nil, networkExchanges: [], events: [],
+            phaseTimestamps: .init(),
+            trigger: .init(gesture: .uiButton, hotKeyDescription: "", outputMethod: .none),
+            personalCorrections: nil, errors: []
+        )
+        item.captureSource = .both
+        let renamed = try XCTUnwrap(item.renamingSpeaker("Speaker 2", to: SpeakerTranscript.youName))
+        XCTAssertEqual(renamed.rawTranscription, "Speaker 1: a\nYou: b")
+        XCTAssertEqual(renamed.postProcessedTranscription, "Speaker 1: A.\nYou: B.")
+        XCTAssertEqual(renamed.captureSource, .both)
+        XCTAssertEqual(renamed.id, item.id)
+        XCTAssertEqual(renamed.transcriptSpeakers, ["Speaker 1", "You"])
+        XCTAssertNil(renamed.renamingSpeaker("Speaker 9", to: "X"))
+    }
+}

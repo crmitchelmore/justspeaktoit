@@ -14,6 +14,12 @@ final class TranscriptionTuningPreferences: ObservableObject {
     didSet { persistence.store(modulateSpeakerDiarizationEnabled, key: .modulateSpeakerDiarization) }
   }
 
+  /// Ask diarization-capable models for speaker turns when a recording
+  /// includes system audio (`SpeakerDiarization`).
+  @Published var identifySpeakersInSystemAudioEnabled: Bool {
+    didSet { persistence.store(identifySpeakersInSystemAudioEnabled, key: .identifySpeakersInSystemAudio) }
+  }
+
   @Published var modulateEmotionSignalEnabled: Bool {
     didSet { persistence.store(modulateEmotionSignalEnabled, key: .modulateEmotionSignal) }
   }
@@ -44,6 +50,7 @@ final class TranscriptionTuningPreferences: ObservableObject {
     let defaults = persistence.defaults
     assemblyAIIgnoredPronunciationTerms = persistence.strings(.assemblyAIIgnoredPronunciationTerms)
     modulateSpeakerDiarizationEnabled = persistence.flag(.modulateSpeakerDiarization, default: true)
+    identifySpeakersInSystemAudioEnabled = persistence.flag(.identifySpeakersInSystemAudio, default: true)
     modulateEmotionSignalEnabled = persistence.flag(.modulateEmotionSignal, default: false)
     modulateAccentSignalEnabled = persistence.flag(.modulateAccentSignal, default: false)
     modulatePIIPhiTaggingEnabled = persistence.flag(.modulatePIIPhiTagging, default: false)
@@ -70,6 +77,7 @@ final class TranscriptionTuningPreferences: ObservableObject {
   func reload(from restored: TranscriptionTuningPreferences) {
     assemblyAIIgnoredPronunciationTerms = restored.assemblyAIIgnoredPronunciationTerms
     modulateSpeakerDiarizationEnabled = restored.modulateSpeakerDiarizationEnabled
+    identifySpeakersInSystemAudioEnabled = restored.identifySpeakersInSystemAudioEnabled
     modulateEmotionSignalEnabled = restored.modulateEmotionSignalEnabled
     modulateAccentSignalEnabled = restored.modulateAccentSignalEnabled
     modulatePIIPhiTaggingEnabled = restored.modulatePIIPhiTaggingEnabled
@@ -87,6 +95,11 @@ extension AppSettings {
   var modulateSpeakerDiarizationEnabled: Bool {
     get { transcriptionTuning.modulateSpeakerDiarizationEnabled }
     set { transcriptionTuning.modulateSpeakerDiarizationEnabled = newValue }
+  }
+
+  var identifySpeakersInSystemAudioEnabled: Bool {
+    get { transcriptionTuning.identifySpeakersInSystemAudioEnabled }
+    set { transcriptionTuning.identifySpeakersInSystemAudioEnabled = newValue }
   }
 
   var modulateEmotionSignalEnabled: Bool {

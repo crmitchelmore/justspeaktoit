@@ -64,6 +64,7 @@ struct ModelPicker: View {
             if let option = selectedOption {
               ModelPricingBadges(option: option, compact: true)
               ModelTagBadges(tags: option.tags, compact: true)
+              ModelSpeakerBadge(modelID: option.id)
               LatencyBadgeCompact(option: option)
             }
             Image(systemName: "chevron.up.chevron.down")
@@ -141,6 +142,7 @@ struct ModelPicker: View {
           Spacer()
           ModelPricingBadges(option: option, compact: false)
           ModelTagBadges(tags: option.tags, compact: false)
+          ModelSpeakerBadge(modelID: option.id)
           LatencyBadge(option: option)
         }
       }

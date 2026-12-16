@@ -75,6 +75,8 @@ extension SettingsSchema {
               summary: "Keyterms not sent to AssemblyAI.", defaultValue: .array([])),
         Field(key: "modulateSpeakerDiarizationEnabled", kind: .boolean, summary: "Modulate speaker labels.",
               defaultValue: .bool(true)),
+        Field(key: "identifySpeakersInSystemAudioEnabled", kind: .boolean,
+              summary: "Label speakers in system audio recordings.", defaultValue: .bool(true)),
         Field(key: "modulateEmotionSignalEnabled", kind: .boolean, summary: "Modulate emotion signal.",
               defaultValue: .bool(false)),
         Field(key: "modulateAccentSignalEnabled", kind: .boolean, summary: "Modulate accent signal.",

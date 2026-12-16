@@ -47,6 +47,12 @@ public enum SpeakerTranscript {
         }.joined(separator: "\n")
     }
 
+    /// A label as `SpeakerDiarization` writes it (`Speaker 3`), before naming.
+    public static func isProviderLabel(_ label: String) -> Bool {
+        label.hasPrefix("Speaker ") && label.dropFirst("Speaker ".count).allSatisfy(\.isNumber)
+            && label.count > "Speaker ".count
+    }
+
     private static func label(of line: String) -> String? {
         guard let range = line.range(of: ": ") else { return nil }
         let label = String(line[..<range.lowerBound])
@@ -57,9 +63,16 @@ public enum SpeakerTranscript {
 }
 
 extension ApplicationHistoryItem {
-    /// Speakers in the transcript the History item shows.
+    /// Speakers in the polished transcript, or the raw one when cleanup dropped
+    /// the labels. Only a system-audio recording, or a transcript that still has
+    /// a provider's `Speaker N` label, counts, so ordinary notes such as
+    /// `Note: …` / `Reminder: …` are never offered for naming.
     public var transcriptSpeakers: [String] {
-        SpeakerTranscript.speakers(in: postProcessedTranscription ?? rawTranscription ?? "")
+        let polished = SpeakerTranscript.speakers(in: postProcessedTranscription ?? "")
+        let speakers = polished.isEmpty ? SpeakerTranscript.speakers(in: rawTranscription ?? "") : polished
+        guard captureSource?.includesSystemAudio == true
+                || speakers.contains(where: SpeakerTranscript.isProviderLabel) else { return [] }
+        return speakers
     }
 
     /// The item with `label` renamed in its raw and polished transcripts, or nil

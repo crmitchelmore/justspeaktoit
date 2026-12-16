@@ -81,6 +81,7 @@ public enum SpeakerDiarization {
     public static func labelledTranscript(_ pieces: [Piece]) -> String? {
         var order: [String: Int] = [:]
         var turns: [(speaker: Int, text: String)] = []
+        var leading = ""
         for piece in pieces {
             let raw = piece.speaker?.trimmingCharacters(in: .whitespacesAndNewlines)
             if let raw, !raw.isEmpty {
@@ -92,9 +93,13 @@ public enum SpeakerDiarization {
                 if turns.last?.speaker == index {
                     turns[turns.count - 1].text += piece.text
                 } else {
-                    turns.append((index, piece.text))
+                    // Unattributed text before the first speaker opens their turn.
+                    turns.append((index, leading + piece.text))
+                    leading = ""
                 }
-            } else if !turns.isEmpty {
+            } else if turns.isEmpty {
+                leading += piece.text
+            } else {
                 turns[turns.count - 1].text += piece.text
             }
         }

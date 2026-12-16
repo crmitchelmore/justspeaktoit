@@ -266,7 +266,9 @@ final class HistoryManager: ObservableObject {
 
   /// Names a speaker in a speaker-labelled transcript and syncs the change.
   func renameSpeaker(_ label: String, to name: String, in item: HistoryItem) async {
-    guard let updated = item.renamingSpeaker(label, to: name) else { return }
+    // A row can hold a stale copy; rename the current item so earlier names survive.
+    let current = self.item(id: item.id) ?? item
+    guard let updated = current.renamingSpeaker(label, to: name) else { return }
     await update(updated)
     onItemEdited?(updated)
   }

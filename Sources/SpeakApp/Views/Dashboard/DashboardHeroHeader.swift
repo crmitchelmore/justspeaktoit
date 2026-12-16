@@ -7,6 +7,7 @@ struct DashboardHeroHeader: View {
   @EnvironmentObject private var environment: AppEnvironment
   @EnvironmentObject private var history: HistoryManager
   @EnvironmentObject private var recording: RecordingControlModel
+  @EnvironmentObject private var settings: AppSettings
   @Environment(\.appVisualDensity) private var density
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -293,7 +294,7 @@ private extension DashboardHeroHeader {
     }
     .accessibilityIdentifier("dashboardRecordBothAudioOption")
 
-    if let warning = environment.settings.systemAudioSpeakerLabelWarning {
+    if let warning = settings.systemAudioSpeakerLabelWarning {
       Divider()
       Text(warning)
         .accessibilityIdentifier("dashboardSystemAudioSpeakerWarning")

@@ -50,7 +50,7 @@ final class MacHistorySyncAdapter: HistorySyncDelegate {
             self?.uploadNewItem(item)
         }
         historyManager.onItemEdited = { [weak self] item in
-            self?.uploadNewItem(item)
+            self?.uploadEditedItem(item)
         }
         historyManager.onItemRemoved = { [weak self] id in
             self?.deleteItem(id: id)
@@ -77,6 +77,15 @@ final class MacHistorySyncAdapter: HistorySyncDelegate {
                 log.error("History upload failed: \(error.localizedDescription)")
             }
         }
+    }
+
+    /// Upload a locally edited item (a named speaker). It is marked pending
+    /// first, so a failed upload or disabled sync retries on a later pass.
+    func uploadEditedItem(_ item: HistoryItem) {
+        guard !isApplyingRemoteChange else { return }
+        syncedIDs.remove(item.id)
+        scheduleSaveSyncedIDs()
+        uploadNewItem(item)
     }
 
     /// Delete an item from CloudKit when removed locally.

@@ -12,6 +12,14 @@ final class SpeakerDiarizationTests: XCTestCase {
         XCTAssertEqual(text, "Speaker 1: Hi. All good?\nSpeaker 2: Yes\nSpeaker 1: Great")
     }
 
+    func testLabelledTranscript_keepsTextBeforeTheFirstSpeaker() {
+        XCTAssertEqual(
+            SpeakerDiarization.labelledTranscript([
+                .init(speaker: nil, text: "Hi"), .init(speaker: "A", text: " there"), .init(speaker: "B", text: " yes")
+            ]),
+            "Speaker 1: Hi there\nSpeaker 2: yes")
+    }
+
     func testLabelledTranscript_singleSpeakerStaysUnlabelled() {
         XCTAssertNil(SpeakerDiarization.labelledTranscript([
             .init(speaker: "0", text: "Just"), .init(speaker: "0", text: " me")
@@ -50,6 +58,18 @@ final class SpeakerDiarizationTests: XCTestCase {
         XCTAssertEqual(unlabelled.text, "Hello. Hi")
     }
 
+    func testSpeechmatics_openingPunctuationStaysWithTheNextSpeaker() throws {
+        let json = """
+        {"results":[
+          {"type":"word","alternatives":[{"content":"Hello","speaker":"S1"}]},
+          {"type":"punctuation","attaches_to":"next","alternatives":[{"content":"(","speaker":"S2"}]},
+          {"type":"word","alternatives":[{"content":"aside","speaker":"S2"}]},
+          {"type":"punctuation","attaches_to":"previous","alternatives":[{"content":")","speaker":"S2"}]}]}
+        """
+        let result = try SpeechmaticsBatchClient.decodeTranscript(Data(json.utf8), model: "m", diarize: true)
+        XCTAssertEqual(result.text, "Speaker 1: Hello\nSpeaker 2: (aside)")
+    }
+
     func testGladia_requestsAndLabelsSpeakers() throws {
         XCTAssertEqual(GladiaBatchClient.requestBody(audioURL: "u", language: nil, diarize: true)["diarization"]
             as? Bool, true)
@@ -85,19 +105,18 @@ final class SpeakerDiarizationTests: XCTestCase {
 
     func testSpeakerTranscript_ignoresOrdinaryDictation() {
         XCTAssertEqual(SpeakerTranscript.speakers(in: "Note: buy milk"), [])
+        XCTAssertEqual(Self.item(raw: "Note: buy milk\nReminder: buy eggs", polished: nil).transcriptSpeakers, [])
         XCTAssertEqual(SpeakerTranscript.speakers(in: "Note: buy milk\nand eggs"), [])
         XCTAssertEqual(SpeakerTranscript.speakers(in: "Speaker 1: only one\nSpeaker 1: voice"), [])
     }
 
+    func testHistoryItem_speakersFallBackToTheRawTranscriptWhenCleanupDroppedThem() {
+        let item = Self.item(raw: "Speaker 1: a\nSpeaker 2: b", polished: "A and b.")
+        XCTAssertEqual(item.transcriptSpeakers, ["Speaker 1", "Speaker 2"])
+    }
+
     func testHistoryItem_renamingSpeakerUpdatesBothTranscriptsAndKeepsSource() throws {
-        var item = ApplicationHistoryItem(
-            modelsUsed: ["deepgram/nova-3"], rawTranscription: "Speaker 1: a\nSpeaker 2: b",
-            postProcessedTranscription: "Speaker 1: A.\nSpeaker 2: B.", recordingDuration: 1, cost: nil,
-            audioFileURL: nil, networkExchanges: [], events: [],
-            phaseTimestamps: .init(),
-            trigger: .init(gesture: .uiButton, hotKeyDescription: "", outputMethod: .none),
-            personalCorrections: nil, errors: []
-        )
+        var item = Self.item(raw: "Speaker 1: a\nSpeaker 2: b", polished: "Speaker 1: A.\nSpeaker 2: B.")
         item.captureSource = .both
         let renamed = try XCTUnwrap(item.renamingSpeaker("Speaker 2", to: SpeakerTranscript.youName))
         XCTAssertEqual(renamed.rawTranscription, "Speaker 1: a\nYou: b")
@@ -106,5 +125,14 @@ final class SpeakerDiarizationTests: XCTestCase {
         XCTAssertEqual(renamed.id, item.id)
         XCTAssertEqual(renamed.transcriptSpeakers, ["Speaker 1", "You"])
         XCTAssertNil(renamed.renamingSpeaker("Speaker 9", to: "X"))
+    }
+
+    private static func item(raw: String?, polished: String?) -> ApplicationHistoryItem {
+        ApplicationHistoryItem(
+            modelsUsed: ["deepgram/nova-3"], rawTranscription: raw, postProcessedTranscription: polished,
+            recordingDuration: 1, cost: nil, audioFileURL: nil, networkExchanges: [], events: [],
+            phaseTimestamps: .init(), trigger: .init(gesture: .uiButton, hotKeyDescription: "", outputMethod: .none),
+            personalCorrections: nil, errors: []
+        )
     }
 }

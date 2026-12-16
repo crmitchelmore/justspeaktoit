@@ -68,7 +68,9 @@ final class ReprocessingCoordinator {
     host.publish(.processing)
     hud.beginTranscribing(subheadline: SessionCompletionPipeline.rawTranscriptionSubheadline(settings: settings))
 
-    let session = ActiveSession(gesture: .uiButton, hotKeyDescription: item.trigger.hotKeyDescription)
+    let session = ActiveSession(
+      gesture: .uiButton, hotKeyDescription: item.trigger.hotKeyDescription, captureSource: item.captureSource ?? .mic
+    )
     session.diagnosticContext = host.makeDiagnosticContext()
     host.adopt(session)
     recordReprocessRequest(of: item, audioURL: url, on: session)

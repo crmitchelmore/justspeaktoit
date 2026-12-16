@@ -256,6 +256,7 @@ public struct SpeechmaticsBatchClient: Sendable {
 
         var text = ""
         var pieces: [SpeakerDiarization.Piece] = []
+        var pendingOpening = ""
         var segments: [TranscriptionSegment] = []
         var confidences: [Double] = []
         var attachesToFollowing = false
@@ -269,15 +270,19 @@ public struct SpeechmaticsBatchClient: Sendable {
             }
             let spacing = !text.isEmpty && !attachesToFollowing ? " " : ""
             text += spacing + alternative.content
-            pieces.append(.init(
-                speaker: isPunctuation ? nil : alternative.speaker, text: spacing + alternative.content))
+            // Opening punctuation joins the word after it, so it stays with that word's speaker.
             attachesToFollowing = isPunctuation
-            if !isPunctuation {
-                segments.append(TranscriptionSegment(
-                    startTime: item.startTime ?? 0, endTime: item.endTime ?? 0, text: alternative.content))
-                if let confidence = alternative.confidence { confidences.append(confidence) }
+            if isPunctuation {
+                pendingOpening += spacing + alternative.content
+                continue
             }
+            pieces.append(.init(speaker: alternative.speaker, text: pendingOpening + spacing + alternative.content))
+            pendingOpening = ""
+            segments.append(TranscriptionSegment(
+                startTime: item.startTime ?? 0, endTime: item.endTime ?? 0, text: alternative.content))
+            if let confidence = alternative.confidence { confidences.append(confidence) }
         }
+        pieces.append(.init(speaker: nil, text: pendingOpening))
 
         return TranscriptionResult(
             text: (diarize ? SpeakerDiarization.labelledTranscript(pieces) : nil) ?? text,

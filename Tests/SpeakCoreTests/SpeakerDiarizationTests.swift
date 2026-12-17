@@ -203,6 +203,42 @@ final class SpeakerDiarizationTests: XCTestCase {
         XCTAssertEqual(result.text, "Speaker 1: Hi.\nSpeaker 2: Hello.")
     }
 
+    func testLiveTurns_labelDeepgramSonioxAndSpeechmaticsWords() throws {
+        let deepgram = #"{"is_final":true,"channel":{"alternatives":[{"transcript":"hi hello","words":["#
+            + #"{"word":"hi","punctuated_word":"Hi.","speaker":0},{"word":"hello","speaker":1}]}]}}"#
+        let turns = LiveSpeakerTurns()
+        turns.append(final: DeepgramLiveClient.speakerPieces(from: deepgram))
+        XCTAssertEqual(turns.labelledText, "Speaker 1: Hi.\nSpeaker 2: hello")
+        XCTAssertTrue(try XCTUnwrap(DeepgramLiveClient.webSocketURL(
+            model: "nova-3", language: nil, sampleRate: 16_000, diarize: true
+        )).absoluteString.contains("diarize=true"))
+
+        let soniox = try XCTUnwrap(SonioxLiveClient.parse(
+            #"{"tokens":[{"text":"Hi","is_final":true,"speaker":"1"},{"text":" yo","is_final":false,"speaker":"2"}]}"#
+        ))
+        let sonioxTurns = LiveSpeakerTurns()
+        sonioxTurns.append(final: soniox.finalPieces)
+        sonioxTurns.replaceProvisional(with: soniox.nonFinalPieces)
+        XCTAssertEqual(sonioxTurns.labelledText, "Speaker 1: Hi\nSpeaker 2: yo")
+        XCTAssertTrue(try XCTUnwrap(SonioxLiveClient.configJSON(
+            model: "stt-rt-v6", language: nil, sampleRate: 16_000, diarize: true
+        )).contains("enable_speaker_diarization"))
+
+        let speechmatics: [String: Any] = ["results": [
+            ["type": "word", "alternatives": [["content": "Hi", "speaker": "S1"]]],
+            ["type": "punctuation", "alternatives": [["content": ".", "speaker": "S1"]]],
+            ["type": "word", "alternatives": [["content": "Yo", "speaker": "S2"]]]
+        ]]
+        let smTurns = LiveSpeakerTurns()
+        smTurns.append(final: SpeechmaticsLiveClient.speakerPieces(from: speechmatics))
+        XCTAssertEqual(smTurns.labelledText, "Speaker 1: Hi.\nSpeaker 2: Yo")
+        XCTAssertTrue(try XCTUnwrap(SpeechmaticsLiveClient.startRecognitionPayload(
+            language: "en", accuracyModel: "enhanced", sampleRate: 16_000, diarize: true
+        )).contains(#""diarization":"speaker""#))
+        XCTAssertFalse(LiveClientOptions().labelsSpeakers)
+        XCTAssertTrue(LiveClientOptions().labellingSpeakers(true).labelsSpeakers)
+    }
+
     private static func item(raw: String?, polished: String?) -> ApplicationHistoryItem {
         ApplicationHistoryItem(
             modelsUsed: ["deepgram/nova-3"], rawTranscription: raw, postProcessedTranscription: polished,

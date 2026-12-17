@@ -6,7 +6,8 @@ extension DesktopHostController {
     func makeLiveSession(
         model: String, key: String, id: UUID, language: String? = nil, options: LiveClientOptions? = nil,
         azureEndpoint: String? = nil,
-        input: DesktopHostRecordingInput? = nil, polish: DesktopHostLivePolishInput? = nil
+        input: DesktopHostRecordingInput? = nil, polish: DesktopHostLivePolishInput? = nil,
+        captureSource: AudioCaptureSource? = nil
     ) async throws -> DesktopLiveSession? {
         if DesktopHostModels.isLocalLive(model) {
             let use = try localFileAdmission.beginLive()
@@ -29,7 +30,11 @@ extension DesktopHostController {
         }
         let recognition = DesktopHostModels.provider(for: model)?.id == "assemblyai"
             ? baseOptions.includingPronunciationWords(hints.pronunciationWords) : baseOptions
-        let options = recognition.includingVocabularyKeywords(hints.keywords)
+        // F56: system audio asks streaming models that can tell speakers apart for turns.
+        let labels = SpeakerDiarization.shouldRequest(
+            for: captureSource, enabled: settings.configuration?.identifySpeakersInSystemAudio ?? true
+        )
+        let options = recognition.includingVocabularyKeywords(hints.keywords).labellingSpeakers(labels)
         guard let client = effects.makeLiveClient(
             model: model, key: key, language: language,
             azureEndpoint: input?.azureEndpoint ?? azureEndpoint ?? azureResourceEndpoint(), options: options

@@ -30,6 +30,9 @@ public struct LiveClientOptions: Sendable, Equatable {
     public let postStopFinalizeBudget: TimeInterval?
     public let stopGracePeriod: TimeInterval
     public private(set) var pronunciationKeyterms: AssemblyAIPronunciationKeyterms.Selection?
+    /// Ask streaming providers that can tell speakers apart for `Speaker N:`
+    /// turns (`SpeakerDiarization.liveModelIDs`), as hosts do for system audio.
+    public private(set) var labelsSpeakers = false
 
     public init(
         keywords: [String] = [],
@@ -63,13 +66,19 @@ public struct LiveClientOptions: Sendable, Equatable {
         return captured
     }
 
+    public func labellingSpeakers(_ labels: Bool) -> Self {
+        var labelled = self
+        labelled.labelsSpeakers = labels
+        return labelled
+    }
+
     public func includingPronunciationWords(_ words: [String]) -> Self {
         guard let pronunciationKeyterms, pronunciationKeyterms.modern == nil else { return self }
         let selection = pronunciationKeyterms.capturingModernWords(words)
         return Self(
             keywords: keywords, assemblyAIKeyterms: selection.keyterms, modulate: modulate,
             postStopFinalizeBudget: postStopFinalizeBudget, stopGracePeriod: stopGracePeriod
-        ).capturingPronunciationKeyterms(selection)
+        ).capturingPronunciationKeyterms(selection).labellingSpeakers(labelsSpeakers)
     }
 
     private static func sanitized(_ value: TimeInterval?) -> TimeInterval? {

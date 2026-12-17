@@ -60,12 +60,14 @@ public enum LiveTranscriptionClientFactory {
                                         model: route.apiModelName, language: language,
                                         sampleRate: route.sampleRate)
         case .deepgram:
-            return DeepgramLiveClient(
+            let client = DeepgramLiveClient(
                 apiKey: apiKey,
                 model: route.apiModelName,
                 language: language,
                 sampleRate: route.sampleRate
             )
+            client.labelsSpeakers = options.labelsSpeakers
+            return client
         case .elevenlabs:
             return ElevenLabsLiveClient(
                 apiKey: apiKey,
@@ -84,12 +86,14 @@ public enum LiveTranscriptionClientFactory {
                 stopGracePeriod: options.stopGracePeriod
             )
         case .soniox:
-            return SonioxLiveClient(
+            let client = SonioxLiveClient(
                 apiKey: apiKey,
                 model: route.apiModelName,
                 language: language,
                 sampleRate: route.sampleRate
             )
+            client.labelsSpeakers = options.labelsSpeakers
+            return client
         case .modulate:
             return ModulateLiveClient(
                 apiKey: apiKey, sampleRate: route.sampleRate, options: options.modulate
@@ -133,12 +137,14 @@ public enum LiveTranscriptionClientFactory {
                 sampleRate: route.sampleRate
             )
         case .speechmatics:
-            return SpeechmaticsLiveClient(
+            let client = SpeechmaticsLiveClient(
                 apiKey: apiKey,
                 model: route.apiModelName,
                 language: language,
                 sampleRate: route.sampleRate
             )
+            client.labelsSpeakers = options.labelsSpeakers
+            return client
         case .revai:
             return RevAILiveClient(
                 accessToken: apiKey,

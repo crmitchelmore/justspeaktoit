@@ -26,6 +26,13 @@ public final class DeepgramLiveClient: FinalizingStreamingTranscriptionClient, @
     /// Retains the existing pre-start priming contract. Once a session starts,
     /// its bounded send queue holds connecting audio without silently evicting it.
     let preroll: StreamingAudioPreroll
+    /// Asks Deepgram v1 models to `diarize` and lays the session out as
+    /// `Speaker N:` turns (`transcriptSnapshot`). Set before `start`.
+    public var labelsSpeakers: Bool {
+        get { synchronized { speakerLabels } }
+        set { synchronized { speakerLabels = newValue } }
+    }
+    private var speakerLabels = false
 
     public convenience init(
         apiKey: String, model: String = "nova-3", language: String? = nil,
@@ -90,7 +97,8 @@ public final class DeepgramLiveClient: FinalizingStreamingTranscriptionClient, @
             let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !key.isEmpty else { fail(DeepgramLiveError.missingAPIKey, active); return }
             guard let url = Self.webSocketURL(
-                model: model, language: language, sampleRate: sampleRate, keywords: keywords
+                model: model, language: language, sampleRate: sampleRate, keywords: keywords,
+                diarize: speakerLabels && !Self.isFluxModel(model)
             ) else {
                 fail(DeepgramLiveError.invalidURL, active)
                 return
@@ -250,6 +258,12 @@ public final class DeepgramLiveClient: FinalizingStreamingTranscriptionClient, @
         }
         guard let event = Self.transcriptEvent(from: json, model: model) else { return }
         active.record(event.text, isFinal: event.isFinal, flux: Self.isFluxModel(model))
+        if speakerLabels, !Self.isFluxModel(model) {
+            let pieces = Self.speakerPieces(from: json)
+            if event.isFinal {
+                active.speakerTurns.append(final: pieces)
+            } else { active.speakerTurns.replaceProvisional(with: pieces) }
+        }
         if active.phase != .finishing { active.onTranscript?(event.text, event.isFinal) }
     }
 
@@ -320,3 +334,10 @@ extension DeepgramLiveClient: StreamingAudioReadyProviding {
 }
 
 extension DeepgramLiveClient: QueueConfinedLiveClient {}
+
+extension DeepgramLiveClient: StreamingTranscriptSnapshotProviding {
+    /// `Speaker N:` turns once two speakers are heard while labelling speakers; otherwise empty.
+    public func transcriptSnapshot(captureDuration _: TimeInterval) -> StreamingTranscriptSnapshot {
+        synchronized { speakerLabels ? run.speakerTurns.snapshot() : StreamingTranscriptSnapshot() }
+    }
+}

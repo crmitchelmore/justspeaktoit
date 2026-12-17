@@ -21,7 +21,6 @@ extension DesktopHostController {
         )
     }
 
-    /// A nil prompt leaves the latest saved instructions alone; an explicit blank clears them.
     // swiftlint:disable:next cyclomatic_complexity
     package func savePostProcessing(
         enabled: Bool, modelIdentifier model: String, prompt: String?, key: String,
@@ -45,6 +44,7 @@ extension DesktopHostController {
             options.modelIdentifier = model
             if let includeLexiconDirectives { options.includeLexiconDirectives = includeLexiconDirectives }
             if let includeContextTags { options.includeContextTags = includeContextTags }
+            // A nil prompt keeps the latest instructions; an explicit blank clears them.
             if let prompt {
                 options.customPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : prompt
             }

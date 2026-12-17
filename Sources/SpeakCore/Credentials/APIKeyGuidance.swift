@@ -58,6 +58,18 @@ public struct APIKeyPermissionRequirement: Equatable, Sendable {
     }
 }
 
+struct APIKeyGuideReference: Equatable, Sendable {
+    let topic: String
+    let url: URL
+
+    init(_ topic: String, _ address: String) {
+        self.topic = topic
+        url = APIKeyGuidance.url(address)
+    }
+
+    var label: String { "\(topic) (\(url.host ?? url.absoluteString))" }
+}
+
 /// Least-privilege key-creation guidance for one provider credential.
 ///
 /// Every statement comes from the provider's own documentation, linked in
@@ -75,7 +87,8 @@ public struct APIKeyProviderGuide: Equatable, Sendable {
     public let requirements: [APIKeyPermissionRequirement]
     public let expiry: APIKeyExpiryGuidance
     public let notes: [String]
-    public let sources: [URL]
+    let references: [APIKeyGuideReference]
+    public var sources: [URL] { references.map(\.url) }
 
     /// The applicable requirements for `uses`: the key check always applies,
     /// and optional extras are listed after the minimum.

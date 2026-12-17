@@ -13,6 +13,7 @@ public struct APIKeyGuideDisclosure: View {
 
     public var body: some View {
         if let guide = APIKeyGuidance.guide(for: identifier) {
+            let linkID = "api-key-guide-\(identifier)-\(uses.rawValue)"
             DisclosureGroup("Create a key with minimum access") {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(guide.lines(for: uses).enumerated()), id: \.offset) { _, line in
@@ -20,8 +21,10 @@ public struct APIKeyGuideDisclosure: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Link("Open \(guide.providerName) key page", destination: guide.creationURL)
-                    ForEach(guide.sources, id: \.self) { source in
-                        Link(source.host ?? source.absoluteString, destination: source)
+                        .accessibilityIdentifier("\(linkID)-create")
+                    ForEach(guide.references, id: \.url) { reference in
+                        Link(reference.label, destination: reference.url)
+                            .accessibilityIdentifier("\(linkID)-\(reference.url.absoluteString)")
                     }
                 }
                 .font(.caption)

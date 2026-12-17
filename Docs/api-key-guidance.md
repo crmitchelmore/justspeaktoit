@@ -35,7 +35,9 @@ need. The single source is `APIKeyGuidance` in SpeakCore
 
 ## Updating
 
-Check each provider's linked `sources`, change the entry, and move
+Keep a short, distinct topic beside each URL in `references`. Apple shows the
+topic and host together; `sources` still exposes the URLs in that order.
+When changing permission guidance, check each provider's linked `sources`, change the entry, and move
 `APIKeyGuidance.lastVerified` to the date of that check. `APIKeyGuidanceTests`
 fails when a known credential has no guide, a link is not plain HTTPS, an
 optional check widens the minimum, a limitation is not stated, or a desktop

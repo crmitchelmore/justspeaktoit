@@ -1,5 +1,7 @@
 package com.justspeaktoit.android.cloud
 
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -8,6 +10,27 @@ import org.junit.Test
 
 /** Mirrors `Tests/SpeakCoreTests/SpeakerDiarizationTests.swift` for the shared naming rules. */
 class SpeakerTranscriptTest {
+    private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
+
+    @Test
+    fun testSharedSpeakerTurns_matchFormattingNamingAndCleanup() {
+        val fixture = JSONObject(RepoSources.fixture("speaker-turns/parity.json"))
+        for (example in fixture.getJSONArray("format").objects()) {
+            val pieces = example.getJSONArray("pieces").objects().map {
+                SpeakerTranscript.Piece(if (it.has("speaker")) it.getString("speaker") else null, it.getString("text"))
+            }
+            val expected = if (example.isNull("labelled")) null else example.getString("labelled")
+            assertEquals(expected, SpeakerTranscript.labelled(pieces))
+        }
+        for (example in fixture.getJSONArray("transcripts").objects()) {
+            val raw = example.getString("raw")
+            val labels = example.getJSONArray("labels")
+            assertEquals((0 until labels.length()).map(labels::getString), SpeakerTranscript.speakers(raw))
+            assertEquals(example.getString("renamed"), SpeakerTranscript.renaming("Speaker 1", "Ana", raw))
+            assertEquals(example.getString("kept"), SpeakerTranscript.keepingTurns(raw, example.getString("cleaned")))
+        }
+    }
+
     @Test
     fun testLabelled_numbersSpeakersByFirstAppearanceAndLeavesOneVoiceUnlabelled() {
         val pieces = listOf(

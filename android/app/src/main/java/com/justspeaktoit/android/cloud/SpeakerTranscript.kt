@@ -16,19 +16,17 @@ object SpeakerTranscript {
     /** One fragment of a transcript; `text` carries its own leading spacing, a null speaker continues. */
     data class Piece(val speaker: String?, val text: String)
 
-    /** `Speaker N: text` lines, numbered by first appearance, or null for fewer than two speakers. */
+    /** Number speakers by first nonblank turn, or return null for fewer than two voices with text. */
     fun labelled(pieces: List<Piece>): String? {
-        val order = LinkedHashMap<String, Int>()
-        val turns = mutableListOf<Pair<Int, StringBuilder>>()
+        val turns = mutableListOf<Pair<String, StringBuilder>>()
         var leading = ""
         for (piece in pieces) {
             val raw = piece.speaker?.trim().orEmpty()
             if (raw.isNotEmpty()) {
-                val index = order.getOrPut(raw) { order.size + 1 }
-                if (turns.lastOrNull()?.first == index) {
+                if (turns.lastOrNull()?.first == raw) {
                     turns.last().second.append(piece.text)
                 } else {
-                    turns += index to StringBuilder(leading + piece.text)
+                    turns += raw to StringBuilder(leading + piece.text)
                     leading = ""
                 }
             } else if (turns.isEmpty()) {
@@ -37,10 +35,15 @@ object SpeakerTranscript {
                 turns.last().second.append(piece.text)
             }
         }
-        if (order.size < 2) return null
-        return turns.mapNotNull { (speaker, text) ->
-            text.toString().trim().takeIf { it.isNotEmpty() }?.let { "Speaker $speaker: $it" }
-        }.joinToString("\n")
+        if (turns.size < 2) return null
+        val order = mutableMapOf<String, Int>()
+        val lines = turns.mapNotNull { (speaker, text) ->
+            val body = text.toString().trim()
+            if (body.isEmpty()) return@mapNotNull null
+            val number = order.getOrPut(speaker) { order.size + 1 }
+            "Speaker $number: $body"
+        }
+        return if (order.size > 1) lines.joinToString("\n") else null
     }
 
     /** Distinct labels in order of appearance, or empty when [text] is not speaker-labelled. */

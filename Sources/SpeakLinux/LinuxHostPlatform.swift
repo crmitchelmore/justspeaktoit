@@ -128,7 +128,8 @@ enum LinuxHostPlatform: DesktopMonitorCapturePlatform, DesktopNativeWindowPlatfo
             record.id.uuidString, selected, record.hasTranscriptVariants ? 1 : 0, record.text(for: variant) ?? "",
             status
         )
-        _ = jsti_window_set_history_speakers(record.id.uuidString, record.transcriptSpeakers.joined(separator: "\n"))
+        let speakers = record.transcriptSpeakers(shown: variant).joined(separator: "\n")
+        _ = jsti_window_set_history_speakers(record.id.uuidString, speakers)
     }
 
     package static func transcriptVariant(_ variant: DesktopTranscriptVariant?, for record: UUID?, switchable: Bool) {

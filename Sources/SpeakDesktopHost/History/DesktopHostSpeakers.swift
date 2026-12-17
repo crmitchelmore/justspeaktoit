@@ -7,6 +7,16 @@ extension DesktopHostController {
     /// separate lines). The name replaces the label in every saved transcript,
     /// so it syncs with the text and shows on every platform.
     package func renameSpeaker(_ text: String) async {
+        let previous = speakerRename
+        let rename = Task { [weak self] in
+            await previous?.value
+            await self?.applySpeakerRename(text)
+        }
+        speakerRename = rename
+        await rename.value
+    }
+
+    private func applySpeakerRename(_ text: String) async {
         let parts = text.components(separatedBy: "\n")
         guard canUseHistory, parts.count == 3, let id = UUID(uuidString: parts[0]),
               let record = history[id] else { return }

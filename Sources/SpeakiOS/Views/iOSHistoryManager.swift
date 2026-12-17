@@ -170,6 +170,14 @@ public final class iOSHistoryManager: ObservableObject { // swiftlint:disable:th
         finishUpsert(await performAndWait(.upsert(item)), id: item.id)
     }
 
+    /// Renames a speaker in the entry as it is now, not as an earlier row showed it.
+    @discardableResult
+    func renameSpeakerAndWait(id: UUID, label: String, to name: String) async -> Bool {
+        guard let current = items.first(where: { $0.id == id }),
+              let renamed = current.renamingSpeaker(label, to: name) else { return false }
+        return await upsertAndWait(renamed)
+    }
+
     /// Offline transcript upgrade (issue #999). The untouched check runs on the
     /// persistence worker, after every mutation admitted before it.
     func replaceIfUntouchedAndWait(_ item: iOSHistoryItem, fingerprint: String, filedAt: Date) async -> Bool {

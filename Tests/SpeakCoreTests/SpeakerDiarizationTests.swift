@@ -159,6 +159,7 @@ final class SpeakerDiarizationTests: XCTestCase {
                        "Speaker 1: Hello there.\nSpeaker 2: Hi.")
         XCTAssertEqual(SpeakerTranscript.keepingTurns(of: raw, in: "Hello there. Hi."), raw)
         XCTAssertEqual(SpeakerTranscript.keepingTurns(of: raw, in: "Speaker 2: Hi.\nSpeaker 1: Hello there."), raw)
+        XCTAssertEqual(SpeakerTranscript.keepingTurns(of: raw, in: "Alice: Hello there.\nBob: Hi."), raw)
         XCTAssertEqual(SpeakerTranscript.keepingTurns(of: "just dictation", in: "Just dictation."), "Just dictation.")
     }
 

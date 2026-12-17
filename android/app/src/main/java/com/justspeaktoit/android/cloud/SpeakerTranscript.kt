@@ -10,6 +10,9 @@ object SpeakerTranscript {
     const val YOU_NAME = "You"
     const val MAXIMUM_NAME_LENGTH = 40
 
+    /** Swift's `Character.isNewline` set, so both platforms accept the same names. */
+    private const val NEWLINES = "\n\r\u000B\u000C\u0085\u2028\u2029"
+
     /** One fragment of a transcript; `text` carries its own leading spacing, a null speaker continues. */
     data class Piece(val speaker: String?, val text: String)
 
@@ -55,7 +58,7 @@ object SpeakerTranscript {
     fun validName(name: String): String? {
         val trimmed = name.trim()
         if (trimmed.isEmpty() || trimmed.length > MAXIMUM_NAME_LENGTH || ':' in trimmed ||
-            trimmed.any { it == '\n' || it == '\r' }
+            trimmed.any { it in NEWLINES }
         ) {
             return null
         }
@@ -79,10 +82,14 @@ object SpeakerTranscript {
         return id in SPEAKER_MODELS || SPEAKER_PROVIDERS.any { id.startsWith(it) && !id.endsWith("-streaming") }
     }
 
-    private val SPEAKER_PROVIDERS = listOf("deepgram/", "assemblyai/", "elevenlabs/")
+    // Android's own diarizing routes plus models other platforms label with, whose entries arrive by sync.
+    private val SPEAKER_PROVIDERS = listOf(
+        "deepgram/", "assemblyai/", "elevenlabs/", "speechmatics/", "gladia/", "azure/", "revai/",
+    )
     private val SPEAKER_MODELS = setOf(
         "mistral/voxtral-mini-transcribe-3-0", "mistral/voxtral-small-transcribe-3-0", "modulate/velma-2-stt-batch",
-        "revai/default", "soniox/stt-async-v6", "google/gemini-3.5-transcribe",
+        "soniox/stt-async-v6", "google/gemini-3.5-transcribe", "openai/gpt-4o-transcribe-diarize",
+        "xai/speech-to-text", "mistral/voxtral-mini-latest", "modulate/velma-2-stt-streaming",
     )
 
     fun isProviderLabel(label: String): Boolean =
@@ -111,7 +118,7 @@ object SpeakerTranscript {
         val output = lines(cleaned)
         if (output.size == rawLabels.size && output.mapNotNull(::label) == rawLabels) return cleaned
         // Labels kept but moved, or turns merged or split: who said what is no longer trustworthy.
-        if (output.size != rawLabels.size || output.any { label(it) in rawLabels }) return raw
+        if (output.size != rawLabels.size || output.any { label(it) != null }) return raw
         return rawLabels.zip(output).joinToString("\n") { (label, line) ->
             val body = if (line.startsWith("$label: ")) line.drop(label.length + 2) else line
             "$label: ${body.trim(' ', '\t')}"

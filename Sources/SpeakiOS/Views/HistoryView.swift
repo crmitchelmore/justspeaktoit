@@ -244,9 +244,7 @@ public struct HistoryView: View {
                             text: item.bestText, model: item.model, duration: item.duration
                         ),
                         onRenameSpeaker: { label, name in
-                            if let renamed = item.renamingSpeaker(label, to: name) {
-                                Task { _ = await historyManager.upsertAndWait(renamed) }
-                            }
+                            Task { await historyManager.renameSpeakerAndWait(id: item.id, label: label, to: name) }
                         }
                     )
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {

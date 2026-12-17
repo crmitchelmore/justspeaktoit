@@ -125,12 +125,29 @@ static void speakers_response(AdwMessageDialog *dialog, const char *response, gp
     const char *id = g_object_get_data(G_OBJECT(dialog), "jsti-speaker-record");
     GtkStringObject *label = GTK_STRING_OBJECT(gtk_drop_down_get_selected_item(choice));
     const char *name = g_strcmp0(response, "you") == 0 ? "You" : gtk_editable_get_text(entry);
-    if (label != NULL && (g_strcmp0(response, "you") == 0 || g_strcmp0(response, "save") == 0)) {
+    gboolean save = g_strcmp0(response, "save") == 0 && speaker_name_valid(name);
+    if (label != NULL && (g_strcmp0(response, "you") == 0 || save)) {
         gchar *text = g_strdup_printf("%s\n%s\n%s", id, gtk_string_object_get_string(label), name);
         emit(JSTI_EVENT_HISTORY_RENAME_SPEAKER, text, 0);
         g_free(text);
     }
     gtk_window_destroy(GTK_WINDOW(dialog));
+}
+
+/* SpeakerTranscript.validName: trimmed, 1 to 40 characters, no colon or line break. */
+static gboolean speaker_name_valid(const char *name) {
+    gchar *trimmed = g_strstrip(g_strdup(name != NULL ? name : ""));
+    glong length = g_utf8_strlen(trimmed, -1);
+    gboolean valid = length > 0 && length <= 40 && strpbrk(trimmed, ":\r\n\v\f") == NULL &&
+        strstr(trimmed, "\xc2\x85") == NULL && strstr(trimmed, "\xe2\x80\xa8") == NULL &&
+        strstr(trimmed, "\xe2\x80\xa9") == NULL;
+    g_free(trimmed);
+    return valid;
+}
+
+static void speaker_name_changed(GtkEditable *entry, gpointer dialog) {
+    adw_message_dialog_set_response_enabled(ADW_MESSAGE_DIALOG(dialog), "save",
+        speaker_name_valid(gtk_editable_get_text(entry)));
 }
 
 /* Names one speaker of the presented record; the host replaces the label in its transcripts. */
@@ -161,6 +178,8 @@ static void on_name_speakers(GtkButton *button, gpointer data) {
     adw_message_dialog_add_responses(ADW_MESSAGE_DIALOG(dialog),
         "cancel", "Cancel", "you", "This is me", "save", "Save", NULL);
     adw_message_dialog_set_response_appearance(ADW_MESSAGE_DIALOG(dialog), "save", ADW_RESPONSE_SUGGESTED);
+    adw_message_dialog_set_response_enabled(ADW_MESSAGE_DIALOG(dialog), "save", FALSE);
+    g_signal_connect(entry, "changed", G_CALLBACK(speaker_name_changed), dialog);
     adw_message_dialog_set_default_response(ADW_MESSAGE_DIALOG(dialog), "save");
     adw_message_dialog_set_close_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
     g_signal_connect(dialog, "response", G_CALLBACK(speakers_response), NULL);

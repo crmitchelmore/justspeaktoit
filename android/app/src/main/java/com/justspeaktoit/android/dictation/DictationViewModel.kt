@@ -1102,12 +1102,11 @@ class DictationViewModel internal constructor(
 
     /** Names [label] in an entry's transcript (and the text cleanup replaced); the change syncs. */
     fun renameSpeaker(id: String, label: String, name: String) {
-        val entry = _state.value.history.firstOrNull { it.id == id } ?: return
-        val text = SpeakerTranscript.renaming(label, name, entry.text)
-        val raw = entry.rawText?.let { SpeakerTranscript.renaming(label, name, it) }
-        if (text == entry.text && raw == entry.rawText) return
-        val retention = _state.value.retention
-        scope.launch { historyOwner.replace(entry.copy(text = text, rawText = raw), retention) }
+        historyOwner.edit(id, _state.value.retention) { entry ->
+            val text = SpeakerTranscript.renaming(label, name, entry.text)
+            val raw = entry.rawText?.let { SpeakerTranscript.renaming(label, name, it) }
+            if (text == entry.text && raw == entry.rawText) null else entry.copy(text = text, rawText = raw)
+        }
     }
 
     /** Clears History; [keepRecordings] keeps the entries that hold a recording. */

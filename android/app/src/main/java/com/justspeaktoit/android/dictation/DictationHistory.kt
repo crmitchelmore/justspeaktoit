@@ -244,6 +244,13 @@ internal class DictationHistory(
     /** Replaces an entry and returns once the change is written and published. */
     suspend fun replace(entry: HistoryEntry, retention: Retention) = update { store.replace(entry, retention) }.join()
 
+    /** Applies [change] to the entry [id] as stored when this write runs, not to an earlier snapshot. */
+    fun edit(id: String, retention: Retention, change: (HistoryEntry) -> HistoryEntry?): Job = update {
+        val current = store.entries(retention).firstOrNull { it.id == id }
+        val edited = current?.let(change)
+        if (edited == null) store.cached else store.replace(edited, retention)
+    }
+
     /**
      * Applies an imported History in one write and publishes it. Throws [IOException], leaving
      * History unchanged, when it cannot be written.

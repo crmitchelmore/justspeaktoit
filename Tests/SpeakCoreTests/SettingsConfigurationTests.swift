@@ -16,7 +16,6 @@ final class SettingsDocumentDraftTests: XCTestCase {
         XCTAssertNotEqual(draft.text, original)
         XCTAssertEqual(try SettingsDocument.parse(Data(draft.text.utf8)).get(), latest)
     }
-
 }
 
 /// The shared raw-configuration schema, document format and validator (#1546).

@@ -226,6 +226,9 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
     }
   }
 
+}
+
+extension VoiceStudioSettingsCard {
   private func saveAPIKey() async {
     guard let identifier = credentialIdentifier, draftIdentifier == identifier else { return }
     let cleaned = apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)

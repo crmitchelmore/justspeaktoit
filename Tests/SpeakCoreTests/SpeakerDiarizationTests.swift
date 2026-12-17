@@ -209,6 +209,10 @@ final class SpeakerDiarizationTests: XCTestCase {
         let turns = LiveSpeakerTurns()
         turns.append(final: DeepgramLiveClient.speakerPieces(from: deepgram))
         XCTAssertEqual(turns.labelledText, "Speaker 1: Hi.\nSpeaker 2: hello")
+        turns.append(final: DeepgramLiveClient.speakerPieces(
+            from: #"{"channel":{"alternatives":[{"transcript":"again","words":[{"word":"again","speaker":1}]}]}}"#
+        ))
+        XCTAssertEqual(turns.labelledText, "Speaker 1: Hi.\nSpeaker 2: hello again")
         XCTAssertTrue(try XCTUnwrap(DeepgramLiveClient.webSocketURL(
             model: "nova-3", language: nil, sampleRate: 16_000, diarize: true
         )).absoluteString.contains("diarize=true"))

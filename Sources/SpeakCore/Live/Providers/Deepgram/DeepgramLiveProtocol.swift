@@ -88,9 +88,8 @@ extension DeepgramLiveClient {
         guard let data = json.data(using: .utf8),
               let words = (try? JSONDecoder().decode(DeepgramStreamResponse.self, from: data))?
                 .channel?.alternatives.first?.words else { return [] }
-        return SpeakerDiarization.wordPieces(
-            words, speaker: { $0.speaker.map(String.init) }, text: { $0.punctuated_word ?? $0.word }
-        )
+        // Every word, including a result's first, carries its space: results join end to end.
+        return words.map { .init(speaker: $0.speaker.map(String.init), text: " " + ($0.punctuated_word ?? $0.word)) }
     }
 
     /// Whether this frame is the `Metadata` message Deepgram sends last, after

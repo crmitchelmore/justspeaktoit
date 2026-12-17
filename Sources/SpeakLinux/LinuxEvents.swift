@@ -2,6 +2,7 @@ import Foundation
 import SpeakCore
 import SpeakDesktop
 import SpeakDesktopHost
+import SpeakDesktopNativeBindings
 import SpeakLinuxPlatform
 import CLinuxSelfTest
 import CLinuxSupport
@@ -28,6 +29,7 @@ final class LinuxEventContext: DesktopNativeEventHolder, @unchecked Sendable {
     private var readyTask: Task<Void, Never>?
     private var shortcutTail: Task<Void, Never>?
     let shortcuts: LinuxShortcuts
+    let transcriptionEditor = DesktopNativeTranscriptionEditor()
     let globalActionShortcuts = LinuxGlobalActionShortcuts()
     let automation: LinuxAutomationSwitch
     let apiKeys = DesktopAPIKeyRequests()

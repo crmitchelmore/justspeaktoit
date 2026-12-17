@@ -41,6 +41,9 @@ extension WindowsNative {
         ) {
             throw WindowsNativeError(message: configurationFailure(failed))
         }
+        guard await configureActionShortcuts(holder) else {
+            throw WindowsNativeError(message: "Could not configure keyboard shortcuts.")
+        }
     }
 
     private static func configurationFailure(_ step: DesktopNativeConfiguration.Step) -> String {

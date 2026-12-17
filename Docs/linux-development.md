@@ -641,6 +641,17 @@ offline, so a submission must also list them as git sources.
 
 ## Desktop support
 
+### Additional transcription hotkeys
+
+**Keyboard › Additional Transcription Hotkeys** adds, edits and removes
+dictation keys without replacing the primary or changing its gesture settings.
+Use Ctrl or Alt with a key, or Insert or F13-F24 alone. On X11 the listener
+keeps Ctrl+Alt+Space grabbed during edits. On Wayland the GlobalShortcuts
+portal receives the full set and can ask again when it changes. The editor
+shows the desktop's actual assignments and any refusals. Without the portal,
+bind `justspeaktoit --toggle` in desktop settings; it cannot report holds.
+The first press and last release of overlapping shortcuts drive one gesture.
+
 ### X11 global action shortcuts (source only; NOT_RUN)
 
 On X11, enabled **Work in other apps** bindings now request a separate native
@@ -649,8 +660,8 @@ Eligible routes are Start/Stop Recording, Speak Clipboard Content, Paste Last
 History Item and Speak Selected Text. The action list and presets come from
 the shared catalogue; unsupported actions and Mac-specific combinations stay
 saved with an explicit refusal rather than being downgraded to window-local.
-Wayland keeps its existing single dictation portal and desktop keyboard
-settings commands; this change does not add a multi-action portal session.
+Wayland uses the portal for dictation keys only; use desktop keyboard
+settings commands for other actions.
 
 The main Keyboard page reports each X11 row's registration result, including
 another application's grab, keyboard-layout aliases, unsupported combinations
@@ -659,8 +670,7 @@ edits require Ctrl or Alt, or F13-F24, so ordinary typing is not grabbed.
 Imported invalid combinations remain saved but unregistered. Exact modifier
 matching retains lock-only CapsLock/NumLock tolerance without ignoring AltGr;
 repeated admitted key presses and modifier changes while held do not dispatch
-another action. The original single-hotkey and portal callback contracts are
-unchanged.
+another action.
 
 Rebinding fences the previous generation before submitting cleanup and a
 replacement on the owned native queue. Late rejected startup closes inline on
@@ -704,12 +714,12 @@ are authored but **NOT_RUN**, with no new monitor or global Escape registration.
 
 | Desktop (2026) | Shortcut | Paste into the focused app | Fallback |
 |---|---|---|---|
-| GNOME 48+ Wayland | GlobalShortcuts portal (asks once) | RemoteDesktop portal, keyboard only, persist mode 2, restore token in the keyring; transcript offered through the Clipboard portal; Ctrl+V as keysyms | Copied + notification "press Ctrl+V" |
+| GNOME 48+ Wayland | GlobalShortcuts portal | RemoteDesktop portal, keyboard only, persist mode 2, restore token in the keyring; transcript offered through the Clipboard portal; Ctrl+V as keysyms | Copied + notification "press Ctrl+V" |
 | KDE Plasma 6 Wayland | GlobalShortcuts portal | Same portal path | Same |
 | Hyprland | Portal (xdg-desktop-portal-hyprland) | Portal path if its RemoteDesktop is available | Copy |
 | Sway, niri, other wlroots | No portal: bind `justspeaktoit --toggle` | No RemoteDesktop portal: copy | Copy |
 | COSMIC | Portal or `--toggle` binding | Portal path (restore tokens reported not to persist) | Copy |
-| X11 (any) | Ctrl+Alt+Space by XGrabKey; separate source-wired action group above, unqualified | Clipboard + XTest Ctrl+V into the window focused at the shortcut, re-verified before the keystroke; Ctrl+Shift+V for terminals by WM_CLASS; previous clipboard text restored after 750 ms unless the user copied something else | Copy + notification |
+| X11 (any) | Ctrl+Alt+Space and additional keys by XGrabKey; separate source-wired action group above, unqualified | Clipboard + XTest Ctrl+V into the window focused at the shortcut, re-verified before the keystroke; Ctrl+Shift+V for terminals by WM_CLASS; previous clipboard text restored after 750 ms unless the user copied something else | Copy + notification |
 
 Policy carried over from Windows: the target and text-output choice are fixed
 when dictation starts; Record in the app's own window never pastes (the app

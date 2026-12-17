@@ -27,6 +27,21 @@ int32_t jsti_window_set_action_shortcut_editor(const char *revision, const char 
     const JSTILinuxActionShortcut *presets, size_t preset_count, size_t row_count, int32_t reset_index);
 int32_t jsti_action_shortcuts_edit_finished(const char *request, int32_t success, const char *message);
 int32_t jsti_action_shortcuts_editor_is_open(void);
+/* Additional transcription hotkeys use the same Ctrl/Alt/Shift and key
+ * catalogue on both desktops. An edit targets a specific saved revision. */
+typedef struct JSTITranscriptionHotKey {
+    const char *title;
+    uint32_t modifiers, virtual_key;
+    int32_t enabled;
+} JSTITranscriptionHotKey;
+typedef struct JSTITranscriptionEdit {
+    uint64_t revision;
+    int32_t index; /* -1 adds; virtual_key 0 removes the selected row */
+    uint32_t modifiers, virtual_key;
+} JSTITranscriptionEdit;
+typedef int32_t (*JSTITranscriptionEditCallback)(JSTITranscriptionEdit edit, void *context, char *error, size_t capacity);
+int32_t jsti_window_set_transcription_hotkeys(uint64_t revision, const JSTITranscriptionHotKey *rows, size_t count,
+    const JSTITranscriptionHotKey *keys, size_t key_count, JSTITranscriptionEditCallback callback, void *context);
 typedef struct JSTIConfigurationField {
     const char *title;
     const char *value;

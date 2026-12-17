@@ -3210,6 +3210,20 @@ sessions:
           - "Repeat with microphone plus playback when offered. Start ordinary microphone dictation and check its usual HUD."
         expected: "The indicator identifies the source and elapsed time and keeps meeting words private. Stop ends the displayed capture, the editor keeps focus and History contains the recording. Ordinary microphone dictation follows its own HUD settings."
         final_gate: false
+      - id: "windows-additional-transcription-hotkeys"
+        issues:
+          - 1967
+        title: "Dictate with multiple keyboard shortcuts"
+        minutes: 4
+        core: false
+        build: "Windows Alpha containing #1967"
+        steps:
+          - "Keep the primary shortcut. Under Keyboard → Additional Transcription Hotkeys, add two keys, including F21-F24 if your keyboard has one."
+          - "Choose Press & Hold. In another app hold the primary and an extra key together, then release them one at a time. Try Double Tap and Press to Toggle with each key."
+          - "Try the primary, an enabled action shortcut and a combination owned by another app. Check the errors and confirm the primary still works."
+          - "Edit one extra, remove the other and restart. Use Narrator to check the controls and try both the old and new combinations."
+        expected: "Only the last release ends a hold. All assigned keys use the same timing and activation. Conflicts and unavailable keys are identified. Only the unchanged primary and edited key still activate after restart."
+        final_gate: false
       - id: "windows-system-playback"
         issues:
           - 1854
@@ -3520,6 +3534,20 @@ sessions:
           - "Verify the dialog defaults to Cancel and Cancel keeps the profile. Reopen deletion and choose Also request remote deletion."
           - "On another profile with remote clones, choose Delete on this device to check the local-only notice."
         expected: "Cancel preserves the profile. Confirmed deletion removes the local profile and reports either a saved remote-deletion request or that remote clones remain. No notice claims a provider was contacted. Skip remote-bound cases if no such test profile is available."
+        final_gate: false
+      - id: "linux-additional-transcription-hotkeys"
+        issues:
+          - 1967
+        title: "Dictate with additional keys on X11 and Wayland"
+        minutes: 4
+        core: false
+        build: "Linux Alpha containing #1967, on X11 or a Wayland desktop with GlobalShortcuts"
+        steps:
+          - "In Keyboard → Additional Transcription Hotkeys, add two keys. On Wayland approve the desktop prompt and compare the assigned shortcuts with the list."
+          - "Choose Press & Hold. In another app hold two assigned keys, then release them separately. Try Double Tap and Press to Toggle with the primary and an extra."
+          - "Try a duplicate, an enabled action shortcut and a key already in use. On Wayland also decline a new binding. Check the explanations and try the primary again."
+          - "Edit one extra, remove another and restart. Use Orca to check the controls and try the old and new bindings."
+        expected: "The primary is preserved, only the last release finishes a hold, and the edited binding survives restart. Removed keys stop working. The list reports actual desktop assignments and refusals without claiming unavailable keys work."
         final_gate: false
       - id: "linux-system-audio"
         issues:

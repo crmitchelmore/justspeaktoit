@@ -13,11 +13,10 @@ extern "C" {
  * "org.freedesktop.portal.GlobalShortcuts") on the session bus. */
 int32_t jsti_portal_available(const char *interface_name, uint32_t *version);
 
-/* GlobalShortcuts: binds one shortcut and reports Activated (1) and
- * Deactivated (0). The desktop may ask the user to confirm the trigger. */
+/* GlobalShortcuts binds the full list in one request. The desktop may ask
+ * for confirmation and assign triggers other than those requested. */
 int32_t jsti_shortcuts_start(
-    const char *shortcut_id, const char *description, const char *preferred_trigger, jsti_hotkey_fn callback,
-    void *context, char *trigger_description, size_t trigger_capacity, char *error, size_t error_capacity);
+    JSTIDictationShortcut *rows, size_t count, jsti_hotkey_fn callback, void *context, char *error, size_t error_capacity);
 void jsti_shortcuts_stop(void);
 
 /* RemoteDesktop with keyboard access and the Clipboard portal in one session.

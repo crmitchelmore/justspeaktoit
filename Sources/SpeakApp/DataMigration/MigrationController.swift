@@ -183,16 +183,21 @@ final class MigrationController: ObservableObject {
                 self.report += self.store.removeReplacedRecordings(previous: latest,
                                                                    originalFolder: originalFolder)
             }
-            self.status = "Imported \(categories.count) categories. Recovery backup retained."
-            if !categories.isDisjoint(with: [.settings, .credentials]) {
-                self.status += " " + ConfigTransferPresentation.sharingNotice
-            }
-            self.importedModels = categories.contains(.models)
-            self.modelReferences = self.references(in: plan)
-            self.recordingItems = (try? self.store.recordingItems()) ?? []
-            self.discardPreview(preserveResult: true)
+            self.finishImport(plan, categories: categories)
         }
     }
+
+    private func finishImport(_ plan: MigrationSnapshot, categories: Set<MigrationCategory>) {
+        status = "Imported \(categories.count) categories. Recovery backup retained."
+        if !categories.isDisjoint(with: [.settings, .credentials]) {
+            status += " " + ConfigTransferPresentation.sharingNotice
+        }
+        importedModels = categories.contains(.models)
+        modelReferences = references(in: plan)
+        recordingItems = (try? store.recordingItems()) ?? []
+        discardPreview(preserveResult: true)
+    }
+
     private func saveRecovery(_ latest: MigrationSnapshot, categories: Set<MigrationCategory>) async throws {
         if !isRecoveryPreview {
             var backup = latest

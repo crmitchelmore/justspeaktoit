@@ -1,6 +1,7 @@
 package com.justspeaktoit.android.settings
 
 import java.io.File
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -34,6 +35,17 @@ class SettingsSearchTest {
         assertEquals("android.keepAudio", index.search("cancelled").first().entry.id)
         assertTrue(index.search("polish").any { it.entry.id == "android.cleanup" })
         assertTrue(index.search("token").any { it.entry.id == "android.apiKeys" })
+    }
+
+    @Test
+    fun vocabularySynonymsAndStopWordsComeFromTheCatalogue() {
+        assertEquals("android.personalCorrections", index.search("how do I spell my glossary").first().entry.id)
+        assertEquals("android.personalCorrections", index.search("wordlist").first().entry.id)
+        val catalogue = JSONObject(SettingsSearchAsset.read())
+        catalogue.getJSONArray("stopWords").put("zzqxv")
+        val modified = SettingsSearchIndex.fromCatalogueJson(catalogue.toString())
+        assertTrue(index.search("zzqxv wordlist").isEmpty())
+        assertEquals("android.personalCorrections", modified.search("zzqxv wordlist").first().entry.id)
     }
 
     @Test

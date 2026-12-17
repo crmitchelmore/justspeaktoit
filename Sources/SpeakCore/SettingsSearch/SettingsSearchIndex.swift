@@ -201,7 +201,7 @@ public struct SettingsSearchIndex: Sendable {
         return best
     }
 
-    private static let stopWords: Set<String> = [
+    static let stopWords: Set<String> = [
         "a", "an", "and", "the", "to", "of", "for", "in", "on", "is", "my", "i", "when", "with", "how", "do", "it"
     ]
 
@@ -280,7 +280,7 @@ enum SettingsSearchSynonyms {
         ["streaming", "live", "realtime"],
         ["model", "engine", "provider"],
         ["llm", "gpt", "openrouter"],
-        ["vocabulary", "keyterms", "keywords", "jargon", "terms"]
+        ["vocabulary", "keyterms", "keywords", "jargon", "terms", "glossary", "wordlist"]
     ]
 
     private static let lookup: [String: [String]] = {

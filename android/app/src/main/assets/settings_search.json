@@ -753,6 +753,25 @@
       "title" : "Report an issue"
     }
   ],
+  "stopWords" : [
+    "a",
+    "an",
+    "and",
+    "do",
+    "for",
+    "how",
+    "i",
+    "in",
+    "is",
+    "it",
+    "my",
+    "of",
+    "on",
+    "the",
+    "to",
+    "when",
+    "with"
+  ],
   "synonyms" : [
     [
       "cancel",
@@ -895,8 +914,10 @@
       "keyterms",
       "keywords",
       "jargon",
-      "terms"
+      "terms",
+      "glossary",
+      "wordlist"
     ]
   ],
-  "version" : 1
+  "version" : 2
 }

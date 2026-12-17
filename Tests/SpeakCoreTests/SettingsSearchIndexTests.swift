@@ -38,6 +38,18 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertEqual(results.first?.entry.id, "shortcuts.activation")
     }
 
+    func testVocabularySynonyms_findSavedAndProviderKeywords() {
+        XCTAssertEqual(macIndex.search("saved wordlist").first?.entry.id, "transcription.savedKeywordEdits")
+        XCTAssertEqual(macIndex.search("how do I restore my glossary").first?.entry.id,
+                       "transcription.savedKeywordEdits")
+        XCTAssertEqual(macIndex.search("Meta glossary").first?.entry.id, "transcription.metaMuse")
+        XCTAssertTrue(iOSIndex.search("wordlist").contains { $0.entry.id == "ios.transcription" })
+        for platform in [SettingsSearchPlatforms.windows, .linux] {
+            let index = SettingsSearchIndex(entries: DesktopSettingsSearch.entries(for: platform))
+            XCTAssertEqual(index.search("AssemblyAI wordlist").first?.entry.id, "desktop.field.assemblyAIKeyterms")
+        }
+    }
+
     func testSearch_keepAudioOnCancelIsFoundByIntent() {
         for query in ["keep audio", "discard", "delete recording", "keep audio when cancelled"] {
             XCTAssertEqual(macIndex.search(query).first?.entry.id, "shortcuts.activation", query)

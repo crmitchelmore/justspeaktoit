@@ -26,7 +26,11 @@ data class SettingsSearchResult(val entry: SettingsSearchEntry, val score: Int, 
  * keyword beats page or summary; synonyms, inflections and small typos still match; and
  * every meaningful query word must match.
  */
-class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups: List<List<String>>) {
+class SettingsSearchIndex(
+    val entries: List<SettingsSearchEntry>,
+    synonymGroups: List<List<String>>,
+    private val stopWords: Set<String>,
+) {
     private class Phrase(val original: String) {
         val words = SettingsSearchIndex.words(original)
         val normalized = words.joinToString(" ")
@@ -53,7 +57,7 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
     fun search(query: String, limit: Int = 25): List<SettingsSearchResult> {
         val all = words(query)
         val normalizedQuery = all.joinToString(" ")
-        val meaningful = all.filter { it !in STOP_WORDS }
+        val meaningful = all.filter { it !in stopWords }
         val tokens = meaningful.ifEmpty { all }
         if (tokens.isEmpty()) return emptyList()
         return documents.mapNotNull { score(it, normalizedQuery, tokens) }
@@ -159,13 +163,10 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
     }
 
     companion object {
-        private val STOP_WORDS = setOf(
-            "a", "an", "and", "the", "to", "of", "for", "in", "on", "is", "my", "i", "when", "with", "how", "do", "it",
-        )
-
         /** Parses the exported catalogue and adds one entry per cloud model and provider key. */
         fun fromCatalogueJson(json: String): SettingsSearchIndex {
             val root = JSONObject(json)
+            val stopWords = root.getJSONArray("stopWords")
             val synonymsArray = root.getJSONArray("synonyms")
             val synonyms = (0 until synonymsArray.length()).map { index ->
                 val group = synonymsArray.getJSONArray(index)
@@ -183,7 +184,9 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
                     settingKeys = entry.getJSONArray("settingKeys").let { array -> (0 until array.length()).map(array::getString) },
                 )
             }
-            return SettingsSearchIndex(entries + runtimeEntries(), synonyms)
+            return SettingsSearchIndex(
+                entries + runtimeEntries(), synonyms, (0 until stopWords.length()).map(stopWords::getString).toSet(),
+            )
         }
 
         /** Generated from `CloudCatalog`, so a new model or provider is searchable without edits here. */

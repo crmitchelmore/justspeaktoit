@@ -1255,6 +1255,21 @@ sessions:
           - "Repeat the Recommended setup and Live Activity checks on an iPhone."
         expected: "On iPad, copy says \"this iPad\" or \"your iPad\", the setup card suggests Control Center rather than the Action Button, and nothing mentions the Dynamic Island. On iPhone, copy says \"this iPhone\" and the Live Activity text says \"on supported iPhones, in the Dynamic Island\"."
         final_gate: false
+      - id: "owner-ios-openai-upload-memory"
+        issues:
+          - 1114
+        title: "Compare peak memory and cancellation for long OpenAI uploads"
+        minutes: 12
+        core: false
+        build: "Profilable iOS builds before and after file-backed OpenAI uploads, on the same device"
+        prerequisites:
+          - "Use a synthetic near-limit recording and a test endpoint or approved test account. Do not capture keys or request bodies in traces."
+        steps:
+          - "Profile the same OpenAI Batch upload in Instruments on both builds. Note peak allocated bytes during staging and upload."
+          - "On the newer build, cancel once during staging and once during upload, then let a third attempt finish."
+          - "After each attempt, check the app's temporary multipart directory and replay the original in History."
+        expected: "The newer build avoids a recording-sized request allocation. No staged body remains after cancellation or completion, and the original is playable."
+        final_gate: false
       - id: "iphone-batch-provider-catalogue"
         issues:
           - 1636

@@ -89,7 +89,7 @@ The flags live in `Project.swift`; release selection is in
 | F01 | Global record hotkey (hold, toggle, double-tap) | Yes | N/A | Yes | Limited | N/A | | Linux depends on the Wayland portal. |
 | F02 | Custom action shortcuts | Yes | N/A | Yes | Yes | N/A | | |
 | F03 | Live streaming cloud transcription | Yes | Yes | Yes | Yes | Partial | #1913 | Android streams Alibaba Fun-ASR realtime, Azure Voice Live and dedicated MAI, Cartesia Ink-2, Deepgram, AssemblyAI, OpenAI Realtime, ElevenLabs, Gemini 3.5 Transcribe Live, Gladia Solaria, Meta Muse Voice, Mistral Voxtral Realtime 3, Modulate Velma-2, Reson8, Rev AI, Soniox, Speechmatics and both dedicated xAI speech-to-text and Grok Voice input captions. |
-| F04 | Batch cloud provider catalogue | Yes | Yes | Yes | Yes | Yes | | Azure MAI-Transcribe-2.5 is opt-in and batch-only. |
+| F04 | Batch cloud provider catalogue | Yes | Yes | Yes | Yes | Yes | | iOS stages direct OpenAI uploads on disk. Azure MAI-Transcribe-2.5 is opt-in and batch-only. |
 | F05 | Downloaded local transcription models | Yes | Partial | Yes | Yes | Partial | #1650 | iOS splits downloads by mode. Parakeet Realtime EOU streams English locally. WhisperKit, Parakeet TDT, Cohere Nano and Cohere 2B use Batch. Use shows progress while switching models. Android: whisper.cpp batch; the keyboard offers only Tiny and Base, with a shorter recording limit. |
 | F06 | Platform on-device recogniser | Yes | Yes | N/A | N/A | Yes | | |
 | F07 | Remote cleanup (OpenRouter and native LLMs) | Yes | Yes | Yes | Yes | Yes | | |
@@ -177,6 +177,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
+- iOS direct OpenAI requests copy audio in 1 MiB blocks to a private temporary multipart file, requiring free space for one extra body. Success, cancellation and failure release it; later staging purges stale leftovers.
 - **How:** One catalogue (`ModelCatalog`) lists batch providers and models; platforms show a filtered projection of routes their host can run. Saved IDs are `provider/model`. Azure MAI-Transcribe-2.5 (Preview) uses the existing Speech credential and Fast Transcription endpoint on all five platforms. It does not replace earlier selections or change streaming.
 - **Refs:** `Sources/SpeakCore/ModelCatalog.swift`, `Sources/SpeakCore/Batch/BatchTranscriptionRouting.swift`, `Sources/SpeakCore/CloudCatalogAndroidExport.swift`, `Sources/SpeakiOS/Settings/AppSettings+Models.swift`, `android/app/src/main/java/com/justspeaktoit/android/cloud/CloudCatalog.kt`
 - **Sunset:** OpenAI `whisper-1` and GPT-4o transcribe models 2027-02-26, `mistral/voxtral-mini-latest` 2027-04-30 and OpenRouter `openai/gpt-audio` 2027-01-20 (`ModelRetirements`). Legacy AssemblyAI and ElevenLabs batch IDs migrate (`legacyUniversal3BatchIDs`, `legacyElevenLabsBatchIDs`).

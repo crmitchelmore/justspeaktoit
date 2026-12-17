@@ -38,7 +38,10 @@ public enum SpeakerDiarization {
         BatchTranscriptionModelIdentifiers.speechmaticsEnhanced,
         BatchTranscriptionModelIdentifiers.speechmaticsStandard,
         BatchTranscriptionModelIdentifiers.gladiaSolaria,
-        XAISpeechToText.batchCatalogID
+        XAISpeechToText.batchCatalogID,
+        AzureTranscriptionModels.fast,
+        AzureTranscriptionModels.mai2,
+        AzureTranscriptionModels.mai25
     ]
 
     /// Streaming models that label speakers in their live transcript.

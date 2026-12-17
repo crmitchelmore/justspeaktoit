@@ -180,6 +180,26 @@ final class SpeakerDiarizationTests: XCTestCase {
         XCTAssertEqual(renamed.id, record.id)
     }
 
+    func testAzure_requestsAndLabelsSpeakersWithinItsLengthLimit() throws {
+        let request = try AzureBatchTranscriptionClient.request(
+            origin: URL(string: "https://demo.cognitiveservices.azure.com")!, key: "k", audio: Data([1]),
+            model: AzureTranscriptionModels.fast, language: nil, keywords: [], diarize: true
+        )
+        XCTAssertTrue(String(decoding: request.httpBody ?? Data(), as: UTF8.self).contains(#""diarization""#))
+        SpeakerDiarization.$isRequested.withValue(true) {
+            typealias Client = AzureBatchTranscriptionClient
+            XCTAssertTrue(Client.diarizes(model: AzureTranscriptionModels.mai2, duration: 600))
+            XCTAssertFalse(Client.diarizes(model: AzureTranscriptionModels.mai2, duration: 15_000))
+            XCTAssertFalse(Client.diarizes(model: AzureTranscriptionModels.mai15, duration: 60))
+        }
+        XCTAssertFalse(AzureBatchTranscriptionClient.diarizes(model: AzureTranscriptionModels.fast, duration: 60))
+        let result = try AzureBatchTranscriptionClient.result(data: Data(#"""
+        {"combinedPhrases":[{"text":"Hi. Hello."}],
+         "phrases":[{"text":"Hi.","speaker":0},{"text":"Hello.","speaker":1}]}
+        """#.utf8), model: AzureTranscriptionModels.fast, diarize: true)
+        XCTAssertEqual(result.text, "Speaker 1: Hi.\nSpeaker 2: Hello.")
+    }
+
     private static func item(raw: String?, polished: String?) -> ApplicationHistoryItem {
         ApplicationHistoryItem(
             modelsUsed: ["deepgram/nova-3"], rawTranscription: raw, postProcessedTranscription: polished,

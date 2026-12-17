@@ -108,6 +108,27 @@ final class AutomationSpeechProtocolTests: XCTestCase {
         }
     }
 
+    #if os(macOS)
+    func testAudioFilePolicy_DistinguishesUnreadableSizeFromEmptyFile() throws {
+        final class UnreadableMetadata: FileManager, @unchecked Sendable {
+            override func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+                throw CocoaError(.fileReadNoPermission)
+            }
+        }
+
+        let file = directory.appendingPathComponent("empty.wav")
+        try Data().write(to: file)
+        let request = AutomationRequest(command: .transcribeFile, path: file.path)
+        XCTAssertNoThrow(try AutomationRequestPolicy.audioFile(for: request))
+        XCTAssertThrowsError(try AutomationRequestPolicy.audioFile(for: request, fileManager: UnreadableMetadata())) {
+            let error = $0 as? AutomationError
+            XCTAssertEqual(error?.code, .invalidArgument)
+            XCTAssertTrue(error?.message.contains("permissions") == true)
+            XCTAssertFalse(error?.message.contains(file.path) == true)
+        }
+    }
+    #endif
+
     func testDispatcher_handsValidatedSpeechToTheHost() async throws {
         let host = SpeechRecordingHost()
         let response = await AutomationCommandDispatcher.response(to: self.request(voice: "app"), host: host)

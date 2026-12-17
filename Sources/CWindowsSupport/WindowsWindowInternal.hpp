@@ -115,6 +115,7 @@ bool jsti_openrouter_browser_self_test(HWND owner, std::string &error);
 
 int jsti_owned_window_save_snapshot(HWND window, const char *path, char *error, size_t errorCapacity);
 // WindowsWindowBridge.cpp; also called by the action shortcuts and the self-test.
+void jsti_window_hotkey_event(HWND window, int event);
 void jsti_window_action_command(HWND window, int run, const char *page);
 
 namespace jsti_window {
@@ -123,7 +124,6 @@ constexpr UINT updateMessage = WM_APP + 1;
 constexpr UINT profilesMessage = WM_APP + 17;
 constexpr UINT guideMessage = WM_APP + 86, permissionsMessage = WM_APP + 87;
 constexpr UINT audioCleanupMessage = WM_APP + 23;
-constexpr int hotkeyID = 1;
 constexpr int modelRefreshID = 140;
 constexpr int modelStatusID = 141;
 // Opens Browse OpenRouter models… for Remote Batch transcription models.

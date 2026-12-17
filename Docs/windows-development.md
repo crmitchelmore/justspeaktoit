@@ -1844,7 +1844,10 @@ selection clearing and restoration, transcript version defaults with copy and
 export version identity, microphone selection snapshots, cancellation, a
 hidden post-processing dialog's atomic Apply callback before shutdown, and the
 Text output dialog's choices, Cancel/Escape/Enter, keyboard order, minimum
-bounds and modal recording refusal. Profile
+bounds and modal recording refusal. The window checks run during READY,
+before global registration, so the modal probes call the recording bridge
+directly. The shortcut fixture sends `WM_HOTKEY` before fake registration,
+while the owner is disabled and after it is re-enabled. Profile
 smoke checks cover CRUD, ordering, preservation, validation, modal hotkey refusal,
 keyboard scrolling and narrow window layout. Model-list smoke checks exercise
 refresh, retained selection and transition from batch-only to live-capable lists. Native

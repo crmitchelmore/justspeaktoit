@@ -254,10 +254,11 @@ int jsti_window_self_test(char *error, size_t errorCapacity) {
             applyUpdate(owner);
         };
         auto recordingBlocked = [](HWND owner, void *context) {
-            const int before = static_cast<WindowCheckEvent *>(context)->event;
-            SendMessageW(owner, WM_HOTKEY, hotkeyID, 0);
+            const auto &events = *static_cast<WindowCheckEvent *>(context);
+            const int before = events.calls;
+            jsti_window_hotkey_event(owner, JSTI_EVENT_TOGGLE_RECORDING);
             SendMessageW(owner, WM_COMMAND, MAKEWPARAM(recordID, BN_CLICKED), 0);
-            return static_cast<WindowCheckEvent *>(context)->event == before;
+            return events.calls == before;
         };
         auto observe = [](void *context) { return static_cast<WindowCheckEvent *>(context)->event; };
         jsti_smoke_stage("window.later-helpers.begin");

@@ -606,13 +606,24 @@ bool jsti_hotkey_self_test(HWND owner, int (*observe)(void *), void *context, st
         jsti_hotkey_stop(owner);
         local.registered.clear();
         const bool stopAnnounced = lastAnnounced() == "<none>";
+        const int beforeToggle = observe(context);
+        SendMessageW(owner, WM_HOTKEY, hotkeyID, 0);
+        if (observe(context) != beforeToggle) {
+            error = "An unregistered primary shortcut toggled recording."; return false;
+        }
         if (!jsti_hotkey_start(owner, failure) || !registeredAs(MOD_CONTROL | MOD_ALT, VK_SPACE)) {
             error = "The configured shortcut was not registered at start."; return false;
         }
         if (!stopAnnounced || lastAnnounced().rfind("Ctrl+Alt+", 0) != 0) {
             error = "Starting or stopping the shortcut was not reported to System resources in use."; return false;
         }
-        // Press-to-toggle keeps the native toggle event.
+        // The registered primary must ignore presses only while its owner is disabled.
+        EnableWindow(owner, FALSE);
+        SendMessageW(owner, WM_HOTKEY, hotkeyID, 0);
+        EnableWindow(owner, TRUE);
+        if (observe(context) != beforeToggle) {
+            error = "A press-to-toggle shortcut recorded behind a modal dialog."; return false;
+        }
         SendMessageW(owner, WM_HOTKEY, hotkeyID, 0);
         if (observe(context) != JSTI_EVENT_TOGGLE_RECORDING) {
             error = "A press-to-toggle shortcut did not toggle recording."; return false;

@@ -33,11 +33,12 @@ extension SonioxLiveClient {
     /// `sample_rate` and `num_channels`; `language_hints` is optional and, when
     /// present, carries the ISO-639-1 code the provider expects.
     static func configJSON(
-        model: String, language: String?, sampleRate: Int, keywords: [String] = []
+        model: String, language: String?, sampleRate: Int, keywords: [String] = [], diarize: Bool = false
     ) -> String? {
-        let payload = configPayload(
+        var payload = configPayload(
             model: model, language: language, sampleRate: sampleRate, keywords: keywords
         )
+        if diarize { payload["enable_speaker_diarization"] = true }
         guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) else {
             return nil
         }
@@ -90,6 +91,9 @@ struct SonioxLiveFrame: Equatable, Sendable {
     /// Concatenated text of the non-final tokens in this frame. These replace
     /// the previous frame's non-final tail rather than extending the finals.
     var nonFinalText = ""
+    /// The `is_final` and provisional tokens with their speaker, for speaker labels.
+    var finalPieces: [SpeakerDiarization.Piece] = []
+    var nonFinalPieces: [SpeakerDiarization.Piece] = []
     /// A `<fin>` or `<end>` marker was present: the preceding tokens are now
     /// committed.
     var finalized = false
@@ -105,10 +109,13 @@ struct SonioxLiveFrame: Equatable, Sendable {
             case SonioxLiveFrame.finalizeMarker, SonioxLiveFrame.endpointMarker:
                 finalized = true
             default:
+                let piece = SpeakerDiarization.Piece(speaker: token.speaker, text: token.text)
                 if token.isFinal == true {
                     newFinalText.append(token.text)
+                    finalPieces.append(piece)
                 } else {
                     nonFinalText.append(token.text)
+                    nonFinalPieces.append(piece)
                 }
             }
         }
@@ -139,10 +146,13 @@ struct SonioxLiveResponse: Decodable {
 struct SonioxLiveToken: Decodable {
     let text: String
     let isFinal: Bool?
+    /// Present when `enable_speaker_diarization` is on.
+    let speaker: String?
 
     private enum CodingKeys: String, CodingKey {
         case text
         case isFinal = "is_final"
+        case speaker
     }
 }
 

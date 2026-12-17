@@ -203,6 +203,67 @@ final class SpeakerDiarizationTests: XCTestCase {
         XCTAssertEqual(result.text, "Speaker 1: Hi.\nSpeaker 2: Hello.")
     }
 
+    func testLiveTurns_labelDeepgramSonioxAndSpeechmaticsWords() throws {
+        let deepgram = #"{"is_final":true,"channel":{"alternatives":[{"transcript":"hi hello","words":["#
+            + #"{"word":"hi","punctuated_word":"Hi.","speaker":0},{"word":"hello","speaker":1}]}]}}"#
+        let turns = LiveSpeakerTurns()
+        turns.append(final: DeepgramLiveClient.speakerPieces(from: deepgram))
+        XCTAssertEqual(turns.labelledText, "Speaker 1: Hi.\nSpeaker 2: hello")
+        turns.append(final: DeepgramLiveClient.speakerPieces(
+            from: #"{"channel":{"alternatives":[{"transcript":"again","words":[{"word":"again","speaker":1}]}]}}"#
+        ))
+        XCTAssertEqual(turns.labelledText, "Speaker 1: Hi.\nSpeaker 2: hello again")
+        XCTAssertTrue(try XCTUnwrap(DeepgramLiveClient.webSocketURL(
+            model: "nova-3", language: nil, sampleRate: 16_000, diarize: true
+        )).absoluteString.contains("diarize=true"))
+
+        let soniox = try XCTUnwrap(SonioxLiveClient.parse(
+            #"{"tokens":[{"text":"Hi","is_final":true,"speaker":"1"},{"text":" yo","is_final":false,"speaker":"2"}]}"#
+        ))
+        let sonioxTurns = LiveSpeakerTurns()
+        sonioxTurns.append(final: soniox.finalPieces)
+        sonioxTurns.replaceProvisional(with: soniox.nonFinalPieces)
+        XCTAssertEqual(sonioxTurns.labelledText, "Speaker 1: Hi\nSpeaker 2: yo")
+        XCTAssertTrue(try XCTUnwrap(SonioxLiveClient.configJSON(
+            model: "stt-rt-v6", language: nil, sampleRate: 16_000, diarize: true
+        )).contains("enable_speaker_diarization"))
+
+        let speechmatics: [String: Any] = ["results": [
+            ["type": "word", "alternatives": [["content": "Hi", "speaker": "S1"]]],
+            ["type": "punctuation", "alternatives": [["content": ".", "speaker": "S1"]]],
+            ["type": "word", "alternatives": [["content": "Yo", "speaker": "S2"]]]
+        ]]
+        let smTurns = LiveSpeakerTurns()
+        smTurns.append(final: SpeechmaticsLiveClient.speakerPieces(from: speechmatics))
+        XCTAssertEqual(smTurns.labelledText, "Speaker 1: Hi.\nSpeaker 2: Yo")
+        XCTAssertTrue(try XCTUnwrap(SpeechmaticsLiveClient.startRecognitionPayload(
+            language: "en", accuracyModel: "enhanced", sampleRate: 16_000, diarize: true
+        )).contains(#""diarization":"speaker""#))
+        XCTAssertFalse(LiveClientOptions().labelsSpeakers)
+        XCTAssertTrue(LiveClientOptions().labellingSpeakers(true).labelsSpeakers)
+    }
+
+    func testLiveTurns_keepOpeningPunctuationAndStayAuthoritative() {
+        let opening: [String: Any] = ["results": [
+            ["type": "punctuation", "attaches_to": "next", "alternatives": [["content": "¿"]]],
+            ["type": "word", "alternatives": [["content": "Hola", "speaker": "S1"]]],
+            ["type": "punctuation", "alternatives": [["content": "?"]]],
+            ["type": "word", "alternatives": [["content": "Sí", "speaker": "S2"]]]
+        ]]
+        let openingTurns = LiveSpeakerTurns()
+        openingTurns.append(final: SpeechmaticsLiveClient.speakerPieces(from: opening))
+        XCTAssertEqual(openingTurns.labelledText, "Speaker 1: ¿Hola?\nSpeaker 2: Sí")
+
+        // A withdrawn provisional speaker keeps the text authoritative and unlabelled.
+        let sticky = LiveSpeakerTurns()
+        sticky.append(final: [.init(speaker: "0", text: "Hello")])
+        sticky.replaceProvisional(with: [.init(speaker: "1", text: " there")])
+        XCTAssertEqual(sticky.snapshot().displayText, "Speaker 1: Hello\nSpeaker 2: there")
+        sticky.replaceProvisional(with: [.init(speaker: "0", text: " there")])
+        XCTAssertEqual(sticky.snapshot().displayText, "Hello there")
+        XCTAssertNil(LiveSpeakerTurns().snapshot().displayText)
+    }
+
     private static func item(raw: String?, polished: String?) -> ApplicationHistoryItem {
         ApplicationHistoryItem(
             modelsUsed: ["deepgram/nova-3"], rawTranscription: raw, postProcessedTranscription: polished,

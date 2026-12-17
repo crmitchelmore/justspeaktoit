@@ -15,7 +15,9 @@ extension DeepgramLiveClient {
     /// v1 formatting/endpointing options are not part of that API); the
     /// multilingual Flux model additionally takes a `language_hint`. Everything
     /// else uses `v1/listen` with interim results and smart formatting.
-    static func webSocketURL(model: String, language: String?, sampleRate: Int, keywords: [String] = []) -> URL? {
+    static func webSocketURL(
+        model: String, language: String?, sampleRate: Int, keywords: [String] = [], diarize: Bool = false
+    ) -> URL? {
         let isFlux = isFluxModel(model)
         var urlComponents = URLComponents(
             string: isFlux
@@ -42,6 +44,7 @@ extension DeepgramLiveClient {
                 URLQueryItem(name: "endpointing", value: "300"),
                 URLQueryItem(name: "vad_events", value: "true")
             ])
+            if diarize { queryItems.append(URLQueryItem(name: "diarize", value: "true")) }
             if let language {
                 queryItems.append(URLQueryItem(name: "language", value: language.localeLanguageCode))
             }
@@ -80,6 +83,15 @@ extension DeepgramLiveClient {
         return (alternative.transcript, response.is_final ?? false)
     }
 
+    /// The words of a v1 result with their `diarize` speaker, as speaker pieces.
+    static func speakerPieces(from json: String) -> [SpeakerDiarization.Piece] {
+        guard let data = json.data(using: .utf8),
+              let words = (try? JSONDecoder().decode(DeepgramStreamResponse.self, from: data))?
+                .channel?.alternatives.first?.words else { return [] }
+        // Every word, including a result's first, carries its space: results join end to end.
+        return words.map { .init(speaker: $0.speaker.map(String.init), text: " " + ($0.punctuated_word ?? $0.word)) }
+    }
+
     /// Whether this frame is the `Metadata` message Deepgram sends last, after
     /// `CloseStream` — the signal that no further transcript is coming.
     static func isMetadataFrame(_ json: String) -> Bool {
@@ -101,9 +113,17 @@ struct DeepgramFluxResponse: Decodable {
 }
 
 struct DeepgramStreamResponse: Decodable {
+    struct Word: Decodable {
+        let word: String
+        // swiftlint:disable:next identifier_name
+        let punctuated_word: String?
+        let speaker: Int?
+    }
+
     struct Alternative: Decodable {
         let transcript: String
         let confidence: Double?
+        let words: [Word]?
     }
 
     struct Channel: Decodable {

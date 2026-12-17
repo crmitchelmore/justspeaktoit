@@ -43,6 +43,8 @@ final class SpeechmaticsLiveRun: @unchecked Sendable {
 
     let budget: StreamingAudioSendBudget
     var accumulated = TranscriptAccumulator(shape: .standaloneSegments)
+    /// Speaker-labelled text, kept only when the client labels speakers.
+    let speakerTurns = LiveSpeakerTurns()
     var finishWaiters: [CheckedContinuation<String?, Never>] = []
     var onTranscript: ((String, Bool) -> Void)?
     var onError: ((Error) -> Void)?

@@ -80,7 +80,8 @@ extension DesktopHostController {
             guard !closed, !cancellationRequested, !Task.isCancelled else { throw CancellationError() }
             live = try await makeLiveSession(
                 model: profile.modelIdentifier, key: key, id: id, language: profile.language,
-                options: profile.transcriptionOptions, input: input, polish: snapshot.polish
+                options: profile.transcriptionOptions, input: input, polish: snapshot.polish,
+                captureSource: record.captureSource
             )
             if let notice = live?.keywordLimitation, !(record.profileNotes ?? []).contains(notice) {
                 record.profileNotes = (record.profileNotes ?? []) + [notice]

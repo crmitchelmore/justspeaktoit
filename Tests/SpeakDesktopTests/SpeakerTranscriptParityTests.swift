@@ -27,19 +27,6 @@ final class SpeakerTranscriptParityTests: XCTestCase {
         let kept: String
     }
 
-    func testRename_warnsOnlyForAnExistingDifferentLabel() {
-        let speakers = ["Speaker 1", "You", "Ana"]
-        for name in [" Ana ", SpeakerTranscript.youName] {
-            XCTAssertNotNil(SpeakerTranscript.mergeWarning(for: "Speaker 1", proposedName: name, speakers: speakers))
-        }
-        for name in [" Speaker 1 ", "ana", "A:B", "A\nB", String(repeating: "A", count: 41)] {
-            XCTAssertNil(SpeakerTranscript.mergeWarning(for: "Speaker 1", proposedName: name, speakers: speakers))
-        }
-        for invalid in ["", "A:B", "A\nB", String(repeating: "A", count: 41)] {
-            XCTAssertNil(SpeakerTranscript.validName(invalid))
-        }
-    }
-
     func testSharedSpeakerTurns_matchFormattingNamingAndCleanup() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()

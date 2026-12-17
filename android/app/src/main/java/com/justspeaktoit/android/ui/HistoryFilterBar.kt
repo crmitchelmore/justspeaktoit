@@ -82,6 +82,15 @@ internal fun HistoryFilterBar(
                 modifier = Modifier.testTag(AutomationIds.HISTORY_FILTER_ERRORS),
             )
             val today = LocalDate.now(ZoneId.systemDefault())
+            OutlinedButton(
+                onClick = {
+                    val day = LocalDate.now(ZoneId.systemDefault())
+                    onChange(filter.copy(fromDay = day, throughDay = day))
+                },
+                modifier = Modifier.testTag(AutomationIds.HISTORY_FILTER_TODAY),
+            ) {
+                Text(stringResource(R.string.history_filter_today))
+            }
             DayFilter(
                 label = R.string.history_filter_from,
                 day = filter.fromDay,

@@ -33,9 +33,11 @@ final class HistoryListModel: ObservableObject {
   @Published private(set) var availableModels: [String] = []
   /// Rows are built a page at a time; filtering still covers all history.
   @Published private(set) var pageWindow = HistoryPageWindow()
+  private var clearingFilters = false
 
   init(now: Date = Date(), calendar: Calendar = .current) {
-    self.startDate = calendar.startOfDay(for: now.addingTimeInterval(-7 * 24 * 60 * 60))
+    let weekAgo = calendar.date(byAdding: .day, value: -7, to: now) ?? now
+    self.startDate = calendar.startOfDay(for: weekAgo)
     self.endDate = now
   }
 
@@ -48,7 +50,7 @@ final class HistoryListModel: ObservableObject {
   /// True when any search text, toggle, or picker is narrowing the list, so an
   /// empty result means "nothing matched" rather than "nothing recorded yet".
   var isFilterActive: Bool {
-    !self.searchText.isEmpty || self.showErrorsOnly || self.dateRangeEnabled || self.selectedModelFilter != nil
+    self.query.isActive
   }
 
   /// Replaces the source items, keeping the current filters and page.
@@ -56,7 +58,8 @@ final class HistoryListModel: ObservableObject {
     self.items = items
     self.recomputeFilteredItems()
     let unique = Set(items.flatMap(\.modelsUsed))
-    self.availableModels = unique.sorted { ModelCatalog.friendlyName(for: $0) < ModelCatalog.friendlyName(for: $1) }
+    self.availableModels = unique.map { (id: $0, name: ModelCatalog.friendlyName(for: $0)) }
+      .sorted { $0.name < $1.name }.map(\.id)
   }
 
   func loadMore() {
@@ -64,29 +67,34 @@ final class HistoryListModel: ObservableObject {
   }
 
   func clearFilters() {
+    self.clearingFilters = true
     self.searchText = ""
     self.showErrorsOnly = false
     self.dateRangeEnabled = false
     self.selectedModelFilter = nil
+    self.clearingFilters = false
     self.filtersChanged()
   }
 
   /// A new search or filter starts again from the first page of its matches.
   private func filtersChanged() {
+    guard !self.clearingFilters else { return }
     self.pageWindow.reset()
     self.recomputeFilteredItems()
   }
 
+  private var query: HistorySearchQuery {
+    HistorySearchQuery(
+      searchText: self.searchText,
+      modelIdentifiers: self.selectedModelFilter.map { [$0] } ?? [],
+      includeErrorsOnly: self.showErrorsOnly,
+      dateRange: self.dateRangeEnabled
+        ? HistorySearchQuery.normalizedDayRange(from: self.startDate, through: self.endDate) : nil
+    )
+  }
+
   private func recomputeFilteredItems() {
-    var filter = HistoryFilter.none
-    filter.searchText = self.searchText.isEmpty ? nil : self.searchText
-    filter.includeErrorsOnly = self.showErrorsOnly
-    if let model = self.selectedModelFilter {
-      filter.modelIdentifiers = [model]
-    }
-    if self.dateRangeEnabled {
-      filter.dateRange = HistorySearchQuery.normalizedDayRange(from: self.startDate, through: self.endDate)
-    }
-    self.filteredItems = self.items.filter { filter.matches($0.presentationItem) }
+    let filter = self.query
+    self.filteredItems = filter.isActive ? self.items.filter { filter.matches($0.presentationItem) } : self.items
   }
 }

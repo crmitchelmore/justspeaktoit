@@ -64,10 +64,11 @@ data class OpenRouterBrowserFilter(
     val provider: String = "",
     val freeOnly: Boolean = false,
 ) {
+    private val search = query.trim()
+
     fun matches(searchText: List<String>, provider: String, hasZeroPrices: Boolean): Boolean {
         if (this.provider.isNotEmpty() && provider != this.provider) return false
         if (freeOnly && !hasZeroPrices) return false
-        val search = query.trim()
         return search.isEmpty() || searchText.any { it.contains(search, ignoreCase = true) }
     }
 }
@@ -100,7 +101,7 @@ object OpenRouterBrowser {
     const val UNQUALIFIED_WARNING = GeneratedCloudCatalog.OPENROUTER_UNQUALIFIED_WARNING
     const val DISCOVERY_SETTING_TITLE = GeneratedCloudCatalog.OPENROUTER_DISCOVERY_SETTING_TITLE
     const val DISCOVERY_NOTE = GeneratedCloudCatalog.OPENROUTER_DISCOVERY_NOTE
-    const val LISTED_PRICES_NOTE = "These are the provider's listed values. Units vary by model; check OpenRouter before use."
+    const val LISTED_PRICES_NOTE = GeneratedCloudCatalog.OPENROUTER_LISTED_PRICES_NOTE
 
     private const val DISCOVERED_SUMMARY =
         "OpenAI via OpenRouter. Unqualified for cleanup; base rates may vary by context/provider."

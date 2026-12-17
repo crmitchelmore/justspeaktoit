@@ -67,16 +67,33 @@ public struct WindowsRecordingFeedbackLoader: DesktopRecordingFeedbackLoader {
         try await Self.prepareNative(profile: profile)
     }
 
+    public func prepare(
+        profile: RecordingFeedbackProfile, overrides: [RecordingFeedbackSound: URL]
+    ) async throws -> any DesktopRecordingFeedbackOutput {
+        try await Self.prepareNative(profile: profile, overrides: overrides)
+    }
+
+    /// Decodes the candidate with the installed Media Foundation codecs, opening no endpoint.
+    public func validateCustomSound(at url: URL) async throws {
+        let path = url.path
+        try await Task.detached {
+            var error = [CChar](repeating: 0, count: 1_024)
+            guard jsti_recording_feedback_check_assets(path, path, &error, error.count) == 2 else {
+                throw WindowsRecordingFeedbackError(feedbackErrorMessage(error))
+            }
+        }.value
+    }
+
     private static func prepareNative(
-        profile: RecordingFeedbackProfile
+        profile: RecordingFeedbackProfile, overrides: [RecordingFeedbackSound: URL] = [:]
     ) async throws -> WindowsRecordingFeedbackOutput {
         let output = WindowsRecordingFeedbackOutput()
         return try await withTaskCancellationHandler {
             let prepared = try await Task.detached {
                 do {
                     try Task.checkCancellation()
-                    let start = try RecordingFeedbackResources.url(for: .start, profile: profile)
-                    let stop = try RecordingFeedbackResources.url(for: .stop, profile: profile)
+                    let start = try overrides[.start] ?? RecordingFeedbackResources.url(for: .start, profile: profile)
+                    let stop = try overrides[.stop] ?? RecordingFeedbackResources.url(for: .stop, profile: profile)
                     try output.prepare(start: start, stop: stop)
                     return output
                 } catch {
@@ -155,7 +172,7 @@ private final class WindowsRecordingFeedbackOutput: DesktopRecordingFeedbackOutp
     func prepare(start: URL, stop: URL) throws {
         guard start.isFileURL, stop.isFileURL,
               !start.path.utf8.contains(0), !stop.path.utf8.contains(0) else {
-            throw WindowsRecordingFeedbackError("Recording feedback requires local bundled assets.")
+            throw WindowsRecordingFeedbackError("Recording feedback requires local sound files.")
         }
         var error = [CChar](repeating: 0, count: 1_024)
         let handle: OpaquePointer = try lock.withLock {

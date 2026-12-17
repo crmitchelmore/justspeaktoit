@@ -51,6 +51,21 @@ package extension DesktopNativeWindowPlatform {
         }
     }
 
+    static func historyFilters(models: [String], selection: DesktopHistoryFilter) {
+        if !nativeWindow.setHistoryFilters(models, selection) {
+            update("Could not update History filter controls.")
+        }
+    }
+
+    static func showPalettePage(_ page: DesktopNativePage) -> Bool {
+        guard nativeWindow.showPage(page.rawValue) == 0 else {
+            update(page == .history
+                ? "History could not be opened." : "The requested settings page could not be opened.")
+            return false
+        }
+        return true
+    }
+
     /// Shows a raw configuration action's outcome in its window, which announces it.
     static func rawConfiguration(_ outcome: DesktopRawConfigurationOutcome) {
         _ = nativeWindow.setRawConfiguration(

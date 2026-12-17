@@ -18,10 +18,16 @@ public struct OpenRouterBrowserFilter: Equatable, Sendable {
     }
 
     public func matches(searchText: [String], provider itemProvider: String, hasZeroPrices: Bool) -> Bool {
-        if !provider.isEmpty, itemProvider != provider { return false }
-        if freeOnly, !hasZeroPrices { return false }
+        matcher()(searchText, itemProvider, hasZeroPrices)
+    }
+
+    func matcher() -> ([String], String, Bool) -> Bool {
         let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return search.isEmpty || searchText.contains { $0.localizedCaseInsensitiveContains(search) }
+        return { searchText, itemProvider, hasZeroPrices in
+            if !provider.isEmpty, itemProvider != provider { return false }
+            if freeOnly, !hasZeroPrices { return false }
+            return search.isEmpty || searchText.contains { $0.localizedCaseInsensitiveContains(search) }
+        }
     }
 }
 

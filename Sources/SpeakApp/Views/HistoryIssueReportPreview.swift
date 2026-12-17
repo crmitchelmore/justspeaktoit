@@ -90,7 +90,13 @@ struct HistoryIssueReportPreview: View {
                 Button("Save JSON…") { Task { await controller.exportJSON() } }
                     .disabled(controller.isExporting)
                 Button("Copy Draft") { controller.copyDraft() }
-                Button("Open GitHub") { controller.openGitHub() }
+                if controller.report.issueURL != nil {
+                    Button("Open GitHub") { controller.openGitHub() }
+                } else {
+                    Text(HistoryIssueReportController.Status.browserUnavailable.message)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("issueReportCopyInstruction")
+                }
             }
         }
     }

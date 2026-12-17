@@ -95,16 +95,16 @@ The flags live in `Project.swift`; release selection is in
 | F07 | Remote cleanup (OpenRouter and native LLMs) | Yes | Yes | Yes | Yes | Yes | | |
 | F08 | Local LLM cleanup | Yes | Partial | Yes | Yes | Partial | #1650 | iOS offers Qwen3.5 and SmolLM3 and accepts the empty reasoning prefix emitted by local Polish models. CPU only, device measurements pending. Android: Gemini Nano on phones whose AICore offers it, and downloaded llama.cpp models in the app and profiles; the keyboard runs only short cleanups that fit its 10-second bound. |
 | F09 | Custom cleanup prompt | Yes | Yes | Yes | Yes | Yes | | |
-| F10 | Browse OpenRouter models picker | Yes | Yes | Yes | Yes | Yes | | Batch and cleanup pickers only; streaming pickers have none because OpenRouter can't stream. Windows and Linux also keep OpenRouter routes in the picker. |
+| F10 | Browse OpenRouter models picker | Yes | Yes | Yes | Yes | Yes | | Batch and cleanup only; no streaming. Windows and Linux also keep OpenRouter routes in the picker. Apple and Android can clear empty searches. |
 | F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | Linux uses exact executable paths on X11 and manual selection on Wayland. iOS and Android cannot see the frontmost app. |
 | F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections also restore the stored spelling's case. |
 | F13 | Transcription language selection | Yes | Yes | Yes | Yes | Yes | | |
-| F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | iOS keeps History in the recorder toolbar and Settings in the sidebar. |
-| F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Android filters by Cloud model or recognition mode. |
+| F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | Search ignores case and surrounding whitespace. iOS keeps History in the recorder toolbar and Settings in the sidebar. |
+| F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Includes the entire final local day. Android filters by Cloud model or recognition mode. |
 | F16 | History retry and audio playback | Yes | Yes | Yes | Yes | Yes | | Android keeps completed batch audio when “Keep recordings in History” is on. Failed downloaded-model transcriptions retain audio for retry. Cancelled recordings use a separate setting (F45). |
-| F17 | History sync | Yes | Yes | Yes | Yes | Yes | | Desktops and Android use CloudKit Web Services. |
-| F18 | Settings search | Yes | Yes | Yes | Yes | Yes | | |
-| F19 | Command palette | Yes | N/A | Yes | Yes | N/A | | Windows and Linux also list recent History. |
+| F17 | History sync | Yes | Yes | Yes | Yes | Yes | | Desktops and Android use CloudKit Web Services. Android shows the last success alongside sync errors. |
+| F18 | Settings search | Yes | Yes | Yes | Yes | Yes | | Glossary and wordlist find vocabulary settings. |
+| F19 | Command palette | Yes | N/A | Yes | Yes | N/A | | Windows and Linux list recent History and report failed navigation. |
 | F20 | Compare models | Yes | N/A | Yes | Yes | N/A | #1622 | Desktop-only by owner decision. |
 | F21 | Voice output / read aloud | Yes | Yes | Yes | Yes | Yes | | OpenAI `/v1/audio/speech` voices N/A on Android (retire 2027-01-06). |
 | F22 | Voice edit of selected text | Yes | Yes | Yes | Limited | Yes | | Linux: external editable AT-SPI fields with session selection access only. Android: from the dictation keyboard. |
@@ -112,23 +112,23 @@ The flags live in `Project.swift`; release selection is in
 | F24 | Insert text into other apps | Yes | Limited | Yes | Limited | Yes | | |
 | F25 | Recording HUD / live text overlay | Yes | Yes | Yes | Yes | Partial | #1592 | Android shows phase, Stop and the latest live text in the ongoing notification. Physical notification-shade verification is pending. |
 | F26 | Menu bar / tray presence | Yes | N/A | Yes | Yes | N/A | | |
-| F27 | Resources-in-use status | Yes | Yes | Yes | Yes | Yes | | |
-| F28 | Report an issue with diagnostics | Yes | Yes | Yes | Yes | Yes | | |
-| F29 | Troubleshooting page | Yes | Yes | Yes | Yes | Yes | | Phone rules shared in SpeakCore; Android reads them from an exported asset. |
+| F27 | Resources-in-use status | Yes | Yes | Yes | Yes | Yes | | Mac names each release action. |
+| F28 | Report an issue with diagnostics | Yes | Yes | Yes | Yes | Yes | | Apple platforms flag drafts too long for the browser. |
+| F29 | Troubleshooting page | Yes | Yes | Yes | Yes | Yes | | Shared phone rules offer a model change after key rejection. |
 | F30 | Onboarding and permissions guide | Yes | Yes | Yes | Yes | Yes | | |
 | F31 | API keys page | Yes | Yes | Yes | Yes | Yes | | |
-| F32 | Provider credit balances | Yes | Yes | Yes | Yes | Yes | | Android reads Deepgram, ElevenLabs, OpenRouter and Rev AI. |
-| F33 | Configuration export/import and backup | Yes | Yes | Yes | Yes | Yes | | Android: settings, profiles, corrections, History, WAV recordings; keys and turning History off are opt-in. Windows and Linux: every category, keys opt-in; models are named, never copied. |
+| F32 | Provider credit balances | Yes | Yes | Yes | Yes | Yes | | Android dates checks for Deepgram, ElevenLabs, OpenRouter and Rev AI. |
+| F33 | Configuration export/import and backup | Yes | Yes | Yes | Yes | Yes | | iOS previews QR setting names. Android: settings, profiles, corrections, History, WAV recordings; keys and turning History off are opt-in. Windows and Linux: every category, keys opt-in; models are named, never copied. |
 | F34 | Raw settings editor and config tools | Yes | Partial | Yes | Yes | Partial | #1608 | iOS and Android have the raw JSON editor but no automation server, so no config tools. Windows and Linux have the raw JSON editor window, `speak config` and MCP `get_configuration`/`set_configuration`. |
-| F35 | Automation (CLI, MCP, App Intents) | Yes | Yes | Yes | Yes | Limited | | |
-| F36 | Usage insights dashboard | Yes | Yes | Yes | Yes | Limited | | iOS, Android: no spend (their History records no cost). Android: no top words, vocabulary or word of the month (no lemmatiser); unspaced Chinese and Japanese text counts as one word per run. |
+| F35 | Automation (CLI, MCP, App Intents) | Yes | Yes | Yes | Yes | Limited | | Desktop validates audio metadata and describes deadlines and file limits. |
+| F36 | Usage insights dashboard | Yes | Yes | Yes | Yes | Limited | | Mac shows pace sample size. iOS, Android: no spend (their History records no cost). Android: no top words, vocabulary or word of the month (no lemmatiser); unspaced Chinese and Japanese text counts as one word per run. |
 | F37 | Opt-in analytics and crash reporting | Yes | Yes | Yes | Yes | Yes | | |
 | F38 | Tip jar / paid access | Yes | Yes | Yes | Yes | Yes | | Paid access is compiled dark on every platform (#648). Windows, Linux: About's Support development opens GitHub Sponsors or Ko-fi. Android: Google Play tips. |
 | F39 | Audio file import | Yes | Yes | Yes | Yes | Yes | | |
 | F40 | Launch at login | Yes | N/A | Yes | Yes | N/A | | |
 | F41 | Updates | Yes | N/A | Yes | Yes | N/A | | |
 | F42 | Microphone selection | Yes | Yes | Yes | Yes | Yes | | Android: Cloud and Downloaded recordings. |
-| F43 | Recording start/stop sounds | Yes | Yes | Yes | Yes | Yes | | |
+| F43 | Recording start/stop sounds | Yes | No | Yes | Yes | Yes | #2000 | Custom start/stop sounds: Mac WAV/AIFF/CAF/M4A/MP3, Android WAV/OGG/MP3, Windows and Linux WAV; up to 2 s and 1 MB, kept on the device and not synced. |
 | F44 | Per-app output target (profiles) / Focus overrides | Yes | Yes | Yes | Limited | N/A | | |
 | F45 | Recording audio housekeeping | Yes | Yes | Yes | Yes | Yes | | Android keeps completed Cloud batch recordings in History on request. |
 | F46 | Send transcripts from phone to desktop | Yes | Yes | Yes | Yes | Yes | | iOS: pair in Settings › Sync & Transfer › Send to Mac, then send from History; no auto-send. Android: pair in Settings › Send to Mac, then send from History; Stable Macs only. macOS: direct build only; the Mac App Store build has no receiver. Windows and Linux: receive only, from Settings › iCloud Sync › Send from phone; Linux (native and Flatpak) needs the host's avahi-daemon. |
@@ -136,7 +136,7 @@ The flags live in `Project.swift`; release selection is in
 | F48 | Learned auto-corrections | Yes | Yes | Yes | Yes | Limited | | iOS learns from edits to text its keyboard inserted. Android learns only from edits made while its keyboard is in the field. |
 | F49 | Appearance settings | Yes | Yes | Yes | Yes | Yes | | |
 | F50 | Keyboard / IME surface | N/A | Yes | N/A | N/A | Yes | | On iOS, Model follows the selected engine and Apple chooses Apple Speech alone. Owner Alpha shows Apple live words and names the Parakeet or Apple final. App sessions support all models and can finish after dismissal. Backup typing and key feedback work locally. Android can opt in to live Cloud. |
-| F51 | Consent before sharing with cloud AI providers | Yes | Yes | Yes | Yes | Yes | | Asked once per provider and data kind, per device; withdraw in Privacy settings. |
+| F51 | Consent before sharing with cloud AI providers | Yes | Yes | Yes | Yes | Yes | | Asked once per provider and data kind, per device; withdraw in Privacy settings. Apple keeps policy links there. |
 | F52 | System audio capture | Yes | N/A | Partial | Yes | N/A | #1854 | System-only and mixed dictation use CoreAudio on macOS, WASAPI on Windows and PulseAudio/PipeWire on Linux. Windows mixed device qualification is pending. |
 | F53 | Voice creation | Partial | N/A | Partial | Partial | N/A | #1819 | Desktop-only by owner decision (18 Nov 2026). Voice profiles, consent, quality gate, History VAD trim and My voices picker (#1821), plus local voice studios (F54 / #1823); engines (#1822, #1824) pending. Windows/Linux native editors stage guided recordings, files and trimmed History clips. |
 | F54 | Local voice studio (Voicebox, VoiceStudio, GPT-SoVITS) | Yes | N/A | Yes | Yes | N/A | | Desktop only (owner decision, #1819 / #1823). HTTP client only; cleartext `http://` allowed only on loopback; remote hosts require HTTPS + API key. |
@@ -230,6 +230,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
+- **Results:** Apple shows the filtered count out of the catalogue total. On Apple and Android, Clear filters restores the in-memory list without changing discovery or selection.
 - **How:** Bundled models first, then live-discovered OpenRouter models after an explicit opt-in; selecting one saves its slug and adds it to the picker. Pickers list native-provider models, then a separate **Browse OpenRouter models…** button; the browser searches, filters by provider and zero listed prices, and opens a details page (pricing, context, speed, strengths) before **Use this model**. Browser copy, item ordering and filter rules live in `OpenRouterModelBrowserCatalog` and `OpenRouterBrowserFilter` (SpeakCore). Android consumes them through the `openRouterBrowser` section of the exported `cloud_catalog.json` (copy, bundled cleanup and transcription rows, vendor names and both discovery endpoints) plus a Kotlin port of the filter, both checked against `Tests/Fixtures/openrouter-browser/`; `OpenRouterDiscovery.kt` ports the discovery parsing, cache and fallback rules. Windows and Linux render pages that `DesktopOpenRouterBrowser` (SpeakDesktop) builds from the same catalogue and filter, through the `OpenRouterBrowser.h` query the host registers at startup; the native dialogs (Win32 and GTK) only draw rows and return the chosen picker slot.
 - **Refs:** `Sources/SpeakCore/AppleUI/OpenRouterCleanupBrowser.swift`, `Sources/SpeakCore/AppleUI/OpenRouterModelBrowser.swift`, `Sources/SpeakCore/AppleUI/OpenRouterTranscriptionBrowser.swift`, `Sources/SpeakCore/OpenRouter/OpenRouterModelBrowserCatalog.swift`, `android/app/src/main/java/com/justspeaktoit/android/cloud/CleanupModelPicker.kt`, `android/app/src/main/java/com/justspeaktoit/android/cloud/OpenRouterBrowser.kt`, `android/app/src/main/java/com/justspeaktoit/android/cloud/OpenRouterDiscovery.kt`, `android/app/src/main/java/com/justspeaktoit/android/ui/CleanupModelPickerDialog.kt`, `android/app/src/main/java/com/justspeaktoit/android/ui/TranscriptionModelPickerDialog.kt`, `Sources/SpeakDesktop/Transcription/DesktopOpenRouterBrowser.swift`, `Sources/CWindowsSupport/WindowsOpenRouterBrowser.cpp`, `Sources/CLinuxSupport/LinuxOpenRouterBrowser.c`
 - **Sunset:** `CleanupModelDiscoveryView` is deprecated in favour of `OpenRouterCleanupBrowser` (`Sources/SpeakCore/AppleUI/CleanupModelDiscoveryView.swift`); delete it in the next declared breaking API change.
@@ -266,7 +267,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Every capture, including failures and cancellations, lands in History with friendly model names; search covers raw and processed text.
+- **How:** Every capture, including failures and cancellations, lands in History with friendly model names; search covers raw and processed text and ignores case and surrounding whitespace. Unrepresentable recording durations display as unknown on iOS, Windows and Linux.
 - **Refs:** `Sources/SpeakCore/History/HistoryPresentation.swift`, `Sources/SpeakDesktop/History/DesktopHistorySearch.swift`, `Sources/SpeakDesktopHost/History/DesktopHostHistory.swift`, `Sources/SpeakApp/History/HistoryManager.swift`, `android/app/src/main/java/com/justspeaktoit/android/history/History.kt`, `android/app/src/main/java/com/justspeaktoit/android/history/HistoryFilter.kt`
 - **Sunset:** none
 - **Nuances:** The iOS recorder keeps Settings in the split view sidebar so models can change alongside the transcript. The full History screen remains available from the toolbar at every width. Full iPhone Duo display coverage requires a build with the [iOS 27.1 SDK or later](https://developer.apple.com/iphone-duo/prepare/). See the [Duo recording workspace check](manual-checks.yml) for fold and resize qualification. See [iOS History persistence](ios-history-persistence.md). Cancelled recordings: [cancelled recordings](cancelled-recordings.md).
@@ -275,8 +276,8 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Filters narrow the visible list by model, error state and date; they never change stored entries.
-- **Refs:** `Sources/SpeakDesktop/History/DesktopHistoryFilter.swift`, `Sources/SpeakApp/History/HistoryListModel.swift`, `Sources/SpeakWindows/WindowsHistoryFilters.swift`, `Sources/SpeakLinux/LinuxHistoryFilters.swift`, `Sources/SpeakiOS/Views/HistoryFilterSheet.swift`, `Sources/SpeakiOS/Views/HistoryViewDerivedState.swift`, `android/app/src/main/java/com/justspeaktoit/android/history/HistoryFilter.kt`
+- **How:** Filters narrow the visible list by model, error state and date; they never change stored entries. The end day includes fractional seconds up to, but not including, the next local midnight. Mac starts the picker seven calendar days before today.
+- **Refs:** `Sources/SpeakDesktop/History/DesktopHistoryFilter.swift`, `Sources/SpeakApp/History/HistoryListModel.swift`, `Sources/SpeakWindows/WindowsHistoryFilters.swift`, `Sources/SpeakDesktopHost/Native/DesktopNativeWindowPlatform.swift`, `Sources/SpeakiOS/Views/HistoryFilterSheet.swift`, `Sources/SpeakiOS/Views/HistoryViewDerivedState.swift`, `android/app/src/main/java/com/justspeaktoit/android/history/HistoryFilter.kt`
 - **Sunset:** none
 - **Nuances:** Every platform uses the shared day policy (`HistorySearchQuery.normalizedDayRange`): whole local calendar days, inclusive, and an end before the start means the start day only; Android mirrors it in Kotlin with tests. Android filters by Cloud model or by recognition mode (On-device, Speech service), counts a kept recording whose later transcription failed as an error, and lets either date end stay open. iOS filters by the entry's transcription model and its recorded error. Wrapped GTK checkbox labels must be created explicitly (`Sources/CLinuxSupport/LinuxHistoryFilters.c`).
 
@@ -293,6 +294,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
+- **Status:** Android shows the last successful sync alongside a problem, not the time of the failed attempt.
 - **How:** Apple platforms use CloudKit; Windows, Linux and Android use CloudKit Web Services with the same record shape. A synced copy keeps its `originPlatform`; a local or imported record leaves it nil. Android is a Kotlin port of `SpeakDesktopSync` (opt-in sign-in through the browser and the same loopback callback, deletion tickets, tombstones and the comparison pass); records are audio-free on every platform.
 - **Refs:** `Sources/SpeakSync/HistoryChangeReconciler.swift`, `Sources/SpeakDesktopSync/DesktopHistorySyncStore.swift`, `Sources/SpeakDesktopHost/History/DesktopHostCloudSync.swift`, `Sources/SpeakApp/App/AppCloudSync.swift`, `Sources/SpeakWindows/WindowsCloudSync.swift`, `android/app/src/main/java/com/justspeaktoit/android/sync/`
 - **Sunset:** iPhone has moved into the shared `iCloud.com.justspeaktoit` container with a one-time migration from the legacy iPhone container. After the #1119 device checks pass on Stable, drop the legacy entitlement entry, `SyncContainerFamily.iOS`, the migration, the deprecated `SyncConfiguration.legacyFamily` properties and the `IOS_SHARED_CLOUD_CONTAINER` variable ([shared container](cloudkit-shared-container.md)).
@@ -302,7 +304,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Every setting, card and page is an entry in `SettingsSearchCatalog` whose title equals the on-screen heading; hosts project it.
+- **How:** Every setting, card and page is an entry in `SettingsSearchCatalog` whose title equals the on-screen heading; hosts project it. Swift and Android share stop words and vocabulary synonyms including “glossary” and “wordlist”.
 - **Refs:** `Sources/SpeakCore/SettingsSearch/SettingsSearchCatalog.swift`, `Sources/SpeakCore/SettingsSearch/DesktopSettingsSearch.swift`, `Sources/SpeakiOS/Views/Settings/IOSSettingsSearch.swift`, `android/app/src/main/java/com/justspeaktoit/android/settings/SettingsSearch.kt`
 - **Sunset:** none
 - **Nuances:** Coverage tests fail on unindexed settings (`Tests/SpeakAppTests/SettingsSearchCoverageTests.swift`). Regenerate `android/app/src/main/assets/settings_search.json` after changing Android entries ([settings search](settings-search.md)).
@@ -311,6 +313,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS N/A · Windows Yes · Linux Yes · Android N/A
 - **Excluded:** iOS, Android (OS: no keyboard-first desktop shell; mobile uses settings search and system Shortcuts).
 - **Gaps:** none
+- **Navigation:** On Windows and Linux, if the window cannot open a page, the palette reports the failure without revealing a field or selecting a recording on another page.
 - **How:** One keyboard-first "Search for anything" palette (⌘K on the Mac, Ctrl+K or Ctrl+F on Windows and Linux) over the actions the host can run, then matching History, then settings; an empty query lists every action, recent History and recent then suggested settings. Ranking lives once in SpeakCore's `CommandPaletteSearch` (actions in `CommandPaletteAction.catalogue`); Windows and Linux use `DesktopCommandPaletteSession` over a `CommandPaletteHistorySnapshot` that the host's History refresh fills. Choosing an action runs it as its shortcut does; choosing a History record selects it on the History page.
 - **Refs:** `Sources/SpeakCore/CommandPalette/CommandPaletteSearch.swift`, `Sources/SpeakCore/CommandPalette/CommandPaletteAction.swift`, `Sources/SpeakCore/CommandPalette/DesktopCommandPaletteSession.swift`, `Sources/SpeakApp/Views/CommandPalette/CommandPaletteCommand.swift`, `Sources/SpeakApp/Views/Settings/SettingsSearchPalette.swift`, `Sources/SpeakWindows/WindowsCommandPalette.swift`, `Sources/SpeakLinux/LinuxSettingsSearch.swift`
 - **Sunset:** none
@@ -384,7 +387,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** List what is actually in use now (microphone, network providers, local models) from runtime state, not configuration.
+- **How:** List what is actually in use now (microphone, network providers, local models) from runtime state, not configuration. Mac release controls identify their resource for VoiceOver.
 - **Refs:** `Sources/SpeakCore/SystemResources/SystemResourceRegistry.swift`, `Sources/SpeakApp/SystemResources/SystemResourceMonitor.swift`, `Sources/SpeakWindows/WindowsSystemResources.swift`, `Sources/SpeakLinux/LinuxSystemResources.swift`, `android/app/src/main/java/com/justspeaktoit/android/resources/SystemResources.kt`
 - **Sunset:** none
 - **Nuances:** See [system resources](system-resources.md).
@@ -393,7 +396,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Build a frozen allowlisted report, show the exact bytes, and ask consent per report before copy, export or open.
+- **How:** Build a frozen allowlisted report, show the exact bytes, and ask consent per report before copy, export or open. On Apple platforms, offer copy before trying to open an oversized draft in the browser.
 - **Refs:** `Sources/SpeakCore/History/IssueDiagnosticReport.swift`, `Sources/SpeakApp/History/HistoryIssueReporter.swift`, `Sources/SpeakiOS/Views/IOSIssueReportPreview.swift`, `Sources/SpeakWindows/WindowsIssueReports.swift`, `android/app/src/main/java/com/justspeaktoit/android/diagnostics/IssueReport.kt`
 - **Sunset:** none
 - **Nuances:** Android mirrors the SpeakCore JSON schema in Kotlin with `platform` `android`, and its History records no stage timings, so its timeline is always empty. Reports never include transcript text, audio, raw errors, logs, keys, persistent IDs or absolute timestamps ([transcript logging](SECURITY_TRANSCRIPT_LOGGING.md)).
@@ -402,7 +405,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Check permissions, devices, keys and connectivity, explain each failure and link straight to its fix.
+- **How:** Check permissions, devices, keys and connectivity, explain each failure and link straight to its fix. When a transcription key is rejected, iOS and Android offer API keys and transcription settings without automatically switching models.
 - **Refs:** `Sources/SpeakCore/Desktop/DesktopTroubleshooting.swift`, `Sources/SpeakCore/Troubleshooting/MobileTroubleshooting.swift`, `Sources/SpeakApp/Views/TroubleshootingView.swift`, `Sources/SpeakiOS/Views/Settings/IOSTroubleshootingView.swift`, `Sources/SpeakiOS/Views/CaptureHealthView.swift`, `Sources/SpeakWindows/WindowsTroubleshooting.swift`, `Sources/SpeakLinux/LinuxTroubleshooting.swift`, `Sources/SpeakCore/Troubleshooting/MobileTroubleshootingAndroidExport.swift`, `android/app/src/main/java/com/justspeaktoit/android/diagnostics/Troubleshooting.kt`, `android/app/src/main/java/com/justspeaktoit/android/ui/TroubleshootingSection.kt`
 - **Sunset:** none
 - **Nuances:** Re-read permission state after the user returns; a click is not proof of a grant. Phones use `MobileTroubleshooting` (microphone and speech permissions, on-device model, missing/rejected/unreadable keys, keyboard Full Access); a key is reported rejected only after Check key asks the provider. Capture Health stays the deeper capture self-test. Android evaluates the same rules from `assets/troubleshooting.json` (exported with `scripts/update-android-assets`, Android wording via `MobileTroubleshooting.Platform.android`) as a Settings section: it has no speech permission or Full Access, has no Check key, so a key is rejected only after a provider returned 401 during dictation, and the mode choice and model download it links to live on the Dictation screen.
@@ -429,7 +432,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Read-only balance beside each provider's primary key card, for providers that expose one; others state why and link to billing. Checks run on page open, after a save and on Check balance, never block key entry and never show or log the key.
+- **How:** Read-only balance beside each provider's primary key card, for providers that expose one; others state why and link to billing. Checks run on page open, after a save and on Check balance, never block key entry and never show or log the key. Android shows the local check date and time. Apple billing actions identify the provider.
 - **Refs:** `Sources/SpeakCore/Balance/ProviderBalance.swift`, `Sources/SpeakCore/Balance/ProviderBalanceDirectory.swift`, `Sources/SpeakCore/Balance/ProviderBalanceSources.swift`, `Sources/SpeakCore/AppleUI/ProviderBalanceView.swift`, `Sources/SpeakDesktopHost/Credentials/DesktopProviderBalances.swift`, `Sources/CWindowsSupport/WindowsAPIKeysPage.cpp`, `Sources/CLinuxSupport/LinuxAPIKeys.c`, `android/app/src/main/java/com/justspeaktoit/android/cloud/ProviderBalanceStore.kt`
 - **Sunset:** none
 - **Nuances:** See [provider balances](provider-balances.md). Android's account list is exported from SpeakCore (`provider_balances.json`); a new readable account needs a Kotlin client or `ProviderBalancesTest` fails. Android reads Deepgram, ElevenLabs, OpenRouter and Rev AI (`android/app/src/main/java/com/justspeaktoit/android/cloud/ProviderBalances.kt`); its other providers link to billing.
@@ -438,7 +441,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Inspect an archive, stage it, then apply only valid categories; absent or damaged categories keep existing data. API keys travel only when the user explicitly includes them.
+- **How:** Inspect an archive, stage it, then apply only valid categories; absent or damaged categories keep existing data. API keys travel only when the user explicitly includes them. Mac counts selected entries; iOS names incoming QR settings without displaying their values.
 - On Android, a backup with History off keeps the phone's enabled retention by default. Opting into deletion switches the preview to skip incoming History and audio before Apply.
 - **Refs:** `Sources/SpeakCore/DataMigration/DataMigrationPlanner.swift`, `Sources/SpeakDesktop/Migration/DesktopMigrationArchive.swift`, `Sources/SpeakApp/DataMigration/MigrationPlanner.swift`, `Sources/SpeakiOS/Views/ConfigTransferView.swift`, `Sources/SpeakDesktop/Migration/DesktopMigrationRestoreConfiguration.swift`, `Sources/SpeakDesktopHost/Migration/DesktopHostMigrationConfiguration.swift`, `Sources/SpeakLinux/LinuxMigrationRestore.swift`, `android/app/src/main/java/com/justspeaktoit/android/transfer/ConfigImporter.kt`
 - **Sunset:** Legacy saved model references are rewritten on import (`Sources/SpeakApp/DataMigration/MigrationModelReferences.swift`).
@@ -457,7 +460,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Limited
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Off until the user enables it; the `speak` CLI and MCP talk to an app-owned Unix socket or named pipe and drive the normal dictation path. iOS uses App Intents and Shortcuts.
+- **How:** Off until the user enables it; the `speak` CLI and MCP talk to an app-owned Unix socket or named pipe and drive the normal dictation path. Mac discloses access to live text. Desktop checks file size before dispatch, describes file limits and capped deadlines, and orders tied History timestamps by ID on Windows and Linux. iOS uses App Intents and Shortcuts.
 - **Live status:** Windows and Linux return the active live recording's preview in `speak status --json` and MCP status. An empty draft, including a retraction, is an empty string. Batch and idle status omit `liveText` (#1922).
 - **Refs:** `Sources/SpeakCore/Automation/AutomationCommandDispatch.swift`, `Sources/SpeakDesktopHost/Automation/DesktopHostAutomation.swift`, `Sources/SpeakApp/Transport/AutomationServer.swift`, `Sources/SpeakCLI`, `android/app/src/main/java/com/justspeaktoit/android/surfaces/DictateTileService.kt`
 - **Sunset:** none
@@ -467,6 +470,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Limited
 - **Excluded:** none
 - **Gaps:** none
+- **Sample size:** Mac shows the sample behind pace and announces the weekly filler and word counts with the rate.
 - **How:** Derive everything on the device from History; nothing is sent. Usage totals (sessions, errors, recording time, average length, words) use `HistoryPresentationStatistics`'s rules over every History entry. Speech insights run `SpeechInsightsEngine` over completed entries with text, analysed on the raw transcript (the cleaned text only as a fallback), via `SpeechSessionRecord(historyRecord:)`; Apple platforms hold the persisted aggregate in the shared `SpeechInsightsModel`. Android reads the definitions (fillers, stopwords, limits, pace ranges) from `speech_insights.json`, exported from SpeakCore by `scripts/update-android-assets`, and mirrors the engine and tokenizer in Kotlin.
 - **Refs:** `Sources/SpeakCore/SpeechInsights/SpeechInsightsEngine.swift`, `Sources/SpeakCore/SpeechInsights/SpeechInsightsModel.swift`, `Sources/SpeakCore/SpeechInsights/SpeechSessionRecord+History.swift`, `Sources/SpeakCore/SpeechInsights/SpeechInsightsAndroidExport.swift`, `Sources/SpeakDesktop/History/DesktopHistoryPresentation.swift`, `Sources/SpeakApp/Views/Dashboard/SpeechInsightsDashboard.swift`, `Sources/SpeakiOS/Views/UsageInsightsView.swift`, `android/app/src/main/java/com/justspeaktoit/android/history/SpeechInsights.kt`, `android/app/src/main/java/com/justspeaktoit/android/ui/InsightsScreen.kt`, `Tests/Fixtures/speech-insights/parity.json`
 - **Sunset:** none
@@ -527,13 +531,13 @@ The flags live in `Project.swift`; release selection is in
 - **Nuances:** See [Windows microphone discovery](windows-microphone-discovery.md). iOS lists `AVAudioSession.availableInputs` (built-in, wired, Bluetooth, USB) and applies the choice with `setPreferredInput` after the recording session activates, waiting up to 500 ms for the route before capture starts. A missing choice falls back to the system route and the recording screen says so; keyboard readiness's held session is never re-routed. Android lists built-in, wired and USB inputs, plus Bluetooth headsets from Android 12 (their microphone needs `setCommunicationDevice`, cleared when the recording stops), and routes Cloud and Downloaded recordings with `AudioRecord.setPreferredDevice`. Android's device ids change on every connection, so the saved `preferredAudioInputUID` is built from type, address and product name. A missing choice records from the default, and Settings and the dictation screen say so. Android's on-device and speech service recognisers open the microphone themselves and use the system route.
 
 ### F43 Recording start/stop sounds
-- **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- **Platforms:** macOS Yes · iOS No · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
-- **Gaps:** none
-- **How:** Play the chosen cue on start and stop only, never on intermediate events, cancel or failure.
-- **Refs:** `Sources/SpeakCore/Recording/Apple/RecordingSoundPlayer.swift`, `Sources/SpeakDesktopHost/Recording/DesktopHostRecordingFeedback.swift`, `Sources/SpeakiOS/Services/TranscriptionRecordingService.swift`, `android/app/src/main/java/com/justspeaktoit/android/dictation/RecordingSoundPlayer.kt`
+- **Gaps:** iOS #2000 (iOS plays no start/stop cues yet, bundled or custom).
+- **How:** Play the chosen cue on start and stop only, never on intermediate events, cancel or failure. People can replace the start and/or stop sound with their own file, preview it and reset to the profile. `CustomRecordingSoundPolicy` (SpeakCore) owns the limits and the guidance shown beside the picker: at least 0.05 s, at most 2 s (under 1 s recommended; 1–2 s is accepted with a note), at most 1 MB, mono or stereo, in the formats each host's native player decodes reliably (Apple WAV/AIFF/CAF/M4A/MP3, Android WAV/OGG/MP3, Windows and Linux WAV). Import validates the file with the platform decoder (`AVAudioFile`/`AVAudioPlayer`, `MediaExtractor`, or `RecordingSoundWAVInspector` plus the native Media Foundation/GStreamer cue decoder) and shows a clear error instead of falling back. The file is copied into app storage as `<cue>--<uuid>--<name>` (`CustomRecordingSoundStore`; `filesDir/recording_sounds` on Android) and preloaded like the bundled sounds.
+- **Refs:** `Sources/SpeakCore/Recording/CustomRecordingSound.swift`, `Sources/SpeakCore/Recording/CustomRecordingSoundStore.swift`, `Sources/SpeakCore/Recording/Apple/RecordingSoundPlayer.swift`, `Sources/SpeakCore/Recording/Apple/CustomRecordingSoundImporter.swift`, `Sources/SpeakApp/Views/Settings/CustomRecordingSoundsSection.swift`, `Sources/SpeakDesktopHost/Recording/DesktopHostRecordingFeedback.swift`, `Sources/CWindowsSupport/WindowsConfiguration.cpp`, `Sources/CLinuxSupport/LinuxWindowConfiguration.c`, `android/app/src/main/java/com/justspeaktoit/android/dictation/RecordingSoundPlayer.kt`, `android/app/src/main/java/com/justspeaktoit/android/settings/CustomRecordingSounds.kt`
 - **Sunset:** none
-- **Nuances:** Apple preloads bundled sound files so the cue plays instantly. Android preloads the same files (copied byte for byte into `res/raw`) into a SoundPool, records silence over the start cue in Cloud mode and plays Stop only after the microphone has stopped; it has no haptics.
+- **Nuances:** Apple preloads bundled sound files so the cue plays instantly. Android preloads the same files (copied byte for byte into `res/raw`) into a SoundPool, records silence over the start cue in Cloud mode and plays Stop only after the microphone has stopped; it has no haptics. Custom sounds are device-local by design: no setting points at them, so sync, configuration export and Android backup (which includes only the iCloud token) never carry them, keeping payloads small. A new import gets a new file name, so players keyed by URL reload it; a custom file that later fails to open plays the profile sound. The 2 s cap keeps Android's start silence and the desktop "late cue is skipped" rule from delaying capture. Windows and Linux show the custom cues in the Recording sound profile row title, and the native guidance text must match `CustomRecordingSoundPolicy.guidance` (`CustomRecordingSoundTests` checks it, and the Android copy).
 
 ### F44 Per-app output target (profiles) / Focus overrides
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Limited · Android N/A
@@ -606,6 +610,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
+- **Duration:** The prompt explains that permission lasts on this device until withdrawn. On Mac and iOS, allowed providers retain their privacy policy links in Settings.
 - **How:** App Store guideline 5.1.2(i) and Google Play's User Data policy need explicit permission before personal data goes to a third-party AI service (#1805). Before the first send of a data kind (audio, transcript text, text to speak) to a provider that has not been allowed on this device, a dialog names each provider, lists what it would get and why, and links its privacy policy. Its buttons are **Allow**, **Use on-device instead** (only for a new recording that an on-device recogniser or no cleanup can handle) and **Not now**. Nothing is recorded or sent until the user answers. On Android, Allow runs the send that waited; on Apple platforms the user starts again. A saved recording (History retry, shared or imported audio, watch captures) stays where it was so the user can retry. On macOS Voice Edit asks before it records the spoken instruction, for the transcription and the rewrite providers. Existing users get the dialog once at their next recording rather than a silent failure. Settings › Privacy lists the providers allowed, each with **Withdraw**. Surfaces that cannot ask (the Android keyboard and its Voice Edit, iOS Shortcuts and App Intents, the Action Button, the keyboard hand-off started in the background, and macOS automation) send nothing and say why with `CloudSharingConsent.blockedMessage`, which tells the user to open the app; the Android keyboard also opens it. Shared and imported audio stays queued until consent is given. Requests come from `PrivacyWorkflowSummary` and `CloudSharingConsent.requests(for:)`, keyed by the canonical provider ID in `CloudSharingProviderCatalogue`. On Windows and Linux (#1814) the host asks before every upload path: recording start, History retry, imported audio, remote cleanup, live Auto-Clean, read-aloud and voice export, Compare and Voice Edit. The dialog offers **Allow** and **Not now** only (desktop has no one-click on-device switch; the status line points to on-device models), and the user starts the work again after Allow. Settings › About › Privacy settings lists the providers allowed, each with **Withdraw**; withdrawing also cancels a live dictation, Voice Edit or live Compare already streaming to that provider and keeps the captured audio. Windows and Linux automation (`speak`) never opens the dialog: it sends nothing and says why.
 - **Refs:** `Sources/SpeakCore/App/CloudSharingConsent.swift`, `Sources/SpeakCore/AppleUI/CloudSharingConsentSheet.swift`, `Sources/SpeakApp/Session/MainManager+CloudSharingConsent.swift`, `Sources/SpeakApp/Settings/AppSettings+CloudSharing.swift`, `Sources/SpeakiOS/Services/IOSCloudSharingConsentPrompt.swift`, `Sources/SpeakiOS/Views/IOSCloudSharingConsentPresenter.swift`, `android/app/src/main/java/com/justspeaktoit/android/cloud/CloudSharingConsent.kt`, `android/app/src/main/java/com/justspeaktoit/android/dictation/CloudSharingGate.kt`, `android/app/src/main/java/com/justspeaktoit/android/ui/CloudSharingViews.kt`, `Sources/SpeakDesktop/Shell/DesktopCloudSharingConsentStore.swift`, `Sources/SpeakDesktopHost/Controller/DesktopHostCloudSharing.swift`, `Sources/CWindowsSupport/include/CloudSharing.h`, `Sources/CWindowsSupport/WindowsCloudSharing.cpp`, `Sources/CLinuxSupport/LinuxCloudSharing.c`
 - **Sunset:** none

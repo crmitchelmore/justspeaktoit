@@ -54,10 +54,29 @@ public struct LinuxRecordingFeedbackLoader: DesktopRecordingFeedbackLoader {
         try await prepareNative(profile: profile)
     }
 
-    private func prepareNative(profile: RecordingFeedbackProfile) async throws -> LinuxRecordingFeedbackOutput {
+    public func prepare(
+        profile: RecordingFeedbackProfile, overrides: [RecordingFeedbackSound: URL]
+    ) async throws -> any DesktopRecordingFeedbackOutput {
+        try await prepareNative(profile: profile, overrides: overrides)
+    }
+
+    /// The same bounded GStreamer decode the cue channel uses, without a sound server.
+    public func validateCustomSound(at url: URL) async throws {
+        let path = url.path
+        try await Task.detached {
+            var error = [CChar](repeating: 0, count: 512)
+            guard jsti_recording_feedback_check_asset(path, &error, error.count) == 0 else {
+                throw LinuxFeedbackError(message: String(cString: error))
+            }
+        }.value
+    }
+
+    private func prepareNative(
+        profile: RecordingFeedbackProfile, overrides: [RecordingFeedbackSound: URL] = [:]
+    ) async throws -> LinuxRecordingFeedbackOutput {
         try Task.checkCancellation()
-        let start = try RecordingFeedbackResources.url(for: .start, profile: profile)
-        let stop = try RecordingFeedbackResources.url(for: .stop, profile: profile)
+        let start = try overrides[.start] ?? RecordingFeedbackResources.url(for: .start, profile: profile)
+        let stop = try overrides[.stop] ?? RecordingFeedbackResources.url(for: .stop, profile: profile)
         let output = try LinuxRecordingFeedbackOutput()
         return try await withTaskCancellationHandler {
             do {

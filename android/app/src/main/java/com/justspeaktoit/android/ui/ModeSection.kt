@@ -23,6 +23,7 @@ import com.justspeaktoit.android.dictation.DictationUiState
 import com.justspeaktoit.android.dictation.ModeAvailability
 import com.justspeaktoit.android.dictation.ModeStatus
 import com.justspeaktoit.android.dictation.RecognitionMode
+import com.justspeaktoit.android.history.Retention
 import java.util.Locale
 
 /** Picks the recognition mode and explains where audio goes, or what the mode still needs. */
@@ -79,7 +80,7 @@ internal fun ModeSection(state: DictationUiState, actions: DictationActions) {
 private fun ModeAvailability.explanation(languageName: String, state: DictationUiState): String = when (status) {
     ModeStatus.Ready -> when (mode) {
         RecognitionMode.Cloud -> stringResource(
-            R.string.privacy_cloud,
+            state.cloudPrivacyNote(),
             state.sessionCloudModel.provider.displayName,
             state.sessionCloudModel.displayName,
         )
@@ -106,6 +107,13 @@ private fun ModeAvailability.explanation(languageName: String, state: DictationU
             else -> R.string.status_mode_not_provided_service
         },
     )
+}
+
+@StringRes
+internal fun DictationUiState.cloudPrivacyNote(): Int = when {
+    sessionCloudModel.live != null -> R.string.privacy_cloud_live
+    keepRecordings && retention != Retention.Off -> R.string.privacy_cloud_kept
+    else -> R.string.privacy_cloud
 }
 
 @StringRes

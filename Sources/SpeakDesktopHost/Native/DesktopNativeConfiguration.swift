@@ -105,7 +105,9 @@ package enum DesktopNativeConfiguration {
         let preferences = snapshot.preferences
         return zip(DesktopConfiguration.fields, snapshot.entries).map { field, value in
             let title = field.key == VoiceOutputLanguagePreference.key ? snapshot.languageTitle
-                : field.key == VoiceSynthesisPreference.quality.key.rawValue ? snapshot.qualityTitle : field.title
+                : field.key == VoiceSynthesisPreference.quality.key.rawValue ? snapshot.qualityTitle
+                : field.key == ApplicationPreferenceKey.recordingSoundProfile.rawValue
+                    ? snapshot.recordingSoundProfileTitle : field.title
             let isBoolean: Int32 = { if case .boolean = field.kind { return 1 }; return 0 }()
             return DesktopNativeConfigurationRow(
                 title: strings.add(title), value: strings.add(value), group: strings.add(field.group),

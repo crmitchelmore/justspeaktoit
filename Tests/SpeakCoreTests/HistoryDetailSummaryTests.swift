@@ -87,6 +87,7 @@ final class HistoryDetailSummaryTests: XCTestCase {
         XCTAssertEqual(HistoryDetailFormatting.formatLatency(2.4), "2.4 s")
         XCTAssertEqual(HistoryDetailFormatting.formatLatency(65), "1m 05s")
         XCTAssertNil(HistoryDetailFormatting.formatLatency(-1))
+        XCTAssertNil(HistoryDetailFormatting.formatLatency(.greatestFiniteMagnitude))
     }
 
     func testTimeline_usesRelativeDurationsAndMarksFailedPhase() {

@@ -1,5 +1,6 @@
 package com.justspeaktoit.android.ui
 
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,6 +81,7 @@ import com.justspeaktoit.android.sendtomac.SendToMacState
 import com.justspeaktoit.android.settings.ApiKeyStatusFilter
 import com.justspeaktoit.android.settings.AppAppearance
 import com.justspeaktoit.android.settings.DictationProfile
+import com.justspeaktoit.android.settings.RecordingCue
 import com.justspeaktoit.android.settings.RecordingSoundSettings
 import com.justspeaktoit.android.settings.SettingsSearchEntry
 import com.justspeaktoit.android.settings.SettingsSearchIndex
@@ -131,6 +133,9 @@ class SettingsActions(
     val onRecordingSoundsChanged: (RecordingSoundSettings) -> Unit = {},
     val onAudioInputChanged: (String?) -> Unit = {},
     val onPreviewRecordingSound: () -> Unit = {},
+    val onPreviewRecordingCue: (RecordingCue) -> Unit = {},
+    val onImportCustomSound: (RecordingCue, Uri) -> Unit = { _, _ -> },
+    val onResetCustomSound: (RecordingCue) -> Unit = {},
     val onSilenceChanged: (SilenceSettings) -> Unit = {},
     val onHandsFreeChanged: (Boolean) -> Unit = {},
     val onKeyboardLiveCloudChanged: (Boolean) -> Unit = {},
@@ -435,6 +440,10 @@ fun SettingsScreen(
                 state.recordingSounds,
                 onChange = actions.onRecordingSoundsChanged,
                 onPreview = actions.onPreviewRecordingSound,
+                custom = CustomSoundsState(state.customSounds, state.customSoundMessage),
+                onPreviewCue = actions.onPreviewRecordingCue,
+                onImportCustom = actions.onImportCustomSound,
+                onResetCustom = actions.onResetCustomSound,
                 modifier = anchor("android.recordingSounds"),
             )
 

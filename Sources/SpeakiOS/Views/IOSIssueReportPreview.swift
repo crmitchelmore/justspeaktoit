@@ -40,8 +40,7 @@ struct IOSIssueReportPreview: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Review the draft before sharing. "
-                         + "Request-time context was not recorded for these iOS details.")
+                    Text("Review the draft before sharing. \(controller.report.contextSummary)")
                     Toggle("Include diagnostics", isOn: Binding(
                         get: { controller.includesDiagnostics },
                         set: { controller.setIncludesDiagnostics($0) }
@@ -70,10 +69,15 @@ struct IOSIssueReportPreview: View {
                         Text("Copy Draft").frame(minHeight: 44)
                     }
                     .accessibilityIdentifier("issueReportCopyDraft")
-                    Button { Task { await controller.openGitHub() } } label: {
-                        Text("Open GitHub").frame(minHeight: 44)
+                    if controller.report.issueURL != nil {
+                        Button { Task { await controller.openGitHub() } } label: {
+                            Text("Open GitHub").frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier("issueReportOpenGitHub")
+                    } else {
+                        Text(IOSIssueReportController.Status.browserUnavailable.message)
+                            .accessibilityIdentifier("issueReportCopyInstruction")
                     }
-                    .accessibilityIdentifier("issueReportOpenGitHub")
                 } footer: {
                     Text("Save the JSON, open GitHub, describe the problem, and attach the saved file yourself. "
                          + "GitHub uploads a file as soon as you attach it. "

@@ -41,6 +41,7 @@ object AutomationIds {
     const val HISTORY_FILTER_MODEL_ALL = "history.filter.model.all"
     const val HISTORY_FILTER_ERRORS = "history.filter.errorsOnly"
     const val HISTORY_FILTER_FROM = "history.filter.from"
+    const val HISTORY_FILTER_TODAY = "history.filter.today"
     const val HISTORY_FILTER_THROUGH = "history.filter.through"
     const val HISTORY_FILTER_CLEAR = "history.filter.clear"
     const val HISTORY_FILTER_SUMMARY = "history.filter.summary"
@@ -237,6 +238,11 @@ object AutomationIds {
     const val SETTINGS_SOUNDS_ENABLED = "settings.recordingSounds.enabled"
     const val SETTINGS_SOUNDS_VOLUME = "settings.recordingSounds.volume"
     const val SETTINGS_SOUNDS_PREVIEW = "settings.recordingSounds.preview"
+    const val SETTINGS_SOUNDS_CUSTOM_GUIDANCE = "settings.recordingSounds.custom.guidance"
+    const val SETTINGS_SOUNDS_CUSTOM_MESSAGE = "settings.recordingSounds.custom.message"
+    fun customSoundChoose(cue: String) = "settings.recordingSounds.custom.$cue.choose"
+    fun customSoundPlay(cue: String) = "settings.recordingSounds.custom.$cue.play"
+    fun customSoundReset(cue: String) = "settings.recordingSounds.custom.$cue.reset"
 
     /** One per sound profile, keyed by its shared ID (for example `classic`). */
     fun soundProfile(id: String) = "settings.recordingSounds.profile.$id"
@@ -307,6 +313,7 @@ class ModelPickerIds(private val prefix: String) {
     val provider = "$prefix.provider"
     val allProviders = "$prefix.provider.all"
     val zeroPrices = "$prefix.zeroPrices"
+    val clearFilters = "$prefix.clearFilters"
     val modelPage = "$prefix.detail.modelPage"
     val use = "$prefix.detail.use"
 

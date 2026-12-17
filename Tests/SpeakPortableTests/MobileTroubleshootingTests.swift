@@ -67,6 +67,7 @@ final class MobileTroubleshootingTests: XCTestCase {
 
         XCTAssertEqual(rejected?.severity, .issue)
         XCTAssertEqual(rejected?.title, "ElevenLabs Rejected the Transcription Key")
+        XCTAssertEqual(rejected?.fixes, [.openAPIKeys, .openTranscriptionSettings])
         XCTAssertEqual(unreadable?.severity, .warning)
         XCTAssertEqual(unreadable?.fixes, [.openAPIKeys])
     }

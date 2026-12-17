@@ -78,7 +78,7 @@ final class DesktopOpenRouterBrowserTests: XCTestCase {
             bundled: [], discovered: [audioModel("vendor/stt", pricing: ["request": "0.1", "audio": "0.002"])]
         ).first)
         let audio = DesktopOpenRouterBrowser.details(for: listed, purpose: .transcription)
-        XCTAssertTrue(audio.contains("audio: 0.002\nrequest: 0.1\n" + DesktopOpenRouterBrowser.listedPricesNote))
+        XCTAssertTrue(audio.contains("audio: 0.002\nrequest: 0.1\n" + OpenRouterModelBrowserCatalog.listedPricesNote))
         XCTAssertFalse(audio.contains(OpenRouterModelBrowserCatalog.unqualifiedWarning))
 
         let unlisted = try XCTUnwrap(OpenRouterModelBrowserCatalog.transcriptionItems(

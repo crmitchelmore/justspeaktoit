@@ -213,7 +213,12 @@ public enum AutomationRequestPolicy {
         guard fileManager.fileExists(atPath: fileSystemPath, isDirectory: &isDirectory), !isDirectory.boolValue else {
             throw AutomationError(code: .fileNotFound, message: "No audio file at \(url.lastPathComponent).")
         }
-        let size = (try? fileManager.attributesOfItem(atPath: fileSystemPath)[.size] as? Int) ?? 0
+        guard let size = try? fileManager.attributesOfItem(atPath: fileSystemPath)[.size] as? Int else {
+            throw AutomationError(
+                code: .invalidArgument,
+                message: "Could not read the size of \(url.lastPathComponent). Check file permissions and try again."
+            )
+        }
         guard size <= AutomationLimits.maxAudioFileBytes else {
             throw AutomationError(
                 code: .fileTooLarge,

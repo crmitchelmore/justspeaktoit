@@ -141,9 +141,10 @@
           "title" : "Transcription Key Saved"
         },
         "rejected" : {
-          "detail" : "{provider} did not accept the saved key. Replace it with a current key from your account.",
+          "detail" : "{provider} did not accept the saved key. Replace it with a current key from your account, or choose another model.",
           "fixes" : [
-            "openAPIKeys"
+            "openAPIKeys",
+            "openTranscriptionSettings"
           ],
           "severity" : "issue",
           "title" : "{provider} Rejected the Transcription Key"

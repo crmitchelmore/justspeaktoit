@@ -109,8 +109,13 @@ public struct DesktopShortcutWindowsChord: Hashable, Sendable {
         if modifiers & Self.control != 0 { parts.append("Ctrl") }
         if modifiers & Self.alt != 0 { parts.append("Alt") }
         if modifiers & Self.shift != 0 { parts.append("Shift") }
-        parts.append(DesktopShortcutKey.windows(virtualKey)?.name ?? String(format: "Key 0x%02X", virtualKey))
+        parts.append(keyName)
         return parts.joined(separator: "+")
+    }
+
+    package var keyName: String {
+        if Self.extendedFunctionKeys.contains(virtualKey) { return "F\(virtualKey - 0x70 + 1)" }
+        return DesktopShortcutKey.windows(virtualKey)?.name ?? String(format: "Key 0x%02X", virtualKey)
     }
 }
 

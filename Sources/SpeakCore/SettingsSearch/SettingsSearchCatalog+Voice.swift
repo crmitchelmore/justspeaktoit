@@ -119,7 +119,7 @@ extension SettingsSearchCatalog {
             section: .shortcuts, systemImage: "keyboard.badge.ellipsis",
             summary: "Add, edit or remove extra transcription hotkeys without changing the primary shortcut.",
             keywords: ["additional hotkeys", "multiple hotkeys", "activation keys", "F21", "F22", "F23", "F24"],
-            settingKeys: ["additionalTranscriptionHotKeys"], platforms: .macOS
+            settingKeys: ["additionalTranscriptionHotKeys"], platforms: [.macOS, .windows, .linux]
         ),
         SettingsSearchEntry(
             id: "shortcuts.activation", title: "Activation", section: .shortcuts, systemImage: "command.square",

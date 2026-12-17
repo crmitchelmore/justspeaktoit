@@ -83,6 +83,7 @@ object AutomationIds {
     const val SETTINGS_TRANSFER_IMPORT = "settings.configTransfer.import"
     const val SETTINGS_TRANSFER_EXPORT_KEYS = "settings.configTransfer.exportKeys"
     const val SETTINGS_TRANSFER_IMPORT_KEYS = "settings.configTransfer.importKeys"
+    const val SETTINGS_TRANSFER_HISTORY_OFF = "settings.configTransfer.turnOffHistory"
     const val SETTINGS_TRANSFER_STATUS = "settings.configTransfer.status"
     const val SETTINGS_TRANSFER_PREVIEW = "settings.configTransfer.preview"
     const val SETTINGS_TRANSFER_APPLY = "settings.configTransfer.apply"

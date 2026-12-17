@@ -6,6 +6,9 @@ extension DesktopHostPlatform {
     /// Configuration keys whose shortcut bindings this host applies. Hosts
     /// without action shortcuts keep the Mac bindings as preserved entries.
     package static var shortcutConfigurationKeys: Set<String> { [] }
+    package static func primaryShortcut(_ settings: HotKeySettings) -> DesktopShortcutWindowsChord {
+        .defaultDictation
+    }
 }
 
 extension DesktopHostController {
@@ -19,10 +22,22 @@ extension DesktopHostController {
     /// export, import and the Mac app read the same value. Bindings for
     /// actions this host cannot run are kept unchanged.
     package func saveShortcutBindings(_ bindings: DesktopShortcutBindings) throws {
+        let reserved = Set(transcriptionHotKeys.rows.compactMap(\.registration))
+        for action in DesktopShortcutAction.allCases where bindings[action].isEnabled {
+            if let chord = bindings[action].windowsChord, reserved.contains(chord) {
+                throw DesktopHostError(
+                    message: "\(action.displayName) uses \(chord.displayName), which is a transcription hotkey."
+                )
+            }
+        }
+        let base = try settings.configuration ?? DesktopConfiguration()
+        try persistShortcutConfiguration(base.replacingShortcutBindings(bindings))
+    }
+
+    func persistShortcutConfiguration(_ configuration: DesktopConfiguration) throws {
         guard !closed else { throw DesktopHostError(message: "The app is closing.") }
         var changed = settings
-        let base = try settings.configuration ?? DesktopConfiguration()
-        changed.configuration = try base.replacingShortcutBindings(bindings)
+        changed.configuration = configuration
         try effects.writeSettings(JSONEncoder().encode(changed), to: directory.appendingPathComponent("settings.json"))
         settings = changed
     }

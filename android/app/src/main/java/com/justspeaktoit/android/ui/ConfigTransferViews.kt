@@ -139,6 +139,15 @@ private fun ImportPreviewCard(
                 )
             }
         }
+        preview.turnOffHistory?.let { turnOff ->
+            ConsentSwitchRow(
+                R.string.transfer_turn_off_history,
+                turnOff,
+                actions.onImportTurnOffHistoryChanged,
+                Modifier.testTag(AutomationIds.SETTINGS_TRANSFER_HISTORY_OFF),
+            )
+            Text(stringResource(R.string.transfer_turn_off_history_note), style = MaterialTheme.typography.bodyMedium)
+        }
         if (preview.credentials > 0) {
             ConsentSwitchRow(
                 R.string.transfer_import_keys,

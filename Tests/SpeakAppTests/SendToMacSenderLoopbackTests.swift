@@ -66,6 +66,22 @@ extension TransportLoopbackTests {
         )
     }
 
+    func testForgetOfflinePhone_rejectsItsNextSendWithoutRotatingTheCode() async throws {
+        let endpoint = try await self.startServer()
+        let server = try XCTUnwrap(self.server)
+        let sender = self.makeSender(store: InMemorySendToMacPairingStore(), endpoint: endpoint)
+        let code = PairingManager.shared.pairingCode
+        let paired = await sender.pair(with: endpoint, named: "Test Mac", code: code)
+        XCTAssertTrue(paired)
+        server.disconnectDevice(id: DeviceIdentity.deviceId)
+        XCTAssertNotNil(server.pairedDevices[DeviceIdentity.deviceId])
+        server.forgetDevice(id: DeviceIdentity.deviceId)
+        XCTAssertEqual(PairingManager.shared.pairingCode, code)
+        let sent = await sender.send("Should not arrive")
+        XCTAssertFalse(sent)
+        XCTAssertEqual(sender.activity, .sendFailed(TransportChannel.revokedCredentialMessage))
+    }
+
     func testSendToMacSender_wrongCodeLeavesTheMacUnpaired() async throws {
         let endpoint = try await self.startServer()
         let store = InMemorySendToMacPairingStore()

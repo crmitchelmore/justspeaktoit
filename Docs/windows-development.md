@@ -349,6 +349,14 @@ before the working one is released. Gesture styles report the native press and
 the release, observed by polling the key only while it is held, to the shared
 SpeakCore gesture machine and session policy that state the macOS rules; a
 gesture stops only the kind of session it started.
+
+**Keyboard › Additional Transcription Hotkeys** adds, edits or removes other
+keys without changing that primary shortcut, activation style or timing. Choose
+Ctrl or Alt with a key, or use Insert or F13-F24 alone. The editor rejects
+duplicates and enabled action shortcuts. Windows registers each extra
+independently and flags unavailable combinations in the list. Overlapping
+keys send one press and a release only when the last key goes up.
+
 With Keyboard's default-on **Cancel recording with Escape** enabled, plain
 Escape is source-wired to Cancel while this app's main window is active and
 recording/working. Idle Escape and other dialogs keep their native behavior;

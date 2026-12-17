@@ -30,6 +30,7 @@ final class WindowsEventContext: DesktopNativeEventHolder {
     lazy var automation = WindowsAutomationSwitch(controller: controller)
     lazy var systemResources = WindowsSystemResources.makeMonitor()
     let hotKeyResource = WindowsHotKeyResource()
+    let transcriptionEditor = DesktopNativeTranscriptionEditor()
     lazy var profiles = WindowsProfilesCoordinator { [weak self] profiles in
         guard let self else { return }
         self.enqueueSettings { await self.controller.saveProfiles(profiles) }
@@ -218,9 +219,6 @@ enum SpeakWindowsMain {
         // Before the window registers the shortcut, so its first registration is held.
         holder.hotKeyResource.start()
         try await configureHotKey(holder)
-        guard await WindowsNative.configureActionShortcuts(holder) else {
-            throw WindowsNativeError(message: "Could not configure action shortcuts.")
-        }
         try await WindowsNative.configureConfiguration(holder)
         try await configureAzureResource(holder)
         await configureAPIKeys(holder)

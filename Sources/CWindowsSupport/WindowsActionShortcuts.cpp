@@ -15,6 +15,7 @@
 
 // Provided by WindowsWindowBridge.cpp.
 void jsti_window_action_command(HWND window, int run, const char *page);
+void jsti_hotkey_refresh_additional();
 
 namespace jsti::actionShortcuts {
 namespace {
@@ -171,6 +172,10 @@ std::wstring failureText(const std::vector<std::wstring> &failures) {
 }
 
 void apply(bool announce) {
+    // An import can transfer a chord from one group to the other. Drop the
+    // previous actions first, then apply both projections on the UI thread.
+    unregisterAll();
+    jsti_hotkey_refresh_additional();
     runtime().rows = snapshot().rows;
     const auto failures = registerRows(runtime().rows);
     if (!announce || failures.empty()) return;

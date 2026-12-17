@@ -404,6 +404,10 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
                 refreshSetup(window);
             }
             return 0;
+        case transcriptionHotKeysID:
+            if (HIWORD(wparam) == BN_CLICKED && idleControl(window, transcriptionHotKeysID) && IsWindowEnabled(window))
+                jsti_show_transcription_hotkeys(window);
+            return 0;
         case actionShortcutsID:
             if (HIWORD(wparam) == BN_CLICKED && idleControl(window, actionShortcutsID) && IsWindowEnabled(window)) {
                 jsti_show_action_shortcuts(window);

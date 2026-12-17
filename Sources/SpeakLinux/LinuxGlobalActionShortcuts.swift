@@ -43,7 +43,7 @@ final class LinuxGlobalActionShortcuts: @unchecked Sendable {
             runnable: Set(DesktopShortcutAction.allCases.filter {
                 LinuxActionShortcutRun($0).supportsAutomaticGlobalRegistration
             }),
-            dictation: .init(keysym: LinuxShortcuts.x11Keysym, modifiers: LinuxShortcuts.x11Modifiers)
+            dictation: LinuxShortcuts.primary
         )
         let next = DesktopShortcutListenerLifetime()
         var prior: DesktopShortcutListenerLifetime?

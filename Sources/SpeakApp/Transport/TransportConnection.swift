@@ -167,14 +167,17 @@ final class TransportConnection {
         // A paired device earns the session frame ceiling. Raise it before the
         // result goes out, so the first transcript frame cannot outrun it.
         await self.channel.admitSessionFrames()
-        await self.send(.authResult(AuthResultMessage(success: true, sessionToken: UUID().uuidString)))
-
+        let credentialID = await self.channel.credentialID
         guard !Task.isCancelled else { return false }
-        PairingManager.shared.addPairedDevice(id: deviceId, name: deviceName)
-        if let credentialID = await self.channel.credentialID {
+        // A Forget action can race the handshake. Recheck and register on the
+        // main actor without suspending, before reporting success to the phone.
+        if let credentialID {
+            guard PairingManager.shared.hasCredential(credentialID) else { return false }
             PairingManager.shared.bindCredential(credentialID, toDevice: deviceId)
         }
+        PairingManager.shared.addPairedDevice(id: deviceId, name: deviceName)
         self.onAuthenticated?(deviceId, deviceName)
+        await self.send(.authResult(AuthResultMessage(success: true, sessionToken: UUID().uuidString)))
 
         SpeakLogger.transport.info("Authentication successful for \(deviceName, privacy: .public)")
         return true

@@ -25,6 +25,7 @@ struct LinuxHotKeySettings: Codable, Equatable, Sendable {
 /// GTK 4/libadwaita, the Secret Service, libpulse and the X11 or portal
 /// output paths behind the shared desktop host.
 enum LinuxHostPlatform: DesktopMonitorCapturePlatform, DesktopNativeWindowPlatform {
+    package static var shortcutConfigurationKeys: Set<String> { [DesktopTranscriptionHotKeys.preferenceKey] }
     static let defaultMonitorDeviceID = "@DEFAULT_MONITOR@"
     static var correctionLearningUnavailable: String? {
         nil

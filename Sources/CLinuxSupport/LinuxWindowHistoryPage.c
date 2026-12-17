@@ -118,6 +118,8 @@ static void on_issue_report(GtkButton *button, gpointer data) {
         emit(JSTI_EVENT_HISTORY_ISSUE_REPORT, history_page()->selected_id, 0);
 }
 
+static gboolean speaker_name_valid(const char *name);
+
 static void speakers_response(AdwMessageDialog *dialog, const char *response, gpointer data) {
     (void)data;
     GtkDropDown *choice = g_object_get_data(G_OBJECT(dialog), "jsti-speaker-choice");

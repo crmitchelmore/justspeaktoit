@@ -183,7 +183,7 @@ data class AppearanceChoice(val appearance: AppAppearance = AppAppearance.System
 const val PRIVACY_POLICY_URL = "https://just-speak-to-it.thinkplay.chatgpt.site/privacy"
 
 /** The published Azure Speech and MAI setup guide; matches SpeakCore's `AzureSpeechSetupGuide.url`. */
-const val AZURE_SETUP_GUIDE_URL = "https://just-speak-to-it.thinkplay.chatgpt.site/mai"
+const val AZURE_SETUP_GUIDE_URL = "https://justspeaktoit.com/mai"
 
 /** Azure batch and live transcription models, which get the setup guide link. */
 fun isAzureTranscriptionModel(catalogId: String): Boolean = catalogId.startsWith("azure/")

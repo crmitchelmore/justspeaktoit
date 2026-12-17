@@ -37,14 +37,17 @@ bool windowModelAndMicrophoneChecks(WindowCheck &check) {
     if (observed.event != JSTI_EVENT_SAVE_CREDENTIAL || observed.model != 1) {
         failure = "Credential callback did not identify the global live model."; return false;
     }
-    const int beforeModalRecording = observed.event;
+    // READY runs before shortcut registration. Exercise the recording bridge
+    // here; the hotkey fixture sends WM_HOTKEY with a registered fake.
+    const int beforeModalRecording = observed.calls;
     EnableWindow(window, FALSE);
-    SendMessageW(window, WM_HOTKEY, hotkeyID, 0);
+    jsti_window_hotkey_event(window, JSTI_EVENT_TOGGLE_RECORDING);
     SendMessageW(window, WM_COMMAND, MAKEWPARAM(recordID, BN_CLICKED), 0);
-    const bool modalBlocked = observed.event == beforeModalRecording;
+    const bool modalBlocked = observed.calls == beforeModalRecording;
     EnableWindow(window, TRUE);
-    SendMessageW(window, WM_HOTKEY, hotkeyID, 0);
-    if (!modalBlocked || observed.event != JSTI_EVENT_TOGGLE_RECORDING || observed.model != 1) {
+    jsti_window_hotkey_event(window, JSTI_EVENT_TOGGLE_RECORDING);
+    if (!modalBlocked || observed.calls != beforeModalRecording + 1 ||
+        observed.event != JSTI_EVENT_TOGGLE_RECORDING || observed.model != 1) {
         failure = "A modal editor allowed background recording, or recording did not recover on close."; return false;
     }
     // Disabled Live import must never open a modal chooser or emit an event.

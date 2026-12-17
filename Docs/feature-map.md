@@ -120,7 +120,7 @@ The flags live in `Project.swift`; release selection is in
 | F32 | Provider credit balances | Yes | Yes | Yes | Yes | Yes | | Android dates checks for Deepgram, ElevenLabs, OpenRouter and Rev AI. |
 | F33 | Configuration export/import and backup | Yes | Yes | Yes | Yes | Yes | | iOS previews QR setting names. Android: settings, profiles, corrections, History, WAV recordings, keys opt-in. Windows and Linux: every category, keys opt-in; models are named, never copied. |
 | F34 | Raw settings editor and config tools | Yes | Partial | Yes | Yes | Partial | #1608 | iOS and Android have the raw JSON editor but no automation server, so no config tools. Windows and Linux have the raw JSON editor window, `speak config` and MCP `get_configuration`/`set_configuration`. |
-| F35 | Automation (CLI, MCP, App Intents) | Yes | Yes | Yes | Yes | Limited | | Desktop validates audio metadata and describes deadlines and file limits. |
+| F35 | Automation (CLI, MCP, App Intents) | Yes | Yes | Yes | Yes | Limited | | Desktop validates audio metadata and describes deadlines and file limits. iOS recording intents require a Live Activity, including after foreground recovery. |
 | F36 | Usage insights dashboard | Yes | Yes | Yes | Yes | Limited | | Mac shows pace sample size. iOS, Android: no spend (their History records no cost). Android: no top words, vocabulary or word of the month (no lemmatiser); unspaced Chinese and Japanese text counts as one word per run. |
 | F37 | Opt-in analytics and crash reporting | Yes | Yes | Yes | Yes | Yes | | |
 | F38 | Tip jar / paid access | Yes | Yes | Yes | Yes | Yes | | Paid access is compiled dark on every platform (#648). Windows, Linux: About's Support development opens GitHub Sponsors or Ko-fi. Android: Google Play tips. |
@@ -460,6 +460,7 @@ The flags live in `Project.swift`; release selection is in
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Off until the user enables it; the `speak` CLI and MCP talk to an app-owned Unix socket or named pipe and drive the normal dictation path. Mac discloses access to live text. Desktop checks file size before dispatch, describes file limits and capped deadlines, and orders tied History timestamps by ID on Windows and Linux. iOS uses App Intents and Shortcuts.
+- **iOS recording:** Shortcuts and Controls need a Live Activity for the whole recording, even if the app is open. Losing it cancels a pending start or stops and saves an active take to its chosen destination. Turning off Live Activities in the app still hides the result row and makes the indicator optional for in-app recording. Disabling them in system settings prevents intent recording (#1983).
 - **Live status:** Windows and Linux return the active live recording's preview in `speak status --json` and MCP status. An empty draft, including a retraction, is an empty string. Batch and idle status omit `liveText` (#1922).
 - **Refs:** `Sources/SpeakCore/Automation/AutomationCommandDispatch.swift`, `Sources/SpeakDesktopHost/Automation/DesktopHostAutomation.swift`, `Sources/SpeakApp/Transport/AutomationServer.swift`, `Sources/SpeakCLI`, `android/app/src/main/java/com/justspeaktoit/android/surfaces/DictateTileService.kt`
 - **Sunset:** none

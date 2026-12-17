@@ -88,6 +88,7 @@ extension TranscriptionRecordingService {
     /// retires its identity.
     func completeRun(with text: String) {
         guard let retired = runLedger.complete(with: text) else { return }
+        requiredActivityObservation = nil
         health.requests.retire(retired)
     }
 }

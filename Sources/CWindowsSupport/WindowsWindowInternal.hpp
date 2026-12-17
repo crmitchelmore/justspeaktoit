@@ -80,6 +80,8 @@ void jsti_show_configuration(HWND owner, const wchar_t *group);
 void jsti_show_configuration_field(HWND owner, size_t index);
 bool jsti_configuration_field_available(size_t index);
 void jsti_show_azure_resource_settings(HWND owner);
+bool jsti_history_speakers_available(const std::string &record);
+void jsti_show_history_speakers(HWND owner, const std::string &record);
 bool jsti_azure_resource_settings_self_test(HWND owner, std::string &error);
 bool jsti_configuration_self_test(HWND owner, std::string &error);
 bool jsti_local_models_available();
@@ -161,6 +163,8 @@ constexpr int localModelsID = 174;
 constexpr int historyFiltersID = 460;
 constexpr int historyDeleteID = 461, historyClearID = 462;
 constexpr int issueReportID = 492;
+// Name speakers: names a speaker of the selected, speaker-labelled record.
+constexpr int historySpeakersID = 459;
 constexpr int recordingsFolderLabelID = 463, recordingsFolderID = 464;
 constexpr int audioCleanupID = 465;
 constexpr int backupAudioID = 466, backupExportID = 467;

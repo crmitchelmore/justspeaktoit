@@ -2,7 +2,7 @@ import Foundation
 
 // The canonical portable preference catalogue: each field's key, title,
 // group, kind and default. Feature-owned field groups (shell, Soniox voice,
-// capture delivery, live polish, Modulate) are appended in `fields`.
+// capture delivery, live polish, Modulate, speaker labels) are appended in `fields`.
 extension DesktopConfiguration {
     public enum Kind: Sendable {
         case text
@@ -50,8 +50,20 @@ extension DesktopConfiguration {
         all += CaptureDeliveryPreference.fields
         all += LivePolishPreference.fields
         all += Self.modulateFields
+        all += [Self.speakerLabelsField]
         return all
     }()
+
+    /// F56: asks models marked Speakers for speaker turns in system audio and imported files.
+    public static let speakerLabelsField = Field(
+        key: ApplicationPreferenceKey.identifySpeakersInSystemAudio.rawValue,
+        title: "Label speakers in system audio and imported files (models marked Speakers)",
+        group: "Transcription", kind: .boolean, defaultValue: AnyCodable(.bool(true)))
+
+    /// Whether system-audio recordings and imported files ask for speaker labels.
+    public var identifySpeakersInSystemAudio: Bool {
+        enabled(ApplicationPreferenceKey.identifySpeakersInSystemAudio.rawValue)
+    }
 
     /// The local grant `speak config set` and MCP `set_configuration` need. File
     /// imports keep the current value, and automation can never change it.

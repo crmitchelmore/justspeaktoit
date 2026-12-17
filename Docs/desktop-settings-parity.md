@@ -986,7 +986,8 @@ fed by the authoritative full `DesktopLiveSession` text, not by PCM. The existin
 native **Transcription** preferences render Instant/Auto-Clean, cleanup model ID,
 debounce, minimum added characters and skip-ordinary-post-processing fields.
 Both native configuration adapters raise their former 32-field limit to 64 so
-the expanded canonical form can actually be registered. Added native fixture
+the expanded canonical form can actually be registered (later 96, for the F56
+speaker-labels switch; Windows control IDs allow up to 100). Added native fixture
 source covers Auto-Clean controls and the expanded field boundary; it is NOT_RUN.
 `DesktopConfiguration` remains their sole preference authority; approval to run
 the lane is device-local, separate from portable preferences. Imports preserve

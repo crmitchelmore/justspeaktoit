@@ -141,6 +141,7 @@ bool createControls(HWND window) {
         add(L"BUTTON", L"C&lear", BS_PUSHBUTTON | WS_TABSTOP, clearSearchID) &&
         add(L"BUTTON", L"Fil&ters...", BS_PUSHBUTTON | WS_TABSTOP, historyFiltersID) &&
         add(L"BUTTON", L"Create issue with details...", BS_PUSHBUTTON | BS_MULTILINE | WS_TABSTOP, issueReportID) &&
+        add(L"BUTTON", L"Name speakers...", BS_PUSHBUTTON | WS_TABSTOP, historySpeakersID) &&
         add(L"BUTTON", L"Delete...", BS_PUSHBUTTON | WS_TABSTOP, historyDeleteID) &&
         add(L"BUTTON", L"Clear history...", BS_PUSHBUTTON | WS_TABSTOP, historyClearID) &&
         add(L"STATIC", L"&History", 0, 93) &&

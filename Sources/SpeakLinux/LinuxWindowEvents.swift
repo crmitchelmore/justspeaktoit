@@ -148,6 +148,7 @@ private func linuxHistoryManagementEvent(
         let controller = holder.controller
         holder.enqueueSettings { await controller.beginHistoryDeletion(value, deleteAudio: slot == 1) }
     case .historyLoadMore: Task { await holder.controller.loadMoreHistory() }
+    case .historyRenameSpeaker: Task { await holder.controller.renameSpeaker(value) }
     case .recordingsFolder: Task { await holder.controller.revealRecordingsDirectory() }
     case .audioCleanup:
         holder.enqueueSettings { await holder.controller.beginAudioCleanupConfirmation() }

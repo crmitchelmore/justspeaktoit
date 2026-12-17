@@ -149,6 +149,8 @@ void updateHistoryControls(HWND window, int recording) {
     EnableWindow(GetDlgItem(window, historyCorrectionsID), selected && recording == 0 && view.historyPresentationReady);
     EnableWindow(GetDlgItem(window, exportID), selected && recording == 0 && view.historyPresentationReady);
     EnableWindow(GetDlgItem(window, issueReportID), selected && recording == 0 && view.historyPresentationReady);
+    EnableWindow(GetDlgItem(window, historySpeakersID), selected && recording == 0 && view.historyPresentationReady &&
+        jsti_history_speakers_available(selectedHistory(window)));
     EnableWindow(GetDlgItem(window, readAloudID), selected && recording == 0 && view.historyPresentationReady &&
         jsti_voice_output_available());
     EnableWindow(GetDlgItem(window, voiceSettingsID), recording == 0 && jsti_voice_output_available());
@@ -169,6 +171,7 @@ void invalidateHistoryPresentation(HWND window, bool resetVersion) {
     EnableWindow(GetDlgItem(window, copyID), FALSE);
     EnableWindow(GetDlgItem(window, exportID), FALSE);
     EnableWindow(GetDlgItem(window, issueReportID), FALSE);
+    EnableWindow(GetDlgItem(window, historySpeakersID), FALSE);
     EnableWindow(GetDlgItem(window, readAloudID), FALSE);
 }
 

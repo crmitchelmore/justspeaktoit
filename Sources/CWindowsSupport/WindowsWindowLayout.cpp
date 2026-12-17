@@ -51,7 +51,8 @@ unsigned pagesOf(int identifier) {
     case setupMicrophoneID: case setupModelID: case setupShortcutID: case setupOutputID:
         return page(dashboardPage);
     case searchLabelID: case searchID: case clearSearchID: case historyFiltersID:
-    case issueReportID: case historyDeleteID: case historyClearID: case 93: case historyID: case historyDetailID:
+    case issueReportID: case historySpeakersID: case historyDeleteID: case historyClearID: case 93: case historyID:
+    case historyDetailID:
     case variantLabelID: case variantID: case retryID: case exportID: case openAudioID: case playbackLabelID:
     case playbackTimeID: case playPauseID: case historySessionsID: case historyErrorsID: case historyAverageID:
     case historySpendID: case historyCorrectionsID:
@@ -368,8 +369,9 @@ void layoutHistory(HWND window, const RECT &content) {
     // A third of the card is too narrow for "Copy transcript"; the Mac says Copy here too.
     setLabel(window, copyID, L"&Copy");
     actions += row + squeezedActionRowGap;
-    place(window, readAloudID, cell(0, actions, 2));
-    place(window, retryID, cell(1, actions, 2));
+    place(window, readAloudID, cell(0, actions, 3));
+    place(window, retryID, cell(1, actions, 3));
+    place(window, historySpeakersID, cell(2, actions, 3));
     actions += row + squeezedActionRowGap;
     place(window, exportID, cell(0, actions, 3));
     place(window, openAudioID, cell(1, actions, 3));

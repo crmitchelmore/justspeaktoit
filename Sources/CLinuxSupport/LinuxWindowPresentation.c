@@ -50,6 +50,32 @@ int32_t jsti_window_set_transcript_variant(const char *record_id, int32_t varian
     return post(presentation_apply, presentation, presentation_free);
 }
 
+typedef struct Speakers {
+    gchar *id;
+    gchar *speakers;
+} Speakers;
+
+static void speakers_free(gpointer pointer) {
+    Speakers *speakers = pointer;
+    g_free(speakers->id);
+    g_free(speakers->speakers);
+    g_free(speakers);
+}
+
+static void speakers_apply(gpointer pointer) {
+    Speakers *speakers = pointer;
+    history_set_speakers(speakers->id, speakers->speakers);
+    refresh_actions();
+}
+
+int32_t jsti_window_set_history_speakers(const char *record_id, const char *speakers) {
+    if (record_id == NULL || speakers == NULL || !g_utf8_validate(speakers, -1, NULL)) return -1;
+    Speakers *update = g_new0(Speakers, 1);
+    update->id = g_strdup(record_id);
+    update->speakers = g_strdup(speakers);
+    return post(speakers_apply, update, speakers_free);
+}
+
 int32_t jsti_window_transcript_snapshot(char *buffer, size_t capacity, size_t *required) {
     gchar *text = history_export_text() != NULL ? g_strdup(history_export_text()) : displayed_transcript();
     size_t length = strlen(text) + 1;

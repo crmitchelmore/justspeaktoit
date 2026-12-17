@@ -43,6 +43,10 @@ typedef struct HistoryPage {
     GtkButton *copy;
     GtkButton *read_aloud;
     GtkWidget *history_empty;
+    /* Name speakers: the record the host listed speakers for, and its labels. */
+    GtkButton *speakers_button;
+    gchar *speakers_id;
+    gchar *speakers;
 } HistoryPage;
 
 #pragma GCC visibility push(hidden)

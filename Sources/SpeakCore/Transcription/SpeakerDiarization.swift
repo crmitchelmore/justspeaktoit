@@ -53,9 +53,14 @@ public enum SpeakerDiarization {
     /// Whether a recording from `source`, or an imported audio file (often a
     /// meeting, interview or call recording), should ask for speaker turns.
     public static func shouldRequest(
-        for source: AudioCaptureSource?, importedFile: Bool = false, enabled: Bool
+        for source: AudioCaptureSource?, importedFile: Bool, enabled: Bool
     ) -> Bool {
         enabled && (importedFile || source?.includesSystemAudio == true)
+    }
+
+    /// Whether a recording from `source` should ask for speaker turns.
+    public static func shouldRequest(for source: AudioCaptureSource?, enabled: Bool) -> Bool {
+        shouldRequest(for: source, importedFile: false, enabled: enabled)
     }
 
     /// Short picker badge for diarization-capable models.

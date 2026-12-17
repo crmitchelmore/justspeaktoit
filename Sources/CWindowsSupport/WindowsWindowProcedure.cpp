@@ -413,6 +413,10 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             if (HIWORD(wparam) == BN_CLICKED && idleControl(window, issueReportID) &&
                 historyView().historyPresentationReady) emitHistory(window, JSTI_EVENT_HISTORY_ISSUE_REPORT);
             return 0;
+        case historySpeakersID:
+            if (HIWORD(wparam) == BN_CLICKED && idleControl(window, historySpeakersID) &&
+                historyView().historyPresentationReady) jsti_show_history_speakers(window, selectedHistory(window));
+            return 0;
         case retryID: emitHistory(window, JSTI_EVENT_HISTORY_RETRY); return 0;
         case exportID:
             if (IsWindowEnabled(GetDlgItem(window, exportID))) emitHistory(window, JSTI_EVENT_HISTORY_EXPORT);

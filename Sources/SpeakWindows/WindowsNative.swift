@@ -150,6 +150,7 @@ enum WindowsNative {
             }
         }
         if result != 0 { update("The saved transcript could not be displayed.") }
+        _ = jsti_window_set_history_speakers(record.id.uuidString, record.transcriptSpeakers.joined(separator: "\n"))
     }
 
     static func recordingState(_ state: Int32) {

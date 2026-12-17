@@ -49,9 +49,9 @@ extension DesktopHostController {
             request.modulateFeatures = modulateFeatures
             noteKeywordLimitation(&record, keywords: request.keywords)
             let effects = self.effects
-            // Always on: the native settings editors are at their 64-field bound (#1994).
             let diarize = SpeakerDiarization.shouldRequest(
-                for: record.captureSource, importedFile: record.importedFile == true, enabled: true
+                for: record.captureSource, importedFile: record.importedFile == true,
+                enabled: settings.configuration?.identifySpeakersInSystemAudio ?? true
             )
             noteSpeakerLimitation(&record, requested: diarize)
             let task = Task {

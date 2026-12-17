@@ -12,7 +12,7 @@
 #include <glib/gstdio.h>
 #include <string.h>
 
-#define JSTI_MAXIMUM_CONFIGURATION_FIELDS 64
+#define JSTI_MAXIMUM_CONFIGURATION_FIELDS 96
 
 typedef struct EscapePolicy {
     GMutex mutex;

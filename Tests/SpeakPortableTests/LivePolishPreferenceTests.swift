@@ -18,7 +18,7 @@ final class LivePolishPreferenceTests: XCTestCase {
         XCTAssertFalse(DesktopConfiguration.fields.contains { $0.key == "livePolishTailWindowChars" })
         XCTAssertTrue(LivePolishPreference.fields.allSatisfy { $0.group == "Transcription" })
         XCTAssertEqual(Set(DesktopConfiguration.fields.map(\.key)).count, DesktopConfiguration.fields.count)
-        XCTAssertLessThanOrEqual(DesktopConfiguration.fields.count, 64, "Both native editors bound fields to 64")
+        XCTAssertLessThanOrEqual(DesktopConfiguration.fields.count, 96, "Both native editors bound fields to 96")
     }
 
     func testModelResolution_UsesConfiguredThenProfileThenFastDefaultWithoutNormalizingUnknownIDs() {

@@ -16,6 +16,7 @@ import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudClient
 import com.justspeaktoit.android.cloud.CloudModel
 import com.justspeaktoit.android.cloud.CloudSharedDataKind
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.cloud.CloudSharingConsent
 import com.justspeaktoit.android.cloud.CloudSharingRequest
 import com.justspeaktoit.android.cloud.CloudProvider
@@ -55,6 +56,9 @@ import com.justspeaktoit.android.security.KeystoreSecretStore
 import com.justspeaktoit.android.security.SecretStore
 import com.justspeaktoit.android.settings.AppAppearance
 import com.justspeaktoit.android.settings.AppPreferences
+import com.justspeaktoit.android.settings.CustomRecordingSoundStore
+import com.justspeaktoit.android.settings.CustomSoundException
+import com.justspeaktoit.android.settings.CustomSoundLibrary
 import com.justspeaktoit.android.settings.DictationPreferences
 import com.justspeaktoit.android.settings.DictationProfile
 import com.justspeaktoit.android.settings.RawConfigurationValues
@@ -130,6 +134,8 @@ class DictationViewModel internal constructor(
     // Told when a dictation produces a transcript; only its mode and model are passed, never the text.
     private val onTranscriptionSucceeded: (RecognitionMode, CloudModel) -> Unit = { _, _ -> },
     private val sounds: RecordingSoundOutput? = null,
+    // The user's own start/stop cues, kept on this device; null offers none.
+    private val customSounds: CustomSoundLibrary? = null,
     // The microphones Settings offers; the recorder factory routes to the chosen one itself.
     private val audioInputs: AudioInputSource = NoAudioInputs,
     // provider_balances.json and Android's billing transports; empty shows no balance lines.
@@ -225,6 +231,7 @@ class DictationViewModel internal constructor(
             keyboardLiveCloudEnabled = prefs.keyboardLiveCloudEnabled,
             keepRecordings = prefs.keepRecordings,
             corrections = prefs.corrections,
+            spokenFormatting = prefs.spokenFormatting,
             pronunciations = prefs.pronunciations ?: pronunciationDefaults,
             readAloudVoice = VoiceSelection.parse(prefs.readAloudVoice).encoded,
             learnCorrections = prefs.learnCorrections,
@@ -233,6 +240,7 @@ class DictationViewModel internal constructor(
             cleanupPrompt = prefs.cleanupPrompt,
             profiles = prefs.profiles,
             recordingSounds = prefs.recordingSounds,
+            customSounds = customSoundNames(),
             audioInputId = prefs.audioInputId,
             audioInputs = audioInputs.inputs(),
             appearance = prefs.appearance,
@@ -369,6 +377,7 @@ class DictationViewModel internal constructor(
             override val localCleanupModelId: String? get() = _state.value.sessionDownloadedCleanupModelId
             override val cleanupPrompt: String? get() = _state.value.sessionCleanupPrompt
             override val corrections: List<CorrectionRule> get() = _state.value.corrections
+            override val spokenFormatting get() = _state.value.spokenFormatting
             // A hands-free recording always ends on silence, after the user's silence duration.
             override val silence: SilenceSettings
                 get() = _state.value.silence.let { if (handsFree.startingUtterance) it.copy(enabled = true) else it }
@@ -565,6 +574,11 @@ class DictationViewModel internal constructor(
         _state.update { it.copy(corrections = rules) }
     }
 
+    fun setSpokenFormatting(formatting: SpokenFormatting) {
+        prefs.spokenFormatting = formatting
+        _state.update { it.copy(spokenFormatting = formatting) }
+    }
+
     /** Saves the whole pronunciation dictionary; read aloud uses it from the next reading. */
     fun setPronunciations(entries: List<PronunciationEntry>) {
         if (PronunciationDictionary.validate(entries) != null) return
@@ -589,9 +603,45 @@ class DictationViewModel internal constructor(
 
     /** Plays the chosen profile's start cue so the user can hear the profile and volume. */
     fun previewRecordingSound() {
-        val choice = _state.value.recordingSounds
-        sounds?.play(RecordingCue.Start, choice.profile, choice.gain)
+        previewRecordingCue(RecordingCue.Start)
     }
+
+    /** Plays [cue] as a recording would: the custom sound if there is one, otherwise the profile's. */
+    fun previewRecordingCue(cue: RecordingCue) {
+        val choice = _state.value.recordingSounds
+        sounds?.play(cue, choice.profile, choice.gain)
+    }
+
+    /** Validates and stores [uri] as [cue]'s sound, then plays it; a refused file shows why. */
+    fun importCustomSound(cue: RecordingCue, uri: Uri) {
+        val library = customSounds ?: return
+        scope.launch {
+            val result = withContext(io) { runCatching { library.import(cue, uri) } }
+            val message = result.fold(
+                onSuccess = { note -> (note ?: "Custom ${cue.name.lowercase()} sound saved.") to false },
+                onFailure = { error ->
+                    (if (error is CustomSoundException) error.message else null)
+                        .orEmpty().ifEmpty { "This sound couldn't be used." } to true
+                },
+            )
+            _state.update { it.copy(customSounds = customSoundNames(), customSoundMessage = message) }
+            // SoundPool decodes asynchronously; a cue still loading is skipped rather than played late.
+            if (result.isSuccess) previewRecordingCue(cue)
+        }
+    }
+
+    fun resetCustomSound(cue: RecordingCue) {
+        customSounds?.reset(cue)
+        _state.update {
+            it.copy(
+                customSounds = customSoundNames(),
+                customSoundMessage = "${cue.name} sound reset to the profile sound." to false,
+            )
+        }
+    }
+
+    private fun customSoundNames(): Map<RecordingCue, String> =
+        RecordingCue.entries.mapNotNull { cue -> customSounds?.displayName(cue)?.let { cue to it } }.toMap()
 
     fun setLearnCorrections(enabled: Boolean) {
         prefs.learnCorrections = enabled
@@ -754,6 +804,11 @@ class DictationViewModel internal constructor(
                 "preferredLocale" -> chooseLanguage(value as String)
                 "personal_corrections" ->
                     setCorrections(RawConfigurationValues.corrections(value as Map<*, *>, _state.value.corrections))
+                "spokenFormattingEnabled" ->
+                    setSpokenFormatting(_state.value.spokenFormatting.copy(enabled = value as Boolean))
+                "dictationStylePreset" -> setSpokenFormatting(
+                    _state.value.spokenFormatting.copy(style = DictationStylePreset.entries.first { it.id == value }),
+                )
                 "cleanup_enabled" -> setCleanupEnabled(value as Boolean)
                 "cleanup_model" -> chooseCleanupModel(CloudCatalog.cleanupModel(value as String))
                 "cleanupModelDiscoveryEnabled" -> setCleanupModelDiscovery(value as Boolean)
@@ -1081,6 +1136,7 @@ class DictationViewModel internal constructor(
     }
 
     fun setRetention(retention: Retention) {
+        if (pendingImport != null) dismissConfigurationImport()
         prefs.retention = retention
         _state.update { it.copy(retention = retention) }
         historyOwner.refresh(retention, capture::recoverable)
@@ -1219,9 +1275,12 @@ class DictationViewModel internal constructor(
                     language,
                     current.corrections,
                     current.keepRecordings,
+                    current.spokenFormatting,
                 )
             } else {
-                historyRetry.transcribe(entry, model, language, current.corrections, current.keepRecordings)
+                historyRetry.transcribe(
+                    entry, model, language, current.corrections, current.keepRecordings, current.spokenFormatting,
+                )
             }
             val retention = _state.value.retention
             // Cleared with the updated entry, so Transcribe never reappears on the stale one.
@@ -1236,6 +1295,12 @@ class DictationViewModel internal constructor(
     fun setExportCredentials(enabled: Boolean) = updateTransfer { it.copy(exportCredentials = enabled) }
 
     fun setImportCredentials(enabled: Boolean) = updateTransfer { it.copy(importCredentials = enabled) }
+
+    fun setImportTurnOffHistory(enabled: Boolean) {
+        val plan = pendingImport ?: return
+        val keep = plan.keepingHistory ?: return
+        updateTransfer { it.copy(preview = if (enabled) plan.preview else keep.preview) }
+    }
 
     /**
      * Writes the configuration archive to the stream [open] returns. If the export does not finish,
@@ -1303,8 +1368,8 @@ class DictationViewModel internal constructor(
                     null
                 }
             }
-            if (plan != null && edits != pronunciationEdits) {
-                // The dictionary changed while the archive was read, so this plan is already stale.
+            if (plan != null && (edits != pronunciationEdits || current.retention != _state.value.retention)) {
+                // The dictionary or retention changed while the archive was read.
                 updateTransfer { it.copy(busy = false) }
                 withContext(transferIo) { transferFiles.clear() }
                 return@launch
@@ -1313,7 +1378,7 @@ class DictationViewModel internal constructor(
             updateTransfer {
                 it.copy(
                     busy = false,
-                    preview = plan?.preview,
+                    preview = plan?.keepingHistory?.preview ?: plan?.preview,
                     outcome = if (plan == null) TransferOutcome.Unreadable else null,
                     detail = detail,
                 )
@@ -1323,9 +1388,15 @@ class DictationViewModel internal constructor(
 
     /** Applies the previewed import all or nothing. Refused while dictating, so a session keeps its settings. */
     fun applyConfigurationImport() {
-        val plan = pendingImport ?: return
+        val pending = pendingImport ?: return
         val current = _state.value
         if (current.transfer.busy || current.dictation.isActive) return
+        val plan = when (current.transfer.preview) {
+            null -> return
+            pending.preview -> pending
+            pending.keepingHistory?.preview -> pending.keepingHistory
+            else -> return
+        }
         pendingImport = null
         val includeCredentials = current.transfer.importCredentials
         val previousRetention = prefs.retention
@@ -1361,6 +1432,7 @@ class DictationViewModel internal constructor(
                 retention = prefs.retention,
                 keepAudioOnCancel = prefs.keepAudioOnCancel,
                 corrections = prefs.corrections,
+                spokenFormatting = prefs.spokenFormatting,
                 pronunciations = prefs.pronunciations ?: pronunciationDefaults,
                 cleanupPrompt = prefs.cleanupPrompt,
                 profiles = prefs.profiles,
@@ -1428,6 +1500,7 @@ class DictationViewModel internal constructor(
             val balanceDirectory = loadBalanceDirectory(application)
             val inputs = AndroidAudioInputs(application)
             val secrets = KeystoreSecretStore.create(application)
+            val customSoundStore = CustomRecordingSoundStore(application)
             return DictationViewModel(
                 engine = AndroidSpeechEngine(application),
                 recorders = { file, onLevel, onLimitReached, onCaptureFailed ->
@@ -1452,7 +1525,8 @@ class DictationViewModel internal constructor(
                 onTranscriptionSucceeded = { mode, model ->
                     (application as? JustSpeakApplication)?.telemetry?.transcriptionSucceeded(mode, model)
                 },
-                sounds = RecordingSoundPlayer(application),
+                sounds = RecordingSoundPlayer(application, customSoundStore),
+                customSounds = customSoundStore,
                 audioInputs = inputs,
                 balanceDirectory = balanceDirectory,
                 balanceClients = ProviderBalanceClients.defaults(balanceDirectory),

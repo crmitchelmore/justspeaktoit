@@ -59,6 +59,27 @@ final class MCPServerBehaviourTests: XCTestCase {
         let transcribe = try XCTUnwrap(tools.first { $0["name"] as? String == "transcribe_file" })
         let schema = try XCTUnwrap(transcribe["inputSchema"] as? [String: Any])
         XCTAssertEqual(schema["required"] as? [String], ["path"])
+        let properties = try XCTUnwrap(schema["properties"] as? [String: [String: Any]])
+        let path = try XCTUnwrap(properties["path"])
+        XCTAssertEqual(path["minLength"] as? Int, 1)
+        XCTAssertEqual(path["maxLength"] as? Int, AutomationLimits.maxPathLength)
+        let description = try XCTUnwrap(path["description"] as? String)
+        XCTAssertTrue(description.contains(String(AutomationLimits.maxAudioFileBytes)))
+    }
+
+    func testSpeechAndTranscriptionTimeoutSchemas_capRatherThanRejectLongDeadlines() throws {
+        for command in [AutomationCommand.speakText, .transcribeFile] {
+            let tool = try XCTUnwrap(MCPRequestHandler.toolDefinitions.first { $0.name == command.rawValue })
+            let timeout = try XCTUnwrap(tool.inputSchema["properties"]?["timeout_seconds"])
+            XCTAssertEqual(timeout["exclusiveMinimum"], 0)
+            XCTAssertNil(timeout["maximum"])
+            let request = AutomationRequest(command: command, timeout: AutomationLimits.maxTimeout + 1)
+            XCTAssertEqual(request.resolvedTimeout, AutomationLimits.maxTimeout)
+            guard case .string(let description)? = timeout["description"] else {
+                return XCTFail("Missing timeout guidance for \(command)")
+            }
+            XCTAssertTrue(description.contains(String(Int(request.resolvedTimeout))))
+        }
     }
 
     // MARK: - tools/call

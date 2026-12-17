@@ -255,6 +255,54 @@ final class DesktopHostVoiceCommandTests: XCTestCase {
 }
 
 extension DesktopHostVoiceCommandTests {
+    func testSpokenFormatting_FrozenAtRecordBeforePolishWithoutChangingOriginal() async throws {
+        let enabled = try DesktopConfiguration(values: [
+            "spokenFormattingEnabled": AnyCodable(.bool(true)),
+            "dictationStylePreset": AnyCodable(.string("casual")),
+            "voiceCommandsEnabled": AnyCodable(.bool(false))
+        ])
+        effects.text = "hello comma world full stop"
+        await controller.savePostProcessing(enabled: true, modelIndex: 0, prompt: "", key: "synthetic-polish-key")
+        await controller.replaceVoiceCommandConfigurationForTest(enabled)
+        await toggleBatch()
+        await controller.replaceVoiceCommandConfigurationForTest(nil)
+        await toggleBatch()
+        let records = try await controller.store.records()
+        let saved = try XCTUnwrap(records.first)
+        XCTAssertEqual(saved.originalText, effects.text)
+        XCTAssertEqual(saved.correctedText, "Hello, world")
+        XCTAssertEqual(effects.polishInputs, ["Hello, world"])
+        XCTAssertEqual(saved.displayText, "Hello, world polished")
+        XCTAssertEqual(effects.reads, 0)
+    }
+
+    func testSpokenFormatting_ProtectsClipboardAndExcludesImportedAndSystemAudio() async throws {
+        let enabled = try DesktopConfiguration(values: [
+            "spokenFormattingEnabled": AnyCodable(.bool(true)),
+            "clipboardInsertionTriggers": AnyCodable(.string("my new line"))
+        ])
+        await controller.replaceVoiceCommandConfigurationForTest(enabled)
+        effects.text = "paste my new line comma please"
+        effects.clipboard = "lowercase new line comma"
+        let saved = try await recordBatch()
+        XCTAssertEqual(saved.displayText, "Paste lowercase new line comma, please")
+        XCTAssertEqual(effects.reads, 1)
+        var record = saved
+        record.result = TranscriptionResult(
+            text: "speaker one comma hello", segments: [], confidence: nil, duration: 1,
+            modelIdentifier: saved.modelIdentifier, cost: nil, rawPayload: nil, debugInfo: nil
+        )
+        record.correctedText = nil
+        record.importedFile = true
+        let imported = try await controller.applyVoiceCommands(record)
+        XCTAssertNil(imported.correctedText)
+        record.importedFile = false
+        record.captureSource = .both
+        let system = try await controller.applyVoiceCommands(record)
+        XCTAssertNil(system.correctedText)
+        XCTAssertEqual(effects.reads, 1)
+    }
+
     private func toggleBatch() async {
         await controller.toggle(
             target: nil, modelIndex: batchIndex, deviceID: "", targetExecutablePath: nil, textOutput: FakeTextOutput()

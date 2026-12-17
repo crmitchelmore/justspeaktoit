@@ -26,15 +26,24 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
     )
   }
 
-  private var endpointPolicyWarning: String? {
-    do {
-      _ = try VoiceStudioEndpointPolicy.validate(
+  @ViewBuilder
+  private var endpointStatus: some View {
+    let validation = Result {
+      try VoiceStudioEndpointPolicy.validate(
         baseURLString: settings.voiceStudioConfiguration.resolvedBaseURLString,
         apiKey: hasStoredAPIKey ? "configured" : nil
       )
-      return nil
-    } catch {
-      return error.localizedDescription
+    }
+    switch validation {
+    case .success(let endpoint):
+      Text(endpoint.isLoopback ? "This Mac" : "Remote HTTPS")
+        .font(.caption)
+        .accessibilityIdentifier("settings.voiceStudio.destination")
+    case .failure(let error):
+      Text(error.localizedDescription)
+        .font(.caption)
+        .foregroundStyle(.orange)
+        .accessibilityIdentifier("settings.voiceStudio.securityWarning")
     }
   }
 
@@ -66,6 +75,7 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
           .textFieldStyle(.roundedBorder)
           .accessibilityLabel("Voice Studio Server URL")
           .accessibilityIdentifier("settings.voiceStudio.baseURL")
+          endpointStatus
 
           Text(
             "Loopback default: \(settings.voiceStudioKind.defaultBaseURLString) · "
@@ -74,13 +84,6 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
           )
           .font(.caption)
           .foregroundStyle(.secondary)
-        }
-
-        if let endpointPolicyWarning {
-          Text(endpointPolicyWarning)
-            .font(.caption)
-            .foregroundStyle(.orange)
-            .accessibilityIdentifier("settings.voiceStudio.securityWarning")
         }
 
         VStack(alignment: .leading, spacing: 6) {

@@ -12,8 +12,9 @@ enum LinuxWindow {
 
     static func history(_ records: [DesktopRecordingStore.Record], selected: UUID?, selectRecord: Bool) {
         let strings = DesktopNativeStrings()
+        let formatter = DesktopHistoryFormat.dateFormatter()
         let rows = records.map { record in
-            let summary = DesktopHistoryRowSummary(record)
+            let summary = DesktopHistoryRowSummary(record, formatter: formatter)
             return JSTIHistoryRow(
                 id: strings.add(record.id.uuidString), created: strings.add(summary.created),
                 audio_length: strings.add(summary.audioLength ?? ""), cost: strings.add(summary.cost ?? ""),

@@ -11,6 +11,7 @@ import SpeakCore
 public final class TransportServer: ObservableObject {
     @Published public private(set) var isRunning = false
     @Published public private(set) var connectedDevices: [ConnectedDevice] = []
+    @Published private(set) var pairedDevices = PairingManager.shared.pairedDevices
     @Published public private(set) var error: Error?
 
     /// Port the listener bound, once it is ready. Bonjour hides this from the
@@ -144,6 +145,18 @@ public final class TransportServer: ObservableObject {
         self.connectedDevices.removeAll { $0.id == id }
     }
 
+    func forgetDevice(id: String) {
+        PairingManager.shared.removePairedDevice(id: id)
+        self.disconnectDevice(id: id)
+        self.pairedDevices = PairingManager.shared.pairedDevices
+    }
+
+    func regeneratePairingCode() {
+        _ = PairingManager.shared.regeneratePairingCode()
+        self.dropEverything()
+        self.pairedDevices = [:]
+    }
+
     // MARK: - Private
 
     private func handleListenerState(_ state: NWListener.State) {
@@ -221,6 +234,7 @@ public final class TransportServer: ObservableObject {
             previous.disconnect()
         }
         self.connections[deviceId] = connection
+        self.pairedDevices = PairingManager.shared.pairedDevices
         self.connectedDevices.removeAll { $0.id == deviceId }
 
         let device = ConnectedDevice(id: deviceId, name: deviceName)

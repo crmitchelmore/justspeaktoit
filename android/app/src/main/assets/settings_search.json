@@ -196,6 +196,29 @@
       "title" : "Pronunciation dictionary"
     },
     {
+      "id" : "android.spokenFormatting",
+      "keywords" : [
+        "dictation style",
+        "spoken formatting",
+        "email",
+        "handles",
+        "bullets",
+        "new line",
+        "Verbatim",
+        "Casual",
+        "Polished",
+        "Notes"
+      ],
+      "section" : "transcription",
+      "sectionTitle" : "Transcription",
+      "settingKeys" : [
+        "spokenFormattingEnabled",
+        "dictationStylePreset"
+      ],
+      "summary" : "Choose a dictation style for the app and keyboard. Runs on this phone before cleanup.",
+      "title" : "Spoken punctuation and lists"
+    },
+    {
       "id" : "android.cleanup",
       "keywords" : [
         "post-processing",
@@ -352,7 +375,10 @@
         "chime",
         "beep",
         "volume",
-        "mute sounds"
+        "mute sounds",
+        "custom sound",
+        "own sound",
+        "choose sound file"
       ],
       "section" : "general",
       "sectionTitle" : "General",
@@ -361,7 +387,7 @@
         "recordingSoundProfile",
         "recordingSoundVolume"
       ],
-      "summary" : "Start and stop sounds, their profile and volume.",
+      "summary" : "Start and stop sounds, their profile and volume, or your own custom sounds.",
       "title" : "Recording sounds"
     },
     {
@@ -753,6 +779,25 @@
       "title" : "Report an issue"
     }
   ],
+  "stopWords" : [
+    "a",
+    "an",
+    "and",
+    "do",
+    "for",
+    "how",
+    "i",
+    "in",
+    "is",
+    "it",
+    "my",
+    "of",
+    "on",
+    "the",
+    "to",
+    "when",
+    "with"
+  ],
   "synonyms" : [
     [
       "cancel",
@@ -895,8 +940,10 @@
       "keyterms",
       "keywords",
       "jargon",
-      "terms"
+      "terms",
+      "glossary",
+      "wordlist"
     ]
   ],
-  "version" : 1
+  "version" : 2
 }

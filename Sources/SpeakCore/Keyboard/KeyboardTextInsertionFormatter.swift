@@ -15,19 +15,21 @@ import Foundation
 ///    an acronym/mixed-case identifier (`API`, `iOS`), or a proper noun
 ///    identified by the platform checker.
 public enum KeyboardTextInsertionFormatter {
-    private static let attachingLeadingPunctuation: Set<Character> = [
+    static let attachingLeadingPunctuation: Set<Character> = [
         ".", ",", ";", ":", "!", "?", ")", "]", "}", "…", "'", "’", "\"", "”"
     ]
 
-    private static let sentenceEndingCharacters: Set<Character> = [
+    static let sentenceEndingCharacters: Set<Character> = [
         ".", "!", "?", "…", "\n", "\r"
     ]
 
-    private static let sentenceOpeningWrappers: Set<Character> = [
+    static let sentenceOpeningWrappers: Set<Character> = [
         "\"", "“", "'", "‘", "(", "[", "{", "—", "–", "-", "•"
     ]
 
-    private static let englishFirstPersonPronouns: Set<String> = [
+    static let sentenceClosingWrappers: Set<Character> = ["\"", "”", "'", "’", ")", "]"]
+
+    static let englishFirstPersonPronouns: Set<String> = [
         "I", "I'm", "I’m", "I'll", "I’ll", "I've", "I’ve", "I'd", "I’d"
     ]
 
@@ -109,7 +111,7 @@ public enum KeyboardTextInsertionFormatter {
         while index > trimmed.startIndex {
             let previous = trimmed.index(before: index)
             let char = trimmed[previous]
-            if char == "\"" || char == "”" || char == "'" || char == "’" || char == ")" || char == "]" {
+            if sentenceClosingWrappers.contains(char) {
                 index = previous
                 continue
             }

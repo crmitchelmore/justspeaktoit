@@ -125,6 +125,20 @@ class HistoryRetryTest {
     )
 
     @Test
+    fun testRetry_formatsOnlyTheFreshResultForCloudAndDownloadedRecordings() = runBlocking {
+        val speech = "hello comma world"
+        val formatting = SpokenFormatting(enabled = true)
+        cloud.onTranscribe = { speech }
+        local.onTranscribe = { speech }
+        localModels[BASE_MODEL] = folder.newFile("ggml-base.bin")
+        val audio = folder.newFile("kept.wav")
+        val updated = retry.transcribe(kept(audio), model, "en-GB", formatting = formatting)
+        val offline = localRetry.transcribeLocal(downloaded(audio), BASE_MODEL, "en-GB", formatting = formatting)
+        assertEquals("Hello, world", updated.text)
+        assertEquals(updated.text, offline.text)
+    }
+
+    @Test
     fun testDownloadedRetry_transcribesOnThePhoneWithTheChosenModel() {
         val model = folder.newFile("ggml-small.bin")
         localModels[SMALL_MODEL] = model

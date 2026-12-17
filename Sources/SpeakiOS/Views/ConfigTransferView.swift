@@ -234,7 +234,7 @@ struct QRCodeScannerView: View {
                 Button("Cancel", role: .cancel) { cancelPendingImport() }
             } message: {
                 if let payload = pendingPayload {
-                    Text("Import \(payload.secrets.count) API keys and \(payload.settings.count) settings?")
+                    Text(ConfigTransferManager.importSummary(for: payload))
                 }
             }
             .alert("Import Error", isPresented: .init(

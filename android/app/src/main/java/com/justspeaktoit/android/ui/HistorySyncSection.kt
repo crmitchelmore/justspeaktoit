@@ -25,12 +25,21 @@ import com.justspeaktoit.android.sync.HistorySyncStatus
 /** Opt-in iCloud History sync through CloudKit Web Services, as on Windows and Linux. */
 @Composable
 internal fun HistorySyncSection(status: HistorySyncStatus, actions: SettingsActions) {
-    Text(stringResource(R.string.settings_history_sync_note), style = MaterialTheme.typography.bodyMedium)
-    val problem = status.problem
+    if (status.availability == HistorySyncAvailability.Available) {
+        Text(stringResource(R.string.settings_history_sync_note), style = MaterialTheme.typography.bodyMedium)
+    }
+    val lines = status.displayLines()
+    val message = lines.message?.let { stringResource(it) }
+    val lastSuccess = lines.lastSuccessMs?.let {
+        stringResource(
+            R.string.settings_history_sync_synced_at,
+            DateUtils.formatDateTime(LocalContext.current, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME),
+        )
+    }
     Text(
-        historySyncStatusText(status),
+        listOfNotNull(message, lastSuccess).joinToString("\n"),
         style = MaterialTheme.typography.bodyLarge,
-        color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        color = if (status.problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .testTag(AutomationIds.SETTINGS_HISTORY_SYNC_STATUS)
             .semantics { liveRegion = LiveRegionMode.Polite },
@@ -61,28 +70,27 @@ internal fun HistorySyncSection(status: HistorySyncStatus, actions: SettingsActi
             }
         }
     }
-    Text(stringResource(R.string.settings_history_sync_audio_note), style = MaterialTheme.typography.bodySmall)
+    if (status.signedIn) {
+        Text(stringResource(R.string.settings_history_sync_sign_out_note), style = MaterialTheme.typography.bodySmall)
+    }
+    Text(stringResource(R.string.settings_history_sync_restore_note), style = MaterialTheme.typography.bodySmall)
 }
 
-@Composable
-private fun historySyncStatusText(status: HistorySyncStatus): String {
-    val context = LocalContext.current
-    status.problem?.let { return stringResource(problemMessage(it)) }
-    val last = status.lastSuccessfulSyncMs
-    return when {
-        status.availability == HistorySyncAvailability.MissingToken ->
-            stringResource(R.string.settings_history_sync_not_configured)
-        status.availability == HistorySyncAvailability.Misconfigured ->
-            stringResource(R.string.settings_history_sync_misconfigured)
-        status.signingIn -> stringResource(R.string.settings_history_sync_signing_in)
-        !status.signedIn -> stringResource(R.string.settings_history_sync_off)
-        status.syncing -> stringResource(R.string.settings_history_sync_syncing)
-        last == null -> stringResource(R.string.settings_history_sync_waiting)
-        else -> stringResource(
-            R.string.settings_history_sync_synced_at,
-            DateUtils.formatDateTime(context, last, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME),
-        )
+internal data class HistorySyncLines(@StringRes val message: Int?, val lastSuccessMs: Long?)
+
+internal fun HistorySyncStatus.displayLines(): HistorySyncLines {
+    val message = when {
+        problem != null -> problemMessage(problem)
+        availability == HistorySyncAvailability.MissingToken -> R.string.settings_history_sync_not_configured
+        availability == HistorySyncAvailability.Misconfigured -> R.string.settings_history_sync_misconfigured
+        signingIn -> R.string.settings_history_sync_signing_in
+        !signedIn -> R.string.settings_history_sync_off
+        syncing -> R.string.settings_history_sync_syncing
+        lastSuccessfulSyncMs == null -> R.string.settings_history_sync_waiting
+        else -> null
     }
+    val showLast = availability == HistorySyncAvailability.Available && (signedIn || problem != null)
+    return HistorySyncLines(message, lastSuccessfulSyncMs.takeIf { showLast })
 }
 
 @StringRes

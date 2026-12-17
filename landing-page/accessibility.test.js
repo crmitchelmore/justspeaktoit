@@ -12,6 +12,7 @@ const pages = {
   'index.html': await renderPage('index.html'),
   'privacy.html': await renderPage('privacy.html'),
   'support.html': await renderPage('support.html'),
+  'mai.html': await renderPage('mai.html'),
   'qa/index.html': renderQaPage(loadCatalogue(await read('../Docs/manual-checks.yml'))),
 };
 const stylesheets = {
@@ -19,6 +20,7 @@ const stylesheets = {
   'qa/qa.css': await read('qa/qa.css'),
   'privacy.html': pages['privacy.html'],
   'support.html': pages['support.html'],
+  'mai.html': pages['mai.html'],
 };
 
 const attribute = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'))

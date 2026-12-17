@@ -25,21 +25,40 @@ extension AutomationRequest {
         self.sinceID = sinceID
     }
 
-    func validateAwait() throws {
+    package enum AwaitArgument {
+        case captureID, sinceID, timeout
+    }
+
+    package var invalidAwaitArgument: AwaitArgument? {
         guard let captureID = self.captureID, UUID(uuidString: captureID) != nil,
               captureID.count <= AutomationLimits.maxIdentifierLength else {
-            throw AutomationError(code: .invalidArgument, message: "await_transcript requires a capture UUID.")
+            return .captureID
         }
         if let sinceID = self.sinceID, UUID(uuidString: sinceID) == nil {
-            throw AutomationError(code: .invalidArgument, message: "since_id must be a History UUID.")
+            return .sinceID
         }
         guard self.resolvedTimeout.isFinite, self.resolvedTimeout > 0,
-              self.resolvedTimeout <= AutomationLimits.maxAwaitTimeout,
-              self.path == nil, self.limit == nil, self.profile == nil, self.provider == nil else {
-            throw AutomationError(code: .invalidArgument,
-                          message: "await_transcript accepts capture/cursor and a finite timeout up to 600 seconds.")
+              self.resolvedTimeout <= AutomationLimits.maxAwaitTimeout else {
+            return .timeout
         }
+        return nil
+    }
 
+    func validateAwait() throws {
+        switch self.invalidAwaitArgument {
+        case .captureID:
+            throw AutomationError(code: .invalidArgument, message: "await_transcript requires a capture UUID.")
+        case .sinceID:
+            throw AutomationError(code: .invalidArgument, message: "since_id must be a History UUID.")
+        case nil where self.path == nil && self.limit == nil && self.profile == nil && self.provider == nil:
+            return
+        default:
+            throw AutomationError(
+                code: .invalidArgument,
+                message: "await_transcript accepts capture/cursor and a finite timeout up to "
+                    + "\(Int(AutomationLimits.maxAwaitTimeout)) seconds."
+            )
+        }
     }
 }
 

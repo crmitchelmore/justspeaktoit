@@ -74,7 +74,7 @@ static void layout(HWND window, Dialog &dialog) {
     const bool recovery = dialog.group == L"Transcription" && !dialog.config.recovered.empty();
     const bool sounds = dialog.group == L"General";
     if (recovery) contentHeight += scale(window, 100);
-    if (sounds) contentHeight += scale(window, 44);
+    if (sounds) contentHeight += scale(window, 44 + 52 + 44);
     SCROLLINFO scroll{};
     scroll.cbSize = sizeof(scroll);
     scroll.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
@@ -111,6 +111,23 @@ static void layout(HWND window, Dialog &dialog) {
         const int half = (width - scale(window, 8)) / 2;
         MoveWindow(GetDlgItem(window, previewStartID), margin, y, half, scale(window, 32), TRUE);
         MoveWindow(GetDlgItem(window, previewStopID), margin + half + scale(window, 8), y, half, scale(window, 32), TRUE);
+        y += scale(window, 44);
+    }
+    const bool showGuidance = sounds && y >= top && y + scale(window, 52) <= contentBottom;
+    ShowWindow(GetDlgItem(window, customSoundGuidanceID), showGuidance ? SW_SHOW : SW_HIDE);
+    if (sounds) {
+        MoveWindow(GetDlgItem(window, customSoundGuidanceID), margin, y, width, scale(window, 48), TRUE);
+        y += scale(window, 52);
+    }
+    const bool showCustom = sounds && y >= top && y + scale(window, 44) <= contentBottom;
+    for (int id : {customStartID, customStopID, customResetID})
+        ShowWindow(GetDlgItem(window, id), showCustom ? SW_SHOW : SW_HIDE);
+    if (sounds) {
+        const int third = (width - scale(window, 16)) / 3;
+        MoveWindow(GetDlgItem(window, customStartID), margin, y, third, scale(window, 32), TRUE);
+        MoveWindow(GetDlgItem(window, customStopID), margin + third + scale(window, 8), y, third, scale(window, 32), TRUE);
+        MoveWindow(GetDlgItem(window, customResetID), margin + 2 * (third + scale(window, 8)), y, third,
+            scale(window, 32), TRUE);
         y += scale(window, 44);
     }
     for (int id : {recoveryLabelID, recoveryID, restoreID})
@@ -190,6 +207,13 @@ static bool controls(HWND window, Dialog &dialog) {
     if (!dialog.config.recovered.empty()) SendDlgItemMessageW(window, recoveryID, CB_SETCURSEL, 0, 0);
     if (!add(L"BUTTON", L"Save and preview sta&rt", BS_PUSHBUTTON | WS_TABSTOP, previewStartID) ||
         !add(L"BUTTON", L"Save and preview sto&p", BS_PUSHBUTTON | WS_TABSTOP, previewStopID)) return false;
+    // Matches CustomRecordingSoundPolicy.guidance(for: .windows); a portable test checks it.
+    if (!add(L"STATIC", L"Use a WAV file up to 2 seconds and 1 MB; under 1 second works best. "
+             L"Trim leading silence and normalise the volume first. "
+             L"Custom sounds stay on this device and aren't synced.", SS_LEFT, customSoundGuidanceID) ||
+        !add(L"BUTTON", L"Custom start sound...", BS_PUSHBUTTON | WS_TABSTOP, customStartID) ||
+        !add(L"BUTTON", L"Custom stop sound...", BS_PUSHBUTTON | WS_TABSTOP, customStopID) ||
+        !add(L"BUTTON", L"Use bundled sounds", BS_PUSHBUTTON | WS_TABSTOP, customResetID)) return false;
     if (!add(L"STATIC", L"Import/export transfers portable preferences only, not keys or device settings.",
              SS_LEFT, problemID) ||
         !add(L"BUTTON", L"&Import...", BS_PUSHBUTTON | WS_TABSTOP, importID) ||
@@ -230,20 +254,24 @@ static void apply(HWND window, Dialog &dialog, int action) {
             }
             entries.push_back(jsti::utf8(dialog.config.recovered[static_cast<size_t>(selected)]));
         }
+    } else if (action == 9) {
+        entries.push_back("");
     } else {
+        const bool sound = action == 7 || action == 8;
         wchar_t path[32768] = {};
         OPENFILENAMEW request{};
         request.lStructSize = sizeof(request);
         request.hwndOwner = window;
-        request.lpstrFilter = L"Portable preferences (*.json)\0*.json\0\0";
+        request.lpstrFilter = sound ? L"WAV audio (*.wav)\0*.wav\0\0" : L"Portable preferences (*.json)\0*.json\0\0";
+        request.lpstrTitle = action == 7 ? L"Choose a start sound" : action == 8 ? L"Choose a stop sound" : nullptr;
         request.lpstrFile = path;
         request.nMaxFile = 32768;
-        request.lpstrDefExt = L"json";
+        request.lpstrDefExt = sound ? L"wav" : L"json";
         request.Flags = OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST |
-            (action == 1 ? OFN_FILEMUSTEXIST : OFN_OVERWRITEPROMPT);
-        if (!(action == 1 ? GetOpenFileNameW(&request) : GetSaveFileNameW(&request))) {
+            (action != 2 ? OFN_FILEMUSTEXIST : OFN_OVERWRITEPROMPT);
+        if (!(action != 2 ? GetOpenFileNameW(&request) : GetSaveFileNameW(&request))) {
             if (CommDlgExtendedError() != 0)
-                SetDlgItemTextW(window, problemID, L"The configuration file dialog could not be opened.");
+                SetDlgItemTextW(window, problemID, L"The file dialog could not be opened.");
             return;
         }
         entries.push_back(jsti::utf8(path));
@@ -259,7 +287,9 @@ static void apply(HWND window, Dialog &dialog, int action) {
         SetDlgItemTextW(window, problemID, reason.c_str());
         return;
     }
-    if (action == 4 || action == 5) {
+    if (action >= 7) {
+        SetDlgItemTextW(window, problemID, L"Sound change queued. The result appears on the main window.");
+    } else if (action == 4 || action == 5) {
         SetDlgItemTextW(window, problemID, L"Preview request queued. Progress and errors appear on the main window.");
         if (!dialog.config.revision.empty()) {
             dialog.pending = true;
@@ -331,6 +361,9 @@ static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPAR
         if (LOWORD(wparam) == restoreID) { apply(window, *dialog, 3); return 0; }
         if (LOWORD(wparam) == previewStartID) { apply(window, *dialog, 4); return 0; }
         if (LOWORD(wparam) == previewStopID) { apply(window, *dialog, 5); return 0; }
+        if (LOWORD(wparam) == customStartID) { apply(window, *dialog, 7); return 0; }
+        if (LOWORD(wparam) == customStopID) { apply(window, *dialog, 8); return 0; }
+        if (LOWORD(wparam) == customResetID) { apply(window, *dialog, 9); return 0; }
         break;
     case WM_CLOSE: DestroyWindow(window); return 0;
     case refreshSnapshotMessage: {

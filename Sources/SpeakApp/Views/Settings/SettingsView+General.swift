@@ -293,7 +293,7 @@ extension SettingsView {
       .speakTooltip("Trade a little idle work for a faster start when you press your dictation shortcut.")
 
       if SendToMacAvailability.isAvailable {
-        SendToMacSettingsCard()
+        SendToMacSettingsCard(server: environment.transportServer)
       }
 
       ICloudSyncSettingsCard()

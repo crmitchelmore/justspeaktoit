@@ -91,14 +91,22 @@ struct CloudSharingProviderSummary: View {
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let url = request.provider.privacyPolicyURL {
-                Link("\(request.provider.displayName) privacy policy", destination: url)
-                    .font(.callout)
-                    .accessibilityIdentifier("cloudSharingPrivacyPolicyLink-\(request.provider.id)")
-            }
+            CloudSharingPolicyLink(request: request)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cloudSharingProvider-\(request.provider.id)")
+    }
+}
+
+private struct CloudSharingPolicyLink: View {
+    let request: CloudSharingRequest
+
+    var body: some View {
+        if let url = request.provider.privacyPolicyURL {
+            Link("\(request.provider.displayName) privacy policy", destination: url)
+                .font(.callout)
+                .accessibilityIdentifier("cloudSharingPrivacyPolicyLink-\(request.provider.id)")
+        }
     }
 }
 
@@ -127,12 +135,14 @@ public struct CloudSharingConsentList: View {
                             Text(request.kinds.map(\.title).joined(separator: ", "))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            CloudSharingPolicyLink(request: request)
                         }
                         Spacer(minLength: 8)
                         Button("Withdraw", role: .destructive) {
                             store.withdraw(providerID: request.provider.id)
                         }
                         .accessibilityLabel("Withdraw consent for \(request.provider.displayName)")
+                        .buttonStyle(.borderless)
                         .accessibilityIdentifier("cloudSharingWithdrawButton-\(request.provider.id)")
                     }
                 }

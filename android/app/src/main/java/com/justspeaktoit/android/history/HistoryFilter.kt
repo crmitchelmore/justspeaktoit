@@ -34,15 +34,14 @@ data class HistoryFilter(
         val requestedModel = model?.lowercase(Locale.ROOT)
         val range = dayRange(zone)
         return entries.filter { entry ->
+            if (errorsOnly && !hasError(entry)) return@filter false
+            if (range != null && entry.createdAtMs !in range) return@filter false
             val key = modelKey(entry)
             val matchesSearch = term.isEmpty() ||
                 entry.text.lowercase(Locale.ROOT).contains(term) ||
                 key.lowercase(Locale.ROOT).contains(term) ||
                 modelName(key).lowercase(Locale.ROOT).contains(term)
-            matchesSearch &&
-                (requestedModel == null || key.lowercase(Locale.ROOT) == requestedModel) &&
-                (!errorsOnly || hasError(entry)) &&
-                (range == null || entry.createdAtMs in range)
+            matchesSearch && (requestedModel == null || key.lowercase(Locale.ROOT) == requestedModel)
         }
     }
 
@@ -70,13 +69,13 @@ data class HistoryFilter(
 
         /**
          * The shared day policy (`HistorySearchQuery.normalizedDayRange`): from the start of [from] to one
-         * second before the end of the later day, both in [zone], so it stays correct across
+         * millisecond before the next day starts, both in [zone], so it stays correct across
          * daylight-saving changes.
          */
         fun normalizedDayRange(from: LocalDate, through: LocalDate, zone: ZoneId): LongRange {
             val lower = from.atStartOfDay(zone).toInstant().toEpochMilli()
             val last = maxOf(from, through)
-            val upper = last.plusDays(1).atStartOfDay(zone).minusSeconds(1).toInstant().toEpochMilli()
+            val upper = last.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
             return lower..upper
         }
     }

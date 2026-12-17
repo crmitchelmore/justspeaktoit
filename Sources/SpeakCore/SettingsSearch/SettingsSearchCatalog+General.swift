@@ -65,8 +65,11 @@ extension SettingsSearchCatalog {
         ),
         SettingsSearchEntry(
             id: "general.recordingSounds", title: "Recording Sounds", section: .general, systemImage: "speaker.wave.2",
-            summary: "Start and stop sounds, their profile and volume.",
-            keywords: ["play start/stop sounds", "sound profile", "chime", "beep", "volume", "mute sounds"],
+            summary: "Start and stop sounds, their profile and volume, or your own custom sounds.",
+            keywords: [
+                "play start/stop sounds", "sound profile", "chime", "beep", "volume", "mute sounds",
+                "custom sound", "own sound", "choose sound file"
+            ],
             settingKeys: ["recordingSoundsEnabled", "recordingSoundProfile", "recordingSoundVolume"],
             platforms: .macOS
         ),
@@ -80,8 +83,11 @@ extension SettingsSearchCatalog {
         ),
         SettingsSearchEntry(
             id: "general.sendToMac", title: "Send to Mac", section: .general, systemImage: "iphone.and.arrow.forward",
-            summary: "Receive dictation from your iPhone or Apple Watch on this Mac.",
-            keywords: ["enable send to mac", "iphone", "apple watch", "handoff", "remote dictation"],
+            summary: "Receive dictation from an iPhone, iPad or Android device and manage pairings.",
+            keywords: [
+                "enable send to mac", "iphone", "ipad", "android", "apple watch", "handoff", "remote dictation",
+                "paired devices", "forget device", "disconnect", "regenerate code"
+            ],
             settingKeys: ["enableSendToMac"], platforms: .macOS
         ),
         SettingsSearchEntry(

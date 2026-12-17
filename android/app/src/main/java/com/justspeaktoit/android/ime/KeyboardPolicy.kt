@@ -2,6 +2,7 @@ package com.justspeaktoit.android.ime
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import com.justspeaktoit.android.cloud.GeneratedCloudCatalog
 import com.justspeaktoit.android.dictation.ModeAvailability
 import com.justspeaktoit.android.dictation.RecognitionMode
 import com.justspeaktoit.android.dictation.RecognizerAvailability
@@ -96,6 +97,26 @@ object KeyboardPolicy {
         if (text.isEmpty()) return ""
         val last = before?.lastOrNull() ?: return text
         return if (last.isWhitespace() || last in "([{\"'") text else " $text"
+    }
+
+    /** SpeakCore's KeyboardTextInsertionFormatter, using the keyboard's local vocabulary for names. */
+    internal fun formattedTextToCommit(
+        transcript: String,
+        before: CharSequence?,
+        isProperNoun: (String) -> Boolean,
+    ): String {
+        val text = transcript.trim()
+        if (text.isEmpty() || text.first() in GeneratedCloudCatalog.ATTACHING_PUNCTUATION) return text
+        val context = before?.trim { it.isWhitespace() && it != '\n' && it != '\r' }
+            ?.trimEnd { it in GeneratedCloudCatalog.CLOSING_WRAPPERS } ?: ""
+        val midSentence = context.isNotEmpty() && context.last() !in GeneratedCloudCatalog.SENTENCE_ENDINGS &&
+            !(context.length == 1 && context.first() in GeneratedCloudCatalog.OPENING_WRAPPERS)
+        val prefix = if (before?.lastOrNull()?.isWhitespace() == false) " " else ""
+        if (!midSentence || !text.first().isUpperCase()) return prefix + text
+        val word = text.takeWhile { it.isLetterOrDigit() || it == '\'' || it == '’' }
+        val preserve = word in GeneratedCloudCatalog.firstPersonPronouns || word.count { it.isUpperCase() } >= 2 ||
+            (word.length == 1 && word != "A") || isProperNoun(word)
+        return prefix + if (preserve) text else text.replaceFirstChar { it.lowercase() }
     }
 }
 

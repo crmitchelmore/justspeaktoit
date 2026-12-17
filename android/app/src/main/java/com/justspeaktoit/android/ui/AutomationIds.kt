@@ -41,6 +41,7 @@ object AutomationIds {
     const val HISTORY_FILTER_MODEL_ALL = "history.filter.model.all"
     const val HISTORY_FILTER_ERRORS = "history.filter.errorsOnly"
     const val HISTORY_FILTER_FROM = "history.filter.from"
+    const val HISTORY_FILTER_TODAY = "history.filter.today"
     const val HISTORY_FILTER_THROUGH = "history.filter.through"
     const val HISTORY_FILTER_CLEAR = "history.filter.clear"
     const val HISTORY_FILTER_SUMMARY = "history.filter.summary"
@@ -56,6 +57,8 @@ object AutomationIds {
     const val HISTORY_SPEAKER_SAVE = "history.speaker.save"
     const val HISTORY_SPEAKER_YOU = "history.speaker.you"
     const val SETTINGS_BACK = "settings.back"
+    const val SETTINGS_SPOKEN_FORMATTING = "settings.spokenFormatting"
+    fun dictationStyle(id: String) = "settings.dictationStyle.$id"
     const val SETTINGS_DOWNLOADED_MOBILE_DATA = "settings.downloadedModels.mobileData"
     const val SETTINGS_DOWNLOADED_UNAVAILABLE = "settings.downloadedModels.unavailable"
     const val MODE_CHOOSE_DOWNLOADED_MODEL = "dictation.mode.chooseDownloadedModel"
@@ -80,6 +83,7 @@ object AutomationIds {
     const val SETTINGS_TRANSFER_IMPORT = "settings.configTransfer.import"
     const val SETTINGS_TRANSFER_EXPORT_KEYS = "settings.configTransfer.exportKeys"
     const val SETTINGS_TRANSFER_IMPORT_KEYS = "settings.configTransfer.importKeys"
+    const val SETTINGS_TRANSFER_HISTORY_OFF = "settings.configTransfer.turnOffHistory"
     const val SETTINGS_TRANSFER_STATUS = "settings.configTransfer.status"
     const val SETTINGS_TRANSFER_PREVIEW = "settings.configTransfer.preview"
     const val SETTINGS_TRANSFER_APPLY = "settings.configTransfer.apply"
@@ -236,6 +240,11 @@ object AutomationIds {
     const val SETTINGS_SOUNDS_ENABLED = "settings.recordingSounds.enabled"
     const val SETTINGS_SOUNDS_VOLUME = "settings.recordingSounds.volume"
     const val SETTINGS_SOUNDS_PREVIEW = "settings.recordingSounds.preview"
+    const val SETTINGS_SOUNDS_CUSTOM_GUIDANCE = "settings.recordingSounds.custom.guidance"
+    const val SETTINGS_SOUNDS_CUSTOM_MESSAGE = "settings.recordingSounds.custom.message"
+    fun customSoundChoose(cue: String) = "settings.recordingSounds.custom.$cue.choose"
+    fun customSoundPlay(cue: String) = "settings.recordingSounds.custom.$cue.play"
+    fun customSoundReset(cue: String) = "settings.recordingSounds.custom.$cue.reset"
 
     /** One per sound profile, keyed by its shared ID (for example `classic`). */
     fun soundProfile(id: String) = "settings.recordingSounds.profile.$id"
@@ -291,6 +300,7 @@ object AutomationIds {
 
     /** The settings row under the cloud transcription models that opens the OpenRouter browser. */
     const val SETTINGS_CLOUD_MODEL_OPENROUTER = "settings.cloudModel.openRouter"
+    const val SETTINGS_AZURE_SETUP_GUIDE = "settings.cloudModel.azureSetupGuide"
 }
 
 /**
@@ -306,6 +316,7 @@ class ModelPickerIds(private val prefix: String) {
     val provider = "$prefix.provider"
     val allProviders = "$prefix.provider.all"
     val zeroPrices = "$prefix.zeroPrices"
+    val clearFilters = "$prefix.clearFilters"
     val modelPage = "$prefix.detail.modelPage"
     val use = "$prefix.detail.use"
 

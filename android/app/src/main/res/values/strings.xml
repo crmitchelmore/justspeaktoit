@@ -7,6 +7,8 @@
     <string name="mode_picker_label">Recognition</string>
     <string name="privacy_on_device">Audio stays on this phone. Works offline once the language is installed.</string>
     <string name="privacy_policy_link">Privacy policy</string>
+    <string name="settings_azure_setup_guide_link">How to set up Azure and MAI</string>
+    <string name="settings_azure_setup_guide_note">Paste your Azure resource key and region. If your subscription disables keys, a Mac can sign in with Entra through a local proxy. The guide includes commands and a coding-agent prompt.</string>
     <string name="privacy_speech_service">Uses your phone\'s speech service, which may send audio to its provider and needs a connection.</string>
     <string name="status_mode_requires_android12">On-device recognition needs Android 12 or newer.</string>
     <string name="status_mode_not_provided_on_device">This phone\'s speech service does not offer on-device recognition.</string>
@@ -30,6 +32,7 @@
     <string name="action_stop">Stop dictation</string>
     <string name="action_start_hands_free">Start hands-free listening</string>
     <string name="action_turn_off_hands_free">Turn off hands-free</string>
+    <string name="record_low_input">Microphone input is very low.</string>
     <string name="hands_free_ready">Hands-free is on. Tap the microphone and speak whenever you are ready.</string>
     <string name="hands_free_listening">Listening for speech. Recording starts when you speak.</string>
     <string name="hands_free_recording">Recording. It stops when you go quiet, then listens again.</string>
@@ -104,7 +107,9 @@
     <string name="download_failure_host">The download was redirected to an unexpected server, so it was stopped.</string>
     <string name="download_failure_verification">The downloaded file did not match its expected size and checksum, so it was deleted.</string>
     <string name="download_failure_storage">There is not enough free space for this model.</string>
-    <string name="privacy_cloud">Audio is uploaded to %1$s with your key and transcribed by %2$s. It is deleted from this phone afterwards.</string>
+    <string name="privacy_cloud">After you stop, audio goes to %1$s with your key for transcription by %2$s. To save it for playback or retry, turn on History and “Keep recordings in History”.</string>
+    <string name="privacy_cloud_kept">After you stop, audio goes to %1$s with your key for transcription by %2$s. With “Keep recordings in History” on, you can play or retry the recording until the entry is removed.</string>
+    <string name="privacy_cloud_live">Audio streams to %1$s with your key for live transcription by %2$s. “Keep recordings in History” does not save completed live audio.</string>
     <string name="privacy_cloud_generic">Audio is uploaded to the cloud provider you chose, using your key.</string>
     <string name="status_mode_needs_key">Add your %1$s key in Settings to use %2$s.</string>
     <string name="state_transcribing">Transcribing with %1$s…</string>
@@ -137,7 +142,7 @@
     <string name="settings_keys_empty_errors">No key failed its last check.</string>
     <string name="settings_keys_empty_set">No API key is saved yet.</string>
     <string name="settings_transfer_title">Export and import</string>
-    <string name="settings_transfer_note">Save your settings, profiles, corrections and History, with any kept recordings, to a file you can import on another phone, Mac or iPhone. Importing shows what will change first, and adds to what you have rather than deleting it.</string>
+    <string name="settings_transfer_note">Save your settings, profiles, corrections and History, with any kept recordings, to a ZIP file. Anyone with this file can read the transcripts and play the included recordings. Importing shows what will change first, and adds to what you have rather than deleting it.</string>
     <string name="settings_transfer_export_keys">Include API keys</string>
     <string name="settings_transfer_export_keys_warning">API keys are written to the file unencrypted. Anyone with the file can use them, so keep it private.</string>
     <string name="settings_transfer_export">Export</string>
@@ -151,6 +156,8 @@
     <string name="transfer_preview_title">Export from %1$s</string>
     <string name="transfer_preview_counts">New: %1$d · Updated: %2$d · Unchanged: %3$d · Skipped: %4$d</string>
     <string name="transfer_import_keys">Import API keys</string>
+    <string name="transfer_turn_off_history">Turn off History and delete local History</string>
+    <string name="transfer_turn_off_history_note">History is off in this backup. Leave this switch off to keep this phone’s History setting.</string>
     <string name="transfer_import_keys_note">API keys in this file: %1$d. They\'re imported only if you turn this on, and replace any saved for the same provider.</string>
     <string name="transfer_nothing">Importing this file wouldn\'t change anything.</string>
     <string name="transfer_stop_dictating">Stop dictating to import.</string>
@@ -231,6 +238,8 @@
     <string name="learned_corrections_dismiss">Dismiss</string>
     <string name="learned_corrections_dismiss_description">Dismiss suggestion from %1$s to %2$s</string>
     <string name="learned_corrections_clear">Clear suggestions</string>
+    <string name="settings_spoken_formatting_title">Spoken punctuation and lists</string>
+    <string name="settings_spoken_formatting_note">Say “comma”, “new line” or “bullet point” in English. Choose a dictation style for the app and keyboard. Formatting runs on this phone before cleanup.</string>
     <string name="settings_cleanup_title">Clean up transcripts</string>
     <string name="settings_cleanup_note">Sends the final transcript to the chosen model\'s provider to fix punctuation and spelling, and needs that provider\'s key. Gemini Nano, where your phone offers it, and downloaded cleanup models clean up on the phone instead. If cleanup fails, the original transcript is kept.</string>
     <string name="settings_cleanup_needs_key">Add your %1$s key to use cleanup.</string>
@@ -314,8 +323,9 @@
     <string name="settings_keep_audio_title">Keep audio when a recording is cancelled</string>
     <string name="settings_keep_audio_note">Cancelled cloud recordings stay in History so you can transcribe them later.</string>
     <string name="settings_history_sync_title">History sync</string>
-    <string name="settings_history_sync_note">Sign in with your Apple Account to sync History with Just Speak to It on your Mac, iPhone, iPad, Windows and Linux devices. Nothing is sent until you sign in.</string>
-    <string name="settings_history_sync_audio_note">Only transcripts and their details sync. Recordings stay on this device.</string>
+    <string name="settings_history_sync_note">Sign in with your Apple Account in the browser to sync History across devices. iCloud can receive original and cleaned transcripts, model and duration, but not audio.</string>
+    <string name="settings_history_sync_sign_out_note">Signing out stops sync and removes the saved sign-in token and its local backup copy. History stays on this device; signing back in with the same account resumes sync.</string>
+    <string name="settings_history_sync_restore_note">Android can restore your iCloud sign-in token through an end-to-end encrypted cloud backup or direct device transfer. Neither includes History or provider keys.</string>
     <string name="settings_history_sync_sign_in">Sign in to iCloud</string>
     <string name="settings_history_sync_sign_out">Sign out</string>
     <string name="settings_history_sync_now">Sync now</string>
@@ -325,7 +335,7 @@
     <string name="settings_history_sync_signing_in">Signing in… Finish in your browser, then come back to the app.</string>
     <string name="settings_history_sync_syncing">Syncing with iCloud…</string>
     <string name="settings_history_sync_waiting">Signed in. History syncs shortly.</string>
-    <string name="settings_history_sync_synced_at">Synced with iCloud on %1$s</string>
+    <string name="settings_history_sync_synced_at">Last successful iCloud sync: %1$s</string>
     <string name="history_sync_problem_sign_in_not_offered">iCloud did not offer a sign-in page. Try again later.</string>
     <string name="history_sync_problem_untrusted_page">iCloud sent a sign-in page that is not from Apple, so it was not opened.</string>
     <string name="history_sync_problem_sign_in_timed_out">Sign-in took too long. Try again.</string>
@@ -339,7 +349,7 @@
     <string name="history_sync_problem_storage">History sync could not save its progress on this device.</string>
     <string name="history_sync_problem_unknown">History sync stopped unexpectedly. Try again.</string>
     <string name="settings_send_to_mac_title">Send to Mac</string>
-    <string name="settings_send_to_mac_note">Send a finished transcript from History to your Mac, where it\'s pasted at the cursor. The Mac needs Just Speak to It from just-speak-to-it.thinkplay.chatgpt.site with Send to Mac on in its General settings, on the same network as this device.</string>
+    <string name="settings_send_to_mac_note">Send a finished transcript from History to the cursor on a computer on the same network. Android pairs with Stable builds only. On Mac, use the direct download from justspeaktoit.com and turn on General › Send to Mac. On Windows or Linux, open iCloud Sync › Send from phone.</string>
     <string name="send_to_mac_paired">Paired Mac: %1$s</string>
     <string name="send_to_mac_not_paired">Paired Mac: not paired</string>
     <string name="send_to_mac_searching">Looking for Macs with Send to Mac on…</string>
@@ -401,6 +411,16 @@
     <string name="settings_sounds_volume">Volume</string>
     <string name="settings_sounds_volume_value">%1$d%%</string>
     <string name="settings_sounds_preview">Play sample</string>
+    <string name="settings_sounds_custom_title">Custom sounds</string>
+    <string name="settings_sounds_custom_start">Start</string>
+    <string name="settings_sounds_custom_stop">Stop</string>
+    <string name="settings_sounds_custom_value">Custom (%1$s)</string>
+    <string name="settings_sounds_custom_none">Profile sound</string>
+    <string name="settings_sounds_custom_choose">Choose</string>
+    <string name="settings_sounds_custom_choose_description">Choose custom %1$s sound</string>
+    <string name="settings_sounds_custom_play">Play %1$s sound</string>
+    <string name="settings_sounds_custom_reset">Reset</string>
+    <string name="settings_sounds_custom_reset_description">Reset %1$s sound to the profile sound</string>
     <string name="settings_microphone_title">Microphone</string>
     <string name="settings_microphone_note">Cloud and Downloaded recordings use this microphone. On-device and speech service dictation always use the system microphone.</string>
     <string name="settings_microphone_default">System default</string>
@@ -427,7 +447,7 @@
     <string name="settings_dynamic_color_label">Wallpaper colours</string>
     <string name="settings_dynamic_color_note">Match the app\'s colours to your wallpaper instead of the Just Speak to It orange.</string>
     <string name="settings_keep_recordings_title">Keep recordings in History</string>
-    <string name="settings_keep_recordings_note">Finished cloud recordings stay with their History entry so you can play them back or transcribe them again. They go when the entry is deleted or History\'s retention removes it.</string>
+    <string name="settings_keep_recordings_note">With History on, recordings transcribed after you stop stay with their entry for playback or retry. They go when you delete the entry or it expires. This does not save completed live audio.</string>
     <string name="settings_resources_title">System resources in use</string>
     <string name="settings_resources_note">What the app holds right now, why, and since when. Release stops it.</string>
     <string name="settings_resources_releasing">Releasing…</string>
@@ -585,9 +605,11 @@
     <string name="history_filter_all_models">All models</string>
     <string name="history_filter_errors_only">Errors only</string>
     <string name="history_filter_from">From: %1$s</string>
+    <string name="history_filter_today">Today</string>
     <string name="history_filter_through">To: %1$s</string>
     <string name="history_filter_any_day">Any day</string>
     <string name="history_filter_clear">Clear filters</string>
+    <string name="openrouter_clear_filters">Clear filters</string>
     <plurals name="history_filter_shown">
         <item quantity="one">Showing %1$d of %2$d dictation</item>
         <item quantity="other">Showing %1$d of %2$d dictations</item>

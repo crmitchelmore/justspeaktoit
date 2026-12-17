@@ -132,6 +132,28 @@
     },
     {
       "default" : false,
+      "description" : "Format spoken punctuation, lists and email addresses on this phone.",
+      "key" : "spokenFormattingEnabled",
+      "readOnly" : false,
+      "sensitive" : false,
+      "type" : "boolean"
+    },
+    {
+      "allowedValues" : [
+        "verbatim",
+        "casual",
+        "polished",
+        "notes"
+      ],
+      "default" : "polished",
+      "description" : "Style to apply when spoken formatting is on.",
+      "key" : "dictationStylePreset",
+      "readOnly" : false,
+      "sensitive" : false,
+      "type" : "enumeration"
+    },
+    {
+      "default" : false,
       "description" : "Clean up final transcripts with a model.",
       "key" : "cleanup_enabled",
       "readOnly" : false,

@@ -26,15 +26,13 @@ struct HistoryStatistics: Equatable {
   static func calculate(for items: [HistoryItem]) -> HistoryStatistics {
     guard !items.isEmpty else { return .empty }
 
-    let totalDuration = items.reduce(0) { partial, item in
-      partial + effectiveDuration(of: item)
-    }
-    let totalErrors = items.filter { !$0.errors.isEmpty }.count
-    let totalSpend = items.reduce(Decimal(0)) { partial, item in
-      if let cost = item.cost?.total {
-        return partial + cost
-      }
-      return partial
+    var totalDuration: TimeInterval = 0
+    var totalErrors = 0
+    var totalSpend: Decimal = 0
+    for item in items {
+      totalDuration += effectiveDuration(of: item)
+      if !item.errors.isEmpty { totalErrors += 1 }
+      if let cost = item.cost?.total { totalSpend += cost }
     }
 
     let average = totalDuration / Double(items.count)

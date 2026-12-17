@@ -123,6 +123,17 @@ final class DesktopCommandPaletteTests: XCTestCase {
         XCTAssertLessThanOrEqual(session.results(for: "e").count, DesktopCommandPaletteSession.maximumRows)
     }
 
+    func testSnapshot_ReplacingThenClearingRowsInvalidatesTheSameSession() {
+        let snapshot = CommandPaletteHistorySnapshot()
+        let session = DesktopCommandPaletteSession(platform: .linux, runnable: [], history: snapshot)
+        snapshot.items = history(["Zebracloud"])
+        XCTAssertEqual(session.results(for: "zebracloud").first?.title, "Zebracloud")
+        snapshot.items = history(["Zebracloud revised"])
+        XCTAssertEqual(session.results(for: "zebracloud").first?.title, "Zebracloud revised")
+        snapshot.items = []
+        XCTAssertTrue(session.results(for: "zebracloud").isEmpty)
+    }
+
     func testSnapshot_KeepsTheNewestFiftyRecords() {
         let start = Date(timeIntervalSince1970: 1_000)
         let records = (0..<60).map { offset in

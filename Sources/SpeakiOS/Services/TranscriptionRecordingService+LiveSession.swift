@@ -1,4 +1,5 @@
 #if os(iOS)
+import Combine
 import Foundation
 import SpeakCore
 import UIKit
@@ -8,6 +9,23 @@ import UIKit
 /// for the run that installed it.
 @MainActor
 extension TranscriptionRecordingService {
+    func observeRequiredActivity(run: UUID) {
+        requiredActivityObservation = activityManager.running?.first(where: { !$0 }).sink { [weak self] _ in
+            guard let self, self.currentRunID == run else { return }
+            if self.lifecycle.isCurrentStartRun(run) {
+                self.lifecycle.retireStartRun()
+                return
+            }
+            // Published emits before the manager finishes clearing its activity.
+            // A simultaneous Stop or a replacement capture must win this race.
+            Task { @MainActor [weak self] in
+                guard let self, self.currentRunID == run, self.lifecycle.state == .recording else { return }
+                self.captureStopNotice = "Recording stopped because the Live Activity ended."
+                await self.finishCaptureAfterDisruption()
+            }
+        }
+    }
+
     func handlePartialResult(text: String) {
         partialText = text
 

@@ -183,22 +183,24 @@ extension TranscriptionRecordingService {
             run: runID
         )
 
-        // A Live Activity is required to record in the *background* via an
-        // AudioRecordingIntent — without one the AppIntents system-policy check
-        // asserts (EXC_BREAKPOINT). In the foreground a Live Activity is optional,
-        // so only enforce this when the app isn't active. The optional
-        // foreground activity honours the Live Activities setting (#1017).
+        // Foreground continuation does not turn an AudioRecordingIntent into
+        // an in-app start. It still needs an indicator throughout capture (#1983).
         let appIsActive = dependencies.applicationState() == .active
+        let activityRequired = currentTrigger == .shortcut || currentTrigger == .control
+            || (requiresLiveActivity && !appIsActive)
         let activityProvider = providerFallbackNotice == OfflineCaptureRouting.fallbackNotice
             ? "\(modelDisplayName) (Offline)"
             : modelDisplayName
-        let wantsActivity = appIsActive ? settings.liveActivitiesEnabled : requiresLiveActivity
+        let wantsActivity = activityRequired || (appIsActive && settings.liveActivitiesEnabled)
         let activityStarted = wantsActivity
             ? activityManager.startActivity(provider: activityProvider, initialStatus: .arming)
             : false
-        if requiresLiveActivity && !activityStarted && !appIsActive {
-            unwindCancelledStart(outcome: .failed, run: runID)
-            throw iOSTranscriptionError.liveActivityUnavailable
+        if activityRequired {
+            guard activityStarted else {
+                unwindCancelledStart(outcome: .failed, run: runID)
+                throw iOSTranscriptionError.liveActivityUnavailable
+            }
+            observeRequiredActivity(run: runID)
         }
 
         #if DEBUG && targetEnvironment(simulator)
@@ -269,7 +271,8 @@ extension TranscriptionRecordingService {
             // is still current; a stop during start() retires the run, and the
             // cleanup below tears down exactly what this run owns without
             // touching any replacement run's session (issue #701).
-            guard lifecycle.activate(runID) else {
+            guard !activityRequired || activityManager.isStillActive?() != false,
+                  lifecycle.activate(runID) else {
                 // The catch owns cleanup, including a watchdog's real terminal cause.
                 throw CancellationError()
             }
@@ -352,6 +355,7 @@ extension TranscriptionRecordingService {
         run: UUID,
         activityFailure: CaptureStartFailurePresentation? = nil
     ) {
+        requiredActivityObservation = nil
         disarmWatchdogs()
         disarmEndPointing()
         // A start that stopped short still reports what it did reach; the

@@ -2760,6 +2760,8 @@ replacement/nearest implemented surface; they do not assert hidden support.
 | livePolishTailWindowChars | Preserved, inactive / Preserved, inactive | Mac stores but does not consume it in LivePolishManager; full-transcript cleaning, no inert native control |
 | skipPostProcessingWithLivePolish | Source only / Source only | Skips ordinary processing only after successful authoritative-final cleanup; raw/failure metadata retained; NOT_RUN |
 | voiceCommandsEnabled | Implemented, native acceptance pending / Implemented, native acceptance pending | General toggle; canonical expansion before vocabulary and optional polish |
+| spokenFormattingEnabled | Implemented, native acceptance pending / Implemented, native acceptance pending | Transcription → Spoken punctuation and lists. Off by default. Format completed microphone dictation before corrections and polish, not clipboard text, imports or system audio. |
+| dictationStylePreset | Implemented, native acceptance pending / Implemented, native acceptance pending | Transcription → Dictation style. SpeakCore's Verbatim, Casual, Polished (default) and Notes when spoken formatting is on. |
 | streamingInsertionEnabled | Persisted only / Persisted only | Mac allowlist is TextEdit and Notes; desktop inserts final text once |
 | clipboardInsertionTriggers | Implemented, native acceptance pending / Implemented, native acceptance pending | General trigger entry; bounded native snapshot, canonical matching, no History re-expansion |
 | enableSendToMac | Partial / Partial | iCloud web History sync is not Send-to-Mac transport/pairing |

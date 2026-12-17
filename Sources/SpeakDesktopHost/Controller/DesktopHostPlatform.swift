@@ -141,6 +141,8 @@ package protocol DesktopHostPlatform: Sendable {
     static func requiresInsertionTarget(_ options: TextOutputOptions) -> Bool
     static func makePlayback() -> Playback
     static func makeRecordingFeedbackLoader() -> (any DesktopRecordingFeedbackLoader)?
+    /// Which file types the native cue decoder accepts for custom sounds.
+    static var customRecordingSoundHost: CustomRecordingSoundHost { get }
     /// Why native session lock/sleep monitoring cannot protect an armed microphone.
     static func handsFreeReadinessFailure() -> String?
     /// Nonblocking. A native operation already committed completes and is
@@ -258,6 +260,7 @@ package extension DesktopHostPlatform {
     }
     static func presentCloudSharing(_ presentation: DesktopCloudSharingPresentation) {}
     static func makeRecordingFeedbackLoader() -> (any DesktopRecordingFeedbackLoader)? { nil }
+    static var customRecordingSoundHost: CustomRecordingSoundHost { .linux }
     static var comparisonDigest: LocalModelDigestProvider? { LocalModelDigestProvider.platformDefault }
     static func comparisonPresentation(_ presentation: DesktopComparisonPresentation) {}
     static func voiceGenerated(_ presentation: DesktopVoiceResultPresentation) {}

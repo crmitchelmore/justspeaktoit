@@ -69,7 +69,7 @@ class HistoryFilterTest {
         val entries = listOf(
             entry("beforeStart", createdAtMs = at("2026-11-09T23:59:59")),
             entry("startOfDay", createdAtMs = at("2026-11-10T00:00:00")),
-            entry("lastSecond", createdAtMs = at("2026-11-11T23:59:59")),
+            entry("lastSecond", createdAtMs = at("2026-11-11T23:59:59.999")),
             entry("nextDay", createdAtMs = at("2026-11-12T00:00:00")),
         )
         val filter = HistoryFilter(fromDay = LocalDate.of(2026, 11, 10), throughDay = LocalDate.of(2026, 11, 11))
@@ -90,11 +90,15 @@ class HistoryFilterTest {
             LocalDate.of(2026, 10, 25), LocalDate.of(2026, 10, 25), london,
         )
         assertEquals(at("2026-10-25T00:00:00"), clocksGoBack.first)
-        assertEquals(at("2026-10-25T23:59:59"), clocksGoBack.last)
-        assertEquals(25L * 60 * 60 * 1000 - 1000, clocksGoBack.last - clocksGoBack.first)
+        assertEquals(at("2026-10-25T23:59:59.999"), clocksGoBack.last)
+        assertEquals(25L * 60 * 60 * 1000 - 1, clocksGoBack.last - clocksGoBack.first)
+        val spring = LocalDate.of(2026, 3, 29)
+        val clocksGoForward = HistoryFilter.normalizedDayRange(spring, spring, london)
+        assertEquals(23L * 60 * 60 * 1000 - 1, clocksGoForward.last - clocksGoForward.first)
+        assertFalse(at("2026-03-30T00:00:00") in clocksGoForward)
 
         val reversed = HistoryFilter.normalizedDayRange(LocalDate.of(2026, 11, 12), LocalDate.of(2026, 11, 10), london)
-        assertEquals(at("2026-11-12T00:00:00")..at("2026-11-12T23:59:59"), reversed)
+        assertEquals(at("2026-11-12T00:00:00")..at("2026-11-12T23:59:59.999"), reversed)
     }
 
     @Test

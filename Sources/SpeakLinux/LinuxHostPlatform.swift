@@ -65,6 +65,8 @@ enum LinuxHostPlatform: DesktopMonitorCapturePlatform, DesktopNativeWindowPlatfo
         LinuxRecordingFeedbackLoader()
     }
 
+    package static var customRecordingSoundHost: CustomRecordingSoundHost { .linux }
+
     /// Facts discovered at startup that output planning needs.
     private final class Runtime: @unchecked Sendable {
         let lock = NSLock()

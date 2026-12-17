@@ -751,6 +751,8 @@ class DictationViewModelTest {
             "localCleanupModel" to null,
             "preferredLocale" to language,
             "personal_corrections" to mapOf("Ada" to "ada, adder"),
+            "spokenFormattingEnabled" to true,
+            "dictationStylePreset" to "notes",
             "cleanup_enabled" to true,
             "cleanup_model" to cleanup.selectionId,
             "cleanupModelDiscoveryEnabled" to true,
@@ -781,6 +783,8 @@ class DictationViewModelTest {
         assertTrue(h.prefs.downloadedModelsOnMobileData)
         assertEquals(language, h.prefs.languageId)
         assertEquals(listOf(CorrectionRule("Ada", listOf("ada", "adder"))), h.prefs.corrections)
+        assertTrue(h.prefs.spokenFormatting.enabled)
+        assertEquals("notes", h.prefs.spokenFormatting.style.id)
         assertTrue(h.prefs.cleanupEnabled)
         assertEquals(cleanup.selectionId, h.prefs.cleanupModelId)
         assertTrue(h.prefs.cleanupModelDiscoveryEnabled)
@@ -806,6 +810,26 @@ class DictationViewModelTest {
         h.onMain { applied = vm.applyConfiguration(mapOf("history_retention" to "Week")) }
         assertFalse(applied)
         assertEquals(before, h.prefs.retention)
+    }
+
+    @Test
+    fun testImportHistoryOff_preservesLocalRetentionUnlessExplicitlySelected() {
+        val vm = h.ready()
+        h.onMain { vm.setRetention(Retention.Off) }
+        val archive = ByteArrayOutputStream()
+        h.onMain { vm.exportConfiguration({ archive }, {}) }
+        h.awaitState { it.transfer.outcome == TransferOutcome.Exported }
+        h.onMain { vm.setRetention(Retention.Month) }
+        h.onMain { vm.inspectConfiguration { ByteArrayInputStream(archive.toByteArray()) } }
+        val initial = h.awaitState { !it.transfer.busy && it.transfer.preview != null }.transfer.preview
+        assertEquals(false, initial?.turnOffHistory)
+        h.onMain { vm.setImportTurnOffHistory(true) }
+        assertEquals(true, vm.state.value.transfer.preview?.turnOffHistory)
+        h.onMain { vm.setImportTurnOffHistory(false) }
+        assertEquals(initial, vm.state.value.transfer.preview)
+        h.onMain { vm.applyConfigurationImport() }
+        h.awaitState { it.transfer.outcome == TransferOutcome.Imported }
+        assertEquals(Retention.Month, h.prefs.retention)
     }
 
     @Test

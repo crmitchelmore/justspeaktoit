@@ -45,12 +45,12 @@ final class DesktopHistoryFilterTests: XCTestCase {
         let before = record(createdAt: range.lowerBound.addingTimeInterval(-1))
         let beginning = record(createdAt: range.lowerBound)
         let end = record(createdAt: range.upperBound)
-        let after = record(createdAt: range.upperBound.addingTimeInterval(1))
+        let after = record(createdAt: range.lowerBound.addingTimeInterval(23 * 3600))
         let filtered = DesktopHistorySearch.filter(
             [after, beginning, before, end], query: "", constraints: HistorySearchQuery(dateRange: range)
         )
         XCTAssertEqual(filtered.map(\.id), [end.id, beginning.id])
-        XCTAssertEqual(range.upperBound.timeIntervalSince(range.lowerBound), 23 * 3600 - 1)
+        XCTAssertTrue(range.contains(after.createdAt.addingTimeInterval(-0.001)))
     }
 
     func testSearchAndAllCriteriaComposeAndResetKeepsStableOrder() {
@@ -65,9 +65,11 @@ final class DesktopHistoryFilterTests: XCTestCase {
             modelIdentifiers: ["openai/whisper-1"], includeErrorsOnly: true,
             dateRange: time.addingTimeInterval(-10)...time.addingTimeInterval(10)
         )
-        XCTAssertEqual(DesktopHistorySearch.filter(
-            [outside, match], query: "CAFE", constraints: criteria
-        ).map(\.id), [match.id])
+        let matches = DesktopHistorySearch.filter([outside, match], query: "CAFE", constraints: criteria) { row in
+            XCTAssertEqual(row.id, match.id)
+            return DesktopHistorySearch.searchText(for: row)
+        }
+        XCTAssertEqual(matches.map(\.id), [match.id])
         XCTAssertEqual(DesktopHistorySearch.filter([outside, match], query: "").map(\.id), [match.id, outside.id])
         XCTAssertEqual(match.profileName, "Café notes")
     }

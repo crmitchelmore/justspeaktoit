@@ -14,6 +14,7 @@ constexpr int groupLabelID = 598, groupID = 599, fieldBase = 600, labelBase = 70
 constexpr int problemID = 800, importID = 801, exportID = 802;
 constexpr int recoveryLabelID = 803, recoveryID = 804, restoreID = 805;
 constexpr int previewStartID = 806, previewStopID = 807;
+constexpr int customSoundGuidanceID = 808, customStartID = 809, customStopID = 810, customResetID = 811;
 constexpr size_t maximumConfigurationFields = 96;
 static_assert(maximumConfigurationFields <= labelBase - fieldBase);
 constexpr UINT refreshTitleMessage = WM_APP + 85;

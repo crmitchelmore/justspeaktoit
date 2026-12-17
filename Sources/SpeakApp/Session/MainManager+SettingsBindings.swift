@@ -14,6 +14,14 @@ extension MainManager {
       }
       .store(in: &cancellables)
 
+    // Decode a newly imported cue now, so the next recording's start isn't delayed by it.
+    NotificationCenter.default.publisher(for: CustomRecordingSoundStore.didChange)
+      .receive(on: RunLoop.main)
+      .sink { [weak self] _ in
+        self?.recordingSoundPlayer.preload()
+      }
+      .store(in: &cancellables)
+
     // Turning hands-free off or selecting an incompatible transcription route
     // must tear down a live detector, not just stop future arming.
     Publishers.CombineLatest3(

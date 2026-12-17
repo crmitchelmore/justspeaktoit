@@ -42,6 +42,20 @@ sessions:
           - "Open the new History item and compare the raw and polished transcripts. Rename one speaker in Speakers."
         expected: "Both transcripts have Speaker 1/Speaker 2 lines that follow who spoke; cleanup fixed punctuation without merging or dropping turns. The new name replaces the label in both."
         final_gate: false
+      - id: "mac-custom-recording-sounds"
+        issues:
+          - 2000
+        title: "Choose, preview and reset a custom start and stop sound on Mac"
+        minutes: 5
+        core: false
+        build: "Mac Alpha with Settings \u203a General \u203a Recording Sounds \u203a Custom sounds"
+        steps:
+          - "Open Settings \u203a General \u203a Recording Sounds and read the guidance under Custom sounds."
+          - "Click Choose\u2026 beside Start and pick a WAV or M4A under 1 second, then click the play button."
+          - "Click Choose\u2026 beside Stop and pick a sound longer than 3 seconds or over 1 MB."
+          - "Start and stop a dictation, then click Reset beside Start and dictate again."
+        expected: "The short sound is saved as Custom (its name), previews and plays when recording starts with no delay. The long or large file shows a clear error and Stop keeps the profile sound. After Reset, the profile's start sound plays again."
+        final_gate: false
       - id: "mac-cleanup-prompt-above-preview"
         issues:
           - 577
@@ -2061,6 +2075,20 @@ sessions:
           - "Tap the other chip and choose This is me."
         expected: "The transcript has Speaker 1/Speaker 2 lines. The name and You replace the labels, and cleanup (if on) kept one line per speaker turn."
         final_gate: false
+      - id: "android-custom-recording-sounds"
+        issues:
+          - 2000
+        title: "Choose, preview and reset a custom start and stop sound on Android"
+        minutes: 5
+        core: false
+        build: "Android Alpha with Settings \u203a Recording sounds \u203a Custom sounds"
+        steps:
+          - "Open Settings \u203a Recording sounds and read the guidance under Custom sounds."
+          - "Tap Choose beside Start and pick a WAV, OGG or MP3 under 1 second; tap Play sample beside it."
+          - "Tap Choose beside Stop and pick a sound longer than 3 seconds."
+          - "Make a Cloud dictation, then tap Reset beside Start and dictate again."
+        expected: "The short sound shows as Custom (its name), plays on preview and at recording start, and is not heard in the Cloud transcript audio. The long file shows a clear error in red and Stop keeps the profile sound. After Reset, the profile's start sound plays."
+        final_gate: false
       - id: "android-cleanup-prompt-preview"
         issues:
           - 577
@@ -3188,6 +3216,20 @@ sessions:
           - "In Settings \u203a Dictation preferences \u203a Transcription, turn off Label speakers in system audio and imported files, Apply, and import the file again."
         expected: "The first import has Speaker 1/Speaker 2 lines, and the names replace the labels in the transcript. Name speakers is disabled for ordinary dictation. With the switch off, the second import has no speaker labels."
         final_gate: false
+      - id: "windows-custom-recording-sounds"
+        issues:
+          - 2000
+        title: "Choose and reset a custom start and stop sound on Windows"
+        minutes: 5
+        core: false
+        build: "Windows build with Preferences \u203a General \u203a Custom start sound..."
+        steps:
+          - "Open Preferences, choose the General section and read the custom sound guidance."
+          - "Click Custom start sound... and pick a WAV under 1 second, then Save and preview start."
+          - "Click Custom stop sound... and pick a WAV longer than 3 seconds."
+          - "Dictate once, then click Use bundled sounds and dictate again."
+        expected: "The Recording sound profile title names the custom start sound, which previews and plays at recording start. The long WAV shows a clear error on the main window and Stop keeps the profile sound. After Use bundled sounds, the profile sounds play and the title no longer lists a custom sound."
+        final_gate: false
       - id: "windows-system-audio-speaker-labels"
         issues:
           - 1994
@@ -3468,6 +3510,20 @@ sessions:
           - "Choose Name speakers\u2026, pick Speaker 1, type a name and Save. Open it again, pick Speaker 2 and choose This is me."
           - "In Settings \u203a Dictation preferences \u203a Transcription, turn off Label speakers in system audio and imported files, Apply, and import the file again."
         expected: "The first import has Speaker 1/Speaker 2 lines, and the names replace the labels in the transcript. Name speakers is disabled for ordinary dictation. With the switch off, the second import has no speaker labels."
+        final_gate: false
+      - id: "linux-custom-recording-sounds"
+        issues:
+          - 2000
+        title: "Choose and reset a custom start and stop sound on Linux"
+        minutes: 5
+        core: false
+        build: "Linux build with Preferences \u203a Custom start sound..."
+        steps:
+          - "Open Preferences and read the custom sound guidance under the sound preview buttons."
+          - "Click Custom start sound... and pick a WAV under 1 second, then Save & preview start."
+          - "Click Custom stop sound... and pick a WAV longer than 3 seconds."
+          - "Dictate once, then click Use bundled sounds and dictate again."
+        expected: "The Recording sound profile title names the custom start sound, which previews and plays at recording start. The long WAV shows a clear error in the status line and Stop keeps the profile sound. After Use bundled sounds, the profile sounds play again."
         final_gate: false
       - id: "linux-system-audio-speaker-labels"
         issues:

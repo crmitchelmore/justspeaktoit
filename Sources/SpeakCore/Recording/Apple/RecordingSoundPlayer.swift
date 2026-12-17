@@ -4,7 +4,8 @@ import os.log
 
 /// Plays short UI feedback sounds for recording start/stop.
 ///
-/// Uses `AVAudioPlayer` under the hood and expects the audio files to be bundled resources.
+/// Uses `AVAudioPlayer` under the hood. A cue the user imported into `customSounds`
+/// replaces the bundled profile's file for that cue.
 @MainActor
 public final class RecordingSoundPlayer {
   public typealias RecordingSound = RecordingFeedbackSound
@@ -21,9 +22,21 @@ public final class RecordingSoundPlayer {
     }
   }
 
-  private var players: [RecordingSound: AVAudioPlayer] = [:]
+  /// The user's own cues; `nil` plays only bundled sounds.
+  public var customSounds: CustomRecordingSoundStore? {
+    didSet {
+      players.removeAll()
+      preload()
+    }
+  }
+
+  private var players: [RecordingSound: (url: URL, player: AVAudioPlayer)] = [:]
 
   public init() {}
+
+  public init(customSounds: CustomRecordingSoundStore?) {
+    self.customSounds = customSounds
+  }
 
   /// Preloads the sound(s) so playback is instant.
   public func preload() {
@@ -33,7 +46,7 @@ public final class RecordingSoundPlayer {
 
   public func play(_ sound: RecordingSound, volume: Float = 1.0) {
     guard let player = player(for: sound) else {
-      logger.debug("Recording sound missing: \(self.resourceName(for: sound)).\(sound.fileExtension)")
+      logger.debug("Recording sound missing for \(sound.rawValue)")
       return
     }
 
@@ -45,25 +58,25 @@ public final class RecordingSoundPlayer {
   }
 
   private func player(for sound: RecordingSound) -> AVAudioPlayer? {
-    if let existing = players[sound] {
-      return existing
-    }
-
-    let resource = resourceName(for: sound)
-    guard let url = Bundle.main.url(forResource: resource, withExtension: sound.fileExtension) else {
-      return nil
+    let custom = customSounds?.url(for: sound)
+    let bundled = Bundle.main.url(forResource: resourceName(for: sound), withExtension: sound.fileExtension)
+    guard let url = custom ?? bundled else { return nil }
+    if let existing = players[sound], existing.url == url {
+      return existing.player
     }
 
     do {
       let player = try AVAudioPlayer(contentsOf: url)
       player.numberOfLoops = 0
-      players[sound] = player
+      player.prepareToPlay()
+      players[sound] = (url, player)
       return player
     } catch {
-      logger.warning(
-        "Failed to init AVAudioPlayer for \(sound.resourceName).\(sound.fileExtension): \(error.localizedDescription)"
-      )
-      return nil
+      logger.warning("Failed to init AVAudioPlayer for \(url.lastPathComponent): \(error.localizedDescription)")
+      // A custom file that no longer opens falls back to the bundled cue rather than silence.
+      guard custom != nil, let bundled, let player = try? AVAudioPlayer(contentsOf: bundled) else { return nil }
+      players[sound] = (bundled, player)
+      return player
     }
   }
 

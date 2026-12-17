@@ -82,7 +82,7 @@
     <string name="mode_downloaded">Downloaded</string>
     <string name="privacy_downloaded">Audio stays on this phone and is transcribed by %1$s after you stop. Works offline.</string>
     <string name="privacy_downloaded_generic">Audio stays on this phone and is transcribed by the downloaded model after you stop. Works offline.</string>
-    <string name="status_mode_needs_model">Download a Whisper model in Settings, then choose it, to transcribe on this phone.</string>
+    <string name="status_mode_needs_model">Download and choose a transcription model in Settings to transcribe on this phone.</string>
     <string name="status_mode_downloaded_unavailable">Downloaded models can\'t run on this phone.</string>
     <string name="action_choose_downloaded_model">Choose a model</string>
     <string name="state_transcribing_on_phone">Transcribing on this phone…</string>
@@ -90,7 +90,8 @@
     <string name="failure_model_corrupt">The downloaded model is damaged. Remove it and download it again in Settings; your recording is kept in History.</string>
     <string name="failure_local_model_failed">The downloaded model could not transcribe this recording. It is kept in History so you can try again.</string>
     <string name="settings_downloaded_models_title">Downloaded models</string>
-    <string name="settings_downloaded_models_note">Whisper models that transcribe on this phone, so audio never leaves it. Pick one here, then choose Downloaded on the dictation screen. The keyboard keeps using the phone\'s speech recognition for now.</string>
+    <string name="settings_downloaded_models_note">Pick a model, then choose Downloaded on the dictation screen. Audio stays on this phone. Parakeet and Cohere transcribe after you stop in the app. The keyboard supports Whisper Tiny and Base.</string>
+    <string name="settings_downloaded_memory_limit">Installed, but this phone doesn\'t have enough memory to use this model.</string>
     <string name="settings_downloaded_models_unavailable">Downloaded models can\'t run on this phone because the transcription engine did not load.</string>
     <string name="settings_downloaded_models_mobile_data">Download over mobile data</string>
     <string name="settings_downloaded_model_name">%1$s · %2$s</string>

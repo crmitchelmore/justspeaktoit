@@ -145,6 +145,44 @@ final class DesktopLocalTranscriptionTests: XCTestCase {
         XCTAssertEqual(recognizer.calls.first?.language, "en")
     }
 
+    func testParakeetKeepsItsBatchIDAndDoesNotTakeAWhisperLanguage() async throws {
+        let directory = try LocalModelTestFiles.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let audio = directory.appendingPathComponent("speech.wav")
+        try LocalModelTestFiles.wav(samples: Array(repeating: 4_000, count: 8_000)).write(to: audio)
+        for entry in [FluidAudioLocalModels.parakeetTDTv2, FluidAudioLocalModels.parakeetTDTv3] {
+            let model = try XCTUnwrap(DesktopLocalTranscription.model(for: entry.id, host: .linux))
+            let recognizer = Recognizer(reply: "Speech.")
+            let result = try await DesktopLocalTranscription.transcribe(
+                audioURL: audio, model: model, modelFile: directory, language: "es-ES", recognizer: recognizer
+            )
+            XCTAssertEqual(result.text, "Speech.")
+            XCTAssertEqual(result.modelIdentifier, entry.id)
+            XCTAssertNil(recognizer.calls.first?.language)
+            XCTAssertEqual(DesktopLocalTranscription.displayName(for: entry.id), entry.displayName + " (on-device)")
+            XCTAssertNil(DesktopLocalStreaming.model(forLiveID: entry.id, host: .windows))
+        }
+    }
+
+    func testCohereRequiresItsOwnBackendAndUsesTheSameLanguagePolicyAsApple() async throws {
+        let id = FluidAudioLocalModels.cohereTranscribeID
+        let model = try XCTUnwrap(DesktopLocalTranscription.model(for: id, host: .windows))
+        XCTAssertNil(DesktopLocalTranscription.model(for: id, host: .init(backends: [.whisperCppGGML])))
+        XCTAssertNil(DesktopLocalStreaming.model(forLiveID: id, host: .linux))
+        let directory = try LocalModelTestFiles.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let audio = directory.appendingPathComponent("speech.wav")
+        try LocalModelTestFiles.wav(samples: Array(repeating: 4_000, count: 8_000)).write(to: audio)
+        let recognizer = Recognizer(reply: "Speech.")
+        for hint in ["fr-CA", "zh_Hans", "sv-SE", nil] {
+            let result = try await DesktopLocalTranscription.transcribe(
+                audioURL: audio, model: model, modelFile: directory, language: hint, recognizer: recognizer
+            )
+            XCTAssertEqual(result.modelIdentifier, id)
+        }
+        XCTAssertEqual(recognizer.calls.map(\.language), ["fr", "zh", "en", "en"])
+    }
+
     func testOtherAudioFormatsAreRefusedBeforeRecognition() throws {
         var stereo = LocalModelTestFiles.wav(samples: [1, 2, 3, 4])
         stereo[22] = 2

@@ -62,7 +62,7 @@ extension SettingsSchema {
         ] + androidDownloadedModelFields + androidAudioFields + androidAppearanceFields
     }()
 
-    /// Downloaded Whisper models (`WhisperCppModels`, exported by `WhisperCppAndroidExport`) and cleanup
+    /// Downloaded ASR models (`WhisperCppModels`, exported by `WhisperCppAndroidExport`) and cleanup
     /// models (`LlamaCppModels`, exported by `LlamaCppAndroidExport`).
     private static let androidDownloadedModelFields: [Field] = [
         Field(key: "downloadedTranscriptionModel", kind: .optionalString,

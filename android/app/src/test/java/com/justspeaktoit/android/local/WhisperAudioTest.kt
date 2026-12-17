@@ -39,6 +39,12 @@ class WhisperAudioTest {
     }
 
     @Test
+    fun testSilentAudio_stopsBeforeModelLoadButKeepsQuietSpeech() {
+        assertEquals(DictationFailure.NoSpeech, failure(wav(shortArrayOf(0, -98, 98))))
+        assertEquals(3, WhisperAudio.read(wav(shortArrayOf(0, -99, 0))).size)
+    }
+
+    @Test
     fun testLanguageCode_isThePrimaryLanguageOrEmptyToDetect() {
         assertEquals("en", languageCode("en-GB"))
         assertEquals("pt", languageCode("pt-BR"))

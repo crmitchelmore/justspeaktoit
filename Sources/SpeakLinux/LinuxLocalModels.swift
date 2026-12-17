@@ -17,8 +17,11 @@ extension LinuxHostPlatform: DesktopHostLocalModelPlatform {
     package static var localModelDigests: LocalModelDigestProvider { LinuxSHA256Hasher.provider }
 
     package static var localRuntimeMissing: String? {
-        let library = LinuxWhisperRuntime.defaultDirectory.appendingPathComponent(LinuxWhisperRuntime.libraryName)
-        return FileManager.default.fileExists(atPath: library.path) ? nil
+        let directory = LinuxWhisperRuntime.defaultDirectory
+        let installed = LinuxWhisperRuntime.decoderLibraries.allSatisfy {
+            FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
+        }
+        return installed ? nil
             : "This build does not include the on-device speech runtime. Install it beside the app "
                 + "or set JSTI_WHISPER_RUNTIME_DIRECTORY (see Docs/linux-development.md)."
     }
@@ -35,7 +38,8 @@ extension LinuxHostPlatform: DesktopHostLocalModelPlatform {
 
     package static func localRuntimeSummary(useGPU: Bool) -> String {
         let processor = runtimeHasGPUBackend && useGPU ? "a Vulkan GPU when available, otherwise the CPU" : "the CPU"
-        return "On-device with whisper.cpp 1.9.4 using \(processor). Audio stays on \(localDeviceName)."
+        return "whisper.cpp 1.9.4: Whisper uses \(processor). Parakeet and Cohere run on the CPU. "
+            + "Audio stays on \(localDeviceName)."
     }
 
     package static var localModelChoiceHint: String { "Choose it as the transcription model." }

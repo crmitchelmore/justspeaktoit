@@ -25,6 +25,8 @@ import com.justspeaktoit.android.dictation.SilenceSettings
 import com.justspeaktoit.android.dictation.SpokenFormatting
 import com.justspeaktoit.android.dictation.ViewModelHarness
 import com.justspeaktoit.android.local.LocalTranscriber
+import com.justspeaktoit.android.local.WhisperModel
+import com.justspeaktoit.android.local.pinnedModel
 import com.justspeaktoit.android.resources.SystemResourceKind
 import com.justspeaktoit.android.resources.SystemResourceRegistry
 import kotlinx.coroutines.CompletableDeferred
@@ -92,7 +94,7 @@ class KeyboardLiveDictationTest {
             liveSessions = live,
             interruptions = interruptions,
             finishTimeoutMs = finishTimeoutMs,
-            downloaded = DownloadedTranscription({ downloadedModels[it] }, transcriber),
+            downloaded = DownloadedTranscription({ id -> downloadedModels[id]?.let { pinnedModel(id) to it } }, transcriber),
         )
     }
 
@@ -210,7 +212,7 @@ class KeyboardLiveDictationTest {
         transcriber = object : LocalTranscriber {
             override val available = true
 
-            override suspend fun transcribe(model: File, audio: File, languageTag: String?): String {
+            override suspend fun transcribe(pin: WhisperModel, model: File, audio: File, languageTag: String?): String {
                 release.await()
                 return "too late"
             }

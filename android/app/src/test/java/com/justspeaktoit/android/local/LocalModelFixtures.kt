@@ -16,6 +16,8 @@ internal fun pinnedModel(
     summary = "Test model",
     quantization = "f16",
     multilingual = true,
+    decoder = WhisperModel.Decoder.Whisper,
+    provenance = "Fixture",
     url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/abc/ggml-${id.substringAfterLast('/')}.bin",
     filename = "ggml-${id.substringAfterLast('/')}.bin",
     bytes = content.size.toLong(),

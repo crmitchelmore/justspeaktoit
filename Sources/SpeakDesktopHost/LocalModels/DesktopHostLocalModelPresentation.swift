@@ -17,7 +17,7 @@ extension DesktopHostLocalModelHost where Platform: DesktopHostLocalModelPlatfor
         let counts = "\(downloaded) of \(models.count) on-device models downloaded."
         if let failure = localModels.runtimeFailure { return failure + " " + counts }
         guard Platform.localRuntimeMissing == nil else {
-            return "The on-device speech runtime (whisper.cpp) is not included in this build. " + counts
+            return "The on-device speech runtime is not included in this build. " + counts
         }
         if let runtime = localModels.runtime { return "On-device: \(runtime.description). " + counts }
         return Platform.localRuntimeSummary(useGPU: localUseGPU) + " " + counts
@@ -34,8 +34,10 @@ extension DesktopHostLocalModelHost where Platform: DesktopHostLocalModelPlatfor
             rows.append(row)
             labels[spec.catalogueID] = label
             // A live model shares its batch model's download.
-            let live = DesktopLocalStreaming.liveModelID(for: spec)
-            if DesktopHostModels.isLocalLive(live) { labels[live] = label }
+            if spec.decoder == .whisper {
+                let live = DesktopLocalStreaming.liveModelID(for: spec)
+                if DesktopHostModels.isLocalLive(live) { labels[live] = label }
+            }
         }
         if labels != DesktopHostModels.labelledSnapshot.1 {
             DesktopHostModels.setLocalLabels(labels)
@@ -78,7 +80,7 @@ extension DesktopHostLocalModelHost where Platform: DesktopHostLocalModelPlatfor
                 label = "download in Local models"
             }
         }
-        let about = "\(spec.summary) Whisper weights (\(spec.quantization), \(spec.artifact.license) licence) "
+        let about = "\(spec.summary) Weights (\(spec.quantization), \(spec.artifact.license) licence) "
             + "from \(spec.artifact.provenance), pinned by SHA-256 "
             + "\(spec.artifact.sha256.prefix(12))\u{2026} and verified after download."
         return (DesktopHostLocalModelRow(name: spec.displayName, detail: detail, about: about, state: state), label)

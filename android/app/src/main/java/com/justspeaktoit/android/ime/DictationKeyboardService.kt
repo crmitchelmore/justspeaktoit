@@ -53,6 +53,7 @@ import com.justspeaktoit.android.local.AndroidLocalModels
 import com.justspeaktoit.android.local.LocalCleanupPrompt
 import com.justspeaktoit.android.local.PinnedModel
 import com.justspeaktoit.android.local.PinnedModels
+import com.justspeaktoit.android.local.WhisperModel
 import com.justspeaktoit.android.resources.SystemResourceKind
 import com.justspeaktoit.android.resources.SystemResourceRegistry
 import com.justspeaktoit.android.resources.SystemResourceToken
@@ -676,7 +677,7 @@ class DictationKeyboardService : InputMethodService() {
             silence = { AppPreferences(this).silence },
             onState = ::onLiveState,
             interruptions = AndroidAudioInterruptions(this),
-            downloaded = DownloadedTranscription({ id -> installedWhisperModel(id)?.second }, localSetup.transcriber),
+            downloaded = DownloadedTranscription(::installedWhisperModel, localSetup.transcriber),
         ).also { liveDictation = it }
     }
 
@@ -884,11 +885,14 @@ class DictationKeyboardService : InputMethodService() {
 
     private fun installedCleanupModel(id: String): Pair<PinnedModel, File>? {
         val setup = localSetup.cleanup ?: return null
-        return PinnedModels.find(setup.catalog, id)?.takeIf(setup.store::isInstalled)?.let { it to setup.store.file(it) }
+        return PinnedModels.find(setup.catalog, id)
+            ?.takeIf { it.fitsDevice(localSetup.totalMemoryBytes) && setup.store.isInstalled(it) }
+            ?.let { it to setup.store.file(it) }
     }
 
-    private fun installedWhisperModel(id: String): Pair<PinnedModel, File>? =
-        PinnedModels.find(localSetup.catalog, id)?.takeIf(localSetup.store::isInstalled)
+    private fun installedWhisperModel(id: String): Pair<WhisperModel, File>? =
+        PinnedModels.find(localSetup.catalog, id)
+            ?.takeIf { it.fitsDevice(localSetup.totalMemoryBytes) && localSetup.store.isInstalled(it) }
             ?.let { it to localSetup.store.file(it) }
 
     /** The chosen downloaded Whisper model and whether, by its estimate, the keyboard can use it. */
@@ -896,7 +900,7 @@ class DictationKeyboardService : InputMethodService() {
         val id = prefs.downloadedTranscriptionModel ?: return null
         val name = localSetup.names[id] ?: id
         val installed = installedWhisperModel(id)
-        val limit = installed?.first?.bytes?.let(KeyboardLocalModels::whisperLimitSeconds) ?: 0
+        val limit = installed?.first?.let(KeyboardLocalModels::recordingLimitSeconds) ?: 0
         val ready = installed != null && localSetup.transcriber.available
         return WhisperChoice(id, name, limit, ready)
     }

@@ -52,10 +52,10 @@ void jsti_sha256_destroy(JSTISHA256 *hasher);
 /* On-device transcription through whisper.cpp, loaded at run time with the
  * same ABI as the Windows adapter.
  *
- * open loads libggml-base.so.0, libggml.so.0 and libwhisper.so.1 by absolute
+ * open loads libggml-base.so.0, libggml.so.0, libwhisper.so.1 and libparakeet.so.1 by absolute
  * path from `directory` (absolute; it and the libraries must not be writable
  * by other users), so their dependencies resolve to those copies and nothing
- * is searched for. It refuses any whisper_version() but the pinned one, then
+ * is searched for. It checks both decoders against the pinned version, then
  * registers the best-scoring libggml-cpu-*.so from that directory and, when
  * allow_gpu is 1 and libggml-vulkan.so is there, Vulkan. Process-wide: a
  * second open must name the same directory. NULL with an error otherwise. */
@@ -81,16 +81,17 @@ enum {
 };
 /* Transcribes 16 kHz mono float samples with the model at the absolute
  * `model_path`, whose pinned SHA-256 is the 64 hex digits `model_sha256`.
- * Loading hashes every byte as it hands it to whisper.cpp, through one open
- * file, and a model whose bytes do not match is freed unused with
+ * Loading hashes every byte through one open file. Cohere (decoder 2) reads
+ * a sealed copy. A model whose bytes do not match is rejected with
  * JSTI_WHISPER_MODEL_MISMATCH, so no byte that was not verified is ever
  * recognised with. The loaded model is cached for later calls with the same
- * path and digest and released when another model is used or release_model is
+ * path, digest and decoder and released when another model is used or release_model is
  * called; its file is closed once loaded. Calls are serialised. `language` is
- * a Whisper code such as "en"; NULL, empty or unknown detects it. On success
+ * a Whisper code such as "en"; NULL, empty or unknown detects it. Parakeet
+ * (decoder 1) ignores the hint; Cohere requires a supported code. On success
  * `*text` is a heap UTF-8 string for jsti_whisper_free_text. */
 int32_t jsti_whisper_transcribe(
-    JSTIWhisperRuntime *runtime, const char *model_path, const char *model_sha256, const float *samples,
+    JSTIWhisperRuntime *runtime, const char *model_path, const char *model_sha256, int32_t decoder, const float *samples,
     size_t sample_count, const char *language, int32_t threads, JSTIWhisperJob *job, char **text, char *error,
     size_t error_capacity);
 void jsti_whisper_free_text(char *text);

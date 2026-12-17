@@ -5,20 +5,20 @@ Decision record for #1593, which feeds the Android half of #1650. Assessed on
 lists and API stages before implementing, as both change often.
 
 Android's private routes are the platform recogniser
-(`SpeechRecognizer.createOnDeviceSpeechRecognizer`, Android 12+) and, since
-#1658, downloaded Whisper models run by whisper.cpp in the app (see
+(`SpeechRecognizer.createOnDeviceSpeechRecognizer`, Android 12+) and downloaded
+Whisper, Parakeet TDT and Cohere Transcribe models (#1658, #1961; see
 [Downloaded Whisper on Android](#downloaded-whisper-on-android)). Since #1660,
 cleanup can also run on downloaded GGUF models through llama.cpp (see
 [Downloaded cleanup on Android](#downloaded-cleanup-on-android) and
 [android-parity-matrix.md](android-parity-matrix.md)). The Mac,
-Windows and Linux apps download Whisper, Parakeet and GGUF cleanup models under
+Windows and Linux apps download Whisper, Parakeet, Cohere and GGUF cleanup models under
 shared `local/...` identifiers (`Sources/SpeakCore/LocalModels/`).
 
 ## Decision
 
 | Need | Decision | Delivery |
 | --- | --- | --- |
-| Downloaded transcription | **Adopt whisper.cpp**, batch only, reusing the shared `WhisperCppModels` pins and `local/whisperkit/*` identifiers. Pick the default model from measured device numbers. | #1658 |
+| Downloaded transcription | **Use whisper.cpp for Whisper and Parakeet TDT, transcribe.cpp for Cohere 2B.** Batch only, using the shared `WhisperCppModels` pins. | #1658, #1961 |
 | On-device cleanup (supported phones) | **Adopt Gemini Nano** through the ML Kit Prompt API as an optional, in-app-only route on devices that report it. | #1659 |
 | On-device cleanup (every other phone) | **Adopt llama.cpp** with the shared `ModelCatalog.localPostProcessing` GGUF models. | #1660 |
 | ML Kit GenAI Speech Recognition | **Defer.** Alpha API, Advanced mode is limited to recent flagships, and Basic mode adds nothing over the platform recogniser on our supported Android versions. Revisit when it reaches beta. | none |
@@ -190,16 +190,21 @@ recommended unless llama.cpp proves too slow on phones.
 
 ## Downloaded Whisper on Android
 
-Built in #1658 (code); the owner's device measurements (real-time factor,
-time-to-text, battery, the default model and the Turbo memory floor) are still
-open on that issue and listed in `Docs/manual-checks.yml`.
+Whisper (#1658), Parakeet TDT and Cohere Transcribe 03-2026 (#1961) share this download and inference
+path. Physical-device checks (real-time factor, time-to-text, battery and
+memory thresholds) are listed in `Docs/manual-checks.yml`.
 
 ### Native build
 
-- `android/app/src/main/cpp/` builds one shared library,
+- `android/app/src/main/cpp/` builds the app's JNI library,
   `libjsti_local_models.so`, holding a thin JNI bridge (`whisper_jni.cpp`,
-  called from `local/WhisperCppTranscriber.kt`) with whisper.cpp and ggml linked
-  statically. No prebuilt binaries are used.
+  called from `local/WhisperCppTranscriber.kt`) with whisper.cpp's Whisper
+  and Parakeet decoders and ggml linked statically. No prebuilt binaries are used.
+- On 64-bit ABIs, `cmake/cohere.cmake` builds `libjsti_cohere.so` separately
+  from the same `Sources/CLocalASR/Cohere/pin.json` as desktop. transcribe.cpp
+  0.6.0 needs its own patched ggml, so the CPU module exports only
+  `jsti_cohere_v1` and embeds the verified licence and third-party notices.
+  Offline builds pass `-Pjsti.transcribeCppArchive=/path/to/transcribe.cpp.tar.gz`.
 - **Source pin:** whisper.cpp v1.9.5 (commit
   `d2a764c648779feb36d44363f212a29b00aad1af`). `cmake/whisper.cmake` fetches the
   release archive with `FetchContent` and `URL_HASH SHA256=ff1a9053…dc1720`; a
@@ -232,13 +237,21 @@ open on that issue and listed in `Docs/manual-checks.yml`.
 - `assets/whisper_models.json` is generated from SpeakCore's
   `WhisperCppModels` pins by `WhisperCppAndroidExport`
   (`scripts/update-android-assets`); `WhisperCppAndroidExportTests` fails when
-  the asset drifts. It carries each model's `local/whisperkit/*` ID, URL, bytes,
-  SHA-256, licence, allowed download hosts and Android memory floor.
-- Tiny, Base and Small are offered on every phone. Large v3 Turbo (q5_0) is
-  offered only when `ActivityManager.MemoryInfo.totalMem` is at least 5 GiB
-  (`WhisperCppAndroidExport.largeModelMinimumDeviceMemoryBytes`), an unmeasured
-  starting point the device checks must confirm. A model already downloaded stays
-  listed so it can be removed.
+  the asset drifts. Version 3 carries each model's shared ID, decoder and native ID,
+  repository, revision, URL, bytes, SHA-256, licence, provenance, allowed
+  download hosts and Android memory floor. Parakeet TDT v2 and v3 use the
+  [same attributed GGML conversions](windows-development.md#on-device-transcription)
+  as Windows and Linux, not the Apple Core ML files. Cohere uses the same
+  1.56 GB Q4_K_M GGUF as desktop. Its supported language codes and fallback
+  are exported from `FluidAudioLocalModels`, not copied into Kotlin.
+- Tiny, Base and Small are offered on every phone. Large v3 Turbo (q5_0) and
+  Parakeet TDT v2/v3 (q8_0) require `ActivityManager.MemoryInfo.totalMem` of at least 5 GiB
+  (`WhisperCppAndroidExport.largeModelMinimumDeviceMemoryBytes`). Cohere 2B
+  requires a 64-bit process and at least 7 GiB. In an x86_64 Android emulator,
+  the JNI process peaked below 1 GiB for each TDT model and around 2.9 GiB for
+  Cohere on 33 seconds of speech. These are not physical-device performance
+  guarantees. A model already downloaded stays
+  listed so it can be removed, but cannot be used below the threshold.
 - Settings › Downloaded models shows each model's size and state (not
   downloaded, downloading with progress, paused, waiting for Wi-Fi, failed,
   downloaded) with Download, Resume, Cancel and Remove. Downloads wait for an
@@ -256,20 +269,26 @@ open on that issue and listed in `Docs/manual-checks.yml`.
 
 - Downloaded is its own mode beside Speech service, On device and Cloud, chosen
   only by the user. It records the same 16 kHz mono 16-bit WAV as Cloud mode,
-  then whisper.cpp transcribes it after Stop (batch only, no partials). The
-  language follows the dictation language (Automatic uses the phone's).
-- A missing, partially downloaded or corrupt model, or a whisper.cpp failure,
+  then the selected decoder transcribes it after Stop (batch only, no partials).
+  Whisper follows the dictation language (Automatic uses the phone's).
+  Parakeet v2 is English only; v3 recognises 25 European languages without
+  a language hint. Cohere uses the selected supported language or English
+  if absent or unsupported. Both CPU decoders split long audio near pauses
+  (`Sources/CLocalASR/LocalASR.h`). Transcription and downloaded cleanup
+  share one inference lock so only one model is resident at a time. As on desktop,
+  silent input is rejected before a model is loaded.
+- A missing, partially downloaded or corrupt model, or a decoder failure,
   is a visible error; the recording is kept in History for a retry. Nothing
   falls back to Cloud or the platform recogniser, and a Downloaded History
   entry is retried only with a downloaded model.
 - Hands-free and shared audio files stay on Cloud for now.
 - **Keyboard:** the keyboard must finish within its 10-second bound while the
   user waits in another app, and there are no device measurements yet, so it
-  honours a Downloaded choice only when `KeyboardLocalModels.whisperLimitSeconds`
+  honours a Downloaded choice only when `KeyboardLocalModels.recordingLimitSeconds`
   gives the model a non-zero recording limit. The estimate uses 8 of the 10
   seconds and deliberately slow rates (500 ms fixed, loading at 200 MB/s and
   50 MB of weights per second for each 30-second window): Tiny may record for
-  up to 120 seconds and Base for 60, while Small and Large v3 Turbo stay
+  up to 120 seconds and Base for 60, while Small, Large v3 Turbo, Parakeet and Cohere stay
   app-only. A model that is too slow, not downloaded or without its runtime
   leaves the platform recogniser in use and the keyboard's status says so. A
   run that still passes 10 seconds after Stop is cancelled and fails visibly;
@@ -374,6 +393,8 @@ still open on that issue and listed in `Docs/manual-checks.yml`.
 | Route | Identifier | Notes |
 | --- | --- | --- |
 | whisper.cpp | `local/whisperkit/tiny`, `base`, `small`, `large-v3-turbo` | Same IDs as desktop; `LocalModelBackend.whisperCppGGML` with the pinned GGML file. Hugging Face Whisper import can use `local/whispercpp/huggingface/...` later. |
+| whisper.cpp Parakeet | `local/fluidaudio/parakeet-tdt-v2`, `local/fluidaudio/parakeet-tdt-v3` | Same checkpoint IDs as Apple; `LocalModelBackend.whisperCppGGML` with the TDT decoder, batch only. |
+| transcribe.cpp | `local/fluidaudio/cohere-transcribe-03-2026` | Same checkpoint ID as Apple; `LocalModelBackend.transcribeCppGGUF`, batch only. |
 | llama.cpp | `local/post-processing/smollm2-360m-instruct-q4`, `qwen3-0.6b-q4`, `qwen3-1.7b-q4` | `LocalModelBackend.llamaCppGGUF`; imports use `local/llamacpp/sha256/...`. |
 | Gemini Nano | `android/local/GeminiNano` | OS-provided, not downloaded, so it mirrors `apple/local/FoundationModels` rather than the `local/...` namespace. Added to SpeakCore with an Android-only capability rule. |
 | sherpa-onnx (later) | `local/streaming/huggingface/k2-fsa/sherpa-onnx/sherpa-onnx-nemo-parakeet-tdt-0-6b-v3-int8` | Existing shared streaming entry. |

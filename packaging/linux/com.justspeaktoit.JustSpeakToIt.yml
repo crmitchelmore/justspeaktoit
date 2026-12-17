@@ -61,7 +61,26 @@ modules:
         tag: vulkan-sdk-1.4.357.0
         commit: 29981f65241605e08b0ede4cfeb999fe3b723c6a
 
-  # Local transcription runtime. The app dlopens libwhisper.so.1 from
+  # Build the private CPU-only ggml first so the closure check below also
+  # verifies Cohere. FetchContent reads the verified local file offline.
+  - name: transcribe-cpp
+    buildsystem: simple
+    build-commands:
+      - cmake -S Cohere -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON
+        -DJSTI_TRANSCRIBE_CPP_ARCHIVE="$PWD/transcribe.cpp.tar.gz"
+      - cmake --build build --target jsti_cohere --parallel "$FLATPAK_BUILDER_N_JOBS"
+      - install -Dm755 build/libjsti_cohere.so /app/lib/justspeaktoit/libjsti_cohere.so
+      - install -Dm644 build/LICENSE-transcribe.cpp.txt
+        /app/share/licenses/com.justspeaktoit.JustSpeakToIt/transcribe.cpp/LICENSE
+    sources:
+      - type: dir
+        path: ../../Sources/CLocalASR
+      - type: file
+        url: https://github.com/handy-computer/transcribe.cpp/archive/fcdf11ce393741db1bf7a84c9d3b6d74c6684866.tar.gz
+        sha256: 2549f11a50447b95db742844b0c1f7c9eb4a9fa9408aa23ff800e34aa7a1a8a2
+        dest-filename: transcribe.cpp.tar.gz
+
+  # The app dlopens libwhisper.so.1 and libparakeet.so.1 from
   # /app/lib/justspeaktoit (<executable dir>/../lib/justspeaktoit) and loads
   # the ggml backends from the same directory. Same whisper.cpp pin as the
   # Windows runtime (scripts/windows-local-runtime/dependencies.json) and the
@@ -93,7 +112,7 @@ modules:
     post-install:
       # The production loader refuses symlinks, including CMake SONAME links.
       # Keep the exact SONAME paths as regular files, as the native stager does.
-      - for name in libggml-base.so.0 libggml.so.0 libwhisper.so.1; do
+      - for name in libggml-base.so.0 libggml.so.0 libwhisper.so.1 libparakeet.so.1; do
           cp -L /app/lib/justspeaktoit/$name /app/lib/justspeaktoit/$name.tmp &&
           mv -f /app/lib/justspeaktoit/$name.tmp /app/lib/justspeaktoit/$name || exit 1;
         done
@@ -112,6 +131,7 @@ modules:
       - /lib/justspeaktoit/libggml.so
       - /lib/justspeaktoit/libggml-base.so
       - /lib/justspeaktoit/libwhisper.so
+      - /lib/justspeaktoit/libparakeet.so
     sources:
       - type: git
         url: https://github.com/ggml-org/whisper.cpp.git

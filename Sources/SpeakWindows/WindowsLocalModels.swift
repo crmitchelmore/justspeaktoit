@@ -24,8 +24,11 @@ extension WindowsHostPlatform {
     /// The runtime DLLs live beside the executable in the bundle and MSIX;
     /// developer builds point `JSTI_WHISPER_RUNTIME_DIRECTORY` at a runtime build.
     package static var localRuntimeMissing: String? {
-        let library = WindowsWhisperRuntime.defaultDirectory.appendingPathComponent("whisper.dll")
-        return FileManager.default.fileExists(atPath: library.path) ? nil
+        let directory = WindowsWhisperRuntime.defaultDirectory
+        let installed = ["whisper.dll", "parakeet.dll", "jsti_cohere.dll"].allSatisfy {
+            FileManager.default.fileExists(atPath: directory.appendingPathComponent($0).path)
+        }
+        return installed ? nil
             : "This build does not include the on-device speech runtime. Use the Windows bundle or package."
     }
 
@@ -35,7 +38,7 @@ extension WindowsHostPlatform {
 
     package static func localRuntimeSummary(useGPU: Bool) -> String {
         let gpu = useGPU ? "a Vulkan GPU when available, otherwise the CPU" : "the CPU"
-        return "On-device with whisper.cpp 1.9.4 using \(gpu). Audio stays on this PC."
+        return "whisper.cpp 1.9.4: Whisper uses \(gpu). Parakeet and Cohere run on the CPU. Audio stays on this PC."
     }
 
     package static var localModelChoiceHint: String { "Choose it under Source: Local." }

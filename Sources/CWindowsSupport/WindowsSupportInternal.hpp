@@ -113,7 +113,7 @@ template<class T> struct COM {
 // from a network share or a pipe can stall indefinitely, so the speech
 // runtime, which holds its lock while whisper.cpp loads, never reads the file:
 // it waits only on the stream's buffers, and `cancelled(data)` ends every wait.
-enum class ModelStreamFailure { none, unopened, notAFile, readError };
+enum class ModelStreamFailure { none, unopened, notAFile, readError, cannotPin };
 constexpr size_t modelStreamChunk = static_cast<size_t>(1) << 20;
 constexpr size_t modelStreamPrefix = static_cast<size_t>(2) << 20;
 struct ModelStreamState;
@@ -127,7 +127,10 @@ public:
     // stream once that read returns.
     ~ModelStream();
     // Starts reading `path`; false, with `error`, when no reader could start.
-    bool open(const std::wstring &path, std::string &error);
+    bool open(const std::wstring &path, std::string &error, bool pinForReopen = false);
+    // After a successful read, the resolved local file stays read-only and
+    // non-replaceable until the stream is released. For path-only decoders.
+    std::string pinnedPath() const;
     // Waits until `bytes` are buffered or the file ended or failed; false
     // when cancelled first.
     bool wait(size_t bytes, Cancelled cancelled, void *data);

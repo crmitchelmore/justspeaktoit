@@ -28,6 +28,11 @@ def verify(manifest):
     assert len(modules) == len(manifest['modules']), 'module names must be unique'
     for module in modules.values():
         assert not module.get('build-options', {}).get('build-args'), 'build must be offline'
+    cohere = json.loads((ROOT / 'Sources/CLocalASR/Cohere/pin.json').read_text())
+    assert list(modules).index('transcribe-cpp') < list(modules).index('whisper-cpp'), 'verify both runtimes before stripping'
+    archive = modules['transcribe-cpp']['sources'][1]
+    assert archive['url'] == f"{cohere['repository']}/archive/{cohere['commit']}.tar.gz" and \
+        archive['sha256'] == cohere['sha256'], 'transcribe.cpp pin drift'
     pin = json.loads((ROOT / 'scripts/windows-local-runtime/dependencies.json').read_text())['whisperCpp']
     runtime = modules['whisper-cpp']
     source = runtime['sources'][0]
@@ -55,7 +60,7 @@ def verify(manifest):
         '--runtime-directory /app/lib/justspeaktoit '
         '--runtime-policy "$FLATPAK_BUILDER_BUILDDIR/jsti-linux-runtime-policy.json" --cleanup-runtime'
     ), 'verify closure and remove duplicates after SONAME copies, before builder stripping'
-    assert '/lib/justspeaktoit/libparakeet.so' not in runtime['cleanup'], 'guard must see all Parakeet names'
+    assert 'libparakeet.so.1' in commands[0] and '/lib/justspeaktoit/libparakeet.so' in runtime['cleanup']
     for module in modules.values():
         for source in module.get('sources', []):
             if source.get('type') == 'git':
@@ -113,14 +118,14 @@ def verify_runtime(directory, policy, cleanup=False, inspect=None):
     kept = required | variants | {gpu}
     if not kept <= names or len(variants) < target['minimumCpuVariants']:
         raise ValueError('required SONAME, CPU variant or Vulkan module missing')
-    development = {name.split('.so.')[0] + '.so' for name in required}
-    parakeet = {name for name in names if re.fullmatch(r'libparakeet\.so(?:\.[0-9]+)*', name)}
+    versioned = {name for name in required if '.so.' in name}
+    development = {name.split('.so.')[0] + '.so' for name in versioned}
     originals = {}
     for name in names:
-        for canonical in required:
+        for canonical in versioned:
             if re.fullmatch(re.escape(canonical) + r'(?:\.[0-9]+)+', name):
                 originals[name] = canonical
-    removed = parakeet | set(originals)
+    removed = set(originals)
     if names - kept - removed - development:
         raise ValueError('unexpected runtime library name')
     if not cleanup and (removed or names & development):
@@ -139,17 +144,15 @@ def verify_runtime(directory, policy, cleanup=False, inspect=None):
             raise ValueError('runtime SONAME or search path mismatch')
         if any(needed not in kept and needed not in system for needed in elf['needed']):
             raise ValueError('runtime NEEDED edge escapes retained closure')
+        if name == 'libjsti_cohere.so' and any(needed not in target['systemLibraries'] for needed in elf['needed']):
+            raise ValueError('Cohere NEEDED edge escapes the isolated CPU module')
     for name, canonical in originals.items():
         path = directory / name
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or not 0 < info.st_size <= 128 << 20 or \
                 not same_runtime_bytes(path, directory / canonical, deadline):
             raise ValueError('full-version original differs from regular SONAME copy')
-    for name in parakeet:
-        if not (directory / name).is_symlink() and not stat.S_ISREG((directory / name).lstat().st_mode):
-            raise ValueError('unexpected unused library file kind')
-    # No deletions precede complete validation. Never unlink a canonical name,
-    # CPU/Vulkan module, license, or the target of a Parakeet symlink.
+    # Only verified full-version duplicates are removed, never a canonical name.
     if cleanup:
         for name in sorted(removed):
             (directory / name).unlink()

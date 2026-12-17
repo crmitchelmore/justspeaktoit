@@ -34,14 +34,36 @@ public struct LocalModelFileArtifact: Hashable, Sendable {
     }
 }
 
-/// A catalogue Whisper entry that whisper.cpp is qualified to serve.
+/// A pinned single-file transcription model for desktop and Android.
 ///
 /// This is not a second model list. Every entry names an existing
 /// `ModelCatalog.localTranscription` identifier (the one saved in settings,
-/// profiles and History) and adds only what whisper.cpp needs: pinned GGML
-/// weights. A catalogue entry without one here is not offered by a
-/// whisper.cpp host.
+/// profiles and History) and adds the exact weights and decoder. The original
+/// type name is kept for callers; Cohere uses transcribe.cpp, not whisper.cpp.
 public struct WhisperCppModel: Hashable, Sendable {
+    public enum Decoder: String, Sendable {
+        case whisper
+        case parakeetTDT
+        case cohereTranscribe
+
+        /// Native ABI shared by the C desktop adapters and Android JNI.
+        public var nativeID: Int32 {
+            switch self {
+            case .whisper: 0
+            case .parakeetTDT: 1
+            case .cohereTranscribe: 2
+            }
+        }
+
+        public var family: String {
+            switch self {
+            case .whisper: "whisper"
+            case .parakeetTDT: "parakeet"
+            case .cohereTranscribe: "cohere"
+            }
+        }
+    }
+
     /// The shared `ModelCatalog.localTranscription` identifier.
     public let catalogueID: String
     /// Runtime-neutral name. The catalogue's display name names the Apple
@@ -51,24 +73,28 @@ public struct WhisperCppModel: Hashable, Sendable {
     /// The GGML tensor type of the pinned weights, such as `f16` or `q5_0`.
     public let quantization: String
     public let multilingual: Bool
+    public let decoder: Decoder
+    public let repository: String
+    public let revision: String
     public let artifact: LocalModelFileArtifact
 
-    public var backend: LocalModelBackend { .whisperCppGGML }
+    public var backend: LocalModelBackend {
+        decoder == .cohereTranscribe ? .transcribeCppGGUF : .whisperCppGGML
+    }
 }
 
-/// Pinned GGML weights for the catalogue Whisper entries whisper.cpp serves.
+/// Pinned weights for in-process desktop and Android transcription.
 ///
-/// Qualification rule: an entry is listed only when the upstream whisper.cpp
-/// project publishes GGML weights of the same Whisper checkpoint, pinned here
-/// by repository revision, byte count and SHA-256. The two distilled catalogue
+/// Whisper uses the upstream project's conversions. Parakeet uses the TDT
+/// decoder from the same runtime, with separately attributed Q8_0 conversions
+/// of the NVIDIA checkpoints. Cohere uses a separate GGUF loader. The two distilled Whisper catalogue
 /// entries are deliberately absent: there are no upstream whisper.cpp weights
 /// for the distilled turbo checkpoint, and whisper.cpp documents that its
 /// decoding of distilled checkpoints does not use their chunked long-form
 /// algorithm, so they are not qualified. Adding an entry needs its catalogue
 /// identifier, the upstream file's size and digest, and a Windows CI receipt.
 public enum WhisperCppModels {
-    /// The upstream whisper.cpp model repository and the immutable revision
-    /// every URL below is pinned to.
+    /// Default source for the OpenAI Whisper weights.
     public static let repository = "ggerganov/whisper.cpp"
     public static let revision = "5359861c739e955e79d9a303bcbc70fb988958b1"
 
@@ -105,7 +131,18 @@ public enum WhisperCppModels {
                 file: "ggml-large-v3-turbo-q5_0.bin", quantization: "q5_0", bytes: 574_041_195,
                 sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"),
             summary: "Near-Large accuracy, 5-bit quantised to about 550 MB. Recommended with a Vulkan GPU."
-        )
+        ),
+        parakeet(
+            FluidAudioLocalModels.parakeetTDTv2, version: "v2",
+            source: ("JoaoZaokk/parakeet-tdt-0.6b-v2-ggml", "873e1ee9a7e4871e407c77b2f413d8a5e8c0af17"),
+            bytes: 658_909_748, sha256: "668e1daca59c7a7b0c5072624e5c4abf99b84b60cee29cf2d0c82f1c9b97baa2"
+        ),
+        parakeet(
+            FluidAudioLocalModels.parakeetTDTv3, version: "v3",
+            source: ("ggml-org/parakeet-GGUF", "35156454d1a39de06863303dd209fd2bed6ee079"),
+            bytes: 668_757_119, sha256: "4d64e9e96c2792186d072fde0034df0ad670cf680a2f53069052ead827fd600e"
+        ),
+        cohereTranscribe()
     ]
 
     public static func model(forCatalogueID identifier: String) -> WhisperCppModel? {
@@ -127,10 +164,56 @@ public enum WhisperCppModels {
         let url = URL(string: "https://huggingface.co/\(repository)/resolve/\(revision)/\(pin.file)")!
         return WhisperCppModel(
             catalogueID: pin.catalogueID, displayName: pin.displayName, summary: summary,
-            quantization: pin.quantization, multilingual: true,
+            quantization: pin.quantization, multilingual: true, decoder: .whisper,
+            repository: repository, revision: revision,
             artifact: LocalModelFileArtifact(
                 url: url, filename: pin.file, byteCount: pin.bytes, sha256: pin.sha256, license: "MIT",
                 provenance: provenance
+            )
+        )
+    }
+
+    private static func parakeet(
+        _ entry: LocalTranscriptionModel, version: String,
+        source: (repository: String, revision: String), bytes: Int64, sha256: String
+    ) -> WhisperCppModel {
+        let (repository, revision) = source
+        let checkpoint = "parakeet-tdt-0.6b-\(version)"
+        let filename = "ggml-\(checkpoint)-q8_0.bin"
+        let multilingual = entry.id == FluidAudioLocalModels.parakeetTDTv3ID
+        let language = multilingual ? "Detects 25 European languages." : "English only."
+        return WhisperCppModel(
+            catalogueID: entry.id, displayName: entry.displayName,
+            summary: "\(language) Transcribes after Stop on the CPU. NVIDIA Parakeet, 8-bit (CC BY 4.0).",
+            quantization: "q8_0", multilingual: multilingual, decoder: .parakeetTDT,
+            repository: repository, revision: revision,
+            artifact: LocalModelFileArtifact(
+                url: URL(string: "https://huggingface.co/\(repository)/resolve/\(revision)/\(filename)")!,
+                filename: filename, byteCount: bytes, sha256: sha256, license: "CC-BY-4.0",
+                provenance: "NVIDIA (huggingface.co/nvidia/\(checkpoint), creativecommons.org/licenses/by/4.0/), "
+                    + "converted to GGML Q8_0 by \(repository) at \(revision)"
+            )
+        )
+    }
+
+    private static func cohereTranscribe() -> WhisperCppModel {
+        let entry = FluidAudioLocalModels.cohereTranscribe
+        let repository = "handy-computer/\(entry.modelName)-gguf"
+        let revision = "7353b6040bdc1be9e5a3823d99d5fe12afe88264"
+        let filename = "\(entry.modelName)-Q4_K_M.gguf"
+        return WhisperCppModel(
+            catalogueID: entry.id, displayName: entry.displayName,
+            summary: "Transcribes after Stop on the CPU. Choose a supported language; otherwise uses English. "
+                + "Cohere Labs, 4-bit (Apache 2.0).",
+            quantization: "q4_k_m", multilingual: true, decoder: .cohereTranscribe,
+            repository: repository, revision: revision,
+            artifact: LocalModelFileArtifact(
+                url: URL(string: "https://huggingface.co/\(repository)/resolve/\(revision)/\(filename)")!,
+                filename: filename, byteCount: 1_558_162_944,
+                sha256: "0ea56826d8bd5d74b7143a4a04e022dc1bb75452cfae49d98b6acb0c1d16a1fb",
+                license: "Apache-2.0",
+                provenance: "Cohere Labs (huggingface.co/CohereLabs/\(entry.modelName)), "
+                    + "converted to GGUF Q4_K_M by \(repository) at \(revision)"
             )
         )
     }

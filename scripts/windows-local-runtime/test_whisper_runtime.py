@@ -41,7 +41,7 @@ class PinTests(unittest.TestCase):
         self.assertIn("`" + whisper["tag"] + "`", provenance)
         rows = re.findall(r"\| `([^`]+)` \| `[^`]+` \| `([0-9a-f]{64})` \|", provenance)
         self.assertEqual({name for name, _ in rows},
-                         {"whisper.h", "ggml.h", "ggml-cpu.h", "ggml-backend.h", "ggml-alloc.h", "LICENSE"})
+                         {"whisper.h", "parakeet.h", "ggml.h", "ggml-cpu.h", "ggml-backend.h", "ggml-alloc.h", "LICENSE"})
         for name, digest in rows:
             self.assertEqual(hashlib.sha256((VENDORED / name).read_bytes()).hexdigest(), digest, name)
         self.assertEqual(dict(rows)["LICENSE"], whisper["licenseSHA256"])
@@ -86,7 +86,7 @@ class PinTests(unittest.TestCase):
         self.assertEqual([value for value in arguments if value.startswith("-D") and value not in specific
                           and "COMPILER" not in value], shared)
         self.assertIsNone(arm64["vulkanSdk"])
-        self.assertEqual(arm64["requiredModules"], ["whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"])
+        self.assertEqual(arm64["requiredModules"], ARM64_MODULES)
         self.assertIsNone(arm64["cpuVariantPattern"])
         self.assertIn(arm64["developerEnvironment"], RUNTIME.DEVELOPER_COMPONENTS)
         with self.assertRaisesRegex(RUNTIME.RuntimeError_, "no whisper.cpp runtime is pinned"):
@@ -143,6 +143,9 @@ class ImportPolicyTests(unittest.TestCase):
             self.assertNotIn("unrelated.dll", [row["name"] for row in files])
             self.assertEqual(len(files), len(target["requiredModules"]) + 4)
             self.assertEqual({row["architecture"] for row in files}, {"x64"})
+            (binaries / "jsti_cohere.dll").write_bytes(BUNDLE_TESTS.build_pe(["ggml.dll"], dll=True))
+            with self.assertRaisesRegex(RUNTIME.RuntimeError_, "jsti_cohere.dll imports ggml.dll"):
+                RUNTIME.collect(target, self.policy, binaries)
             (binaries / "ggml-vulkan.dll").unlink()
             with self.assertRaisesRegex(RUNTIME.RuntimeError_, "did not produce ggml-vulkan.dll"):
                 RUNTIME.collect(target, self.policy, binaries)
@@ -185,9 +188,9 @@ class DeveloperEnvironmentTests(unittest.TestCase):
 
 # --- main() end to end, with the external tools faked -------------------------------------
 AMD64, ARM64 = BUNDLE_TESTS.PE.IMAGE_FILE_MACHINE_AMD64, BUNDLE_TESTS.PE.IMAGE_FILE_MACHINE_ARM64
-X64_MODULES = ["whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll", "ggml-cpu-x64.dll",
+X64_MODULES = ["whisper.dll", "parakeet.dll", "jsti_cohere.dll", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll", "ggml-cpu-x64.dll",
                "ggml-cpu-sse42.dll", "ggml-cpu-haswell.dll", "ggml-cpu-icelake.dll"]
-ARM64_MODULES = ["whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"]
+ARM64_MODULES = ["whisper.dll", "parakeet.dll", "jsti_cohere.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"]
 
 
 class FakeBuildHost:
@@ -231,10 +234,18 @@ class FakeBuildHost:
             description.write_text('set(CMAKE_CXX_COMPILER "%s")\nset(CMAKE_CXX_COMPILER_ID "%s")\n'
                                    'set(CMAKE_CXX_COMPILER_VERSION "%s")\n' % (compiler[2], compiler[0], compiler[1]),
                                    encoding="utf-8")
+        elif argv[:2] == ["cmake", "--build"] and "jsti_cohere" in argv:
+            build = pathlib.Path(argv[2])
+            (build / "Release").mkdir()
+            (build / "LICENSE-transcribe.cpp.txt").write_bytes(BUNDLE_TESTS.TRANSCRIBE_NOTICES)
+            (build / "Release" / "jsti_cohere.dll").write_bytes(
+                BUNDLE_TESTS.build_pe(["KERNEL32.dll"], dll=True, machine=self.modules["jsti_cohere.dll"]))
         elif argv[:2] == ["cmake", "--build"]:
             binaries = pathlib.Path(argv[2]) / "bin" / "Release"
             binaries.mkdir(parents=True)
             for name, machine in self.modules.items():
+                if name == "jsti_cohere.dll":
+                    continue
                 imports = ["ggml-base.dll", "KERNEL32.dll", "MSVCP140.dll", "VCRUNTIME140.dll"]
                 imports += ["vulkan-1.dll"] if name == "ggml-vulkan.dll" else []
                 (binaries / name).write_bytes(BUNDLE_TESTS.build_pe(imports, dll=True, machine=machine))
@@ -273,13 +284,13 @@ class MainExecutionTests(unittest.TestCase):
 
     Only the external tools are faked. The whisper.cpp commit, repository,
     licence digest, CMake arguments and Vulkan SDK are the real pins; the
-    licence is the repository's vendored copy of the pinned text. Only the
-    JFK sample's digest is replaced, because the sample is not in this
-    repository. The runtime main() writes must then be accepted by the bundle
-    builder against the real pin file.
+    licence is the repository's vendored copy of the pinned text. The JFK
+    sample and transcribe.cpp notices are synthetic. The runtime main() writes
+    must then be accepted by the bundle builder against the same pins.
     """
 
     def setUp(self):
+        BUNDLE_TESTS.use_transcribe_notices(self)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         # main() resolves --work and --output, so compare against resolved paths.
@@ -300,6 +311,7 @@ class MainExecutionTests(unittest.TestCase):
         output, work = host.root / "output", host.root / "work"
         with mock.patch.multiple(RUNTIME, os=host.os, subprocess=host.subprocess, run=host.run, download=host.download,
                                  load_pins=lambda: json.loads(json.dumps(self.pins))), \
+                mock.patch.dict(RUNTIME.TRANSCRIBE_PIN, noticesSHA256=hashlib.sha256(BUNDLE_TESTS.TRANSCRIBE_NOTICES).hexdigest()), \
                 contextlib.redirect_stdout(io.StringIO()):
             RUNTIME.main(["--architecture", host.architecture, "--output", str(output), "--work", str(work),
                           "--jobs", "3"])
@@ -316,7 +328,7 @@ class MainExecutionTests(unittest.TestCase):
         self.assertEqual([row["name"] for row in manifest["files"]], sorted(modules))
         self.assertEqual({row["architecture"] for row in manifest["files"]}, {architecture})
         self.assertEqual(sorted(path.name for path in (output / "runtime").iterdir()),
-                         sorted(modules + ["LICENSE-whisper.cpp.txt"]))
+                         sorted(modules + ["LICENSE-whisper.cpp.txt", "LICENSE-transcribe.cpp.txt"]))
         self.assertEqual((output / "fixtures" / "jfk.wav").read_bytes(), self.fixture)
         # The bundle builder authenticates exactly this output against the real pins.
         runtime = BUNDLE_TESTS.BUILD.load_local_runtime(output, RUNTIME.HERE / "dependencies.json", architecture)
@@ -332,14 +344,18 @@ class MainExecutionTests(unittest.TestCase):
         # git subcommands follow "-C <source>" except for init; cmake's mode is its first argument.
         order = [argv[3] if argv[:2] == ["git", "-C"] else argv[1] for argv, _ in host.commands
                  if isinstance(argv, list) and argv[0] in ("git", "cmake")]
-        self.assertEqual(order, ["init", "remote", "config", "fetch", "checkout", "rev-parse", "-S", "--build"])
+        self.assertEqual(order, ["init", "remote", "config", "fetch", "checkout", "rev-parse", "-S", "--build",
+                                 "-S", "--build"])
 
     def configured(self, host, work):
-        (configure, environment), = [(argv, env) for argv, env in host.commands
-                                     if isinstance(argv, list) and argv[:2] == ["cmake", "-S"]]
+        (configure, environment), (cohere, cohere_env) = [
+            (argv, env) for argv, env in host.commands if isinstance(argv, list) and argv[:2] == ["cmake", "-S"]]
+        self.assertIs(cohere_env, environment)
+        self.assertEqual(cohere[:5], ["cmake", "-S", str(RUNTIME.COHERE), "-B", str(work / "cohere")])
+        self.assertFalse(any(arg.startswith(("-DWHISPER_", "-DGGML_")) for arg in cohere))
         self.assertEqual(configure[:5], ["cmake", "-S", str(work / "whisper.cpp"), "-B", str(work / "build")])
         (build, build_environment), = [(argv, env) for argv, env in host.commands
-                                       if isinstance(argv, list) and argv[:2] == ["cmake", "--build"]]
+                                       if isinstance(argv, list) and argv[:2] == ["cmake", "--build"] and "jsti_cohere" not in argv]
         self.assertEqual(build, ["cmake", "--build", str(work / "build"), "--config", "Release", "--parallel", "3"])
         self.assertIs(build_environment, environment)
         return configure[5:], environment

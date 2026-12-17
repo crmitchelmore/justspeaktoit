@@ -1,13 +1,17 @@
 package com.justspeaktoit.android.local
 
+import kotlinx.coroutines.sync.Mutex
 import java.net.URI
 import java.util.Locale
+
+/** The app and keyboard share a process. Keep only one ASR or cleanup model resident at a time. */
+internal val localInference = Mutex()
 
 /**
  * A downloadable model file pinned by SpeakCore: its exact URL, size and SHA-256. [catalogId] is the
  * shared `local/...` identifier every platform stores, so a choice survives a configuration transfer.
  * [minimumDeviceMemoryBytes] is set when the model is offered only on phones with at least that much
- * memory. Whisper transcription models and llama.cpp cleanup models share one store, downloader and
+ * memory. Transcription models and llama.cpp cleanup models share one store, downloader and
  * manager through this.
  */
 interface PinnedModel {

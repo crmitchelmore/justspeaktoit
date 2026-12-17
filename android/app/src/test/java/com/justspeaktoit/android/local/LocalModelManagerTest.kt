@@ -80,7 +80,7 @@ class LocalModelManagerTest {
         manager.awaitState(tiny.catalogId) { it == ModelInstallState.Installed }
         assertEquals(listOf(false, true), gateChecks.toList())
         assertTrue(manager.isInstalled(tiny.catalogId))
-        assertEquals(store.file(tiny), manager.installedFile(tiny.catalogId))
+        assertEquals(tiny to store.file(tiny), manager.installedModel(tiny.catalogId))
     }
 
     @Test
@@ -94,7 +94,7 @@ class LocalModelManagerTest {
 
         assertFalse(store.file(tiny).exists())
         assertEquals(ModelInstallState.NotDownloaded(), manager.models.value.single().state)
-        assertNull(manager.installedFile(tiny.catalogId))
+        assertNull(manager.installedModel(tiny.catalogId))
     }
 
     @Test
@@ -267,6 +267,10 @@ class LocalModelManagerTest {
         runBlocking { manager.refresh().join() }
         val item = manager.models.value.single { it.model.catalogId == turbo.catalogId }
         assertEquals(ModelInstallState.Installed, item.state)
+        assertFalse(item.usable)
+        assertNull(manager.installedModel(turbo.catalogId))
+        runBlocking { manager.remove(turbo.catalogId)?.join() }
+        assertFalse(store.file(turbo).exists())
     }
 
     private companion object {

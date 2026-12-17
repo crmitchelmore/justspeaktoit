@@ -27,11 +27,14 @@ final class FluidAudioLocalModelsTests: XCTestCase {
         XCTAssertTrue(macIDs.contains(FluidAudioLocalModels.parakeetTDTv3ID))
     }
 
-    func testParakeetModels_excludedFromWindowsAndLinux() {
-        let winIDs = Set(LocalModelHostSupport.windows.executableModels(in: ModelCatalog.localTranscription).map(\.id))
-        let linuxIDs = Set(LocalModelHostSupport.linux.executableModels(in: ModelCatalog.localTranscription).map(\.id))
-        XCTAssertFalse(winIDs.contains(FluidAudioLocalModels.parakeetTDTv2ID))
-        XCTAssertFalse(linuxIDs.contains(FluidAudioLocalModels.parakeetTDTv2ID))
+    func testParakeetModels_useTheDesktopDecoderWithoutExposingCoreMLOrRealtime() {
+        for host in [LocalModelHostSupport.windows, .linux] {
+            for model in [FluidAudioLocalModels.parakeetTDTv2, FluidAudioLocalModels.parakeetTDTv3] {
+                XCTAssertEqual(host.preferredBackend(for: model), .whisperCppGGML)
+            }
+            XCTAssertFalse(host.canExecute(.fluidAudioCoreML))
+            XCTAssertFalse(host.canExecute(model: FluidAudioLocalModels.parakeetEOU))
+        }
     }
 
     func testModelRouting_classifiesFluidAudioAsDownloadedLocal() {

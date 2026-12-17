@@ -15,12 +15,14 @@ from bundle_test_fixtures import (  # noqa: E402
     LOCAL_GRAPH,
     LOCAL_PINS,
     PE,
+    use_transcribe_notices,
     write_local_runtime,
 )
 
 
 class LocalRuntimeTests(unittest.TestCase):
     def setUp(self):
+        use_transcribe_notices(self)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = pathlib.Path(self.directory.name)
@@ -30,6 +32,15 @@ class LocalRuntimeTests(unittest.TestCase):
         runtime = BUILD.load_local_runtime(self.root, pins)
         self.assertEqual(sorted(runtime["modules"]), sorted(name.lower() for name in LOCAL_GRAPH))
         self.assertEqual(runtime["modules"]["whisper.dll"]["provenance"]["commit"], LOCAL_PINS["whisperCpp"]["commit"])
+        cohere = runtime["modules"]["jsti_cohere.dll"]["provenance"]
+        self.assertEqual(cohere["commit"], runtime["manifest"]["transcribeCpp"]["commit"])
+        self.assertIsNone(cohere["vulkanSdk"])
+
+    def test_cohere_notices_must_match_the_pinned_source(self):
+        pins = write_local_runtime(self.root)
+        (self.root / "runtime" / "LICENSE-transcribe.cpp.txt").write_bytes(b"changed")
+        with self.assertRaisesRegex(BUILD.BundleError, "transcribe.cpp notices"):
+            BUILD.load_local_runtime(self.root, pins)
 
     def test_tampered_or_unpinned_runtime_is_refused(self):
         pins = write_local_runtime(self.root)
@@ -37,7 +48,7 @@ class LocalRuntimeTests(unittest.TestCase):
         dll.write_bytes(dll.read_bytes()[:-1] + b"X")
         with self.assertRaisesRegex(BUILD.BundleError, "does not match its manifest"):
             BUILD.load_local_runtime(self.root, pins)
-        for key, value in [("commit", "0" * 40), ("cmakeArguments", ["-DGGML_VULKAN=OFF"])]:
+        for key, value in [("commit", "0" * 40), ("cmakeArguments", ["-DGGML_VULKAN=OFF"]), ("transcribeCpp", {})]:
             with tempfile.TemporaryDirectory() as other:
                 pins = write_local_runtime(pathlib.Path(other), **{key: value})
                 with self.assertRaisesRegex(BUILD.BundleError, "manifest " + key):

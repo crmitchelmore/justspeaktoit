@@ -42,7 +42,8 @@ public struct HuggingFaceWhisperModel: Codable, Hashable, Sendable, DownloadedLo
             catalogueID: id, displayName: displayName,
             summary: "Imported GGML checkpoint from \(repository), frozen at \(revision). Batch only.",
             quantization: filename.contains("-q") ? String(filename.dropLast(4).suffix(4)) : "GGML",
-            multilingual: !filename.contains(".en"), artifact: artifact
+            multilingual: !filename.contains(".en"), decoder: .whisper,
+            repository: repository, revision: revision, artifact: artifact
         )
     }
 

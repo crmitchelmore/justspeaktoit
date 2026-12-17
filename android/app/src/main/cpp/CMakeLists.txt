@@ -1,8 +1,7 @@
 # On-device model runtimes for Android, built from pinned upstream source (no prebuilt binaries).
 #
-# One shared library, libjsti_local_models.so, holds the JNI bridges and links every runtime
-# statically. ggml is added once by cmake/ggml.cmake so whisper.cpp (#1658) and llama.cpp (#1660)
-# share a single copy. See Docs/android-on-device-models.md, "Native build".
+# libjsti_local_models.so holds the JNI bridges. Whisper and llama share one ggml;
+# Cohere's incompatible patched ggml stays private to a second 64-bit module.
 cmake_minimum_required(VERSION 3.24)
 project(jsti_local_models C CXX)
 
@@ -23,7 +22,14 @@ jsti_add_whisper()
 jsti_add_llama()
 
 add_library(jsti_local_models SHARED whisper_jni.cpp llama_jni.cpp)
+set(JSTI_ASR_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../../../Sources/CLocalASR")
+target_include_directories(jsti_local_models PRIVATE "${JSTI_ASR_DIR}")
 target_link_libraries(jsti_local_models PRIVATE jsti_whisper jsti_llama android log)
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    include(cohere)
+    target_link_libraries(jsti_local_models PRIVATE jsti_cohere)
+    target_compile_definitions(jsti_local_models PRIVATE JSTI_COHERE)
+endif()
 target_compile_options(jsti_local_models PRIVATE -Wall -Wextra -Werror -fvisibility=hidden)
 # Keep only the JNI entry points exported; drop unused runtime code. 16 KB pages are required on
 # Android 15+ devices that use them (AGP passes the matching max-page-size).

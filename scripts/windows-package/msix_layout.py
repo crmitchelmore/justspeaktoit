@@ -26,7 +26,7 @@ from bundle_policy import (
     resolve_closure,
     validate_executable,
 )
-from bundle_sources import APPLICATION_HOSTS, LOCAL_RUNTIME_PINS
+from bundle_sources import APPLICATION_HOSTS, LOCAL_RUNTIME_PINS, TRANSCRIBE_PIN
 from msix_assets import render_assets
 from msix_identity import (
     FILE_NAME_FORBIDDEN,
@@ -153,6 +153,8 @@ def verify_bundle(bundle_dir, expected_commit=None):
             pinned = pins["architectures"][architecture]
             variant = re.compile(pinned["cpuVariantPattern"]) if pinned["cpuVariantPattern"] else None
             if (local.get("architecture") != architecture or local.get("commit") != pins["whisperCpp"]["commit"]
+                    or local.get("transcribeCpp") != TRANSCRIBE_PIN
+                    or sha256(entries.get("licenses/LICENSE-transcribe.cpp.txt", b"")) != TRANSCRIBE_PIN["noticesSHA256"]
                     or not set(pinned["requiredModules"]).issubset(local_names)
                     or len(set(local_names)) != len(local_names)
                     or any(name not in pinned["requiredModules"] and not (variant and variant.fullmatch(name))

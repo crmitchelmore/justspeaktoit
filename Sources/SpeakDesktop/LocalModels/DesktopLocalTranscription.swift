@@ -68,26 +68,18 @@ public enum DesktopLocalTranscription {
     public static let maximumAudioBytes = 220_000_000
     public static let maximumMinutes = 110
 
-    /// Catalogue entries the host runs through whisper.cpp, in catalogue order.
+    /// Catalogue entries with a pin for an actual native backend of this host.
     public static func models(host: LocalModelHostSupport) -> [WhisperCppModel] {
-        guard host.canExecute(.whisperCppGGML) else { return [] }
-        return host.executableModels(in: ModelCatalog.localTranscription).compactMap { entry in
-            guard entry.backends.contains(.whisperCppGGML) else { return nil }
-            return WhisperCppModels.model(forCatalogueID: entry.id)
+        host.executableModels(in: ModelCatalog.localTranscription).compactMap { entry in
+            guard let model = WhisperCppModels.model(forCatalogueID: entry.id),
+                  entry.backends.contains(model.backend), host.canExecute(model.backend) else { return nil }
+            return model
         }
     }
 
     /// Picker options keeping each catalogue identifier.
     public static func options(host: LocalModelHostSupport) -> [ModelCatalog.Option] {
-        models(host: host).map { model in
-            ModelCatalog.Option(
-                id: model.catalogueID,
-                displayName: model.displayName + " (on-device)",
-                description: model.summary,
-                latencyTier: .medium,
-                tags: [.privacy]
-            )
-        }
+        models(host: host).map(option)
     }
 
     public static func model(for identifier: String, host: LocalModelHostSupport) -> WhisperCppModel? {
@@ -95,7 +87,7 @@ public enum DesktopLocalTranscription {
         return models(host: host).first { $0.catalogueID == trimmed }
     }
 
-    /// The friendly name of a whisper.cpp selection, live or batch, or `nil`
+    /// The friendly name of a downloaded selection, live or batch, or `nil`
     /// for any other identifier. History keeps showing it even if a host stops
     /// offering it.
     public static func displayName(for identifier: String) -> String? {
@@ -125,8 +117,13 @@ public enum DesktopLocalTranscription {
             // Whisper invents text for silence. An empty recording stays empty.
             text = ""
         } else {
+            let hint: String? = switch model.decoder {
+            case .whisper: whisperLanguage(language)
+            case .parakeetTDT: nil
+            case .cohereTranscribe: FluidAudioLocalModels.resolvedCohereLanguageCode(for: language)
+            }
             let raw = try await recognizer.transcribe(
-                samples: audio.samples, modelFile: modelFile, model: model, language: whisperLanguage(language)
+                samples: audio.samples, modelFile: modelFile, model: model, language: hint
             )
             text = cleanTranscript(raw)
         }

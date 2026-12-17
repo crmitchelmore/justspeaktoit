@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the pinned whisper.cpp runtime DLLs for the Windows app on a Windows runner.
+"""Build the pinned whisper.cpp and transcribe.cpp DLLs for the Windows app on a Windows runner.
 
 For the requested architecture, installs its pinned Vulkan SDK if it has one
 (build-time only), enters its Visual Studio developer environment if it needs
@@ -22,6 +22,8 @@ import sys
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
+COHERE = HERE.parent.parent / "Sources" / "CLocalASR" / "Cohere"
+TRANSCRIBE_PIN = json.loads((COHERE / "pin.json").read_text(encoding="utf-8"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE.parent / "windows-bundle"))
 import http.client
@@ -100,6 +102,21 @@ def load_policy():
 def run(command, **kwargs):
     print("+ " + " ".join(str(part) for part in command), flush=True)
     subprocess.run([str(part) for part in command], check=True, **kwargs)
+
+
+def build_cohere(work, binaries, arguments, jobs, *, env=None):
+    """Build the same isolated CPU-only decoder for both desktop runtimes."""
+    build = work / "cohere"
+    # Reuse the architecture's generator, compiler and CRT, not Whisper's ggml flags.
+    toolchain = [arg for arg in arguments if not arg.startswith(("-DWHISPER_", "-DGGML_", "-DBUILD_SHARED_LIBS="))]
+    run(["cmake", "-S", COHERE, "-B", build] + toolchain, env=env)
+    run(["cmake", "--build", build, "--config", "Release", "--target", "jsti_cohere", "--parallel", str(jobs)], env=env)
+    module = build / "Release" / "jsti_cohere.dll" if os.name == "nt" else build / "libjsti_cohere.so"
+    shutil.copy2(module, binaries / module.name)
+    notices = build / "LICENSE-transcribe.cpp.txt"
+    if digest(notices) != TRANSCRIBE_PIN["noticesSHA256"]:
+        raise RuntimeError_("the transcribe.cpp notices differ from the pinned text")
+    return TRANSCRIBE_PIN, notices
 
 
 def download(entry, directory):
@@ -230,7 +247,8 @@ def collect(target, policy, binaries, architecture="x64"):
     files = []
     for name in expected:
         data = (binaries / name).read_bytes()
-        static, delayed = classify_imports(name, data, expected, policy, architecture)
+        allowed = [] if name == "jsti_cohere.dll" else expected
+        static, delayed = classify_imports(name, data, allowed, policy, architecture)
         image = windows_pe.PEImage(data, name)
         info = image.version_info() or {}
         files.append({"name": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
@@ -283,6 +301,7 @@ def main(argv=None):
     run(["cmake", "-S", source, "-B", build] + target["cmakeArguments"], env=environment)
     run(["cmake", "--build", build, "--config", "Release", "--parallel", str(args.jobs)], env=environment)
     binaries = build / "bin" / "Release"
+    cohere, notices = build_cohere(work, binaries, target["cmakeArguments"], args.jobs, env=environment)
     files = collect(target, policy, binaries, args.architecture)
     compiler, compiler_path = compiler_version(build)
     runtime = output / "runtime"
@@ -290,6 +309,7 @@ def main(argv=None):
     for row in files:
         shutil.copy2(binaries / row["name"], runtime / row["name"])
     shutil.copy2(license_path, runtime / "LICENSE-whisper.cpp.txt")
+    shutil.copy2(notices, runtime / notices.name)
     fixtures = output / "fixtures"
     fixtures.mkdir()
     shutil.copy2(source / fixture["path"], fixtures / "jfk.wav")
@@ -300,6 +320,7 @@ def main(argv=None):
         "version": pins["whisperCpp"]["version"],
         "commit": commit,
         "repository": pins["whisperCpp"]["repository"],
+        "transcribeCpp": cohere,
         "cmakeArguments": target["cmakeArguments"],
         "vulkanSdk": pinned_vulkan_sdk(target),
         "compiler": compiler,

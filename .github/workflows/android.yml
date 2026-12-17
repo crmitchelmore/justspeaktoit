@@ -8,6 +8,9 @@ on:
     paths:
       - android/**
       - .github/workflows/android.yml
+      - Sources/CLocalASR/**
+      - Sources/SpeakCore/WhisperCppModels.swift
+      - Sources/SpeakCore/WhisperCppAndroidExport.swift
       - Sources/SpeakCore/TranscriptCleanupPolicy.swift
       - Sources/SpeakCore/ModelCatalog.swift
       - Sources/SpeakCore/ModelRetirements.swift

@@ -104,7 +104,9 @@
     <string name="download_failure_host">The download was redirected to an unexpected server, so it was stopped.</string>
     <string name="download_failure_verification">The downloaded file did not match its expected size and checksum, so it was deleted.</string>
     <string name="download_failure_storage">There is not enough free space for this model.</string>
-    <string name="privacy_cloud">Audio is uploaded to %1$s with your key and transcribed by %2$s. It is deleted from this phone afterwards.</string>
+    <string name="privacy_cloud">After you stop, audio goes to %1$s with your key for transcription by %2$s. To save it for playback or retry, turn on History and “Keep recordings in History”.</string>
+    <string name="privacy_cloud_kept">After you stop, audio goes to %1$s with your key for transcription by %2$s. With “Keep recordings in History” on, you can play or retry the recording until the entry is removed.</string>
+    <string name="privacy_cloud_live">Audio streams to %1$s with your key for live transcription by %2$s. “Keep recordings in History” does not save completed live audio.</string>
     <string name="privacy_cloud_generic">Audio is uploaded to the cloud provider you chose, using your key.</string>
     <string name="status_mode_needs_key">Add your %1$s key in Settings to use %2$s.</string>
     <string name="state_transcribing">Transcribing with %1$s…</string>
@@ -137,7 +139,7 @@
     <string name="settings_keys_empty_errors">No key failed its last check.</string>
     <string name="settings_keys_empty_set">No API key is saved yet.</string>
     <string name="settings_transfer_title">Export and import</string>
-    <string name="settings_transfer_note">Save your settings, profiles, corrections and History, with any kept recordings, to a file you can import on another phone, Mac or iPhone. Importing shows what will change first, and adds to what you have rather than deleting it.</string>
+    <string name="settings_transfer_note">Save your settings, profiles, corrections and History, with any kept recordings, to a ZIP file. Anyone with this file can read the transcripts and play the included recordings. Importing shows what will change first, and adds to what you have rather than deleting it.</string>
     <string name="settings_transfer_export_keys">Include API keys</string>
     <string name="settings_transfer_export_keys_warning">API keys are written to the file unencrypted. Anyone with the file can use them, so keep it private.</string>
     <string name="settings_transfer_export">Export</string>
@@ -427,7 +429,7 @@
     <string name="settings_dynamic_color_label">Wallpaper colours</string>
     <string name="settings_dynamic_color_note">Match the app\'s colours to your wallpaper instead of the Just Speak to It orange.</string>
     <string name="settings_keep_recordings_title">Keep recordings in History</string>
-    <string name="settings_keep_recordings_note">Finished cloud recordings stay with their History entry so you can play them back or transcribe them again. They go when the entry is deleted or History\'s retention removes it.</string>
+    <string name="settings_keep_recordings_note">With History on, recordings transcribed after you stop stay with their entry for playback or retry. They go when you delete the entry or it expires. This does not save completed live audio.</string>
     <string name="settings_resources_title">System resources in use</string>
     <string name="settings_resources_note">What the app holds right now, why, and since when. Release stops it.</string>
     <string name="settings_resources_releasing">Releasing…</string>

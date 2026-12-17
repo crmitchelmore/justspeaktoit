@@ -109,6 +109,7 @@ data class DictationUiState(
     val transcribingEntryId: String? = null,
     /** Personal corrections, in the order they apply. */
     val corrections: List<CorrectionRule> = emptyList(),
+    val spokenFormatting: SpokenFormatting = SpokenFormatting(),
     /** The read-aloud pronunciation dictionary in effect, the shared defaults until edited. */
     val pronunciations: List<PronunciationEntry> = emptyList(),
     /** The read-aloud voice, a `VoiceSelection` encoding. */

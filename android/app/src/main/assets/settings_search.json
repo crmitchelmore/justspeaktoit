@@ -196,6 +196,29 @@
       "title" : "Pronunciation dictionary"
     },
     {
+      "id" : "android.spokenFormatting",
+      "keywords" : [
+        "dictation style",
+        "spoken formatting",
+        "email",
+        "handles",
+        "bullets",
+        "new line",
+        "Verbatim",
+        "Casual",
+        "Polished",
+        "Notes"
+      ],
+      "section" : "transcription",
+      "sectionTitle" : "Transcription",
+      "settingKeys" : [
+        "spokenFormattingEnabled",
+        "dictationStylePreset"
+      ],
+      "summary" : "Choose a dictation style for the app and keyboard. Runs on this phone before cleanup.",
+      "title" : "Spoken punctuation and lists"
+    },
+    {
       "id" : "android.cleanup",
       "keywords" : [
         "post-processing",

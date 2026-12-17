@@ -56,6 +56,8 @@ object AutomationIds {
     const val HISTORY_SPEAKER_SAVE = "history.speaker.save"
     const val HISTORY_SPEAKER_YOU = "history.speaker.you"
     const val SETTINGS_BACK = "settings.back"
+    const val SETTINGS_SPOKEN_FORMATTING = "settings.spokenFormatting"
+    fun dictationStyle(id: String) = "settings.dictationStyle.$id"
     const val SETTINGS_DOWNLOADED_MOBILE_DATA = "settings.downloadedModels.mobileData"
     const val SETTINGS_DOWNLOADED_UNAVAILABLE = "settings.downloadedModels.unavailable"
     const val MODE_CHOOSE_DOWNLOADED_MODEL = "dictation.mode.chooseDownloadedModel"

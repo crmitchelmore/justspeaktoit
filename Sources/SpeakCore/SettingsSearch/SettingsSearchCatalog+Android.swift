@@ -81,6 +81,15 @@ extension SettingsSearchCatalog {
             settingKeys: ["pronunciationDictionary"], platforms: .android
         ),
         SettingsSearchEntry(
+            id: "android.spokenFormatting", title: "Spoken punctuation and lists", section: .transcription,
+            systemImage: "textformat",
+            summary: "Choose a dictation style for the app and keyboard. Runs on this phone before cleanup.",
+            keywords: ["dictation style", "spoken formatting", "email", "handles", "bullets", "new line"]
+                + DictationStylePreset.allCases.map(\.displayName),
+            settingKeys: [ApplicationPreferenceKey.spokenFormattingEnabled.rawValue,
+                          ApplicationPreferenceKey.dictationStylePreset.rawValue], platforms: .android
+        ),
+        SettingsSearchEntry(
             id: "android.cleanup", title: "Clean up transcripts", section: .postProcessing,
             systemImage: "wand.and.stars",
             summary: "Send the final transcript to the chosen cleanup model to fix punctuation and filler words.",

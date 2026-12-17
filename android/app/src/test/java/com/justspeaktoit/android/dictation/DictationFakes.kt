@@ -415,6 +415,7 @@ internal class MemoryPrefs(
     override var keepRecordings: Boolean = false,
     override var languageId: String? = null,
     override var corrections: List<CorrectionRule> = emptyList(),
+    override var spokenFormatting: SpokenFormatting = SpokenFormatting(),
     override var pronunciations: List<PronunciationEntry>? = null,
     override var readAloudVoice: String? = null,
     override var learnCorrections: Boolean = true,

@@ -1,6 +1,7 @@
 package com.justspeaktoit.android.cloud
 
 import com.justspeaktoit.android.dictation.DictationLanguages
+import com.justspeaktoit.android.dictation.SpokenFormatting
 import com.justspeaktoit.android.settings.SettingsSearchAsset
 import org.json.JSONArray
 import org.json.JSONObject
@@ -158,6 +159,23 @@ class CloudCatalogParityTest {
         CloudCatalog.cleanupModels.filterNot { it.isOpenRouter }.map { it.cloudProvider }.distinct().forEach { provider ->
             assertEquals(provider.id, urls[provider.id], "${provider.baseUrl}/chat/completions")
         }
+    }
+
+    @Test
+    fun testSpokenFormatting_matchesSwiftStylesDefaultsAndOrderedCommands() {
+        val formatting = asset.getJSONObject("spokenFormatting")
+        val expected = formatting.getJSONArray("styles").objects().map {
+            Triple(it.getString("id"), it.getString("displayName"), it.getString("summary"))
+        }
+        assertEquals(expected, DictationStylePreset.entries.map { Triple(it.id, it.displayName, it.summary) })
+        assertEquals(formatting.getString("defaultStyle"), SpokenFormatting().style.id)
+        assertEquals(formatting.getBoolean("enabled"), SpokenFormatting().enabled)
+        fun replacements(name: String) = formatting.getJSONArray(name).let { rules ->
+            (0 until rules.length()).map { rules.getJSONArray(it).let { rule -> rule.getString(0) to rule.getString(1) } }
+        }
+        assertEquals(replacements("numberedItems"), GeneratedCloudCatalog.spokenNumberedItems)
+        assertEquals(replacements("punctuation"), GeneratedCloudCatalog.spokenPunctuation)
+        assertEquals(replacements("spacing"), GeneratedCloudCatalog.spokenSpacing)
     }
 
     @Test

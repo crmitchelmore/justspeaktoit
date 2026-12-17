@@ -64,6 +64,8 @@ internal object ConfigExporter {
     private fun settings(prefs: DictationPreferences): List<ArchiveRecord> = listOf(
         SharedSettings.KEEP_AUDIO to prefs.keepAudioOnCancel,
         SharedSettings.CLEANUP_ENABLED to prefs.cleanupEnabled,
+        SharedSettings.SPOKEN_FORMATTING to prefs.spokenFormatting.enabled,
+        SharedSettings.DICTATION_STYLE to prefs.spokenFormatting.style.id,
         SharedSettings.LANGUAGE to DictationLanguages.normalized(prefs.languageId),
         // The shared key holds a downloaded model's `local/post-processing/...` ID too, as the desktop's does.
         SharedSettings.CLEANUP_MODEL to

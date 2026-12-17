@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,11 +70,13 @@ import com.justspeaktoit.android.cloud.CleanupModelPicker
 import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudModel
 import com.justspeaktoit.android.cloud.CloudProvider
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.cloud.OpenRouterBrowser
 import com.justspeaktoit.android.cloud.OpenRouterDiscovery
 import com.justspeaktoit.android.corrections.CorrectionRule
 import com.justspeaktoit.android.dictation.DictationUiState
 import com.justspeaktoit.android.dictation.SilenceSettings
+import com.justspeaktoit.android.dictation.SpokenFormatting
 import com.justspeaktoit.android.readaloud.PronunciationEntry
 import com.justspeaktoit.android.readaloud.VoiceSelection
 import com.justspeaktoit.android.sendtomac.SendToMacState
@@ -112,6 +115,7 @@ class SettingsActions(
     val onReleaseEverything: () -> Unit = {},
     val onChooseLanguage: (String) -> Unit = {},
     val onCorrectionsChanged: (List<CorrectionRule>) -> Unit = {},
+    val onSpokenFormattingChanged: (SpokenFormatting) -> Unit = {},
     val onPronunciationsChanged: (List<PronunciationEntry>) -> Unit = {},
     val onReadAloudVoiceChanged: (VoiceSelection) -> Unit = {},
     val onLearnCorrectionsChanged: (Boolean) -> Unit = {},
@@ -302,6 +306,9 @@ fun SettingsScreen(
 
             SectionTitle(R.string.settings_language_title, anchor("android.language"))
             LanguageRow(state.languageId, actions.onChooseLanguage)
+
+            HorizontalDivider()
+            SpokenFormattingSection(state.spokenFormatting, actions.onSpokenFormattingChanged, anchor("android.spokenFormatting"))
 
             HorizontalDivider()
             SectionTitle(R.string.settings_cloud_model_title, anchor("android.cloudModel"))
@@ -662,6 +669,41 @@ fun SettingsScreen(
             if (reporting) {
                 val facts = remember { IssueFacts.forSettings(AndroidIssueEnvironment.current(context)) }
                 IssueReportDialog(facts) { reporting = false }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpokenFormattingSection(format: SpokenFormatting, onChange: (SpokenFormatting) -> Unit, modifier: Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().testTag(AutomationIds.SETTINGS_SPOKEN_FORMATTING)
+            .toggleable(value = format.enabled, role = Role.Switch) { onChange(format.copy(enabled = it)) },
+    ) {
+        Text(
+            stringResource(R.string.settings_spoken_formatting_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = format.enabled, onCheckedChange = null)
+    }
+    Text(stringResource(R.string.settings_spoken_formatting_note), style = MaterialTheme.typography.bodyMedium)
+    if (!format.enabled) return
+    Column(Modifier.selectableGroup()) {
+        DictationStylePreset.entries.forEach { style ->
+            val selected = style == format.style
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().testTag(AutomationIds.dictationStyle(style.id))
+                    .selectable(selected = selected, role = Role.RadioButton) { onChange(format.copy(style = style)) }
+                    .padding(vertical = 8.dp),
+            ) {
+                RadioButton(selected = selected, onClick = null)
+                Column(Modifier.padding(start = 8.dp)) {
+                    Text(style.displayName)
+                    Text(style.summary, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
     }

@@ -22,6 +22,7 @@ import com.justspeaktoit.android.dictation.RecognitionMode
 import com.justspeaktoit.android.dictation.RecorderRetirement
 import com.justspeaktoit.android.dictation.SessionRequests
 import com.justspeaktoit.android.dictation.SilenceSettings
+import com.justspeaktoit.android.dictation.SpokenFormatting
 import com.justspeaktoit.android.dictation.ViewModelHarness
 import com.justspeaktoit.android.local.LocalTranscriber
 import com.justspeaktoit.android.resources.SystemResourceKind
@@ -64,6 +65,7 @@ class KeyboardLiveDictationTest {
     private val states = MutableStateFlow<DictationState>(DictationState.Idle)
     private val seen = mutableListOf<DictationState>()
     private var rules = emptyList<CorrectionRule>()
+    private var formatting = SpokenFormatting()
     private var finishTimeoutMs = KeyboardPolicy.FINISH_TIMEOUT_MS
     private val localTranscriber = FakeLocalTranscriber()
     private val downloadedModels = mutableMapOf<String, File>()
@@ -81,6 +83,7 @@ class KeyboardLiveDictationTest {
             scope = scope,
             cacheDir = cacheDir,
             corrections = { rules },
+            formatting = { formatting },
             silence = { SilenceSettings() },
             onState = {
                 seen += it
@@ -116,6 +119,20 @@ class KeyboardLiveDictationTest {
         val model = CloudCatalog.liveTranscriptionModels.first { it.provider == provider }
         onMain { keyboard.start(model, "en-GB") }
         return live.last
+    }
+
+    @Test
+    fun testSpokenFormatting_leavesPartialsAndCorrectionSpellingsLiteral() {
+        formatting = SpokenFormatting(enabled = true)
+        rules = listOf(CorrectionRule("New Line", listOf("publisher")))
+        val client = start(CloudProvider.OpenAI)
+        ViewModelHarness.await(client.connected)
+        client.listener.onPartial("hello comma")
+        await { (it as? DictationState.Listening)?.partial == "hello comma" }
+        onMain { keyboard.stop() }
+        ViewModelHarness.await(client.finished)
+        client.listener.onEnd(LiveOutcome.Completed("hello comma publisher"))
+        assertEquals(DictationState.Done(RecognitionMode.Cloud, "Hello, New Line"), await { !it.isActive })
     }
 
     @Test

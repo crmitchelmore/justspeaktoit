@@ -18,6 +18,8 @@ object RawConfigurationValues {
         "localCleanupModel" to state.localCleanup.selectedId,
         "preferredLocale" to state.languageId,
         "personal_corrections" to corrections(state.corrections),
+        "spokenFormattingEnabled" to state.spokenFormatting.enabled,
+        "dictationStylePreset" to state.spokenFormatting.style.id,
         "cleanup_enabled" to state.cleanupEnabled,
         "cleanup_model" to state.cleanupModel.selectionId,
         "cleanupModelDiscoveryEnabled" to state.cleanupModelDiscoveryEnabled,

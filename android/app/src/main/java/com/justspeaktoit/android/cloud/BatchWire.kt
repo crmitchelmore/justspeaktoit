@@ -258,7 +258,9 @@ object BatchWire {
      * `results.channels[0].alternatives[0].transcript`; empty when Deepgram heard nothing. With [diarize],
      * `Speaker N:` turns from `results.utterances` when more than one speaker was heard.
      */
-    fun deepgramText(body: String, diarize: Boolean = false): String = parse {
+    fun deepgramText(body: String): String = deepgramText(body, diarize = false)
+
+    fun deepgramText(body: String, diarize: Boolean): String = parse {
         val results = JSONObject(body).optJSONObject("results")
         val alternative = results?.optJSONArray("channels")?.optJSONObject(0)
             ?.optJSONArray("alternatives")?.optJSONObject(0)

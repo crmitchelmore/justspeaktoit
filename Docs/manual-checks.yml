@@ -759,6 +759,7 @@ sessions:
         build: "Just Speak to It for Mac, the first Alpha build that adds Browse OpenRouter models to dictation profiles"
         steps:
           - "Open Settings \u203a Post-processing, choose Remote, click Browse OpenRouter models\u2026 under Remote Post-processing Model, turn on Discover OpenAI cleanup models via OpenRouter, click a model, check its Pricing and Temperature, then click Use for cleanup."
+          - "Reopen the browser. Search for a nonsense phrase, check that zero of the total models are shown, then click Clear filters. The list should return without refreshing or changing the selection."
           - "Open Settings \u203a Transcription, choose Remote Streaming and read the Remote Streaming Model help text."
           - "Switch to Remote Batch, click Browse OpenRouter models\u2026 under Remote Batch Model, click any model and click Use for transcription."
           - "Open Settings \u203a Profiles, edit a profile, set Transcription to Remote Batch and Polish to Enabled, and use Browse OpenRouter models\u2026 under Batch Model and under Polish Model."
@@ -1804,6 +1805,7 @@ sessions:
         steps:
           - "Open Settings \u203a Post-Processing: check the native models are listed with Browse OpenRouter models\u2026 below them and no OpenRouter row."
           - "Tap Browse OpenRouter models\u2026, turn on Discover OpenAI cleanup models via OpenRouter, search for gpt, tap a model, check its Pricing, then tap Use for cleanup."
+          - "Reopen the browser and enter a query with no matches. Check the shown and total counts, then tap Clear filters. The catalogue should return without refreshing or changing the selection."
           - "Open Settings \u203a Transcription, choose Remote and Batch, tap Browse OpenRouter models\u2026 under Remote Batch Model, tap any model and tap Use for transcription."
         expected: "Each link opens a searchable list with provider and price filters, and each model opens a page with its pricing. After choosing, Post-Processing lists OpenRouter \u203a the chosen model with a tick, and Remote Batch Model shows the chosen OpenRouter model."
         final_gate: true
@@ -1832,6 +1834,7 @@ sessions:
           - "Make History entries over at least two days with two different models, including one that failed (for example with flight mode on)."
           - "In History search for a word from one transcript, then for part of a model name."
           - "Tap the filter button: turn on Errors only, then choose one model, then turn on Limit by date and set From and To to yesterday."
+          - "Tap Today. Verify both dates change, the search, model and error choices stay set, and VoiceOver reads the model, error constraint and day on the filter button. With matches, check Sessions shows matches out of all entries. Reset Filters should look neutral."
           - "Choose filters that match nothing and tap Clear Search and Filters. Then close the app and reopen History."
           - "With VoiceOver on, swipe through the filter sheet."
         expected: "Search matches transcript text and model names. Errors only shows only failed entries, the model filter shows only that model, and the date range includes entries from the whole of each chosen day, early morning and late evening alike. No matches offers Clear Search and Filters, which restores every entry. Every entry is still there after reopening. VoiceOver reads each toggle, picker and date with its name and state."
@@ -2183,6 +2186,7 @@ sessions:
           - "Make History entries over at least two days in Cloud mode with two models and in On-device mode, including one that fails (for example Cloud in flight mode)."
           - "Open History and search for a word from one transcript, then for part of a model name such as \"Whisper\"."
           - "Clear the search. Choose a model from the Model button, then tap Errors only, then set From and To to the same earlier day."
+          - "Type a search term, tap Today and check that only the two dates change and the results include only today. TalkBack should name the Today button."
           - "Open From again and tap Any day; then tap Clear filters."
           - "Rotate the phone with a filter set, then close the app and reopen History."
           - "With TalkBack on, move through the search field, filter buttons and the summary line."
@@ -2728,7 +2732,7 @@ sessions:
         build: "Just Speak to It for Android, the signed APK from an Alpha that includes the #1618 OpenRouter cleanup browser"
         steps:
           - "Settings \u203a Clean up transcripts: open the cleanup model picker. Check native-provider models are listed first, followed by a separate Browse OpenRouter models\u2026 row."
-          - "Tap Browse OpenRouter models\u2026, search for a made-up name, then clear it; choose a provider and turn on Zero listed prices, then turn it off and choose All providers."
+          - "Tap Browse OpenRouter models\u2026, choose a provider and turn on Zero listed prices. Search for a made-up name, then tap Clear filters. Verify the full list returns with All providers, no price filter and no refresh."
           - "Open a model: read its pricing, context, speed and strengths, then tap Use for cleanup. Reopen the picker and check the Browse row."
           - "With TalkBack on, repeat the search and open a model's details, then use Back to return to the browser and to the picker."
         expected: "The browser lists only OpenRouter models, the result count changes as you search and filter, and no matches shows a clear message. The details page shows pricing (or says it is not listed) before choosing. After choosing, the Browse row shows OpenRouter \u203a the model name and cleanup uses it. TalkBack reads every control's name and state, announces the result count, and Back goes details, browser, picker."

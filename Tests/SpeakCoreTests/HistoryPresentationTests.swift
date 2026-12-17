@@ -49,6 +49,18 @@ final class HistoryPresentationTests: XCTestCase {
         XCTAssertFalse(range.contains(calendar.date(byAdding: .second, value: 1, to: range.upperBound)!))
     }
 
+    func testDayRange_includesFractionalSecondsButNotNextMidnightOnBothClockChanges() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/London"))
+        for (month, day, hours) in [(3, 29, 23), (10, 25, 25)] {
+            let start = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: month, day: day)))
+            let next = start.addingTimeInterval(Double(hours * 3600))
+            let range = HistorySearchQuery.normalizedDayRange(from: start, through: start, calendar: calendar)
+            XCTAssertTrue(range.contains(next.addingTimeInterval(-0.001)))
+            XCTAssertFalse(range.contains(next))
+        }
+    }
+
     private func makeItem(
         raw: String,
         processed: String? = nil,

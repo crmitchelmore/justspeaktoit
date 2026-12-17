@@ -123,7 +123,9 @@ class HistorySyncService(
     suspend fun signIn(openBrowser: (String) -> Boolean) {
         val client = client ?: return
         if (_status.value.signingIn) return
-        _status.update { it.copy(signingIn = true, problem = null) }
+        _status.update {
+            it.copy(signingIn = true, problem = null, lastSuccessfulSyncMs = if (it.signedIn) it.lastSuccessfulSyncMs else null)
+        }
         val signedIn = try {
             withContext(io) {
                 signInPage(client)?.let { page ->
@@ -228,7 +230,10 @@ class HistorySyncService(
             val account = client.currentUserRecordName(session)
             admitted()
             // Another Apple ID: this device's cursor and acknowledgements belong to the old one.
-            store.updateState { if (it.account == account) it else it.forgetAccountData().copy(account = account) }
+            val bound = store.updateState {
+                if (it.account == account) it else it.forgetAccountData().copy(account = account)
+            }
+            _status.update { it.copy(lastSuccessfulSyncMs = bound.lastSuccessfulSyncMs) }
             client.createZone(HistorySchema.ZONE, session)
             val transport = transportFor(client, session)
             store.synchronizeDeletions(account, transport, admitted)

@@ -132,6 +132,30 @@ class WebAuthTokenRestoreTest {
     }
 
     @Test
+    fun testFailedSyncShowsOnlyTheBoundAccountsLastSuccess() = runBlocking {
+        for (account in listOf("_abc", "_previous")) {
+            val state = MemoryFile()
+            state.text = HistorySyncStateCodec.encode(
+                HistorySyncState(enabled = true, account = account, lastSuccessfulSyncMs = 123L),
+            )
+            var firstRequest = true
+            val http = FakeHttp {
+                if (firstRequest) {
+                    firstRequest = false
+                    accepted()
+                } else {
+                    expired()
+                }
+            }
+            val service = service(http, MemoryTokens("live"), MemoryBackup(), state)
+            service.prepare()
+            service.sync()
+            assertEquals(HistorySyncProblem.SignedOut, service.status.value.problem)
+            assertEquals(if (account == "_abc") 123L else null, service.status.value.lastSuccessfulSyncMs)
+        }
+    }
+
+    @Test
     fun testSignOut_deletesTheBackedUpToken() = runBlocking {
         val backup = MemoryBackup("restored")
         val service = service(FakeHttp(accepted), MemoryTokens(), backup)

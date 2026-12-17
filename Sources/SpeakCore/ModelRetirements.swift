@@ -31,9 +31,7 @@ public struct ModelRetirement: Sendable, Equatable {
     /// What changes for someone who moves to the successor.
     public let migrationNote: String
 
-    public var shutdownDate: Date {
-        Self.utcDate(shutdownDay) ?? .distantFuture
-    }
+    public let shutdownDate: Date
 
     public func isRetired(at date: Date) -> Bool {
         date >= shutdownDate
@@ -46,6 +44,7 @@ public struct ModelRetirement: Sendable, Equatable {
         self.id = id
         self.mode = mode
         self.shutdownDay = shutdownDay
+        self.shutdownDate = Self.utcDate(shutdownDay) ?? .distantFuture
         self.successorID = successorID
         self.recommendedID = recommendedID
         self.migrationNote = migrationNote
@@ -57,11 +56,17 @@ public struct ModelRetirement: Sendable, Equatable {
     }
 
     static func utcDate(_ day: String) -> Date? {
-        let parts = day.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
+        let parts = day.split(separator: "-", omittingEmptySubsequences: false)
+        guard day.utf8.count == 10, parts.count == 3,
+              let year = Int(parts[0]), let month = Int(parts[1]), let dayOfMonth = Int(parts[2]),
+              let utc = TimeZone(secondsFromGMT: 0) else { return nil }
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        calendar.timeZone = utc
+        let components = DateComponents(year: year, month: month, day: dayOfMonth)
+        guard let midnight = calendar.date(from: components) else { return nil }
+        let actual = calendar.dateComponents([.year, .month, .day], from: midnight)
+        guard let validYear = actual.year, let validMonth = actual.month, let validDay = actual.day else { return nil }
+        return String(format: "%04d-%02d-%02d", validYear, validMonth, validDay) == day ? midnight : nil
     }
 
     private static func displayDay(_ day: String) -> String {
@@ -138,8 +143,10 @@ public enum ModelRetirements {
     /// selections at once rather than on their shutdown day.
     static let postProcessing: [ModelRetirement] = []
 
+    private static let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
     public static func retirement(for id: String) -> ModelRetirement? {
-        all.first { $0.id == id }
+        byID[id]
     }
 
     /// The successor a saved selection should use now, if its model has shut down.

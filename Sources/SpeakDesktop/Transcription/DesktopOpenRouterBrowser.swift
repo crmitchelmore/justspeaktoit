@@ -30,8 +30,6 @@ package struct DesktopOpenRouterBrowser: Equatable, Sendable {
     }
 
     package static let detailsLinkTitle = "Model details on OpenRouter"
-    package static let listedPricesNote =
-        "These are the provider's listed values. Units vary by model; check OpenRouter before use."
 
     package let purpose: OpenRouterModelBrowserCatalog.Purpose
     /// Only items the native picker can select; the order is the shared catalogue's.
@@ -87,7 +85,7 @@ package struct DesktopOpenRouterBrowser: Equatable, Sendable {
             lines.append(OpenRouterModelBrowserCatalog.pricingCaveat)
         } else if !item.listedPrices.isEmpty {
             lines += item.listedPrices.keys.sorted().map { "\($0): \(item.listedPrices[$0] ?? "")" }
-            lines.append(listedPricesNote)
+            lines.append(OpenRouterModelBrowserCatalog.listedPricesNote)
         } else {
             lines.append(OpenRouterModelBrowserCatalog.pricingUnlisted)
         }

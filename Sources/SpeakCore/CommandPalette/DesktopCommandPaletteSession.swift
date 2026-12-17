@@ -19,6 +19,7 @@ public final class CommandPaletteHistorySnapshot: @unchecked Sendable {
 
     private let lock = NSLock()
     private var stored: [CommandPaletteHistoryItem] = []
+    private var revision: UInt64 = 0
 
     public init() {}
 
@@ -26,8 +27,15 @@ public final class CommandPaletteHistorySnapshot: @unchecked Sendable {
         get { lock.withLock { stored } }
         set {
             let bounded = Array(newValue.prefix(Self.limit))
-            lock.withLock { stored = bounded }
+            lock.withLock {
+                stored = bounded
+                revision &+= 1
+            }
         }
+    }
+
+    fileprivate func snapshot() -> (items: [CommandPaletteHistoryItem], revision: UInt64) {
+        lock.withLock { (stored, revision) }
     }
 }
 
@@ -45,6 +53,7 @@ public final class DesktopCommandPaletteSession {
 
     private var search: CommandPaletteSearch
     private let history: CommandPaletteHistorySnapshot
+    private var indexedRevision: UInt64 = 0
     private var shown: [CommandPaletteSearch.Item] = []
     private var recents: [String] = []
 
@@ -63,7 +72,11 @@ public final class DesktopCommandPaletteSession {
     /// Ranked rows for `query`. An empty query offers every action, recent
     /// History and recent then suggested settings.
     public func results(for query: String) -> [Row] {
-        search = search.replacingHistory(history.items)
+        let snapshot = history.snapshot()
+        if snapshot.revision != indexedRevision {
+            search = search.replacingHistory(snapshot.items)
+            indexedRevision = snapshot.revision
+        }
         let rows = search.rows(for: query, recentSettingIDs: recents).prefix(Self.maximumRows)
         shown = rows.map(\.item)
         return rows.map(Self.row)

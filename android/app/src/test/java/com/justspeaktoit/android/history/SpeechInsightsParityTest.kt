@@ -37,6 +37,19 @@ class SpeechInsightsParityTest {
     }
 
     @Test
+    fun testFillers_chooseLongestNonEmptyPhraseForPreparedAndUnsortedVocabularies() {
+        val vocabulary = definitions.copy(fillerPhrases = listOf("sort", " ", "Sort of", "of"))
+        val tokens = listOf("sort", "of", "sort")
+        val phrases = listOf(listOf("sort"), emptyList(), listOf("sort", "of"), listOf("of"))
+        assertEquals(mapOf("sort of" to 1, "sort" to 1), SpeechTokenizer.countFillers(tokens, phrases))
+        val summary = SpeechInsightsEngine.summarize(
+            listOf(SpeechSession("1", 0, 2.0, "sort of sort"), SpeechSession("2", 1000, 1.0, "sort of")),
+            vocabulary,
+        )
+        assertEquals(listOf(TermCount("sort of", 2), TermCount("sort", 1)), summary.topFillers)
+    }
+
+    @Test
     fun testSummarize_matchesSpeakCoreNumbers() {
         val summary = SpeechInsightsEngine.summarize(sessions, definitions)
 

@@ -129,6 +129,24 @@ final class WatchCaptureQueueTests: XCTestCase {
         XCTAssertEqual(queue.captures[0].status, .failed)
     }
 
+    func testTranscribedAckDuringBackoff_preventsScheduledRetryEvenIfAudioRemains() throws {
+        let queue = self.makeQueue()
+        let id = self.recordedAudio()
+        queue.enqueue(id: id, createdAt: Date(), duration: 1)
+        self.transport.outstanding.remove(id)
+        queue.transferFinished(id: id, error: TransferError())
+        let retry = try XCTUnwrap(self.scheduled.first)
+
+        queue.handleAck(WatchCaptureAck(id: id, outcome: .transcribed))
+        XCTAssertEqual(self.persisted.last?.first?.status, .transcribed)
+        XCTAssertEqual(self.removed, [self.audioURL(id)])
+        self.files.insert(self.audioURL(id)) // Model a failed file deletion, not a missing-file guard.
+        retry.action()
+
+        XCTAssertEqual(queue.captures.first?.status, .transcribed)
+        XCTAssertEqual(self.transport.transfers.count, 1)
+    }
+
     func testTransferSuccess_retainsAudioUntilTranscribedAck() {
         let queue = self.makeQueue()
         let id = self.recordedAudio()

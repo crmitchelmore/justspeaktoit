@@ -1,4 +1,5 @@
-// About page: build details, links and tip links the host supplies before the window runs.
+// Build details and HTTPS links the host supplies before the window runs.
+#include "WindowsWindowInternal.hpp"
 #include "WindowsWindowAboutPage.hpp"
 
 namespace jsti_window {
@@ -24,6 +25,11 @@ bool copyLinks(const JSTIAboutLink *links, size_t count, std::vector<AboutLink> 
 
 const AboutPageState &aboutState() { return about; }
 
+bool AboutLink::open(HWND owner) const {
+    const auto result = ShellExecuteW(owner, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    return reinterpret_cast<INT_PTR>(result) > 32;
+}
+
 } // namespace jsti_window
 
 int jsti_window_configure_about(const char *details, const JSTIAboutLink *links, size_t count) {
@@ -46,5 +52,15 @@ int jsti_window_configure_tip_links(const JSTIAboutLink *links, size_t count) {
     std::lock_guard<std::mutex> lock(state.mutex);
     if (state.running) return -1;
     about.tipLinks = std::move(copied);
+    return 0;
+}
+
+int jsti_window_configure_azure_guide(const char *title, const char *url) {
+    const JSTIAboutLink guide{title, url};
+    std::vector<AboutLink> copied;
+    if (!copyLinks(&guide, 1, copied)) return -1;
+    std::lock_guard<std::mutex> lock(state.mutex);
+    if (state.running) return -1;
+    about.azureGuide = std::move(copied.front());
     return 0;
 }

@@ -10,6 +10,7 @@
 /* Transcription > Model, and General > Microphone. */
 GtkWidget *models_group(void);
 GtkWidget *microphone_group(void);
+void models_set_azure_guide(GtkWidget *button);
 void models_refresh_actions(gboolean idle);
 /* The selected rows' display names, or NULL. */
 const char *models_model_name(void);

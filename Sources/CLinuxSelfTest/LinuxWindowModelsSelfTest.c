@@ -6,7 +6,15 @@ int32_t model_picker_self_test(char *error, size_t capacity) {
     if (g_list_model_get_n_items(G_LIST_MODEL(models_page()->model_names)) == 0) {
         return fail(error, capacity, "no models are offered");
     }
-    /* The Azure resource row follows the picker: shown for Azure models only. */
+    GtkWidget *guide_box = models_page()->azure_guide_box;
+    GtkWidget *guide = gtk_widget_get_first_child(guide_box);
+    const char *uri = guide != NULL ? g_object_get_data(G_OBJECT(guide), "about-uri") : NULL;
+    if (!GTK_IS_BUTTON(guide) || !gtk_widget_get_focusable(guide) ||
+        g_strcmp0(gtk_button_get_label(GTK_BUTTON(guide)), "How to set up Azure and MAI") != 0 ||
+        uri == NULL || !g_str_has_prefix(uri, "https://") || !g_str_has_suffix(uri, "/mai") ||
+        jsti_window_configure_azure_guide("Invalid", "file:///test") != -1)
+        return fail(error, capacity, "the Azure guide button or its HTTPS destination is missing");
+    /* The resource row and setup guide follow the picker together. */
     guint original = adw_combo_row_get_selected(models_page()->model_row);
     guint azure = GTK_INVALID_LIST_POSITION, other = GTK_INVALID_LIST_POSITION;
     for (guint index = 0; index < models_page()->model_slots->len; index++) {
@@ -19,13 +27,15 @@ int32_t model_picker_self_test(char *error, size_t capacity) {
     }
     ui.suppress = TRUE;
     adw_combo_row_set_selected(models_page()->model_row, azure);
-    gboolean shown_for_azure = gtk_widget_get_visible(GTK_WIDGET(models_page()->azure_row));
+    gboolean shown_for_azure = gtk_widget_get_visible(GTK_WIDGET(models_page()->azure_row)) &&
+        gtk_widget_get_visible(guide_box);
     adw_combo_row_set_selected(models_page()->model_row, other);
-    gboolean shown_for_other = gtk_widget_get_visible(GTK_WIDGET(models_page()->azure_row));
+    gboolean shown_for_other = gtk_widget_get_visible(GTK_WIDGET(models_page()->azure_row)) ||
+        gtk_widget_get_visible(guide_box);
     adw_combo_row_set_selected(models_page()->model_row, original);
     ui.suppress = FALSE;
     if (!shown_for_azure || shown_for_other) {
-        return fail(error, capacity, "the Azure resource row did not follow the selected model");
+        return fail(error, capacity, "the Azure resource row and guide did not follow the selected model");
     }
     for (guint index = 0; index < models_page()->model_slots->len; index++) {
         if (!g_str_has_prefix(g_array_index(models_page()->model_slots, Slot, index).id, "local/")) continue;

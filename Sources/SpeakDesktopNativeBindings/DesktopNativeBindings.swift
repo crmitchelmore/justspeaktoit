@@ -102,8 +102,12 @@ package enum DesktopNativeBindings {
         )
     }
 
-    /// Hands the window the Browse OpenRouter models… query (#1618).
-    package static func configureOpenRouterBrowser() throws {
+    package static func configureModelPickerLinks() throws {
+        guard jsti_window_configure_azure_guide(
+            AzureSpeechSetupGuide.linkTitle, AzureSpeechSetupGuide.url.absoluteString
+        ) == 0 else {
+            throw DesktopHostError(message: "The Azure and MAI setup guide could not be configured.")
+        }
         guard jsti_window_set_openrouter_browser_source(openRouterBrowserQuery) == 0 else {
             throw DesktopHostError(message: "The OpenRouter model browser could not be configured.")
         }

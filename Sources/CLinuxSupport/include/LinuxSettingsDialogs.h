@@ -18,6 +18,8 @@ int32_t jsti_window_configure_about(const char *details, const JSTIAboutLink *li
 /* Copies About's Support development links (one to four HTTPS web tip pages)
  * onto the GTK queue and shows that card. Tips unlock nothing. */
 int32_t jsti_window_configure_tip_links(const JSTIAboutLink *links, size_t count);
+/* Copies the fixed HTTPS setup link onto the GTK queue, independently of the editable endpoint. */
+int32_t jsti_window_configure_azure_guide(const char *title, const char *url);
 enum {
     JSTI_LINUX_TROUBLESHOOTING_API_KEYS = -1,
     JSTI_LINUX_TROUBLESHOOTING_PERMISSIONS = -2,

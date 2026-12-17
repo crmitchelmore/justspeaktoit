@@ -240,7 +240,7 @@ enum SpeakWindowsMain {
         defer { holder.cancelIssueReports() }
         defer { holder.hotKeyResource.stop() }
         try WindowsNative.configureAbout()
-        try DesktopNativeBindings.configureOpenRouterBrowser()
+        try DesktopNativeBindings.configureModelPickerLinks()
         let providerCallbacks = try WindowsNative.beginVoiceProviderCallbacks(holder)
         defer { WindowsNative.endVoiceProviderCallbacks(providerCallbacks) }
         try await configureWindow(controller: controller, holder: holder)

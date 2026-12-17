@@ -8,9 +8,12 @@ by this integration. Access to a model depends on the resource's tier and region
 
 The user-facing guide is published at
 [justspeaktoit `/mai`](https://just-speak-to-it.thinkplay.chatgpt.site/mai)
-(`landing-page/mai.html`), and every platform's transcription model picker shows
-a **How to set up Azure and MAI** link when an Azure model is selected
-(`AzureSpeechSetupGuide` in SpeakCore). Keep the page and this section consistent.
+(`landing-page/mai.html`). Select an Azure model to find **How to set up Azure
+and MAI** in the picker on macOS, iOS and Android, or below the resource
+endpoint on Linux. On Windows, open **Transcription → Azure Speech resource…**.
+Both desktop buttons open the fixed guide address from `AzureSpeechSetupGuide`
+in SpeakCore without applying or sharing the endpoint. Keep the page and this
+section consistent.
 
 - **API key (every platform):** save `KEY:region` in **API Keys → Azure Speech
   API Key**, add the resource endpoint for live input, then choose an Azure model

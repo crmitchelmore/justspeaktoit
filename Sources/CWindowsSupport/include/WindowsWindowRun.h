@@ -121,6 +121,8 @@ int jsti_window_configure_about(const char *details, const JSTIAboutLink *links,
 /* Copies About's Support development links (one to four HTTPS web tip pages) before window_run.
  * Tips unlock nothing. Returns -1 for invalid input or a running window. */
 int jsti_window_configure_tip_links(const JSTIAboutLink *links, size_t count);
+/* Copies the fixed HTTPS setup link before window_run, independently of the editable endpoint. */
+int jsti_window_configure_azure_guide(const char *title, const char *url);
 
 typedef struct JSTIHistoryFilterModel {
     const char *id;

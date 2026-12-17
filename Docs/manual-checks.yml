@@ -759,6 +759,7 @@ sessions:
         build: "Just Speak to It for Mac, the first Alpha build that adds Browse OpenRouter models to dictation profiles"
         steps:
           - "Open Settings \u203a Post-processing, choose Remote, click Browse OpenRouter models\u2026 under Remote Post-processing Model, turn on Discover OpenAI cleanup models via OpenRouter, click a model, check its Pricing and Temperature, then click Use for cleanup."
+          - "Reopen the browser. Search for a nonsense phrase, check that zero of the total models are shown, then click Clear filters. The list should return without refreshing or changing the selection."
           - "Open Settings \u203a Transcription, choose Remote Streaming and read the Remote Streaming Model help text."
           - "Switch to Remote Batch, click Browse OpenRouter models\u2026 under Remote Batch Model, click any model and click Use for transcription."
           - "Open Settings \u203a Profiles, edit a profile, set Transcription to Remote Batch and Polish to Enabled, and use Browse OpenRouter models\u2026 under Batch Model and under Polish Model."
@@ -1804,6 +1805,7 @@ sessions:
         steps:
           - "Open Settings \u203a Post-Processing: check the native models are listed with Browse OpenRouter models\u2026 below them and no OpenRouter row."
           - "Tap Browse OpenRouter models\u2026, turn on Discover OpenAI cleanup models via OpenRouter, search for gpt, tap a model, check its Pricing, then tap Use for cleanup."
+          - "Reopen the browser and enter a query with no matches. Check the shown and total counts, then tap Clear filters. The catalogue should return without refreshing or changing the selection."
           - "Open Settings \u203a Transcription, choose Remote and Batch, tap Browse OpenRouter models\u2026 under Remote Batch Model, tap any model and tap Use for transcription."
         expected: "Each link opens a searchable list with provider and price filters, and each model opens a page with its pricing. After choosing, Post-Processing lists OpenRouter \u203a the chosen model with a tick, and Remote Batch Model shows the chosen OpenRouter model."
         final_gate: true
@@ -2730,7 +2732,7 @@ sessions:
         build: "Just Speak to It for Android, the signed APK from an Alpha that includes the #1618 OpenRouter cleanup browser"
         steps:
           - "Settings \u203a Clean up transcripts: open the cleanup model picker. Check native-provider models are listed first, followed by a separate Browse OpenRouter models\u2026 row."
-          - "Tap Browse OpenRouter models\u2026, search for a made-up name, then clear it; choose a provider and turn on Zero listed prices, then turn it off and choose All providers."
+          - "Tap Browse OpenRouter models\u2026, choose a provider and turn on Zero listed prices. Search for a made-up name, then tap Clear filters. Verify the full list returns with All providers, no price filter and no refresh."
           - "Open a model: read its pricing, context, speed and strengths, then tap Use for cleanup. Reopen the picker and check the Browse row."
           - "With TalkBack on, repeat the search and open a model's details, then use Back to return to the browser and to the picker."
         expected: "The browser lists only OpenRouter models, the result count changes as you search and filter, and no matches shows a clear message. The details page shows pricing (or says it is not listed) before choosing. After choosing, the Browse row shows OpenRouter \u203a the model name and cleanup uses it. TalkBack reads every control's name and state, announces the result count, and Back goes details, browser, picker."

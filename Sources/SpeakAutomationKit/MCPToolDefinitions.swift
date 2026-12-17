@@ -60,7 +60,10 @@ extension MCPRequestHandler {
                     "source": [
                         "type": "string",
                         "enum": .array(AudioCaptureSource.allCases.map { .string($0.rawValue) }),
-                        "description": "Audio source to capture: mic (default), system, or both (macOS 14.2+)."
+                        "description": .string(
+                            "Audio source: mic (default), system, or both. "
+                                + "System and mixed capture require macOS 14.2+, Windows or Linux."
+                        )
                     ]
                 ]
             ]
@@ -84,8 +87,8 @@ extension MCPRequestHandler {
                     "voice": [
                         "type": "string",
                         "description": .string(
-                            "Voice ID or name from list_voices; omit for the app's selected voice, "
-                                + "\"system\" for the on-device voice."
+                            "Voice ID or name from list_voices. Omit for the app's selected voice. "
+                                + "The \"system\" voice and fallback when unconfigured require an on-device voice."
                         )
                     ],
                     "provider": ["type": "string", "description": "Provider ID or name from list_voices."],

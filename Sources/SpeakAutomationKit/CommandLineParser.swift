@@ -97,7 +97,7 @@ public enum CommandLineParser {
       speak listen [--source mic|system|both] [--json]
       speak stop [--json]
       speak history [--last <n>] [--json]
-      speak say [<text>... | -f <file> | -] [-o <file>] [--play] [--json]
+      speak say [<text>... | -f <file> | -] [-o <file>] [--play] [--json] [--timeout <seconds>]
                 [--provider <id>] [--model <id>] [--voice <id|name>]
                 [--speed <n>] [--pitch <semitones>] [--quality <q>] [--language <id>]
       speak voices [--provider <id>] [--json]
@@ -118,10 +118,14 @@ public enum CommandLineParser {
                    Text comes from the arguments, -f <file>, or standard input.
                    Uses the app's Voice settings; each flag overrides one setting
                    for this call only: --provider, --model and --voice pick the
-                   voice (--voice system is the on-device voice), --speed,
-                   --pitch, --quality (standard|high|highest) and --language
-                   tune it. Values are checked against what the voice supports.
-                   With no voice configured, the on-device voice is used.
+                   voice. --speed, --pitch, --quality (standard|high|highest)
+                   and --language tune it. Values are checked against what
+                   the voice supports.
+                   --voice system selects the on-device voice where available.
+                   With no configured voice, say uses that same fallback where
+                   available, or fails. Run `speak voices` to see your options.
+                   --timeout covers synthesis and playback (default \(Int(AutomationLimits.speechTimeout)) seconds,
+                   capped at \(Int(AutomationLimits.maxTimeout)) seconds).
                    -o writes without playing unless --play is given.
       voices       List the providers, voices and models say can use (* = app's voice).
       status       Report whether the app is reachable and dictating.

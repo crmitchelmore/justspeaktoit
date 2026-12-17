@@ -54,8 +54,9 @@ final class MCPWireGoldenTests: XCTestCase {
             + #"":"Return the most recent transcriptions, newest first.","inputSchema":{"properties":{"limit":{"desc"#
             + #"ription":"How many entries to return (default 10).","maximum":200,"minimum":1,"type":"integer"}},"ty"#
             + #"pe":"object"},"name":"get_history"},{"description":"Start a dictation session in the app. Idempotent"#
-            + #" per call id.","inputSchema":{"properties":{"source":{"description":"Audio source to capture: mic (d"#
-            + #"efault), system, or both (macOS 14.2+).","enum":["mic","system","both"],"type":"string"}},"type":"ob"#
+            + #" per call id.","inputSchema":{"properties":{"source":{"description":"Audio source: mic (default), sy"#
+            + #"stem, or both. System and mixed capture require macOS 14.2+, Windows or Linux.","enum":["mic","syste"#
+            + #"m","both"],"type":"string"}},"type":"ob"#
             + #"ject"},"name":"start_dictation"},{"descripti"#
             + #"on":"Stop the active dictation session and return its transcript.","inputSchema":{"properties":{},"t"#
             + #"ype":"object"},"name":"stop_dictation"},{"description":"Speak text aloud with the app's voices, or s"#
@@ -69,8 +70,9 @@ final class MCPWireGoldenTests: XCTestCase {
             + #"e":"string"},"speed":{"description":"Speaking rate; 1 is normal. Checked against the voice.","maximu"#
             + #"m":4,"minimum":0.25,"type":"number"},"text":{"description":"The text to speak.","maxLength":100000,""#
             + #"type":"string"},"timeout_seconds":{"description":"Deadline in seconds.","type":"number"},"voice":{"d"#
-            + #"escription":"Voice ID or name from list_voices; omit for the app's selected voice, \"system\" for th"#
-            + #"e on-device voice.","type":"string"}},"required":["text"],"type":"object"},"name":"speak_text"},{"de"#
+            + #"escription":"Voice ID or name from list_voices. Omit for the app's selected voice. The \"system\" vo"#
+            + #"ice and fallback when unconfigured require an on-device voice.","type":"string"}},"required":["text""#
+            + #"],"type":"object"},"name":"speak_text"},{"de"#
             + #"scription":"List the providers, voices and models speak_text can use: the app's selected voice, conf"#
             + #"igured cloud voices and on-device voices.","inputSchema":{"properties":{"provider":{"description":"O"#
             + #"nly this provider's voices.","type":"string"}},"type":"object"},"name":"list_voices"},{"description""#

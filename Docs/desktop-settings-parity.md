@@ -2356,8 +2356,9 @@ used when checking.
   text is wiped from the dialog's buffers once handed to the host.
 - **Save key / Replace key** sanitises and checks the key before writing it,
   matching the Mac's save-then-validate flow; a failed check does not write.
-  **Remove key** asks for confirmation first. **Check validity** checks typed
-  text, or the stored key when the field is empty. **Get API key…** opens the
+  **Remove key** asks for confirmation first. **Test entered key** checks a draft
+  without saving it. Blank or whitespace-only input switches to **Test saved key**.
+  Only a saved-key check changes that key's error state. **Get API key…** opens the
   provider's https key page.
 - Checking reuses the shared provider validators where they exist;
   `SpeakCore/Credentials/APIKeyValidation.swift` adds portable probes for OpenRouter,
@@ -2385,7 +2386,7 @@ Linux now has a dedicated libadwaita **API Keys** window, opened from General's
 **Manage API Keys...**, the Open API Keys action shortcut, or Troubleshooting's
 credential findings. Its searchable provider picker consumes the same shared
 `apiKeyRows` catalogue and masked state; it does not copy provider entries or
-redirect to an unrelated feature. Save and validate, Check key, confirmed Remove
+redirect to an unrelated feature. Save and validate, Test entered key / Test saved key, confirmed Remove
 saved key, Refresh and Get provider key reuse the shared Host workflow and the
 same Secret Service entries as the embedded editors. Azure resource configuration
 remains in Transcription. Opening/refreshing reads local key state only; checking

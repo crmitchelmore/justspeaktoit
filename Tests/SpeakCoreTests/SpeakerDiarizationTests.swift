@@ -264,6 +264,13 @@ final class SpeakerDiarizationTests: XCTestCase {
         XCTAssertNil(LiveSpeakerTurns().snapshot().displayText)
     }
 
+    func testSpeakerNameMemory_offersRecentNamesWithoutLabelsOrYou() {
+        let names = SpeakerNameMemory.recentNames(
+            from: [["Ana", "You"], ["Speaker 1", "Bo"], ["Ana", "Cy"]], limit: 3
+        )
+        XCTAssertEqual(names, ["Ana", "Bo", "Cy"])
+    }
+
     private static func item(raw: String?, polished: String?) -> ApplicationHistoryItem {
         ApplicationHistoryItem(
             modelsUsed: ["deepgram/nova-3"], rawTranscription: raw, postProcessedTranscription: polished,

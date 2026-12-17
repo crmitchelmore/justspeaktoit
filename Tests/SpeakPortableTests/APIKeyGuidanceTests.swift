@@ -32,6 +32,25 @@ final class APIKeyGuidanceTests: XCTestCase {
         XCTAssertEqual(deepgram.creationURL.absoluteString, "https://console.deepgram.com/signup?jump=keys")
     }
 
+    func testReferenceLinks_DistinguishTopicsEvenOnTheSameHost() throws {
+        for guide in APIKeyGuidance.guides {
+            let labels = guide.references.map(\.label)
+            XCTAssertEqual(Set(labels).count, guide.sources.count, guide.providerName)
+            for reference in guide.references {
+                let host = try XCTUnwrap(reference.url.host)
+                XCTAssertTrue(reference.label.contains(host))
+                XCTAssertFalse(reference.topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                XCTAssertTrue(reference.label.contains(reference.topic))
+            }
+        }
+        let deepgram = try XCTUnwrap(APIKeyGuidance.guide(for: "deepgram.apiKey"))
+        for (path, topic) in [("create-additional-api-keys", "create"), ("working-with-roles", "roles"),
+                              ("grant", "token")] {
+            let link = try XCTUnwrap(deepgram.references.first { $0.url.lastPathComponent == path })
+            XCTAssertTrue(link.label.lowercased().contains(topic))
+        }
+    }
+
     func testMinimumPermissions_FollowTheSelectedUsesAndUnionSharedKeys() throws {
         let elevenLabs = try XCTUnwrap(APIKeyGuidance.guide(for: "elevenlabs.apiKey"))
         XCTAssertEqual(elevenLabs.minimumPermissions(for: .transcription), ["Speech to Text", "User: Read"])

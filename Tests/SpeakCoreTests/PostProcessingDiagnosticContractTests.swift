@@ -108,6 +108,7 @@ final class PostProcessingDiagnosticContractTests: XCTestCase {
         XCTAssertEqual((object["timeline"] as? [Any])?.count, 16)
         XCTAssertEqual((object["truncated"] as? [String: Int])?["failures"], 1)
         XCTAssertEqual((object["truncated"] as? [String: Int])?["timeline"], 1)
+        XCTAssertEqual(report.omissionSummary, "Omitted for length: 1 failure, 1 timeline event.")
     }
 
     func testOmissionsAndFullRemovalCoverEveryPhaseFieldAndSurface() throws {

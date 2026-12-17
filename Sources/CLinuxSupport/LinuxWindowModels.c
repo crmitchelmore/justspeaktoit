@@ -30,6 +30,7 @@ static void refresh_azure_row(void) {
     gboolean azure = models_page()->model_slots != NULL && position != GTK_INVALID_LIST_POSITION && position < models_page()->model_slots->len
         && g_str_has_prefix(g_array_index(models_page()->model_slots, Slot, position).id, "azure/");
     gtk_widget_set_visible(GTK_WIDGET(models_page()->azure_row), azure);
+    gtk_widget_set_visible(models_page()->azure_guide_box, azure);
     /* On-device models (canonical "local/" identifiers) need no API key. */
     gboolean local = models_page()->model_slots != NULL && position != GTK_INVALID_LIST_POSITION && position < models_page()->model_slots->len
         && g_str_has_prefix(g_array_index(models_page()->model_slots, Slot, position).id, "local/");
@@ -312,6 +313,11 @@ GtkWidget *models_group(void) {
     gtk_widget_set_visible(GTK_WIDGET(models_page()->azure_row), FALSE);
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(models), GTK_WIDGET(models_page()->azure_row));
 
+    models_page()->azure_guide_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_margin_top(models_page()->azure_guide_box, 8);
+    gtk_widget_set_visible(models_page()->azure_guide_box, FALSE);
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(models), models_page()->azure_guide_box);
+
     GtkWidget *catalog = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_widget_set_margin_top(catalog, 8);
     models_page()->catalog_status = GTK_LABEL(gtk_label_new(""));
@@ -331,6 +337,14 @@ GtkWidget *models_group(void) {
     gtk_box_append(GTK_BOX(catalog), GTK_WIDGET(models_page()->catalog_refresh));
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(models), catalog);
     return models;
+}
+
+void models_set_azure_guide(GtkWidget *button) {
+    GtkWidget *box = models_page()->azure_guide_box;
+    GtkWidget *previous = gtk_widget_get_first_child(box);
+    if (previous != NULL) gtk_box_remove(GTK_BOX(box), previous);
+    gtk_widget_set_name(button, "settings.transcription.azureSetupGuide");
+    gtk_box_append(GTK_BOX(box), button);
 }
 
 GtkWidget *microphone_group(void) {

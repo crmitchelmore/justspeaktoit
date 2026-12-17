@@ -36,7 +36,7 @@ public struct HistoryRecord: Codable, Identifiable, Hashable, Sendable {
     public let errorMessage: String?
     public let captureSource: AudioCaptureSource?
 
-    /// The one initialiser; every field but the duration has a default.
+    /// Every field but the duration has a default.
     /// `HistoryRecord+SourceCompatibility.swift` keeps the shorter published
     /// signatures for existing binaries and API checks.
     public init(
@@ -149,34 +149,46 @@ public struct HistoryRecord: Codable, Identifiable, Hashable, Sendable {
         postProcessedTranscription: String?, errorMessage: String?, updatedAt: Date
     ) -> Self {
         Self(
-            id: self.id,
-            createdAt: self.createdAt,
-            updatedAt: updatedAt,
-            modelsUsed: self.modelsUsed,
-            modelUsages: self.modelUsages,
-            rawTranscription: self.rawTranscription,
-            postProcessedTranscription: postProcessedTranscription,
-            recordingDuration: self.recordingDuration,
-            cost: self.cost,
-            audioFileURL: self.audioFileURL,
-            networkExchanges: self.networkExchanges,
-            events: self.events,
-            phaseTimestamps: self.phaseTimestamps,
-            trigger: self.trigger,
-            personalCorrections: self.personalCorrections,
-            errors: self.errors,
-            source: self.source,
-            postProcessingPrompt: self.postProcessingPrompt,
-            diagnosticContext: self.diagnosticContext,
-            latency: self.latency,
-            desktopHistory: self.desktopHistory,
-            model: self.model,
-            wordCount: self.wordCount,
-            originPlatform: self.originPlatform,
-            errorMessage: errorMessage,
-            requestContext: self.requestContext, requestFailure: self.requestFailure,
-            captureSource: self.captureSource
+            copying: self, rawTranscription: self.rawTranscription,
+            postProcessedTranscription: postProcessedTranscription, errorMessage: errorMessage, updatedAt: updatedAt
         )
+    }
+
+    /// Assign stored fields directly so adding a diagnostic requires a copy decision,
+    /// even if the public initializer gives it a default.
+    init(
+        copying record: Self, rawTranscription: String?, postProcessedTranscription: String?,
+        errorMessage: String?, updatedAt: Date
+    ) {
+        self.schemaVersion = record.schemaVersion
+        self.id = record.id
+        self.createdAt = record.createdAt
+        self.updatedAt = updatedAt
+        self.modelsUsed = record.modelsUsed
+        self.modelUsages = record.modelUsages
+        self.rawTranscription = rawTranscription
+        self.postProcessedTranscription = postProcessedTranscription
+        self.recordingDuration = record.recordingDuration
+        self.cost = record.cost
+        self.audioFileURL = record.audioFileURL
+        self.networkExchanges = record.networkExchanges
+        self.events = record.events
+        self.phaseTimestamps = record.phaseTimestamps
+        self.trigger = record.trigger
+        self.personalCorrections = record.personalCorrections
+        self.errors = record.errors
+        self.source = record.source
+        self.postProcessingPrompt = record.postProcessingPrompt
+        self.diagnosticContext = record.diagnosticContext
+        self.requestContext = record.requestContext
+        self.requestFailure = record.requestFailure
+        self.latency = record.latency
+        self.desktopHistory = record.desktopHistory
+        self.model = record.model
+        self.wordCount = record.wordCount
+        self.originPlatform = record.originPlatform
+        self.errorMessage = errorMessage
+        self.captureSource = record.captureSource
     }
 
     /// Replaces the session-detail metadata a platform recorded locally

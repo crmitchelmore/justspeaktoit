@@ -274,7 +274,7 @@ public struct StartTranscriptionRecordingIntent: AudioRecordingIntent, LiveActiv
 
         // Share one session with the keyboard: a physical press finishes its
         // dictation into its own field instead of colliding with it (#1002).
-        if await finishedKeyboardSessionIfActive() {
+        if await keyboardStopOutcome() != .proceed {
             return .result()
         }
 
@@ -365,8 +365,13 @@ public struct StopTranscriptionRecordingIntent: AudioRecordingIntent, LiveActivi
         let isActive = await service.isActive
 
         // A keyboard-owned dictation finishes into its own field (#1002).
-        if await finishedKeyboardSessionIfActive() {
+        switch await keyboardStopOutcome() {
+        case .starting:
+            return .result(dialog: "Keyboard dictation is still starting. Try stopping again in a moment.")
+        case .finishing:
             return .result(dialog: "Finishing into the keyboard's text field.")
+        case .proceed:
+            break
         }
 
         guard isActive else {
@@ -467,7 +472,7 @@ public struct ToggleTranscriptionControlIntent: SetValueIntent, AudioRecordingIn
             // A keyboard-owned dictation finishes into its own field (#1002);
             // only a capture nobody else owns falls through to the generic
             // hardware-destination stop.
-            if await finishedKeyboardSessionIfActive() {
+            if await keyboardStopOutcome() != .proceed {
                 return .result()
             }
             // The Control itself takes no parameters (a configurable Control

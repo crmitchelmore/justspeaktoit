@@ -5,6 +5,9 @@ credential in the canonical transfer policy, including provider configurations
 that bind an API key to its region and workspace. No credential is silently
 dropped to make the QR code fit.
 
+Permission to share data with an AI provider stays on the device where it
+was granted. The receiving device may ask again after a successful import.
+
 ## Compatibility
 
 Small transfers retain the existing version-1 AES-GCM envelope and base64

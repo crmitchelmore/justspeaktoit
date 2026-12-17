@@ -122,6 +122,10 @@ enum LinuxHostPlatform: DesktopMonitorCapturePlatform, DesktopNativeWindowPlatfo
         }
     }
 
+    package static func historySpeakerNames(_ names: [String]) {
+        _ = jsti_window_set_history_speaker_names(names.joined(separator: "\n"))
+    }
+
     package static func historyPresentation(
         _ record: DesktopRecordingStore.Record, variant: DesktopTranscriptVariant, status: String
     ) {
@@ -271,7 +275,7 @@ private final class LinuxIssueReportBridge: @unchecked Sendable {
             preview.includesDiagnostics ? 1 : 0, preview.isExporting ? 1 : 0,
             (preview.isOpening || preview.isCopying) ? 1 : 0,
             preview.report.issueURL != nil ? 1 : 0,
-            preview.status?.message ?? ""
+            preview.status?.message ?? "", preview.report.omissionSummary ?? ""
         ) == 0
     }
 

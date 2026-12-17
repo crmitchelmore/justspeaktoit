@@ -86,6 +86,14 @@ package enum DesktopNativeBindings {
         )
     }
 
+    package static func configureAzureSetupGuide() throws {
+        guard jsti_window_configure_azure_guide(
+            AzureSpeechSetupGuide.linkTitle, AzureSpeechSetupGuide.url.absoluteString
+        ) == 0 else {
+            throw DesktopHostError(message: "The Azure and MAI setup guide could not be configured.")
+        }
+    }
+
     /// False when the window refused the filter controls.
     package static func historyFilters(models: [String], selection: DesktopHistoryFilter) -> Bool {
         DesktopNativeLists.historyFilters(
@@ -96,9 +104,13 @@ package enum DesktopNativeBindings {
 
     /// False when the window refused the results.
     package static func settingsSearchResults(_ rows: [DesktopSettingsSearchSession.Row]) -> Bool {
-        DesktopNativeLists.settingsSearchResults(
+        let hint = "History: up to \(CommandPaletteSearch.historyLimit) matches from the newest "
+            + "\(CommandPaletteHistorySnapshot.limit) recordings. Open History to search all."
+        return DesktopNativeLists.settingsSearchResults(
             rows, row: { JSTISettingsSearchResult(title: $0, detail: $1, identifier: $2) },
-            set: jsti_window_set_settings_search_results
+            set: { results, count in
+                hint.withCString { jsti_window_set_settings_search_results(results, count, $0) }
+            }
         )
     }
 

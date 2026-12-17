@@ -18,9 +18,13 @@ struct APIKeyProviderCard: View {
                 .autocorrectionDisabled()
 
             if entry.isStored && draft.isEmpty {
+                Text("Clearing removes the key from Keychain. \(APIKeyGuidance.removalGuide)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Button("Clear Stored Key", role: .destructive) {
                     onClearStoredKey()
                 }
+                .accessibilityHint(APIKeyGuidance.removalGuide)
             }
 
             APIKeyGuideDisclosure(

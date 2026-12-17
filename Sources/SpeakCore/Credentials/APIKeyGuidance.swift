@@ -58,6 +58,18 @@ public struct APIKeyPermissionRequirement: Equatable, Sendable {
     }
 }
 
+struct APIKeyGuideReference: Equatable, Sendable {
+    let topic: String
+    let url: URL
+
+    init(_ topic: String, _ address: String) {
+        self.topic = topic
+        url = APIKeyGuidance.url(address)
+    }
+
+    var label: String { "\(topic) (\(url.host ?? url.absoluteString))" }
+}
+
 /// Least-privilege key-creation guidance for one provider credential.
 ///
 /// Every statement comes from the provider's own documentation, linked in
@@ -75,7 +87,8 @@ public struct APIKeyProviderGuide: Equatable, Sendable {
     public let requirements: [APIKeyPermissionRequirement]
     public let expiry: APIKeyExpiryGuidance
     public let notes: [String]
-    public let sources: [URL]
+    let references: [APIKeyGuideReference]
+    public var sources: [URL] { references.map(\.url) }
 
     /// The applicable requirements for `uses`: the key check always applies,
     /// and optional extras are listed after the minimum.
@@ -181,9 +194,16 @@ public enum APIKeyGuidance {
         + "expiry you will reliably renew, review it when you review billing, and replace it at once if it may "
         + "have leaked."
 
-    static let replacementAdvice = "Replacing a key: create the new key first, paste it here and save. Speak keeps "
-        + "it under the same name, so your models, prompts and voices stay selected. Then delete the old key "
-        + "at the provider."
+    static let disclosureTitle = "Create a key with minimum access"
+    private static let removalNotice = "This does not revoke the key at the provider."
+    private static let replacementSteps = "Save the new key here first, then revoke the old one at the provider."
+    static let replacementAdvice = "Replacing a key: \(replacementSteps) Speak keeps the new key under the same "
+        + "name, so your models, prompts and voices stay selected."
+
+    public static let removalGuide = "\(removalNotice) For replacement steps, see “\(disclosureTitle)”."
+
+    /// Editors without the full disclosure show the steps in place.
+    public static let removalAdvice = "\(removalNotice) Replacing it? \(replacementSteps)"
 
     public static func guide(for identifier: String) -> APIKeyProviderGuide? {
         guides.first { $0.identifiers.contains(identifier) }

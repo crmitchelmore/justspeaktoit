@@ -6,6 +6,17 @@ import XCTest
 
 /// Settings is split into sub-pages (#1470); search must still reach everything.
 final class IOSSettingsPageTests: XCTestCase {
+    func testProviderQueries_onlyOfferAccountActionsOnThePrimaryCard() {
+        let index = SettingsSearchIndex(entries: IOSSettingsSearch.apiKeyEntries([
+            .init(id: "deepgram", title: "Deepgram", category: "Transcription", isStored: true),
+            .init(id: "openai.tts", title: "OpenAI", category: "Voice Output", isStored: true),
+            .init(id: "openai", title: "OpenAI", category: "Transcription", isStored: true)
+        ]))
+        XCTAssertEqual(index.search("Deepgram balance").first?.entry.id, "apiKey.deepgram")
+        XCTAssertEqual(index.search("OpenAI billing").map(\.entry.id), ["apiKey.openai"])
+        XCTAssertTrue(index.search("OpenAI credit").isEmpty)
+    }
+
     func testEverySearchEntryOpensAPageOrTheAPIKeysScreen() {
         let entries = IOSSettingsSearch.catalogEntries(keyboardEnabled: true)
         let unreachable = entries.filter {

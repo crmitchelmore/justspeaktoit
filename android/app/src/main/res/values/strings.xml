@@ -151,7 +151,7 @@
     <string name="settings_transfer_working">Working…</string>
     <string name="settings_transfer_exported">Exported. Keep the file somewhere safe.</string>
     <string name="settings_transfer_export_failed">The export didn\'t finish, so no file was kept.</string>
-    <string name="settings_transfer_imported">Imported. Settings now include what the file contained.</string>
+    <string name="settings_transfer_imported">Import complete.</string>
     <string name="settings_transfer_import_failed">The import couldn\'t be applied, so nothing changed.</string>
     <string name="settings_transfer_unreadable">This file couldn\'t be read, so nothing changed.</string>
     <string name="transfer_preview_title">Export from %1$s</string>
@@ -581,6 +581,9 @@
     <string name="history_speaker_rename_body">The name replaces the label in this transcript and syncs with it.</string>
     <string name="history_speaker_name">Name</string>
     <string name="history_speaker_you">This is me</string>
+    <string name="history_speaker_merge">Merge</string>
+    <string name="history_speaker_merge_warning">Both speakers will be called “%1$s”. If only one speaker remains, you can no longer rename them.</string>
+    <string name="history_speaker_recent">Recent names</string>
     <string name="history_speaker_rename_description">Rename %1$s</string>
     <string name="history_synced_from">Synced from %1$s</string>
     <string name="history_platform_mac">Mac</string>
@@ -617,7 +620,15 @@
     </plurals>
     <string name="history_filter_no_matches">No dictations match your search and filters.</string>
     <string name="failure_missing_key">Add a cloud API key in Settings to transcribe audio files.</string>
-    <string name="failure_audio_too_large">The audio file is larger than the 25 MB the cloud providers accept.</string>
+    <string name="failure_audio_too_large">The audio exceeds the size or duration limit. Try a shorter recording.</string>
+    <string name="failure_shared_audio_too_large">The app can import shared audio files up to 25 MiB. Choose a smaller file.</string>
+    <string name="failure_upload_25_mib">This model accepts audio files up to 25 MiB.</string>
+    <string name="failure_upload_50_mib">This model accepts audio files up to 50 MiB.</string>
+    <string name="failure_upload_500_mb">This model accepts audio files up to 500 MB.</string>
+    <string name="failure_wav_audio_limit">Use a WAV file under 32 MiB and no longer than 10 minutes.</string>
+    <string name="failure_inkling_audio_limit">Use a WAV file under 50 MiB and no longer than 20 minutes.</string>
+    <string name="failure_alibaba_audio_limit">This model accepts WAV files up to 7,499,997 bytes.</string>
+    <string name="failure_local_audio_limit">This downloaded model accepts recordings up to 10 minutes and 20 seconds.</string>
     <string name="failure_live_only_model">Live models transcribe while you speak and can\'t transcribe a saved recording. Choose a model without “Streaming” in Settings.</string>
     <string name="failure_unsupported_audio">This audio format is not supported. Share MP3, M4A, WAV, OGG, WebM or FLAC.</string>
     <string name="shortcut_dictate_short">Dictate</string>

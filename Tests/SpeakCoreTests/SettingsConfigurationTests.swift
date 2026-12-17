@@ -1,6 +1,23 @@
 import XCTest
 @testable import SpeakCore
 
+final class SettingsDocumentDraftTests: XCTestCase {
+    func testRevert_discardInvalidDraftAndReadLatestSavedSettings() throws {
+        var draft = SettingsDocumentDraft()
+        try draft.reload(SettingsDocument(settings: ["ttsSpeed": .double(1)]))
+        let original = draft.text
+        draft.loadImport("{")
+        XCTAssertTrue(draft.hasUnsavedChanges)
+        XCTAssertTrue(draft.completionMessage(changes: 0).contains(ConfigTransferPresentation.sharingNotice))
+        let latest = SettingsDocument(settings: ["ttsSpeed": .double(1.2)])
+        try draft.reload(latest)
+        XCTAssertFalse(draft.hasUnsavedChanges)
+        XCTAssertFalse(draft.completionMessage(changes: 1).contains(ConfigTransferPresentation.sharingNotice))
+        XCTAssertNotEqual(draft.text, original)
+        XCTAssertEqual(try SettingsDocument.parse(Data(draft.text.utf8)).get(), latest)
+    }
+}
+
 /// The shared raw-configuration schema, document format and validator (#1546).
 final class SettingsConfigurationTests: XCTestCase {
     private typealias JSONValue = AnyCodable.JSONValue

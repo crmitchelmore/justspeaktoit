@@ -96,13 +96,22 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
                 self.finishOperation()
                 self.settleVoiceAccountPresentation()
             }
-            let result = await self.testVoiceStudioConnection(configuration: config)
+            let key = self.storedStudioKey(for: config)
+            let target = APIKeyTestTarget(
+                typed: "", studio: config, hasSavedKey: !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            )
+            let result = await self.testVoiceStudioConnection(configuration: config, apiKeyOverride: key)
             guard !Task.isCancelled, self.voiceAccountContextIsCurrent(context) else { return }
-            switch result {
-            case .success(let connection): self.presentVoiceDiscovery(connection.detailMessage, loading: false)
-            case .failure(let error): self.presentVoiceDiscovery(error.localizedDescription, loading: false)
+            let message = switch result {
+            case .success(let connection): connection.detailMessage
+            case .failure(let error): error.localizedDescription
             }
+            self.presentVoiceDiscovery(target.result(message), loading: false)
         }
+    }
+
+    private func storedStudioKey(for config: VoiceStudioConfiguration) -> String {
+        (try? effects.apiKey(name: config.apiKeyCredentialIdentifier)) ?? ""
     }
 
     /// Probes the configured (or candidate) studio server and reports version, voice count, or readiness.
@@ -112,11 +121,7 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
         session: URLSession = .shared
     ) async -> Result<VoiceStudioConnectionResult, VoiceStudioError> {
         let config = configuration ?? voiceStudioConfiguration
-        let rawKey = if let apiKeyOverride {
-            apiKeyOverride
-        } else {
-            (try? effects.apiKey(name: config.apiKeyCredentialIdentifier)) ?? ""
-        }
+        let rawKey = apiKeyOverride ?? storedStudioKey(for: config)
         do {
             let result = try await VoiceStudioAPI.testConnection(
                 configuration: config,

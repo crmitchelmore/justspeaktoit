@@ -100,6 +100,8 @@ package protocol DesktopHostPlatform: Sendable {
         _ record: DesktopRecordingStore.Record, variant: DesktopTranscriptVariant, status: String
     )
     static func transcriptVariant(_ variant: DesktopTranscriptVariant?, for record: UUID?, switchable: Bool)
+    /// Names from recent History that Name speakers offers (`SpeakerNameMemory`).
+    static func historySpeakerNames(_ names: [String])
     /// Shows `DesktopHostModels.snapshot` with a catalogue status line.
     static func publishModels(status: String, refreshing: Bool) throws
     /// Updates inactive Local slots without activating a model or emitting a selection.

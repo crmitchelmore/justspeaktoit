@@ -6,7 +6,7 @@ import java.io.IOException
 import java.io.InputStream
 
 /** How the last export or import ended, shown under the Export and import card. */
-enum class TransferOutcome { Exported, ExportFailed, Imported, ImportFailed, Unreadable }
+enum class TransferOutcome { Exported, ExportFailed, Imported, ImportedConfiguration, ImportFailed, Unreadable }
 
 data class ConfigTransferState(
     /** Opt-in for the next export: API keys are written unencrypted, so it is never on by default. */

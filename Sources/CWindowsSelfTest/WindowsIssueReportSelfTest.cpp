@@ -27,7 +27,8 @@ bool jsti_issue_report_self_test(std::string &error) {
     auto state = std::make_shared<State>();
     const char *id = "11111111-1111-4111-8111-111111111111";
     JSTIIssueReport report{state};
-    if (jsti_issue_report_present(&report, id, "Safe report", "Safe draft", "{}", "", "", 1, 0, 0) != 0) {
+    if (jsti_issue_report_present(&report, id, "Safe report", "Safe draft", "{}", "", "",
+                                  "Omitted for length: 3 failures.", 1, 0, 0) != 0) {
         error = "Issue report native presentation queue admission failed."; return false;
     }
     jsti_smoke_stage("issue.creation.begin");
@@ -47,6 +48,7 @@ bool jsti_issue_report_self_test(std::string &error) {
         GetWindowTextW(child, result.data(), count + 1); result.resize(count); return result;
     };
     if (text(draftText) != L"Safe draft" || text(jsonText) != L"{}" ||
+        text(jsonLabel).find(L"3 failures") == std::wstring::npos ||
         !(GetWindowLongPtrW(GetDlgItem(state->window, draftText), GWL_STYLE) & ES_READONLY)) {
         state->retire(); retireUI(state); error = "Issue report exact read-only preview failed."; return false;
     }
@@ -81,7 +83,7 @@ bool jsti_issue_report_self_test(std::string &error) {
         state->retire(); retireUI(state); error = "Issue report exact-ticket include event failed."; return false;
     }
     presentUI(state); // Deliberately re-deliver the older full projection.
-    if (!text(draftText).empty() || !text(jsonText).empty() ||
+    if (!text(draftText).empty() || !text(jsonText).empty() || text(jsonLabel).find(L"3 failures") != std::wstring::npos ||
         IsWindowEnabled(GetDlgItem(state->window, copyButton)) ||
         IsWindowEnabled(GetDlgItem(state->window, draftText)) ||
         IsWindowEnabled(GetDlgItem(state->window, jsonText))) {
@@ -90,8 +92,9 @@ bool jsti_issue_report_self_test(std::string &error) {
     jsti_smoke_stage("issue.consent.returned");
     // A real Save click must fence a fast Copy before any shared busy ack.
     // This callback only records the event; it never opens an OS chooser.
-    if (jsti_issue_report_present(&report, id, "Safe report", "Removed draft", "{\"removed\":true}", "", "", 0, 0, 0) != 0 ||
-        !presentUI(state)) {
+    if (jsti_issue_report_present(&report, id, "Safe report", "Removed draft", "{\"removed\":true}", "", "",
+                                  "You removed diagnostics from this draft.", 0, 0, 0) != 0 ||
+        !presentUI(state) || text(jsonLabel).find(L"You removed diagnostics") == std::wstring::npos) {
         state->retire(); retireUI(state); error = "Issue report idle Save fixture failed."; return false;
     }
     observed = {};
@@ -107,7 +110,8 @@ bool jsti_issue_report_self_test(std::string &error) {
         IsWindowEnabled(GetDlgItem(state->window, copyButton)) || !form || form->waitingCopy) {
         state->retire(); retireUI(state); error = "Issue report Save did not immediately fence Copy."; return false;
     }
-    if (jsti_issue_report_present(&report, id, "Safe report", "Removed draft", "{\"removed\":true}", "", "", 0, 1, 0) != 0 ||
+    if (jsti_issue_report_present(&report, id, "Safe report", "Removed draft", "{\"removed\":true}", "", "",
+                                  "You removed diagnostics from this draft.", 0, 1, 0) != 0 ||
         !presentUI(state) || text(draftText) != L"Removed draft" || text(jsonText) != L"{\"removed\":true}" ||
         !IsWindowEnabled(GetDlgItem(state->window, draftText)) ||
         !(GetWindowLongPtrW(GetDlgItem(state->window, draftText), GWL_STYLE) & ES_READONLY) ||
@@ -116,8 +120,8 @@ bool jsti_issue_report_self_test(std::string &error) {
     }
     jsti_smoke_stage("issue.save-copy.returned");
     const std::string oversized(65537, 'x');
-    if (jsti_issue_report_present(&report, id, "Safe report", oversized.c_str(), "{}", "", "", 1, 0, 0) == 0 ||
-        jsti_issue_report_present(&report, id, "\xff", "Safe draft", "{}", "", "", 1, 0, 0) == 0) {
+    if (jsti_issue_report_present(&report, id, "Safe report", oversized.c_str(), "{}", "", "", "", 1, 0, 0) == 0 ||
+        jsti_issue_report_present(&report, id, "\xff", "Safe draft", "{}", "", "", "", 1, 0, 0) == 0) {
         state->retire(); retireUI(state); error = "Issue report invalid or oversized payload was accepted."; return false;
     }
     struct Count { int calls = 0, result = -1; } count;
@@ -153,7 +157,7 @@ bool jsti_issue_report_self_test(std::string &error) {
     }
     if (count.calls != 1 ||
         jsti_issue_report_copy(&report, requestID, "Removed draft", callback, &count) == 0 ||
-        jsti_issue_report_present(&report, id, "x", "x", "{}", "", "", 1, 0, 0) == 0 ||
+        jsti_issue_report_present(&report, id, "x", "x", "{}", "", "", "", 1, 0, 0) == 0 ||
         issueURL("https://github.com.evil.example/crmitchelmore/justspeaktoit/issues/new?x=1") ||
         issueURL("https://github.com/crmitchelmore/justspeaktoit/issues/new?x=1#fragment") ||
         identifier("not-a-ticket")) {
@@ -176,7 +180,7 @@ bool jsti_issue_report_self_test(std::string &error) {
         }, &closed});
         jsti_smoke_stage("issue.explicit-close.callback-ready");
         jsti_smoke_stage("issue.explicit-close.presentation.begin");
-        if (jsti_issue_report_present(&closingReport, id, "Close fixture", "Safe draft", "{}", "", "", 1, 0, 0) != 0 ||
+        if (jsti_issue_report_present(&closingReport, id, "Close fixture", "Safe draft", "{}", "", "", "", 1, 0, 0) != 0 ||
             !presentUI(closing) || !closing->window) {
             exchangeActionObserver(original);
             closing->retire(); retireUI(closing);
@@ -202,7 +206,7 @@ bool jsti_issue_report_self_test(std::string &error) {
     // WM_CLOSE resumes. Its state must still retire without touching the form.
     auto reentrant = std::make_shared<State>();
     JSTIIssueReport reentrantReport{reentrant};
-    if (jsti_issue_report_present(&reentrantReport, id, "Reentrant close", "Safe draft", "{}", "", "", 1, 0, 0) != 0 ||
+    if (jsti_issue_report_present(&reentrantReport, id, "Reentrant close", "Safe draft", "{}", "", "", "", 1, 0, 0) != 0 ||
         !presentUI(reentrant) || !reentrant->window) {
         reentrant->retire(); retireUI(reentrant);
         error = "Issue report reentrant-close fixture presentation failed."; return false;
@@ -238,7 +242,7 @@ bool jsti_issue_report_self_test(std::string &error) {
     const ActionObserver saved = actionObserver();
     JSTIIssueReport pending{std::make_shared<State>()};
     Count shutdown;
-    if (jsti_issue_report_present(&pending, id, "Pending", "Pending", "{}", "", "", 1, 0, 0) != 0 ||
+    if (jsti_issue_report_present(&pending, id, "Pending", "Pending", "{}", "", "", "", 1, 0, 0) != 0 ||
         jsti_issue_report_choose(&pending, requestID, "justspeaktoit-diagnostics.json", callback, &shutdown) != 0) {
         pending.state->retire(); error = "Issue report pending shutdown fixture failed."; return false;
     }

@@ -1,0 +1,54 @@
+{
+  "format": [
+    {
+      "pieces": [
+        {"text": "¿"},
+        {"speaker": "b", "text": "Hola"},
+        {"text": "?"},
+        {"speaker": "a", "text": " Sí"},
+        {"speaker": "b", "text": " Nota: sí"}
+      ],
+      "labelled": "Speaker 1: ¿Hola?\nSpeaker 2: Sí\nSpeaker 1: Nota: sí"
+    },
+    {
+      "pieces": [
+        {"speaker": "a", "text": "Only"},
+        {"speaker": "b", "text": " \t"},
+        {"speaker": "a", "text": " one voice"},
+        {"speaker": "c", "text": ""}
+      ],
+      "labelled": null
+    },
+    {
+      "pieces": [{"speaker": "a", "text": ""}, {"speaker": "b", "text": "\n"}],
+      "labelled": null
+    },
+    {
+      "pieces": [
+        {"speaker": "a", "text": " "},
+        {"speaker": "b", "text": "Hi"},
+        {"speaker": "c", "text": "\t"},
+        {"speaker": "a", "text": ""},
+        {"text": "Hello"},
+        {"speaker": "b", "text": " Bye"}
+      ],
+      "labelled": "Speaker 1: Hi\nSpeaker 2: Hello\nSpeaker 1: Bye"
+    }
+  ],
+  "transcripts": [
+    {
+      "raw": "Speaker 1: ¿Hola?\nSpeaker 2: Sí\nSpeaker 1: Nota: sí",
+      "labels": ["Speaker 1", "Speaker 2"],
+      "renamed": "Ana: ¿Hola?\nSpeaker 2: Sí\nAna: Nota: sí",
+      "cleaned": "Speaker 1: ¿Hola?\nSí.\nSpeaker 1: Nota: sí.",
+      "kept": "Speaker 1: ¿Hola?\nSpeaker 2: Sí\nSpeaker 1: Nota: sí"
+    },
+    {
+      "raw": "Speaker 1: At 3:30\n\nYou: ask Speaker 1: when?",
+      "labels": ["Speaker 1", "You"],
+      "renamed": "Ana: At 3:30\n\nYou: ask Speaker 1: when?",
+      "cleaned": "At 3:30.\nWhen?",
+      "kept": "Speaker 1: At 3:30.\nYou: When?"
+    }
+  ]
+}

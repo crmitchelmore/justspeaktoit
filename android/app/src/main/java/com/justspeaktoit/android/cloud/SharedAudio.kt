@@ -2,7 +2,7 @@ package com.justspeaktoit.android.cloud
 
 /** Audio another app shares for transcription, limited to formats every cloud model accepts. */
 object SharedAudio {
-    /** OpenAI and Groq reject uploads above 25 MB. */
+    /** App-wide copy limit for shared files, independent of the selected model. */
     const val MAX_BYTES = 25L * 1024 * 1024
 
     data class Format(val extension: String, val mimeType: String)

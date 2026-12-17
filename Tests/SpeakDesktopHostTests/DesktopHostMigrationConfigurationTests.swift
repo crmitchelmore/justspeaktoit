@@ -49,6 +49,7 @@ final class DesktopHostMigrationConfigurationTests: XCTestCase {
         let status = try XCTUnwrap(FakeLog.shared.allStatuses.last)
         XCTAssertTrue(status.contains("settings updated"), status)
         XCTAssertTrue(status.contains("1 API key(s) saved"), status)
+        XCTAssertTrue(status.contains(ConfigTransferPresentation.sharingNotice), status)
         await target.controller.close()
         await source.controller.close()
     }

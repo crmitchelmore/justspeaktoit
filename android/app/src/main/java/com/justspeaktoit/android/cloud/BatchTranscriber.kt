@@ -70,11 +70,11 @@ internal class BatchTranscriber(
                 send(BatchWire.cartesia(model, key, audio, format, languageTag), call),
             )
             CloudProvider.Smallest -> {
-                requireAtMost(audio, BatchWire.SMALLEST_MAX_AUDIO_BYTES, "Smallest takes at most 25 MiB")
+                requireAtMost(audio, BatchWire.SMALLEST_MAX_AUDIO_BYTES, DictationFailure.UploadOver25MiB)
                 BatchWire.smallestText(send(BatchWire.smallest(model, key, audio, languageTag), call))
             }
             CloudProvider.XAI -> {
-                requireAtMost(audio, BatchWire.XAI_MAX_AUDIO_BYTES, "xAI takes at most 500 MB")
+                requireAtMost(audio, BatchWire.XAI_MAX_AUDIO_BYTES, DictationFailure.UploadOver500MB)
                 BatchWire.xaiText(send(BatchWire.xai(model, key, audio, format, languageTag, vocabulary), call))
             }
             CloudProvider.Meta -> meta(model, key, audio, languageTag, vocabulary, call)
@@ -96,9 +96,7 @@ internal class BatchTranscriber(
         languageTag: String?,
         call: CallHandle,
     ): String {
-        if (audio.length() > BatchWire.RESON8_MAX_AUDIO_BYTES) {
-            throw CloudException(DictationFailure.AudioTooLarge, "Reson8 takes at most 25 MiB")
-        }
+        requireAtMost(audio, BatchWire.RESON8_MAX_AUDIO_BYTES, DictationFailure.UploadOver25MiB)
         return BatchWire.requiredString(send(BatchWire.reson8(model, key, audio, format, languageTag), call), "text")
     }
 
@@ -231,8 +229,8 @@ internal class BatchTranscriber(
         }
     }
 
-    private fun requireAtMost(audio: File, maxBytes: Long, message: String) {
-        if (audio.length() > maxBytes) throw CloudException(DictationFailure.AudioTooLarge, message)
+    private fun requireAtMost(audio: File, maxBytes: Long, failure: DictationFailure) {
+        if (audio.length() > maxBytes) throw CloudException(failure, "Audio exceeds $maxBytes bytes")
     }
 
     private fun meta(
@@ -243,7 +241,9 @@ internal class BatchTranscriber(
         vocabulary: List<String>,
         call: CallHandle,
     ): String {
-        BatchWire.requirePcm16Wav(audio, BatchWire.META_MAX_SECONDS, BatchWire.META_MAX_AUDIO_BYTES)
+        BatchWire.requirePcm16Wav(
+            audio, BatchWire.META_MAX_SECONDS, BatchWire.META_MAX_AUDIO_BYTES, DictationFailure.WavAudioLimit,
+        )
         val response = transport.exchange(BatchWire.meta(model, key, audio, languageTag, vocabulary), call)
         if (!response.ok) throw CloudException(BatchWire.metaFailure(response.status), "HTTP ${response.status}")
         return BatchWire.metaText(response.body)
@@ -258,7 +258,9 @@ internal class BatchTranscriber(
         call: CallHandle,
     ): String {
         val connection = AzureSpeechCredential.connection(key, azureEndpoint())
-        BatchWire.requirePcm16Wav(audio, BatchWire.META_MAX_SECONDS, BatchWire.META_MAX_AUDIO_BYTES)
+        BatchWire.requirePcm16Wav(
+            audio, BatchWire.META_MAX_SECONDS, BatchWire.META_MAX_AUDIO_BYTES, DictationFailure.WavAudioLimit,
+        )
         val response = exchangeOk(BatchWire.azure(connection, model, audio, languageTag, vocabulary), call)
         // As on the Mac, only 200 carries a transcript.
         if (response.status != 200) throw CloudException(DictationFailure.Server, "HTTP ${response.status}")
@@ -280,6 +282,7 @@ internal class BatchTranscriber(
             audio,
             BatchWire.alibabaMaxSeconds(model.catalogId),
             BatchWire.ALIBABA_MAX_AUDIO_BYTES + 1,
+            DictationFailure.AlibabaAudioLimit,
         )
         // A general audio model can describe silence, so a silent recording is never sent.
         if (WavFormat.isQuiet(audio)) return ""
@@ -304,7 +307,7 @@ internal class BatchTranscriber(
         )
         val audioFormat = BatchWire.stepFunFormat(format)
             ?: throw CloudException(DictationFailure.UnsupportedAudio, "StepFun cannot read ${format.extension}")
-        requireAtMost(audio, BatchWire.STEPFUN_MAX_AUDIO_BYTES, "StepFun takes at most 25 MiB")
+        requireAtMost(audio, BatchWire.STEPFUN_MAX_AUDIO_BYTES, DictationFailure.UploadOver25MiB)
         val response = transport.exchange(BatchWire.stepFun(credential, audio, audioFormat, languageTag), call)
         if (!response.ok) {
             // Keys are region-bound: report the region rather than trying the other one.
@@ -391,11 +394,13 @@ internal class BatchTranscriber(
         }
         val audioFormat = BatchWire.openRouterFormat(format)
             ?: throw CloudException(DictationFailure.UnsupportedAudio, "OpenRouter cannot read ${format.extension}")
-        requireAtMost(audio, BatchWire.OPENROUTER_MAX_AUDIO_BYTES, "OpenRouter takes at most 50 MiB inline")
         val wireFormat = if (model.requiresPCM16WAV) {
-            BatchWire.requirePcm16Wav(audio, BatchWire.INKLING_MAX_SECONDS, BatchWire.OPENROUTER_MAX_AUDIO_BYTES)
+            BatchWire.requirePcm16Wav(
+                audio, BatchWire.INKLING_MAX_SECONDS, BatchWire.OPENROUTER_MAX_AUDIO_BYTES, DictationFailure.InklingAudioLimit,
+            )
             "wav"
         } else {
+            requireAtMost(audio, BatchWire.OPENROUTER_MAX_AUDIO_BYTES, DictationFailure.UploadOver50MiB)
             audioFormat
         }
         return BatchWire.openRouterText(send(BatchWire.openRouter(model, key, audio, wireFormat, languageTag), call))
@@ -412,7 +417,7 @@ internal class BatchTranscriber(
     ): String {
         val audioFormat = BatchWire.openRouterSpeechToTextFormat(format)
             ?: throw CloudException(DictationFailure.UnsupportedAudio, "OpenRouter cannot read ${format.extension}")
-        requireAtMost(audio, BatchWire.OPENROUTER_STT_MAX_AUDIO_BYTES, "OpenRouter takes at most 25 MiB")
+        requireAtMost(audio, BatchWire.OPENROUTER_STT_MAX_AUDIO_BYTES, DictationFailure.UploadOver25MiB)
         val request = BatchWire.openRouterSpeechToText(slug, key, audio, audioFormat, languageTag)
         return BatchWire.openRouterSpeechToTextText(send(request, call))
     }

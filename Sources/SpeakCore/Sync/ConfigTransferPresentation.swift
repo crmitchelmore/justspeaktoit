@@ -23,4 +23,6 @@ public struct ConfigTransferPresentation: Equatable, Sendable {
     public static let expiryNotice = "Transfer timing depends on both devices’ clocks."
     public static let receiverInstruction =
         "On the source device, tap “I’ve scanned the QR”, then enter the revealed code here."
+    public static let sharingNotice =
+        "Permissions to share data with AI providers don’t transfer. This device may ask again."
 }

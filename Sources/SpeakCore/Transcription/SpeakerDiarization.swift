@@ -97,25 +97,19 @@ public enum SpeakerDiarization {
         }
     }
 
-    /// `Speaker N: text` lines, numbered by first appearance, or `nil` when the
-    /// pieces carry fewer than two speakers (a single voice stays unlabelled).
+    /// `Speaker N: text` lines, numbered by first nonblank turn, or `nil` when
+    /// fewer than two speakers have text (a single voice stays unlabelled).
     public static func labelledTranscript(_ pieces: [Piece]) -> String? {
-        var order: [String: Int] = [:]
-        var turns: [(speaker: Int, text: String)] = []
+        var turns: [(speaker: String, text: String)] = []
         var leading = ""
         for piece in pieces {
             let raw = piece.speaker?.trimmingCharacters(in: .whitespacesAndNewlines)
             if let raw, !raw.isEmpty {
-                let index = order[raw] ?? {
-                    let next = order.count + 1
-                    order[raw] = next
-                    return next
-                }()
-                if turns.last?.speaker == index {
+                if turns.last?.speaker == raw {
                     turns[turns.count - 1].text += piece.text
                 } else {
                     // Unattributed text before the first speaker opens their turn.
-                    turns.append((index, leading + piece.text))
+                    turns.append((raw, leading + piece.text))
                     leading = ""
                 }
             } else if turns.isEmpty {
@@ -124,12 +118,16 @@ public enum SpeakerDiarization {
                 turns[turns.count - 1].text += piece.text
             }
         }
-        guard order.count > 1 else { return nil }
+        guard turns.count > 1 else { return nil }
+        var order: [String: Int] = [:]
         let lines = turns.compactMap { turn -> String? in
             let text = turn.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return text.isEmpty ? nil : "Speaker \(turn.speaker): \(text)"
+            guard !text.isEmpty else { return nil }
+            let number = order[turn.speaker] ?? (order.count + 1)
+            order[turn.speaker] = number
+            return "Speaker \(number): \(text)"
         }
-        return lines.joined(separator: "\n")
+        return order.count > 1 ? lines.joined(separator: "\n") : nil
     }
 
     /// Space-joined word pieces, for providers that return bare words.

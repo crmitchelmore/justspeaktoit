@@ -7,6 +7,17 @@ import XCTest
 @available(iOS 18, *)
 @MainActor
 final class ForegroundRecordingIntentOwnershipTests: XCTestCase {
+    func testKeyboardStop_doesNotFinishAStartingRequestOrClaimAStaleOne() {
+        let request = UUID()
+        let starting = KeyboardStopOutcome(.keyboardSessionStarting) { _ in
+            XCTFail("A pending request must not be stopped")
+            return true
+        }
+        XCTAssertEqual(starting, .starting)
+        XCTAssertEqual(KeyboardStopOutcome(.finishKeyboardSession(request)) { $0 == request }, .finishing)
+        XCTAssertEqual(KeyboardStopOutcome(.finishKeyboardSession(request)) { _ in false }, .proceed)
+    }
+
     func testControlAndStartIntents_refuseForegroundStartupUnwindAndStop() async throws {
         let ownership = ForegroundRecordingOwnership.shared
         XCTAssertFalse(ownership.isOwned)

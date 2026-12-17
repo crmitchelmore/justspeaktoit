@@ -226,18 +226,19 @@ void jsti_issue_report_release(JSTIIssueReport *report) {
     delete report;
 }
 int32_t jsti_issue_report_present(JSTIIssueReport *report, const char *ticket, const char *title,
-    const char *body, const char *json, const char *url, const char *status, int32_t includes, int32_t exporting, int32_t opening) {
+    const char *body, const char *json, const char *url, const char *status, const char *omissions,
+    int32_t includes, int32_t exporting, int32_t opening) {
     try {
         if (!report || !identifier(ticket) || !bounded(title, 512) || !bounded(body, 65536) ||
-            !bounded(json, 16384) || !bounded(url, 7500) || !bounded(status, 1024) ||
+            !bounded(json, 16384) || !bounded(url, 7500) || !bounded(status, 1024) || !bounded(omissions, 256) ||
             (includes != 0 && includes != 1) || (exporting != 0 && exporting != 1) || (opening != 0 && opening != 1) || (url[0] && !issueURL(url))) return -1;
-        for (const char *value : {title, body, json, url, status}) {
+        for (const char *value : {title, body, json, url, status, omissions}) {
             std::wstring wide; if (!jsti::wide(value, wide)) return -1;
         }
         auto state = report->state;
         std::lock_guard<std::mutex> lock(state->mutex);
         if (state->retired || (!state->preview.ticket.empty() && state->preview.ticket != ticket)) return -1;
-        state->preview = {ticket, title, body, json, url, status, includes != 0, exporting != 0, opening != 0};
+        state->preview = {ticket, title, body, json, url, status, omissions, includes != 0, exporting != 0, opening != 0};
         return post({CommandKind::present, state, {}, std::make_shared<Preview>(state->preview)}) ? 0 : -1;
     } catch (const std::exception &) { return -1; }
 }

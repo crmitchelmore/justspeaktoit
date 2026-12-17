@@ -18,7 +18,8 @@ enum IOSIssueReporter {
             models.append(usage.modelIdentifier)
         }
         return IOSIssueReportSnapshot(
-            context: item.requestContext, recordedModels: models.prefix(8).map { .project($0) },
+            context: item.requestContext,
+            recordedModels: models.lazy.map { RequestDiagnosticContext.ModelSelection.project($0) },
             observedHandoff: nil, failures: failures,
             events: HistoryDetailFormatting.diagnosticTimeline(
                 item.phaseTimestamps,
@@ -50,16 +51,16 @@ struct IOSIssueReportSnapshot {
     }
 
     init(
-        context: RequestDiagnosticContext?, recordedModels: [RequestDiagnosticContext.ModelSelection] = [],
+        context: RequestDiagnosticContext?, recordedModels: some Collection<RequestDiagnosticContext.ModelSelection>,
         observedHandoff: RequestDiagnosticContext?, failures: [RequestDiagnosticContext.Failure],
         events: [RequestDiagnosticContext.Event] = []
     ) {
         self.full = IssueDiagnosticReport(
-            context: context, recordedModels: recordedModels, failures: failures, events: events,
+            context: context, modelSelections: recordedModels, failures: failures, events: events,
             observedHandoff: observedHandoff
         )
         self.withoutDetails = IssueDiagnosticReport(
-            context: context, recordedModels: recordedModels, failures: failures, events: events,
+            context: context, modelSelections: recordedModels, failures: failures, events: events,
             omittedSections: Set(IssueDiagnosticReport.Section.allCases), observedHandoff: observedHandoff
         )
     }

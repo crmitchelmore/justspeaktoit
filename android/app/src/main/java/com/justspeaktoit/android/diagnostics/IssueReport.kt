@@ -8,7 +8,16 @@ import java.net.URLEncoder
  * settings, keys, transcripts, audio, raw errors, logs, persistent IDs or absolute times; callers
  * pass only the enum facts in [IssueFacts], and the user previews these exact bytes before sharing.
  */
-class IssueReport private constructor(val title: String, val body: String, val json: String, val issueUrl: String?) {
+class IssueReport private constructor(
+    val title: String,
+    val body: String,
+    val json: String,
+    val issueUrl: String?,
+    val truncation: Truncation,
+) {
+    // Android History has no timeline events.
+    data class Truncation(val recordedModels: Int = 0, val failures: Int = 0)
+
     enum class Section(val wire: String) {
         Environment("environment"),
         Models("models"),
@@ -29,14 +38,22 @@ class IssueReport private constructor(val title: String, val body: String, val j
 
         /** Builds the report; [omitted] sections are removed, and removing every section drops the context too. */
         fun build(facts: IssueFacts, omitted: Set<Section> = emptySet()): IssueReport {
-            val encoded = IssueJson.write(payload(facts, omitted))
-            val json = if (encoded.toByteArray(Charsets.UTF_8).size <= MAX_JSON_BYTES) encoded else UNAVAILABLE_JSON
+            val truncated = Truncation(
+                recordedModels = if (Section.Models in omitted) 0 else maxOf(0, facts.recordedModels.size - MAX_MODELS),
+                failures = if (Section.Failures in omitted) 0 else maxOf(0, facts.failures.size - MAX_FAILURES),
+            )
+            val encoded = IssueJson.write(payload(facts, omitted, truncated))
+            val accepted = encoded.toByteArray(Charsets.UTF_8).size <= MAX_JSON_BYTES
+            val json = if (accepted) encoded else UNAVAILABLE_JSON
             val body = body(json)
             val url = "$NEW_ISSUE_URL?title=${encode(TITLE)}&body=${encode(body)}&labels=bug"
-            return IssueReport(TITLE, body, json, url.takeIf { it.length <= MAX_URL_LENGTH })
+            return IssueReport(
+                TITLE, body, json, url.takeIf { it.length <= MAX_URL_LENGTH },
+                if (accepted) truncated else Truncation(),
+            )
         }
 
-        private fun payload(facts: IssueFacts, omitted: Set<Section>): Map<String, Any?> {
+        private fun payload(facts: IssueFacts, omitted: Set<Section>, truncated: Truncation): Map<String, Any?> {
             val removeAll = omitted.containsAll(Section.entries)
             val noModels = Section.Models in omitted
             val noFailures = Section.Failures in omitted
@@ -59,8 +76,8 @@ class IssueReport private constructor(val title: String, val body: String, val j
                 "omittedSections" to Section.entries.filter { it in omitted }.map { it.wire },
                 "omissionReason" to if (omitted.isEmpty()) null else "userRemoved",
                 "truncated" to mapOf(
-                    "recordedModels" to if (noModels) 0 else maxOf(0, recorded.size - MAX_MODELS),
-                    "failures" to if (noFailures) 0 else maxOf(0, failures.size - MAX_FAILURES),
+                    "recordedModels" to truncated.recordedModels,
+                    "failures" to truncated.failures,
                     "timeline" to 0,
                 ),
             )

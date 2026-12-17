@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -76,6 +77,7 @@ fun IssueReportDialog(facts: IssueFacts, onDismiss: () -> Unit) {
                     include = it
                     status = null
                 }
+                OmissionNotice(include, report.truncation)
                 Text(
                     stringResource(R.string.issue_report_draft),
                     style = MaterialTheme.typography.titleSmall,
@@ -122,6 +124,28 @@ fun IssueReportDialog(facts: IssueFacts, onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun OmissionNotice(include: Boolean, truncated: IssueReport.Truncation) {
+    val models = truncated.recordedModels
+    val failures = truncated.failures
+    val notice = when {
+        !include -> stringResource(R.string.issue_report_removed)
+        models > 0 || failures > 0 -> {
+            val counts = listOfNotNull(
+                if (models > 0) pluralStringResource(R.plurals.issue_report_models, models, models) else null,
+                if (failures > 0) pluralStringResource(R.plurals.issue_report_failures, failures, failures) else null,
+            )
+            stringResource(R.string.issue_report_truncated, counts.joinToString(", "))
+        }
+        else -> return
+    }
+    Text(
+        notice,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable

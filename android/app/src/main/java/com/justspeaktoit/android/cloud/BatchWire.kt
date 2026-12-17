@@ -165,16 +165,21 @@ object BatchWire {
      * `NativePCM16WAVReader.prepare`, as the portable hosts run it: the recording must be the
      * canonical 16 kHz mono 16-bit WAV Android records, smaller than [maxBytes] and at most
      * [maxSeconds] long.
-     * @throws CloudException [DictationFailure.AudioTooLarge] past a limit,
+     * @throws CloudException [limitFailure] past a limit,
      *   [DictationFailure.UnsupportedAudio] for any other file and [DictationFailure.NoSpeech] when empty.
      */
-    fun requirePcm16Wav(audio: File, maxSeconds: Long, maxBytes: Long) {
+    fun requirePcm16Wav(
+        audio: File,
+        maxSeconds: Long,
+        maxBytes: Long,
+        limitFailure: DictationFailure = DictationFailure.AudioTooLarge,
+    ) {
         val size = audio.length()
         if (size < WavFormat.HEADER_BYTES) throw CloudException(DictationFailure.UnsupportedAudio, "Not a WAV recording")
-        if (size >= maxBytes) throw CloudException(DictationFailure.AudioTooLarge, "Recording too large")
+        if (size >= maxBytes) throw CloudException(limitFailure, "Recording too large")
         val payload = size - WavFormat.HEADER_BYTES
         if (payload > maxSeconds * WavFormat.BYTES_PER_SECOND) {
-            throw CloudException(DictationFailure.AudioTooLarge, "Recording too long")
+            throw CloudException(limitFailure, "Recording too long")
         }
         val header = ByteArray(WavFormat.HEADER_BYTES)
         val read = audio.inputStream().use { input ->
@@ -565,15 +570,21 @@ object BatchWire {
      */
     fun sonioxText(body: String): String = parse {
         val json = JSONObject(body)
-        val tokens = json.optJSONArray("tokens").objects().map { (it.string("text") ?: "") to sonioxKey(it) }
-        if (tokens.map { it.second }.toSet().size <= 1) {
+        val lines = mutableListOf<Pair<String, StringBuilder>>()
+        for (token in json.optJSONArray("tokens").objects()) {
+            val key = sonioxKey(token)
+            val text = token.string("text").orEmpty()
+            if (lines.lastOrNull()?.first == key) {
+                lines.last().second.append(text)
+            } else {
+                lines += key to StringBuilder(text)
+            }
+        }
+        val spoken = lines.filterNot { it.second.isBlank() }
+        if (spoken.map { it.first }.toSet().size <= 1) {
             json.requireString("text")
         } else {
-            val lines = mutableListOf<Pair<String, StringBuilder>>()
-            for ((text, key) in tokens) {
-                if (lines.lastOrNull()?.first == key) lines.last().second.append(text) else lines += key to StringBuilder(text)
-            }
-            lines.joinToString("\n") { (key, text) -> if (key.isEmpty()) text.toString() else "$key: $text" }
+            spoken.joinToString("\n") { (key, text) -> if (key.isEmpty()) text.toString() else "$key: $text" }
         }
     }
 
@@ -705,7 +716,7 @@ object BatchWire {
     /** `Speaker N: text` lines when the multilingual model heard more than one speaker; else `text`. */
     fun modulateText(body: String, catalogId: String): String = parse {
         val json = JSONObject(body)
-        val utterances = json.optJSONArray("utterances").objects()
+        val utterances = json.optJSONArray("utterances").objects().filterNot { it.string("text").isNullOrBlank() }
         val speakers = utterances.map { it.optInt("speaker") }
         if (!modulateIsEnglishFast(catalogId) && speakers.toSet().size > 1) {
             utterances.joinToString("\n") { "Speaker ${it.optInt("speaker")}: ${it.string("text").orEmpty()}" }

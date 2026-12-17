@@ -40,10 +40,11 @@ void layout(HWND window) {
     int top = margin + scaled(window, 64);
     const int reserved = scaled(window, 160);
     const int available = std::max(scaled(window, 160), static_cast<int>(rect.bottom) - top - reserved);
-    const int half = (available - 2 * scaled(window, 24) - gap) / 2;
+    const int jsonHeading = scaled(window, 44);
+    const int half = (available - scaled(window, 24) - jsonHeading - gap) / 2;
     place(draftLabel, margin, top, width, scaled(window, 24)); top += scaled(window, 24);
     place(draftText, margin, top, width, half); top += half + gap;
-    place(jsonLabel, margin, top, width, scaled(window, 24)); top += scaled(window, 24);
+    place(jsonLabel, margin, top, width, jsonHeading); top += jsonHeading;
     place(jsonText, margin, top, width, half); top += half + gap;
     place(includeBox, margin, top, width, row); top += row + gap;
     const int buttonWidth = (width - 3 * gap) / 4;
@@ -77,6 +78,8 @@ void refresh(HWND window, const Preview &preview) {
     if (jsti::wide(preview.title.c_str(), title)) SetWindowTextW(window, title.c_str());
     if (form) form->displayedBody = preview.body;
     setText(window, draftText, preview.body);
+    setText(window, jsonLabel, preview.omissions.empty() ? "&JSON attachment" :
+        "&JSON attachment: " + preview.omissions);
     setText(window, jsonText, preview.json);
     EnableWindow(GetDlgItem(window, draftText), TRUE);
     EnableWindow(GetDlgItem(window, jsonText), TRUE);
@@ -144,6 +147,7 @@ LRESULT formMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
             // unselectable until the exact shared replacement is acknowledged.
             form->displayedBody.clear();
             SetDlgItemTextW(window, draftText, L"");
+            SetDlgItemTextW(window, jsonLabel, L"&JSON attachment");
             SetDlgItemTextW(window, jsonText, L"");
             SetDlgItemTextW(window, statusText, L"Updating preview...");
             for (int id : {draftText, jsonText, includeBox, copyButton, saveButton, openButton})

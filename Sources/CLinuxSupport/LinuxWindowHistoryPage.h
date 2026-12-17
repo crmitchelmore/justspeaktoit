@@ -43,6 +43,7 @@ void history_show_playback(const char *id, gint32 state, const char *text);
 const char *history_export_text(void);
 /* Newline-separated speaker labels for `id`; empty hides Name speakers. */
 void history_set_speakers(const char *id, const char *speakers);
+void history_set_speaker_names(const char *names);
 #pragma GCC visibility pop
 
 #endif

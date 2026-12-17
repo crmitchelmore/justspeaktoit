@@ -120,6 +120,35 @@ static void on_issue_report(GtkButton *button, gpointer data) {
 
 static gboolean speaker_name_valid(const char *name);
 
+static void confirm_speaker_merge(AdwMessageDialog *dialog, const char *response, gpointer data) {
+    if (g_strcmp0(response, "merge") == 0) emit(JSTI_EVENT_HISTORY_RENAME_SPEAKER, data, 0);
+    gtk_window_destroy(GTK_WINDOW(dialog));
+}
+
+static void rename_or_confirm_merge(GtkDropDown *choice, const char *id, const char *label, const char *name) {
+    g_autofree gchar *trimmed = g_strstrip(g_strdup(name));
+    g_autofree gchar *normalized = g_utf8_normalize(trimmed, -1, G_NORMALIZE_NFC);
+    g_autofree gchar *text = g_strdup_printf("%s\n%s\n%s", id, label, trimmed);
+    GtkStringList *labels = GTK_STRING_LIST(gtk_drop_down_get_model(choice));
+    const char *other;
+    for (guint i = 0; (other = gtk_string_list_get_string(labels, i)) != NULL; i++) {
+        if (g_strcmp0(other, label) == 0) continue;
+        g_autofree gchar *candidate = g_utf8_normalize(other, -1, G_NORMALIZE_NFC);
+        if (g_strcmp0(candidate, normalized) != 0) continue;
+        g_autofree gchar *warning = g_strdup_printf(
+            "Both speakers will be called “%s”. If only one speaker remains, you can no longer rename them.", trimmed);
+        GtkWidget *dialog = adw_message_dialog_new(ui.window, "Merge speakers?", warning);
+        adw_message_dialog_add_responses(ADW_MESSAGE_DIALOG(dialog), "cancel", "Cancel", "merge", "Merge", NULL);
+        adw_message_dialog_set_close_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
+        adw_message_dialog_set_default_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
+        g_signal_connect(dialog, "response", G_CALLBACK(confirm_speaker_merge), text);
+        g_object_set_data_full(G_OBJECT(dialog), "jsti-speaker-merge", g_steal_pointer(&text), g_free);
+        gtk_window_present(GTK_WINDOW(dialog));
+        return;
+    }
+    emit(JSTI_EVENT_HISTORY_RENAME_SPEAKER, text, 0);
+}
+
 static void speakers_response(AdwMessageDialog *dialog, const char *response, gpointer data) {
     (void)data;
     GtkDropDown *choice = g_object_get_data(G_OBJECT(dialog), "jsti-speaker-choice");
@@ -129,9 +158,7 @@ static void speakers_response(AdwMessageDialog *dialog, const char *response, gp
     const char *name = g_strcmp0(response, "you") == 0 ? "You" : gtk_editable_get_text(entry);
     gboolean save = g_strcmp0(response, "save") == 0 && speaker_name_valid(name);
     if (label != NULL && (g_strcmp0(response, "you") == 0 || save)) {
-        gchar *text = g_strdup_printf("%s\n%s\n%s", id, gtk_string_object_get_string(label), name);
-        emit(JSTI_EVENT_HISTORY_RENAME_SPEAKER, text, 0);
-        g_free(text);
+        rename_or_confirm_merge(choice, id, gtk_string_object_get_string(label), name);
     }
     gtk_window_destroy(GTK_WINDOW(dialog));
 }
@@ -139,12 +166,19 @@ static void speakers_response(AdwMessageDialog *dialog, const char *response, gp
 /* SpeakerTranscript.validName: trimmed, 1 to 40 characters, no colon or line break. */
 static gboolean speaker_name_valid(const char *name) {
     gchar *trimmed = g_strstrip(g_strdup(name != NULL ? name : ""));
-    glong length = g_utf8_strlen(trimmed, -1);
+    /* Composed, so an accented letter counts once, close to Swift's Character count. */
+    gchar *composed = g_utf8_normalize(trimmed, -1, G_NORMALIZE_NFC);
+    glong length = composed != NULL ? g_utf8_strlen(composed, -1) : 0;
+    g_free(composed);
     gboolean valid = length > 0 && length <= 40 && strpbrk(trimmed, ":\r\n\v\f") == NULL &&
         strstr(trimmed, "\xc2\x85") == NULL && strstr(trimmed, "\xe2\x80\xa8") == NULL &&
         strstr(trimmed, "\xe2\x80\xa9") == NULL;
     g_free(trimmed);
     return valid;
+}
+
+static void on_recent_speaker_name(GtkButton *button, gpointer entry) {
+    gtk_editable_set_text(GTK_EDITABLE(entry), gtk_button_get_label(button));
 }
 
 static void speaker_name_changed(GtkEditable *entry, gpointer dialog) {
@@ -165,11 +199,29 @@ static void on_name_speakers(GtkButton *button, gpointer data) {
     GtkWidget *choice = gtk_drop_down_new_from_strings((const char *const *)labels);
     jsti_accessible_set_name(choice, "Speaker");
     GtkWidget *entry = gtk_entry_new();
-    gtk_entry_set_max_length(GTK_ENTRY(entry), 40);
+    gtk_entry_set_max_length(GTK_ENTRY(entry), 160);
     gtk_entry_set_placeholder_text(GTK_ENTRY(entry), "Name");
     gtk_accessible_update_property(GTK_ACCESSIBLE(entry), GTK_ACCESSIBLE_PROPERTY_LABEL, "Speaker name", -1);
     gtk_box_append(GTK_BOX(box), choice);
     gtk_box_append(GTK_BOX(box), entry);
+    if (page->speaker_names != NULL && page->speaker_names[0] != '\0') {
+        /* Names from recent History: one click fills the name. */
+        GtkWidget *recent = gtk_flow_box_new();
+        gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(recent), GTK_SELECTION_NONE);
+        gchar **names = g_strsplit(page->speaker_names, "\n", 8);
+        for (gchar **name = names; *name != NULL; name++) {
+            if ((*name)[0] == '\0') continue;
+            GtkWidget *button = gtk_button_new_with_label(*name);
+            gchar *description = g_strdup_printf("Use the name %s", *name);
+            gtk_accessible_update_property(GTK_ACCESSIBLE(button), GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, description, -1);
+            g_free(description);
+            g_signal_connect(button, "clicked", G_CALLBACK(on_recent_speaker_name), entry);
+            gtk_flow_box_append(GTK_FLOW_BOX(recent), button);
+            gtk_widget_set_focusable(gtk_widget_get_parent(button), FALSE);
+        }
+        g_strfreev(names);
+        gtk_box_append(GTK_BOX(box), recent);
+    }
     adw_message_dialog_set_extra_child(ADW_MESSAGE_DIALOG(dialog), box);
     g_strfreev(labels);
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
@@ -374,6 +426,7 @@ void history_page_close(void) {
     g_clear_pointer(&history_page()->all_history_ids, g_free);
     g_clear_pointer(&history_page()->speakers_id, g_free);
     g_clear_pointer(&history_page()->speakers, g_free);
+    g_clear_pointer(&history_page()->speaker_names, g_free);
 }
 void history_set_import_button(GtkButton *button) { history_page()->import_button = button; }
 GtkWidget *history_audio_cleanup_button(void) {
@@ -411,6 +464,11 @@ void history_show_playback(const char *id, gint32 state, const char *text) {
     gtk_label_set_text(history_page()->playback_label, text != NULL ? text : "");
 }
 const char *history_export_text(void) { return history_page()->export_text; }
+
+void history_set_speaker_names(const char *names) {
+    g_free(history_page()->speaker_names);
+    history_page()->speaker_names = g_strdup(names);
+}
 
 void history_set_speakers(const char *id, const char *speakers) {
     g_free(history_page()->speakers_id);

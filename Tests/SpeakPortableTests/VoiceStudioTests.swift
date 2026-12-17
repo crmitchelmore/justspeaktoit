@@ -11,6 +11,21 @@ final class VoiceStudioTests: XCTestCase {
 
     // MARK: - Endpoint Security Policy
 
+    func testConnectionTest_UsesDraftBeforeSavedKeyAndOnlyOffersKeylessLoopback() {
+        let local = VoiceStudioConfiguration(kind: .voicebox)
+        let remote = VoiceStudioConfiguration(kind: .voicebox, baseURLString: "https://studio.example")
+        for studio in [local, remote] {
+            let entered = APIKeyTestTarget(typed: " test-key ", studio: studio, hasSavedKey: true)
+            XCTAssertEqual(entered.title, "Test entered key")
+            XCTAssertFalse(entered.result("Connected").contains("test-key"))
+            let saved = APIKeyTestTarget(typed: " \n\u{a0}", studio: studio, hasSavedKey: true)
+            XCTAssertEqual(saved.title, "Test saved key")
+        }
+        XCTAssertEqual(APIKeyTestTarget(typed: "", studio: local).title, "Test connection")
+        XCTAssertEqual(APIKeyTestTarget(typed: "", studio: remote), .saved)
+        XCTAssertEqual(APIKeyTestTarget(typed: " \n"), .saved)
+    }
+
     func testCredentialsFollowStudioAndValidatedOrigin() throws {
         var config = VoiceStudioConfiguration(kind: .voiceStudio, baseURLString: "https://studio.example/v1")
         let original = try config.apiKeyCredentialIdentifier

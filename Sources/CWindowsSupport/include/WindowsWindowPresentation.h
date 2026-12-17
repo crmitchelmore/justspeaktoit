@@ -41,7 +41,7 @@ typedef struct {
  * the sidebar's search box; an empty set shows "No results" while a query is
  * typed. Rows are read aloud as "<title>, <detail>". Strings are copied before
  * return. Thread safe and latest-only; -1 for invalid input or no window. */
-int jsti_window_set_settings_search_results(const JSTISettingsSearchResult *results, size_t count);
+int jsti_window_set_settings_search_results(const JSTISettingsSearchResult *results, size_t count, const char *hint);
 /* Opens the preferences dialog on configuration field `index`'s group, scrolls
  * that field into view and focuses it; `index` is the field's position in the
  * array given to jsti_window_set_configuration(_revision). Thread safe; ignored
@@ -110,6 +110,8 @@ int jsti_window_set_history_presentation(const char *record_id, int selected, in
 /* The record's speaker labels, newline-separated ("" for none). Name speakers
  * is enabled only for the selected record when it has labels. Thread safe. */
 int jsti_window_set_history_speakers(const char *record_id, const char *speakers_utf8);
+/* Names from recent History, newline-separated, that Name speakers offers. Thread safe. */
+int jsti_window_set_history_speaker_names(const char *names_utf8);
 /* Snapshot this window's displayed transcript on its UI thread before an action
  * or modal dialog. Returns 0 including valid empty text, 2 when the buffer is too
  * small (required includes NUL), or -1 when unavailable/invalid/over 8 MiB UTF-8.

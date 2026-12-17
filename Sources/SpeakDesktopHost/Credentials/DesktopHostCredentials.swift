@@ -43,7 +43,8 @@ extension DesktopHostController {
             guard !closed, !Task.isCancelled else { return }
             if provider.id == OpenRouterService.providerID { refreshModels(force: true) }
             updateProviderCredentialEditor(
-                cleaned.isEmpty ? "API key removed." : "API key saved in \(Platform.credentialStoreName)."
+                cleaned.isEmpty ? "API key removed. \(APIKeyGuidance.removalAdvice)"
+                    : "API key saved in \(Platform.credentialStoreName)."
             )
             await refreshComparison()
         } catch { updateProviderCredentialEditor(error.localizedDescription) }

@@ -85,6 +85,7 @@ final class DesktopHostMigrationRestoreTests: XCTestCase {
         let status = FakeLog.shared.allStatuses.last
         XCTAssertTrue(status?.contains("app profiles updated") == true)
         XCTAssertFalse(status?.contains("settings updated") == true)
+        XCTAssertFalse(status?.contains(ConfigTransferPresentation.sharingNotice) == true)
         await fixture.controller.answerMigrationRestore(token, choice: 1, using: restorer)
         XCTAssertEqual(try store.load().count, 1)
         XCTAssertTrue(FakeLog.shared.allStatuses.last?.contains("no longer current") == true)

@@ -12,7 +12,7 @@ struct HistoryItemSpeakersSection: View {
         if !speakers.isEmpty {
             // Names from recent History, so a regular colleague is one click away.
             let recent = SpeakerNameMemory.recentNames(
-                from: environment.history.items.prefix(200).map(\.transcriptSpeakers)
+                from: environment.history.allItems.prefix(200).map(\.transcriptSpeakers)
             ).filter { !speakers.contains($0) }
             VStack(alignment: .leading, spacing: 8) {
                 Label("Speakers", systemImage: "person.2.wave.2")

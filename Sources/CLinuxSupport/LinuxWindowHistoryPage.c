@@ -187,6 +187,7 @@ static void on_name_speakers(GtkButton *button, gpointer data) {
             g_free(description);
             g_signal_connect(button, "clicked", G_CALLBACK(on_recent_speaker_name), entry);
             gtk_flow_box_append(GTK_FLOW_BOX(recent), button);
+            gtk_widget_set_focusable(gtk_widget_get_parent(button), FALSE);
         }
         g_strfreev(names);
         gtk_box_append(GTK_BOX(box), recent);

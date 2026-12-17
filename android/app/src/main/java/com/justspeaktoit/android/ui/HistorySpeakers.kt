@@ -93,11 +93,11 @@ private fun SpeakerNameDialog(
                 if (recentNames.isNotEmpty()) {
                     Text(stringResource(R.string.history_speaker_recent), style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        recentNames.forEach { recent ->
+                        recentNames.forEachIndexed { index, recent ->
                             AssistChip(
                                 onClick = { onSave(recent) },
                                 label = { Text(recent) },
-                                modifier = Modifier.testTag(AutomationIds.historySpeakerRecent(recent)),
+                                modifier = Modifier.testTag(AutomationIds.historySpeakerRecent(index)),
                             )
                         }
                     }

@@ -53,9 +53,10 @@ struct HistorySpeakersMenu: View {
                     }
                     .disabled(label == SpeakerTranscript.youName)
                     .accessibilityIdentifier("historySpeakerYou-\(index)")
-                    ForEach(recentNames.filter { !speakers.contains($0) }, id: \.self) { recent in
-                        Button(recent) { onRename(label, recent) }
-                            .accessibilityIdentifier("historySpeakerRecent-\(index)-\(recent)")
+                    let recent = recentNames.filter { !speakers.contains($0) }
+                    ForEach(Array(recent.enumerated()), id: \.element) { offset, name in
+                        Button(name) { onRename(label, name) }
+                            .accessibilityIdentifier("historySpeakerRecent-\(index)-\(offset)")
                     }
                 } label: {
                     Text(label)

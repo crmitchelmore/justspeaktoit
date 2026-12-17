@@ -44,6 +44,15 @@ class SpeakerTranscriptTest {
     }
 
     @Test
+    fun testMergeWarning_matchesTrimmedNameAndYouButNotCurrentLabel() {
+        val labels = listOf("Speaker 1", "You", "Ana")
+        assertTrue(SpeakerTranscript.wouldMerge("Speaker 1", " Ana ", labels))
+        assertTrue(SpeakerTranscript.wouldMerge("Speaker 1", SpeakerTranscript.YOU_NAME, labels))
+        assertFalse(SpeakerTranscript.wouldMerge("Speaker 1", "Speaker 1", labels))
+        assertFalse(SpeakerTranscript.wouldMerge("Speaker 1", "ana", labels))
+    }
+
+    @Test
     fun testRenamingAndNamingCandidates_matchSpeakCore() {
         val text = "Speaker 1: a\nSpeaker 2: b"
         assertEquals("Speaker 1: a\nYou: b", SpeakerTranscript.renaming("Speaker 2", SpeakerTranscript.YOU_NAME, text))

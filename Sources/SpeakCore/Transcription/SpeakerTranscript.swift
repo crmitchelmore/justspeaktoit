@@ -71,7 +71,10 @@ public enum SpeakerTranscript {
         let rawLabels = turns.compactMap(label(of:))
         let output = lines(of: cleaned)
         if output.compactMap(label(of:)) == rawLabels, output.count == rawLabels.count { return cleaned }
-        guard output.count == rawLabels.count else { return raw }
+        // Labels kept but moved, or turns merged or split: who said what is no longer trustworthy.
+        let known = Set(rawLabels)
+        guard output.count == rawLabels.count, !output.contains(where: { label(of: $0).map(known.contains) == true })
+        else { return raw }
         return zip(rawLabels, output).map { label, line in
             let body = line.hasPrefix(label + ": ") ? String(line.dropFirst(label.count + 2)) : line
             return label + ": " + body.trimmingCharacters(in: .whitespaces)

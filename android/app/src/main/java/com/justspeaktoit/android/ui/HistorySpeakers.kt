@@ -32,7 +32,11 @@ import com.justspeaktoit.android.history.HistoryEntry
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HistorySpeakers(entry: HistoryEntry, onRename: (label: String, name: String) -> Unit) {
-    val speakers = SpeakerTranscript.namingCandidates(entry.rawText, entry.text, knownMultiSpeaker = false)
+    // Only imported files are labelled here, by a model that tells speakers apart; that keeps names
+    // editable after every `Speaker N` label has been named.
+    val speakers = SpeakerTranscript.namingCandidates(
+        entry.rawText, entry.text, knownMultiSpeaker = SpeakerTranscript.labelsSpeakers(entry.model),
+    )
     if (speakers.isEmpty()) return
     var renaming by rememberSaveable(entry.id) { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

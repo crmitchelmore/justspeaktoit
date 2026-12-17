@@ -73,6 +73,18 @@ object SpeakerTranscript {
         }
     }
 
+    /** Whether [catalogId]'s Android batch route returns `Speaker N:` turns for an imported file. */
+    fun labelsSpeakers(catalogId: String?): Boolean {
+        val id = catalogId ?: return false
+        return id in SPEAKER_MODELS || SPEAKER_PROVIDERS.any { id.startsWith(it) && !id.endsWith("-streaming") }
+    }
+
+    private val SPEAKER_PROVIDERS = listOf("deepgram/", "assemblyai/", "elevenlabs/")
+    private val SPEAKER_MODELS = setOf(
+        "mistral/voxtral-mini-transcribe-3-0", "mistral/voxtral-small-transcribe-3-0", "modulate/velma-2-stt-batch",
+        "revai/default", "soniox/stt-async-v6", "google/gemini-3.5-transcribe",
+    )
+
     fun isProviderLabel(label: String): Boolean =
         label.startsWith("Speaker ") && label.length > "Speaker ".length &&
             label.drop("Speaker ".length).all { it.isDigit() }
@@ -98,7 +110,8 @@ object SpeakerTranscript {
         val rawLabels = lines(raw).mapNotNull(::label)
         val output = lines(cleaned)
         if (output.size == rawLabels.size && output.mapNotNull(::label) == rawLabels) return cleaned
-        if (output.size != rawLabels.size) return raw
+        // Labels kept but moved, or turns merged or split: who said what is no longer trustworthy.
+        if (output.size != rawLabels.size || output.any { label(it) in rawLabels }) return raw
         return rawLabels.zip(output).joinToString("\n") { (label, line) ->
             val body = if (line.startsWith("$label: ")) line.drop(label.length + 2) else line
             "$label: ${body.trim(' ', '\t')}"

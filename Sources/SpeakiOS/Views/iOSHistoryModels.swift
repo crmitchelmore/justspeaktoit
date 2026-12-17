@@ -134,8 +134,15 @@ public struct iOSHistoryItem: Identifiable, Codable, Sendable { // swiftlint:dis
         ), wordCount: self.wordCount)
     }
 
-    /// Speakers History offers for naming (`SpeakerTranscript.namingCandidates`).
-    var transcriptSpeakers: [String] { self.historyRecord.transcriptSpeakers }
+    /// Speakers History offers for naming (`SpeakerTranscript.namingCandidates`). iOS keeps no
+    /// import provenance, so a model that labels speakers marks the entry, which keeps names
+    /// editable after every `Speaker N` label has been named.
+    var transcriptSpeakers: [String] {
+        SpeakerTranscript.namingCandidates(
+            raw: self.transcription, polished: self.postProcessedTranscription,
+            knownMultiSpeaker: SpeakerDiarization.supports(modelID: self.model)
+        )
+    }
 
     /// Returns a copy with `label` renamed in both transcripts, or nil when nothing changes.
     func renamingSpeaker(_ label: String, to name: String) -> iOSHistoryItem? {

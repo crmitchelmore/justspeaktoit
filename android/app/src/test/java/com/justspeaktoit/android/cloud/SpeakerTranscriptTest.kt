@@ -34,6 +34,9 @@ class SpeakerTranscriptTest {
         val raw = "Speaker 1: hello there\nSpeaker 2: hi"
         assertEquals("Speaker 1: Hello there.\nSpeaker 2: Hi.", SpeakerTranscript.keepingTurns(raw, "Hello there.\nHi."))
         assertEquals(raw, SpeakerTranscript.keepingTurns(raw, "Hello there. Hi."))
+        assertEquals(raw, SpeakerTranscript.keepingTurns(raw, "Speaker 2: Hi.\nSpeaker 1: Hello there."))
+        assertTrue(SpeakerTranscript.labelsSpeakers("deepgram/nova-3"))
+        assertTrue(!SpeakerTranscript.labelsSpeakers("openai/gpt-4o-transcribe"))
         assertEquals("Just words.", SpeakerTranscript.keepingTurns("just words", "Just words."))
         assertTrue(CleanupPolicy.userMessage(raw).contains(GeneratedCloudCatalog.CLEANUP_SPEAKER_TURNS_RULE))
     }

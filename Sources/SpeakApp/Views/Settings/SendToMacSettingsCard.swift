@@ -5,13 +5,13 @@ import SwiftUI
 /// This Mac's Send to Mac receiver, its pairing code and the devices
 /// connected to it. The iOS app pairs and sends from Settings › Sync & Transfer.
 struct SendToMacSettingsCard: View, AppSettingsBindingProviding {
-  @EnvironmentObject private var environment: AppEnvironment
+  @ObservedObject var server: TransportServer
   @EnvironmentObject var settings: AppSettings
 
   var body: some View {
     SettingsCard(title: "Send to Mac", systemImage: "iphone.and.arrow.forward", tint: Color.green) {
       VStack(alignment: .leading, spacing: 12) {
-        Text("Receive finished transcripts from Just Speak to It on iPhone or iPad over the local network. "
+        Text("Receive finished transcripts from Just Speak to It on iPhone, iPad or Android over the local network. "
           + "They're pasted where your cursor is.")
           .font(.callout)
           .foregroundStyle(.secondary)
@@ -24,25 +24,24 @@ struct SendToMacSettingsCard: View, AppSettingsBindingProviding {
               settings.enableSendToMac = newValue
               if newValue {
                 do {
-                  try environment.transportServer.start()
+                  try server.start()
                 } catch {
                   // Reflect reality: the listener did not start, so flip the
                   // toggle back off and let the error label explain why.
                   settings.enableSendToMac = false
                 }
               } else {
-                environment.transportServer.stop()
+                server.stop()
               }
             }
           ),
           tint: .green
         )
         .speakTooltip(
-          "Let iPhone and iPad pair with this Mac and send it transcripts over the local network."
+          "Let phones and tablets pair with this Mac and send it transcripts over the local network."
         )
 
-        if let transportError = environment.transportServer.error,
-           !environment.transportServer.isRunning {
+        if let transportError = server.error, !server.isRunning {
           Label(
             "Send to Mac could not start: \(transportError.localizedDescription)",
             systemImage: "exclamationmark.triangle.fill"
@@ -71,22 +70,23 @@ struct SendToMacSettingsCard: View, AppSettingsBindingProviding {
             }
 
             Text("Enter this code on iPhone or iPad in Settings › Sync & Transfer › Send to Mac. "
-              + "It's used once; the device then keeps its own key.")
+              + "On Android, use Settings › Send to Mac with the Stable Mac app. "
+              + "Apple devices must use matching releases (Alpha with Alpha, Stable with Stable).")
               .font(.caption)
               .foregroundStyle(.secondary)
 
             DestructiveConfirmButton(
               "Regenerate Code",
               dialogTitle: "Regenerate Pairing Code?",
-              message: "This disconnects every paired device.",
+              message: "This disconnects and forgets every device. Each must pair again.",
               confirmTitle: "Regenerate Code"
             ) {
-              _ = PairingManager.shared.regeneratePairingCode()
+              server.regeneratePairingCode()
             }
             .buttonStyle(.bordered)
             .speakTooltip("Generate a new pairing code.")
 
-            Text("Regenerating disconnects every paired device.")
+            Text("Regenerating forgets every device. Each must pair again.")
               .font(.caption)
               .foregroundStyle(.secondary)
           }
@@ -96,7 +96,7 @@ struct SendToMacSettingsCard: View, AppSettingsBindingProviding {
               .fill(Color.green.opacity(0.1))
           )
 
-          if environment.transportServer.isRunning {
+          if server.isRunning {
             HStack(spacing: 6) {
               Circle()
                 .fill(.green)
@@ -107,14 +107,14 @@ struct SendToMacSettingsCard: View, AppSettingsBindingProviding {
             }
           }
 
-          if !environment.transportServer.connectedDevices.isEmpty {
+          if !server.connectedDevices.isEmpty {
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
               Text("Connected Devices:")
                 .font(.headline)
 
-              ForEach(environment.transportServer.connectedDevices) { device in
+              ForEach(server.connectedDevices) { device in
                 HStack {
                   Image(systemName: "iphone")
                     .foregroundStyle(Color.brandLagoon)
@@ -127,13 +127,13 @@ struct SendToMacSettingsCard: View, AppSettingsBindingProviding {
                   }
                   Spacer()
                   Button {
-                    environment.transportServer.disconnectDevice(id: device.id)
+                    server.disconnectDevice(id: device.id)
                   } label: {
                     Image(systemName: "xmark.circle.fill")
                   }
                   .buttonStyle(.borderless)
                   .foregroundStyle(.secondary)
-                  .speakTooltip("Disconnect this device")
+                  .speakTooltip("Disconnect this session; the device stays paired.")
                   .accessibilityLabel("Disconnect \(device.name)")
                   .accessibilityIdentifier("transportDisconnectDevice-\(device.id)")
                 }
@@ -146,8 +146,36 @@ struct SendToMacSettingsCard: View, AppSettingsBindingProviding {
             }
           }
         }
+        if !server.pairedDevices.isEmpty {
+          pairedDevices
+        }
       }
     }
-    .speakTooltip("Send transcripts from iPhone or iPad to this Mac, where they are pasted at the cursor.")
+    .speakTooltip("Send transcripts from a paired device to this Mac, where they are pasted at the cursor.")
+  }
+
+  private var pairedDevices: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Divider()
+      Text("Paired Devices").font(.headline)
+      ForEach(server.pairedDevices.keys.sorted(), id: \.self) { id in
+        let name = server.pairedDevices[id] ?? id
+        let label = "\(name) · \(id.suffix(8))"
+        HStack {
+          Text(label)
+          Spacer()
+          DestructiveConfirmButton(
+            "Forget",
+            dialogTitle: "Forget \(label)?",
+            message: "This disconnects this device and requires it to pair again. Other devices stay paired.",
+            confirmTitle: "Forget Device"
+          ) {
+            server.forgetDevice(id: id)
+          }
+          .accessibilityLabel("Forget \(label)")
+          .accessibilityIdentifier("transportForgetDevice-\(id)")
+        }
+      }
+    }
   }
 }

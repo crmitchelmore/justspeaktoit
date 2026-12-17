@@ -203,6 +203,25 @@ final class TransportLoopbackTests: XCTestCase {
         XCTAssertTrue(pairedClosed, "The paired channel must remain owned and disconnectable")
     }
 
+    func testForgetDevice_closesOnlyTheChosenChannelAndDisconnectKeepsPairing() async throws {
+        let endpoint = try await self.startServer()
+        let server = try XCTUnwrap(self.server)
+        let first = try await self.authenticatedChannel(to: endpoint, deviceId: "first")
+        defer { first.close() }
+        let second = try await self.authenticatedChannel(to: endpoint, deviceId: "second")
+        defer { second.close() }
+        XCTAssertEqual(server.pairedDevices, ["first": "Test Phone", "second": "Test Phone"])
+        server.forgetDevice(id: "first")
+        let closed = await self.waitForClosure(of: first)
+        XCTAssertTrue(closed)
+        try await self.ping(second)
+        server.disconnectDevice(id: "second")
+        XCTAssertTrue(server.connectedDevices.isEmpty)
+        XCTAssertEqual(server.pairedDevices, ["second": "Test Phone"])
+        server.forgetDevice(id: "second")
+        XCTAssertTrue(PairingManager.shared.pairedDevices.isEmpty)
+    }
+
     func testReconnectWithSameDeviceId_closesPreviousChannelAndKeepsReplacement() async throws {
         let endpoint = try await self.startServer()
         let server = try XCTUnwrap(self.server)
@@ -302,7 +321,6 @@ extension TransportLoopbackTests {
             guard authenticated else {
                 throw NSError(domain: "TransportLoopbackTests", code: 1)
             }
-            // Auth sends its result before registering the device; ping is a barrier.
             try await self.ping(channel)
             return channel
         } catch {

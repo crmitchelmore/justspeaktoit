@@ -80,8 +80,11 @@ extension SettingsSearchCatalog {
         ),
         SettingsSearchEntry(
             id: "general.sendToMac", title: "Send to Mac", section: .general, systemImage: "iphone.and.arrow.forward",
-            summary: "Receive dictation from your iPhone or Apple Watch on this Mac.",
-            keywords: ["enable send to mac", "iphone", "apple watch", "handoff", "remote dictation"],
+            summary: "Receive dictation from an iPhone, iPad or Android device and manage pairings.",
+            keywords: [
+                "enable send to mac", "iphone", "ipad", "android", "apple watch", "handoff", "remote dictation",
+                "paired devices", "forget device", "disconnect", "regenerate code"
+            ],
             settingKeys: ["enableSendToMac"], platforms: .macOS
         ),
         SettingsSearchEntry(

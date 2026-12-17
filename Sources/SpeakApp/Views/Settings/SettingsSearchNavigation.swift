@@ -39,7 +39,9 @@ enum MacSettingsSearch {
             .map {
                 KeyCard(
                     cardID: "transcription-\($0.id)", title: $0.displayName, category: "Transcription",
-                    balanceKeywords: ProviderBalanceDirectory.searchKeywords(forCredentialIdentifier: $0.apiKeyIdentifier)
+                    balanceKeywords: ProviderBalanceDirectory.searchKeywords(
+                        forCredentialIdentifier: $0.apiKeyIdentifier
+                    )
                 )
             }
         cards += TTSProvider.apiKeyCardProviders.map { provider in

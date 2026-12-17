@@ -57,7 +57,9 @@ struct IOSRawConfigurationEditorView: View {
                     }
                 }
                 .accessibilityIdentifier("rawConfigurationRevert")
-                .confirmationDialog("Discard unsaved edits?", isPresented: $confirmingRevert, titleVisibility: .visible) {
+                .confirmationDialog(
+                    "Discard unsaved edits?", isPresented: $confirmingRevert, titleVisibility: .visible
+                ) {
                     Button("Reload Saved Settings", role: .destructive) { Task { await reload(reverting: true) } }
                         .accessibilityIdentifier("rawConfigurationConfirmRevert")
                 }

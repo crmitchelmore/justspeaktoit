@@ -1,8 +1,7 @@
 import XCTest
 @testable import SpeakCore
 
-/// The shared raw-configuration schema, document format and validator (#1546).
-final class SettingsConfigurationTests: XCTestCase {
+final class SettingsDocumentDraftTests: XCTestCase {
     func testRevert_discardInvalidDraftAndReadLatestSavedSettings() throws {
         var draft = SettingsDocumentDraft()
         try draft.reload(SettingsDocument(settings: ["ttsSpeed": .double(1)]))
@@ -18,6 +17,10 @@ final class SettingsConfigurationTests: XCTestCase {
         XCTAssertEqual(try SettingsDocument.parse(Data(draft.text.utf8)).get(), latest)
     }
 
+}
+
+/// The shared raw-configuration schema, document format and validator (#1546).
+final class SettingsConfigurationTests: XCTestCase {
     private typealias JSONValue = AnyCodable.JSONValue
 
     /// Every field's default, as the current value, so read-only fields are satisfied.

@@ -16,7 +16,7 @@ public struct SettingsDocumentDraft: Sendable {
     }
 
     public mutating func loadDefaults(_ defaults: SettingsDocument) throws {
-        text = String(decoding: try defaults.encodedJSON(), as: UTF8.self)
+        text = try Self.jsonText(defaults)
         imported = false
     }
 
@@ -26,9 +26,16 @@ public struct SettingsDocumentDraft: Sendable {
     }
 
     public mutating func reload(_ saved: SettingsDocument) throws {
-        savedText = String(decoding: try saved.encodedJSON(), as: UTF8.self)
+        savedText = try Self.jsonText(saved)
         text = savedText
         imported = false
+    }
+
+    private static func jsonText(_ document: SettingsDocument) throws -> String {
+        guard let json = String(data: try document.encodedJSON(), encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        return json
     }
 }
 

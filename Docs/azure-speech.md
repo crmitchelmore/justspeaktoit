@@ -126,7 +126,7 @@ silently reused for Azure.
    This single card shares its credential between transcription and voice output. Existing key-only values
    retain their previous `eastus` fallback; explicit regions are recommended.
 2. For Voice Live, paste the HTTPS resource origin from **Keys and Endpoint**
-   into **Azure resource endpoint** (on Windows, Settings → Azure Speech resource…).
+   into **Azure resource endpoint** (on Windows, **Transcription → Azure Speech resource…**).
    Only the documented Azure custom-resource hostnames are accepted. The endpoint is device-local configuration, not a secret.
 3. Recorded audio uses the regional Speech endpoint if the resource field is empty.
 4. Choose the Azure model under Remote → Batch or Remote → Streaming.

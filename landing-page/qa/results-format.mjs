@@ -6,18 +6,27 @@ export const REPOSITORY = 'crmitchelmore/justspeaktoit';
 export const MAX_NOTE_LENGTH = 2000;
 export const MAX_ISSUE_URL_LENGTH = 7500;
 
-// Backticks would let a note close the fence, so encode them inside the JSON.
-// compact moves passes and skips into space-separated id strings: a space
-// encodes as one character in a link, so a full run grows by about each id.
+// IDs are kebab-case. A leading dash repeats the previous ID's first
+// component within this list, independent of the catalogue's order or age.
+function compactIds(entries) {
+  let prefix = '';
+  return entries.map(({ id, observedBuild }) => {
+    const short = id.startsWith(`${prefix}-`) ? id.slice(prefix.length) : id;
+    prefix = id.split('-', 1)[0];
+    return observedBuild ? `${short}@${observedBuild.replace(' (', '+').replace(')', '')}` : short;
+  }).join(' ');
+}
+
 export function encodeResultsBlock(catalogue, results, compact = false) {
   const block = { format: RESULTS_FORMAT, catalogue, results };
   if (compact) {
-    const ids = kind => results
-      .filter(entry => entry.result === kind && !entry.note)
-      .map(entry => entry.observedBuild ? `${entry.id}@${entry.observedBuild.replace(' (', '+').replace(')', '')}` : entry.id);
     block.results = results.filter(entry => !(entry.result === 'pass' || entry.result === 'skip') || entry.note);
-    for (const kind of ['pass', 'skip']) if (ids(kind).length) block[kind] = ids(kind).join(' ');
+    for (const kind of ['pass', 'skip']) {
+      const ids = compactIds(results.filter(entry => entry.result === kind && !entry.note));
+      if (ids) block[kind] = ids;
+    }
   }
+  // Backticks would let a note close the fence, so encode them inside the JSON.
   const json = JSON.stringify(block).replace(/`/g, '\\u0060');
   return `\`\`\`${RESULTS_FENCE}\n${json}\n\`\`\``;
 }

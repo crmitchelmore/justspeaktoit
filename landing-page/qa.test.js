@@ -83,6 +83,20 @@ test('a submitted page produces an issue the workflow accepts', () => {
   assert.ok(newIssueUrl(compact).length < 7500, 'A complete passing run fits in one link');
 });
 
+test('compact lists keep stable IDs across prefix changes and catalogue revisions', () => {
+  const ids = ['mac-one', 'mac-two', 'iphone-one', 'iphone-two', 'iphone-three', 'mac-three'];
+  const items = Object.fromEntries(ids.map(id => [id, { id, kind: 'check' }]));
+  const results = ids.map((id, i) => ({ id, result: i < 4 ? 'pass' : 'skip' }));
+  const { body } = formatResultsIssue({ catalogue: 'aaaaaaaaaaaa', results, items, compact: true });
+  const reordered = { hash: 'bbbbbbbbbbbb', sessions: [{ items: Object.values(items).reverse() }] };
+  const parsed = parseResults(body, reordered);
+  assert.equal(parsed.stale, true);
+  assert.deepEqual(parsed.results.map(({ item, result }) => ({ id: item.id, result })), results);
+  assert.throws(() => parseResults(body.replace('iphone-three', '-three'), reordered), /unknown id/);
+  assert.throws(() => parseResults(body.replace('mac-one -two', 'mac-one -one'), reordered), /duplicate id/);
+  assert.throws(() => parseResults(body.replace('mac-one -two', 'mac-one -absent'), reordered), /unknown id/);
+});
+
 test('keyboard results require a fresh observation on the exact verified TestFlight build', () => {
   const verified = '3.9.999 (9000.5.1)';
   const checks = ['iphone-keyboard-connect', 'iphone-keyboard-v2', 'iphone-keyboard-other-apps', 'iphone-keyboard-background-repeat'];

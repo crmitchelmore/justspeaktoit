@@ -32,6 +32,13 @@ restored along with the visible row. A later retry cannot silently perform a
 rolled-back deletion. Notification, Handoff and sync effects use the owned receipt
 and same-ID admission, rather than depending on an unrelated UI publication.
 
+`iOSHistoryManager.items` is the published UI snapshot. It can lag operations
+already admitted to the worker, so it cannot authorise a conditional write.
+Check the condition on the worker as part of the write, as
+`replaceIfUntouchedAndWait` does. Before an irreversible effect such as a
+cloud upload, checking `items` can only skip work early. State which edits or
+deletions could still be pending or arrive between that check and the upload.
+
 The following storage contracts remain unchanged:
 
 - The primary `transcription-history.json` and `.recovery` paths and JSON shapes.

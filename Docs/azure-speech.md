@@ -7,7 +7,7 @@ by this integration. Access to a model depends on the resource's tier and region
 ## Quick setup
 
 The user-facing guide is published at
-[justspeaktoit `/mai`](https://just-speak-to-it.thinkplay.chatgpt.site/mai)
+[justspeaktoit `/mai`](https://justspeaktoit.com/mai)
 (`landing-page/mai.html`), and every platform's transcription model picker shows
 a **How to set up Azure and MAI** link when an Azure model is selected
 (`AzureSpeechSetupGuide` in SpeakCore). Keep the page and this section consistent.

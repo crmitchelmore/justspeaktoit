@@ -8,6 +8,7 @@ namespace {
 struct SettingsSearch {
     std::mutex mutex;
     std::vector<SettingsSearchRow> pending;
+    std::wstring pendingHint;
     bool changed = false, posted = false;
     std::vector<SettingsSearchRow> shown;
     // The box or list has focus and wants results; `suppress` silences
@@ -90,6 +91,7 @@ void refreshSettingsSearch(HWND window) {
     };
     want(settingsResultsID, open && !settingsSearch.shown.empty());
     want(settingsNoMatchID, open && settingsSearch.shown.empty());
+    want(settingsHistoryHintID, open);
     for (int page = 0; page < pageCount; ++page) want(navBaseID + page, !open);
     if (changed) layout(window);
 }
@@ -126,13 +128,16 @@ void leaveSettingsSearch(HWND window) {
 
 void applySettingsResults(HWND window) {
     std::vector<SettingsSearchRow> rows;
+    std::wstring hint;
     {
         std::lock_guard<std::mutex> lock(settingsSearch.mutex);
         settingsSearch.posted = false;
         if (!settingsSearch.changed) return;
         settingsSearch.changed = false;
         rows.swap(settingsSearch.pending);
+        hint.swap(settingsSearch.pendingHint);
     }
+    SetDlgItemTextW(window, settingsHistoryHintID, hint.c_str());
     HWND list = GetDlgItem(window, settingsResultsID);
     const bool listFocused = GetFocus() == list;
     SendMessageW(list, WM_SETREDRAW, FALSE, 0);
@@ -326,9 +331,11 @@ bool cancelKeyMessage(HWND window, const MSG &message) {
 }
 } // namespace jsti_window
 
-int jsti_window_set_settings_search_results(const JSTISettingsSearchResult *results, size_t count) {
+int jsti_window_set_settings_search_results(const JSTISettingsSearchResult *results, size_t count, const char *hint) {
     if ((count && !results) || count > maximumSettingsResults) return -1;
     try {
+        std::wstring historyHint;
+        if (!jsti::wide(hint, historyHint) || historyHint.size() > 1024) return -1;
         std::vector<SettingsSearchRow> rows;
         rows.reserve(count);
         for (size_t index = 0; index < count; ++index) {
@@ -345,6 +352,7 @@ int jsti_window_set_settings_search_results(const JSTISettingsSearchResult *resu
         if (!state.window) return -1;
         std::lock_guard<std::mutex> lock(settingsSearch.mutex);
         settingsSearch.pending = std::move(rows);
+        settingsSearch.pendingHint = std::move(historyHint);
         settingsSearch.changed = true;
         if (!settingsSearch.posted) settingsSearch.posted = PostMessageW(state.window, settingsSearchMessage, 0, 0) != FALSE;
         return settingsSearch.posted ? 0 : -1;

@@ -26,6 +26,7 @@ typedef struct SearchRow {
 
 typedef struct SearchResults {
     SearchRow *rows;
+    gchar *hint;
     gsize count;
 } SearchResults;
 
@@ -34,6 +35,7 @@ static struct {
     GtkStack *stack;
     GtkListBox *list;
     GtkWidget *empty;
+    GtkWidget *hint;
     GtkWidget *scroller;
     guint count;
     /* Set by choosing a result or Escape: the page list shows until the query
@@ -223,6 +225,7 @@ static void search_results_apply(gpointer data) {
     }
     for (gsize i = 0; i < results->count; ++i) gtk_list_box_append(search.list, search_row_new(&results->rows[i]));
     search.count = (guint)results->count;
+    gtk_label_set_text(GTK_LABEL(search.hint), results->hint);
     search_refresh();
     if (!search_has_query() || search.dismissed) return;
     gchar *announcement = search.count == 0 ? g_strdup("No results")
@@ -239,6 +242,7 @@ static void search_results_free(gpointer data) {
         g_free(results->rows[i].identifier);
     }
     g_free(results->rows);
+    g_free(results->hint);
     g_free(results);
 }
 
@@ -246,13 +250,14 @@ static gboolean search_text_valid(const char *text) {
     return text != NULL && strlen(text) <= SEARCH_MAXIMUM_TEXT && g_utf8_validate(text, -1, NULL);
 }
 
-static SearchResults *search_results_copy(const JSTISettingsSearchResult *results, size_t count) {
-    if (count > SEARCH_MAXIMUM_RESULTS || (count > 0 && results == NULL)) return NULL;
+static SearchResults *search_results_copy(const JSTISettingsSearchResult *results, size_t count, const char *hint) {
+    if (count > SEARCH_MAXIMUM_RESULTS || (count > 0 && results == NULL) || !search_text_valid(hint)) return NULL;
     for (size_t i = 0; i < count; ++i) {
         if (!search_text_valid(results[i].title) || !search_text_valid(results[i].detail) ||
             !search_text_valid(results[i].identifier)) return NULL;
     }
     SearchResults *copy = g_new0(SearchResults, 1);
+    copy->hint = g_strdup(hint);
     copy->rows = g_new0(SearchRow, count > 0 ? count : 1);
     copy->count = count;
     for (size_t i = 0; i < count; ++i) {
@@ -263,8 +268,8 @@ static SearchResults *search_results_copy(const JSTISettingsSearchResult *result
     return copy;
 }
 
-int32_t jsti_window_set_settings_search_results(const JSTISettingsSearchResult *results, size_t count) {
-    SearchResults *copy = search_results_copy(results, count);
+int32_t jsti_window_set_settings_search_results(const JSTISettingsSearchResult *results, size_t count, const char *hint) {
+    SearchResults *copy = search_results_copy(results, count, hint);
     if (copy == NULL) return -1;
     return jsti_window_post(search_results_apply, copy, search_results_free);
 }
@@ -329,6 +334,15 @@ struct _GtkWidget *jsti_settings_search_new(struct _GtkWidget *navigation) {
     gtk_widget_add_css_class(search.empty, "jsti-empty");
     gtk_widget_set_visible(search.empty, FALSE);
     GtkWidget *results = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    search.hint = gtk_label_new(NULL);
+    gtk_widget_set_name(search.hint, "paletteHistoryHint");
+    gtk_label_set_wrap(GTK_LABEL(search.hint), TRUE);
+    gtk_label_set_xalign(GTK_LABEL(search.hint), 0);
+    gtk_widget_add_css_class(search.hint, "dim-label");
+    gtk_widget_add_css_class(search.hint, "caption");
+    gtk_widget_set_margin_start(search.hint, 12);
+    gtk_widget_set_margin_end(search.hint, 12);
+    gtk_box_append(GTK_BOX(results), search.hint);
     gtk_box_append(GTK_BOX(results), GTK_WIDGET(search.list));
     gtk_box_append(GTK_BOX(results), search.empty);
     GtkWidget *scroller = gtk_scrolled_window_new();
@@ -369,7 +383,7 @@ static void record_search_emit(int32_t event, const char *text, int32_t index) {
 }
 
 static void apply_rows(const JSTISettingsSearchResult *rows, size_t count) {
-    SearchResults *copy = search_results_copy(rows, count);
+    SearchResults *copy = search_results_copy(rows, count, "History search depth");
     search_results_apply(copy);
     search_results_free(copy);
 }
@@ -382,16 +396,17 @@ static const char *check_search(void) {
     JSTISettingsSearchResult invalid = { "\xff", "", "settingsSearchResult.invalid" };
     JSTISettingsSearchResult many[SEARCH_MAXIMUM_RESULTS + 1];
     for (size_t i = 0; i < G_N_ELEMENTS(many); ++i) many[i] = rows[0];
-    if (jsti_window_set_settings_search_results(NULL, 1) != -1 ||
-        jsti_window_set_settings_search_results(&invalid, 1) != -1 ||
-        jsti_window_set_settings_search_results(many, G_N_ELEMENTS(many)) != -1) {
+    if (jsti_window_set_settings_search_results(NULL, 1, "") != -1 ||
+        jsti_window_set_settings_search_results(&invalid, 1, "") != -1 ||
+        jsti_window_set_settings_search_results(many, G_N_ELEMENTS(many), "") != -1) {
         return "settings search accepted missing, invalid or too many results";
     }
     gtk_editable_set_text(GTK_EDITABLE(search.entry), "zz");
     g_signal_emit_by_name(search.entry, "search-changed");
     if (recorded.searches == 0 || g_strcmp0(recorded.query, "zz") != 0) return "a settings query was not reported";
     apply_rows(rows, 0);
-    if (!search_active() || !gtk_widget_get_visible(search.empty) || gtk_widget_get_visible(GTK_WIDGET(search.list))) {
+    if (!search_active() || !gtk_widget_get_visible(search.empty) || gtk_widget_get_visible(GTK_WIDGET(search.list)) ||
+        g_strcmp0(gtk_label_get_text(GTK_LABEL(search.hint)), "History search depth") != 0) {
         return "an unmatched search query did not say no results";
     }
     if (gtk_widget_get_can_focus(search.scroller) || gtk_widget_child_focus(search.scroller, GTK_DIR_TAB_FORWARD) ||

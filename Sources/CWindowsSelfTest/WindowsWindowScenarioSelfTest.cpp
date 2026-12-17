@@ -202,10 +202,10 @@ bool settingsSearchSelfTest(HWND window) {
         JSTISettingsSearchResult{"Title", "Detail", "settingsSearchResult.title"});
     const JSTISettingsSearchResult missing{"Title", nullptr, "settingsSearchResult.title"};
     const JSTISettingsSearchResult invalid{"\xFF", "Detail", "settingsSearchResult.title"};
-    bool okay = jsti_window_set_settings_search_results(tooMany.data(), tooMany.size()) == -1 &&
-        jsti_window_set_settings_search_results(&missing, 1) == -1 &&
-        jsti_window_set_settings_search_results(&invalid, 1) == -1 &&
-        jsti_window_set_settings_search_results(nullptr, 1) == -1 &&
+    bool okay = jsti_window_set_settings_search_results(tooMany.data(), tooMany.size(), "") == -1 &&
+        jsti_window_set_settings_search_results(&missing, 1, "") == -1 &&
+        jsti_window_set_settings_search_results(&invalid, 1, "") == -1 &&
+        jsti_window_set_settings_search_results(nullptr, 1, "") == -1 &&
         jsti_window_reveal_configuration_field(static_cast<size_t>(-1)) == -1;
     HWND edit = GetDlgItem(window, settingsSearchID), list = GetDlgItem(window, settingsResultsID);
     SetWindowTextW(edit, L"mic");
@@ -213,12 +213,13 @@ bool settingsSearchSelfTest(HWND window) {
     const JSTISettingsSearchResult rows[] = {
         {"Microphone", "General - The input device.", "settingsSearchResult.general.microphone"},
         {"Model", "Transcription - The transcription model.", "settingsSearchResult.desktop.model"}};
-    okay = jsti_window_set_settings_search_results(rows, 2) == 0 && okay;
+    okay = jsti_window_set_settings_search_results(rows, 2, "History search depth") == 0 && okay;
     SendMessageW(window, settingsSearchMessage, 0, 0);
     wchar_t name[128]{};
     if (SendMessageW(list, LB_GETTEXTLEN, 1, 0) < 128) SendMessageW(list, LB_GETTEXT, 1, reinterpret_cast<LPARAM>(name));
     okay = okay && SendMessageW(list, LB_GETCOUNT, 0, 0) == 2 && visible(settingsResultsID) &&
-        !visible(settingsNoMatchID) && !visible(navBaseID) &&
+        !visible(settingsNoMatchID) && !visible(navBaseID) && visible(settingsHistoryHintID) &&
+        controlText(GetDlgItem(window, settingsHistoryHintID)) == L"History search depth" &&
         std::wstring(name) == L"Model, Transcription - The transcription model.";
     SendMessageW(list, LB_SETCURSEL, 1, 0);
     MSG enter{};
@@ -228,12 +229,12 @@ bool settingsSearchSelfTest(HWND window) {
         GetWindowTextLengthW(edit) == 0 && !visible(settingsResultsID) && visible(navBaseID);
     takeSettingsSearchFocusPage();
     SetWindowTextW(edit, L"zzzz");
-    okay = jsti_window_set_settings_search_results(nullptr, 0) == 0 && okay;
+    okay = jsti_window_set_settings_search_results(nullptr, 0, "History search depth") == 0 && okay;
     SendMessageW(window, settingsSearchMessage, 0, 0);
     okay = okay && visible(settingsNoMatchID) && !visible(settingsResultsID) && !visible(navBaseID) &&
-        controlText(GetDlgItem(window, settingsNoMatchID)) == L"No results";
+        controlText(GetDlgItem(window, settingsNoMatchID)) == L"No results" && visible(settingsHistoryHintID);
     closeSettingsSearch(window, true);
-    okay = okay && !visible(settingsNoMatchID) && visible(navBaseID);
+    okay = okay && !visible(settingsNoMatchID) && !visible(settingsHistoryHintID) && visible(navBaseID);
     state.callback = originalCallback;
     state.context = originalContext;
     if (originalFocus && IsWindowVisible(originalFocus)) SetFocus(originalFocus);
@@ -264,7 +265,7 @@ bool screenReaderSelfTest(HWND window, std::string &failure) {
     state.callback = [](int, const char *, int, void *) {};
     state.context = nullptr;
     SetWindowTextW(GetDlgItem(window, settingsSearchID), L"mic");
-    jsti_window_set_settings_search_results(rows, 1);
+    jsti_window_set_settings_search_results(rows, 1, "History search depth");
     // An unfocused list must not be sent LB_SETCURSEL: even -1 raises a focus
     // event for a row, and screen readers speak it over the search box.
     HWND results = GetDlgItem(window, settingsResultsID);

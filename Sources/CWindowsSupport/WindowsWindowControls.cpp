@@ -121,11 +121,13 @@ bool createControls(HWND window) {
     // "Search for anything"; results are hidden until a search opens.
     state.wanted[settingsResultsID] = false;
     state.wanted[settingsNoMatchID] = false;
+    state.wanted[settingsHistoryHintID] = false;
     bool okay = add(L"STATIC", L"Search for anything", 0, settingsSearchLabelID) &&
         add(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, settingsSearchID) &&
         add(L"LISTBOX", L"", LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | WS_VSCROLL |
             WS_TABSTOP, settingsResultsID) &&
-        add(L"STATIC", L"No results", 0, settingsNoMatchID);
+        add(L"STATIC", L"No results", 0, settingsNoMatchID) &&
+        add(L"STATIC", L"", 0, settingsHistoryHintID);
     // The list follows the search box, not a label, so it is named directly.
     if (okay) jsti::accessibility::name(GetDlgItem(window, settingsResultsID), L"Search results");
     for (int page = 0; page < pageCount && okay; ++page) {

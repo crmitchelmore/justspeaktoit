@@ -41,7 +41,7 @@ typedef struct {
  * the sidebar's search box; an empty set shows "No results" while a query is
  * typed. Rows are read aloud as "<title>, <detail>". Strings are copied before
  * return. Thread safe and latest-only; -1 for invalid input or no window. */
-int jsti_window_set_settings_search_results(const JSTISettingsSearchResult *results, size_t count);
+int jsti_window_set_settings_search_results(const JSTISettingsSearchResult *results, size_t count, const char *hint);
 /* Opens the preferences dialog on configuration field `index`'s group, scrolls
  * that field into view and focuses it; `index` is the field's position in the
  * array given to jsti_window_set_configuration(_revision). Thread safe; ignored

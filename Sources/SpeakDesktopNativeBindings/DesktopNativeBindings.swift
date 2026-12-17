@@ -96,9 +96,13 @@ package enum DesktopNativeBindings {
 
     /// False when the window refused the results.
     package static func settingsSearchResults(_ rows: [DesktopSettingsSearchSession.Row]) -> Bool {
-        DesktopNativeLists.settingsSearchResults(
+        let hint = "History: up to \(CommandPaletteSearch.historyLimit) matches from the newest "
+            + "\(CommandPaletteHistorySnapshot.limit) recordings. Open History to search all."
+        return DesktopNativeLists.settingsSearchResults(
             rows, row: { JSTISettingsSearchResult(title: $0, detail: $1, identifier: $2) },
-            set: jsti_window_set_settings_search_results
+            set: { results, count in
+                hint.withCString { jsti_window_set_settings_search_results(results, count, $0) }
+            }
         )
     }
 

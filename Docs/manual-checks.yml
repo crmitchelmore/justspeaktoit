@@ -2,7 +2,7 @@
 # and the Manual QA results workflow. See Docs/manual-qa.md for the format.
 # Strict YAML subset: 2-space indents, double-quoted strings, integers, booleans.
 version: 1
-updated: "2026-12-16"
+updated: "2026-12-17"
 sessions:
   - id: "mac"
     device: "Mac"
@@ -12,6 +12,21 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
+      - id: "mac-imported-file-speaker-labels"
+        issues:
+          - 1994
+        title: "Label speakers in an imported file and keep them through cleanup on Mac"
+        minutes: 5
+        core: false
+        build: "Mac Alpha with speaker labels for imported files"
+        prerequisites:
+          - "A Remote Batch model marked Speakers with a working key, and post-processing on with a cloud cleanup model."
+        steps:
+          - "Save a made-up two-person conversation (for example a podcast clip) as an audio file."
+          - "In History, choose Import and pick the file."
+          - "Open the new History item and compare the raw and polished transcripts. Rename one speaker in Speakers."
+        expected: "Both transcripts have Speaker 1/Speaker 2 lines that follow who spoke; cleanup fixed punctuation without merging or dropping turns. The new name replaces the label in both."
+        final_gate: false
       - id: "mac-system-audio-speaker-labels"
         issues:
           - 1994
@@ -903,6 +918,21 @@ sessions:
       - "iOS Settings \u203a Action Button \u203a Controls: choose Transcribe Voice (Just Speak to It Alpha)."
       - "Have Notes open on a scratch note, AirPods in their case, and your Mac (same Apple ID, Handoff on) nearby."
     items:
+      - id: "iphone-imported-file-speaker-labels"
+        issues:
+          - 1994
+        title: "Label and name speakers in a shared audio file on iPhone"
+        minutes: 5
+        core: false
+        build: "iOS Alpha with speaker labels for imported files"
+        prerequisites:
+          - "A batch model marked Speakers with a working key (for example Deepgram Nova-3 or ElevenLabs Scribe)."
+        steps:
+          - "Share a made-up two-person conversation audio file to Just Speak to It (or run the Transcribe Audio File shortcut on it)."
+          - "Open History, tap a speaker chip under the transcript and choose Rename\u2026, enter a name and Save."
+          - "Tap the other chip and choose Mark as You, then check the item on the Mac after sync."
+        expected: "The transcript has Speaker 1/Speaker 2 lines. The name and You replace the labels in the transcript, and the change syncs to the Mac."
+        final_gate: false
       - id: "ios-keyboard-history-contrast"
         issues:
           - 1966
@@ -1972,6 +2002,21 @@ sessions:
       - "A Pixel on Android 13 or later and, for the OEM check, a non-Google phone, each with the Alpha APK installed."
       - "An OpenAI and a Groq key saved in Settings for the Cloud checks, and an OpenRouter key for cleanup. Use made-up sentences only."
     items:
+      - id: "android-imported-file-speaker-labels"
+        issues:
+          - 1994
+        title: "Label and name speakers in a shared audio file on Android"
+        minutes: 5
+        core: false
+        build: "Android Alpha with speaker labels for imported files"
+        prerequisites:
+          - "A batch model from Deepgram, AssemblyAI or ElevenLabs with a working key."
+        steps:
+          - "Share a made-up two-person conversation audio file to Just Speak to It."
+          - "Open History, tap a speaker chip under the transcript, enter a name and Save."
+          - "Tap the other chip and choose This is me."
+        expected: "The transcript has Speaker 1/Speaker 2 lines. The name and You replace the labels, and cleanup (if on) kept one line per speaker turn."
+        final_gate: false
       - id: "android-on-device-offline"
         issues:
           - 1328

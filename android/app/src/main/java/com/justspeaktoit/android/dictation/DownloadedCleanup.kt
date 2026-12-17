@@ -1,5 +1,6 @@
 package com.justspeaktoit.android.dictation
 
+import com.justspeaktoit.android.cloud.SpeakerTranscript
 import com.justspeaktoit.android.local.LocalCleaner
 import com.justspeaktoit.android.local.LocalCleanupException
 import com.justspeaktoit.android.local.LocalCleanupPrompt
@@ -53,7 +54,11 @@ internal class DownloadedCleanup(
             return CleanupOutcome.Failed
         }
         val cleaned = LocalCleanupPrompt.sanitize(reply)
-        return if (cleaned.isBlank()) CleanupOutcome.Failed else CleanupOutcome.Applied(cleaned)
+        return if (cleaned.isBlank()) {
+            CleanupOutcome.Failed
+        } else {
+            CleanupOutcome.Applied(SpeakerTranscript.keepingTurns(transcript, cleaned))
+        }
     }
 
     companion object {

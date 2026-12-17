@@ -72,7 +72,7 @@ final class PostProcessingManager: ObservableObject {
     if let localResult = await local.process(
       model: model, rawText: rawText, systemPrompt: prompt.system, customPrompt: prompt.custom
     ) {
-      return localResult
+      return localResult.map { Self.keepingSpeakerTurns($0) }
     }
 
     do {
@@ -93,6 +93,16 @@ final class PostProcessingManager: ObservableObject {
       settings: (streamingEnabled: { self.settings.postProcessingStreamingEnabled },
                  temperature: { self.settings.postProcessingTemperature }),
       delivery: .init(log: log, streamingUpdate: onStreamingUpdate, diagnostic: onDiagnostic)
+    ).map { Self.keepingSpeakerTurns($0) }
+  }
+
+  /// Cleanup never drops, merges or renames speaker turns (`SpeakerTranscript.keepingTurns`).
+  private static func keepingSpeakerTurns(_ outcome: PostProcessingOutcome) -> PostProcessingOutcome {
+    let kept = SpeakerTranscript.keepingTurns(of: outcome.original, in: outcome.processed)
+    guard kept != outcome.processed else { return outcome }
+    return .init(
+      original: outcome.original, processed: kept, response: outcome.response,
+      systemPrompt: outcome.systemPrompt, promptPayload: outcome.promptPayload
     )
   }
 

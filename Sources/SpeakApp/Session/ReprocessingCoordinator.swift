@@ -85,7 +85,8 @@ final class ReprocessingCoordinator {
         )
       )
       let diarize = SpeakerDiarization.shouldRequest(
-        for: item.captureSource, enabled: settings.identifySpeakersInSystemAudioEnabled
+        for: item.captureSource, importedFile: item.source == .importedFile,
+        enabled: settings.identifySpeakersInSystemAudioEnabled
       )
       let result = try await SpeakerDiarization.$isRequested.withValue(diarize) {
         try await transcription.transcribeFile(at: url) { [weak host] receipt in

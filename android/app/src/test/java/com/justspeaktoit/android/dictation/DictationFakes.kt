@@ -333,6 +333,9 @@ internal class FakeCloud : CloudService {
 
     /** Each transcribed file's bytes, read as it was sent. */
     val sentAudio = CopyOnWriteArrayList<ByteArray>()
+
+    /** Whether each transcription asked the provider for speaker labels. */
+    val diarized = CopyOnWriteArrayList<Boolean>()
     val cleanups = CopyOnWriteArrayList<String>()
     val cleanupPrompts = CopyOnWriteArrayList<String>()
 
@@ -353,8 +356,10 @@ internal class FakeCloud : CloudService {
         call: CallHandle,
         format: SharedAudio.Format,
         vocabulary: List<String>,
+        diarize: Boolean,
     ): String {
         transcriptions += Transcription(model.catalogId, languageTag, call, vocabulary)
+        diarized += diarize
         sentAudio += audio.readBytes()
         return onTranscribe(call)
     }

@@ -154,10 +154,10 @@ extension SettingsSearchCatalog {
         SettingsSearchEntry(
             id: "transcription.speakerLabels", title: "Speaker labels", section: .transcription,
             systemImage: "person.2.wave.2",
-            summary: "Label who said what in recordings that include system audio.",
+            summary: "Label who said what in recordings that include system audio and in imported files.",
             keywords: [
                 "speaker labels", "speaker identification", "diarization", "diarisation", "meeting", "call",
-                "who said what", "system audio", "speakers"
+                "who said what", "system audio", "speakers", "imported file", "import"
             ],
             settingKeys: ["identifySpeakersInSystemAudioEnabled"], platforms: .macOS
         ),

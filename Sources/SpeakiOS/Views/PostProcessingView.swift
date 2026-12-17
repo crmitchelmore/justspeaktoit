@@ -85,7 +85,7 @@ public final class iOSPostProcessingManager: ObservableObject { // swiftlint:dis
                     }
                 }
 
-                processedText = streamingText
+                processedText = SpeakerTranscript.keepingTurns(of: text, in: streamingText)
                 isProcessing = false
             } catch {
                 if !Task.isCancelled {
@@ -112,13 +112,14 @@ public final class iOSPostProcessingManager: ObservableObject { // swiftlint:dis
         model: String,
         apiKey: String
     ) async throws -> String {
-        try await polish(
+        let polished = try await polish(
             text: text,
             systemPrompt: Self.effectiveSystemPrompt(),
             userMessage: TranscriptCleanupPolicy.userMessage(transcript: text),
             model: model,
             apiKey: apiKey
         )
+        return SpeakerTranscript.keepingTurns(of: text, in: polished)
     }
 
     /// Variant with an explicit prompt pair, used by the Polish Text App

@@ -11,7 +11,7 @@ public actor DesktopRecordingStore {
             case correctedText, lexiconSummary, lexiconDirectives, lexiconContextTags
             case postProcessingModelIdentifier, postProcessingFailure, languageIdentifier, profileName, profileNotes
             case originPlatform, migrationMetadata, recordedDuration, importedCost, importedModelIdentifiers
-            case localAudio, captureSource
+            case localAudio, captureSource, importedFile
             case livePolishResult
         }
 
@@ -21,6 +21,8 @@ public actor DesktopRecordingStore {
         /// Local descriptive provenance, usable only with a separately verified ownership registration.
         public internal(set) var localAudio: DesktopRecordingAudioReference?
         public var captureSource: AudioCaptureSource?
+        /// True for an audio file the user imported rather than recorded.
+        public var importedFile: Bool?
         public let modelIdentifier: String
         public var result: TranscriptionResult?
         public var failure: String?

@@ -51,6 +51,10 @@ object AutomationIds {
     /** One per History entry, keyed by its generated ID, never by its text. */
     fun historyPlay(entryId: String) = "history.play.$entryId"
     fun historyReadAloud(entryId: String) = "history.readAloud.$entryId"
+    fun historySpeaker(entryId: String, index: Int) = "history.speaker.$entryId.$index"
+    const val HISTORY_SPEAKER_NAME = "history.speaker.name"
+    const val HISTORY_SPEAKER_SAVE = "history.speaker.save"
+    const val HISTORY_SPEAKER_YOU = "history.speaker.you"
     const val SETTINGS_BACK = "settings.back"
     const val SETTINGS_DOWNLOADED_MOBILE_DATA = "settings.downloadedModels.mobileData"
     const val SETTINGS_DOWNLOADED_UNAVAILABLE = "settings.downloadedModels.unavailable"

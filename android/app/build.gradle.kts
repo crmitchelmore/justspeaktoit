@@ -314,6 +314,7 @@ abstract class GenerateCloudCatalog : DefaultTask() {
             |    const val CLEANUP_PROVIDER = ${lit(cleanup["provider"])}
             |    const val CLEANUP_SYSTEM_PROMPT = ${lit(cleanup["systemPrompt"])}
             |    const val CLEANUP_CUSTOM_PROMPT_CLOSING = ${lit(cleanup["customPromptClosing"])}
+            |    const val CLEANUP_SPEAKER_TURNS_RULE = ${lit(cleanup["speakerTurnsRule"])}
             |
             |    /** SpeakCore's `DictationProfile`: where profiles are stored and the fields they encode. */
             |    const val PROFILE_STORAGE_KEY = ${lit(profiles["storageKey"])}

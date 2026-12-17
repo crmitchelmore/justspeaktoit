@@ -40,17 +40,19 @@ internal class BatchTranscriber(
         call: CallHandle,
         format: SharedAudio.Format,
         vocabulary: List<String>,
+        diarize: Boolean = false,
     ): String {
         val key = apiKey.trim()
         val base = model.provider.baseUrl
         val id = model.catalogId
         return when (model.provider) {
             CloudProvider.Deepgram -> BatchWire.deepgramText(
-                send(BatchWire.deepgram(base, id, key, audio, format, languageTag, vocabulary), call),
+                send(BatchWire.deepgram(base, id, key, audio, format, languageTag, vocabulary, diarize), call),
+                diarize,
             )
-            CloudProvider.ElevenLabs -> BatchWire.requiredString(
-                send(BatchWire.elevenLabs(base, id, key, audio, format, languageTag, vocabulary), call),
-                "text",
+            CloudProvider.ElevenLabs -> BatchWire.elevenLabsText(
+                send(BatchWire.elevenLabs(base, id, key, audio, format, languageTag, vocabulary, diarize), call),
+                diarize,
             )
             CloudProvider.Mistral -> BatchWire.mistralText(
                 send(BatchWire.mistral(base, id, key, audio, format, languageTag, vocabulary), call),
@@ -60,7 +62,7 @@ internal class BatchTranscriber(
                 id,
             )
             CloudProvider.Reson8 -> reson8(model, key, audio, format, languageTag, call)
-            CloudProvider.AssemblyAI -> assemblyAI(base, id, key, audio, languageTag, vocabulary, call)
+            CloudProvider.AssemblyAI -> assemblyAI(base, id, key, audio, languageTag, vocabulary, diarize, call)
             CloudProvider.RevAI -> revAI(base, key, audio, format, languageTag, call)
             CloudProvider.Soniox -> soniox(base, id, key, audio, format, languageTag, vocabulary, call)
             CloudProvider.Speechmatics -> speechmatics(base, id, key, audio, format, languageTag, vocabulary, call)
@@ -107,11 +109,12 @@ internal class BatchTranscriber(
         audio: File,
         languageTag: String?,
         vocabulary: List<String>,
+        diarize: Boolean,
         call: CallHandle,
     ): String {
         val uploadUrl = BatchWire.assemblyAIUploadUrl(send(BatchWire.assemblyAIUpload(base, key, audio), call))
         val transcriptId = BatchWire.requiredString(
-            send(BatchWire.assemblyAISubmit(base, id, key, uploadUrl, languageTag, vocabulary), call),
+            send(BatchWire.assemblyAISubmit(base, id, key, uploadUrl, languageTag, vocabulary, diarize), call),
             "id",
         )
         var text: String? = null
@@ -122,7 +125,7 @@ internal class BatchTranscriber(
             if (!response.ok) return@poll false
             when (BatchWire.optionalString(response.body, "status")) {
                 "completed" -> {
-                    text = BatchWire.optionalString(response.body, "text").orEmpty().trim()
+                    text = BatchWire.assemblyAIText(response.body, diarize)
                     true
                 }
                 "error" -> throw CloudException(

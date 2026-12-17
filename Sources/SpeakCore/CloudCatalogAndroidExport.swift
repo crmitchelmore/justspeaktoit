@@ -135,6 +135,8 @@ public enum CloudCatalogAndroidExport {
         let provider, model, systemPrompt: String
         /// The section that ends a prompt built on the user's own base prompt.
         let customPromptClosing: String
+        /// Added to the user message for a speaker-labelled transcript.
+        let speakerTurnsRule: String
     }
 
     /// `VoiceEditPolicy`'s prompt and the instruction words that keep requested formatting, so the
@@ -217,7 +219,8 @@ public enum CloudCatalogAndroidExport {
                 provider: OpenRouterService.providerID,
                 model: ModelCatalog.defaultPostProcessingModel,
                 systemPrompt: TranscriptCleanupPolicy.systemPrompt(),
-                customPromptClosing: TranscriptCleanupPolicy.customPromptClosing
+                customPromptClosing: TranscriptCleanupPolicy.customPromptClosing,
+                speakerTurnsRule: TranscriptCleanupPolicy.speakerTurnsRule
             ),
             cleanupModels: cleanupModels.map(exportedCleanup),
             cleanupModelSuccessors: cleanupModelSuccessors,

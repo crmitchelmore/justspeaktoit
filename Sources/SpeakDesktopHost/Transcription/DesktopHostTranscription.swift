@@ -50,7 +50,9 @@ extension DesktopHostController {
             noteKeywordLimitation(&record, keywords: request.keywords)
             let effects = self.effects
             // Always on: the native settings editors are at their 64-field bound (#1994).
-            let diarize = SpeakerDiarization.shouldRequest(for: record.captureSource, enabled: true)
+            let diarize = SpeakerDiarization.shouldRequest(
+                for: record.captureSource, importedFile: record.importedFile == true, enabled: true
+            )
             noteSpeakerLimitation(&record, requested: diarize)
             let task = Task {
                 try Task.checkCancellation()
@@ -97,7 +99,7 @@ extension DesktopHostController {
             ? snapshot.assemblyAIKeyterms : snapshot.keywords
     }
 
-    /// System audio with a model that can't tell speakers apart says so, once.
+    /// System audio or an imported file with a model that can't tell speakers apart says so, once.
     private func noteSpeakerLimitation(_ record: inout DesktopRecordingStore.Record, requested: Bool) {
         guard requested, !SpeakerDiarization.supports(modelID: record.modelIdentifier) else { return }
         let name = DesktopHostModels.all.first { $0.id == record.modelIdentifier }?.displayName

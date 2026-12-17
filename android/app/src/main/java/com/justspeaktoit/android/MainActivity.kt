@@ -302,6 +302,7 @@ class MainActivity : ComponentActivity() {
                                 onDelete = viewModel::deleteHistoryEntry,
                                 onClear = viewModel::clearHistory,
                                 onTranscribe = viewModel::transcribeHistoryEntry,
+                                onRenameSpeaker = viewModel::renameSpeaker,
                                 onSendToMac = sendToMac::send,
                                 onDismissSendToMac = sendToMac::clearActivity,
                                 onOpenInsights = { screen = Screen.Insights },

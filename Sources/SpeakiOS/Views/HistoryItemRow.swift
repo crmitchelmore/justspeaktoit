@@ -18,6 +18,8 @@ struct HistoryItemRow: View {
     var onReport: () -> Void = {}
     /// Nil hides the action, as when no Mac is paired.
     var onSendToMac: (() -> Void)?
+    /// Renames a speaker label (`label`, `name`) in this entry's transcripts.
+    var onRenameSpeaker: ((String, String) -> Void)?
     @State private var isExpanded = false
 
     var body: some View {
@@ -41,6 +43,10 @@ struct HistoryItemRow: View {
                     .lineLimit(isExpanded ? nil : 2)
                     .accessibilityLabel("Error: \(error)")
                     .accessibilityIdentifier("historyRowError-\(item.id)")
+            }
+
+            if let onRenameSpeaker, !isReprocessing, !item.transcriptSpeakers.isEmpty {
+                HistorySpeakersMenu(speakers: item.transcriptSpeakers, itemID: item.id, onRename: onRenameSpeaker)
             }
 
             let details = item.sessionDetails

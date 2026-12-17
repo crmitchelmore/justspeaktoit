@@ -3,7 +3,8 @@ import Foundation
 /// Speaker diarization ("who spoke when") shared by every platform.
 ///
 /// - `isRequested` is a task-local flag hosts set around a transcription of a
-///   recording that includes system audio (a meeting or call), so batch clients
+///   recording that includes system audio (a meeting or call) or of an
+///   imported audio file, so batch clients
 ///   ask their provider for speaker turns without threading a new parameter
 ///   through every `transcribeFile` signature.
 /// - `supports(modelID:)` lists the catalogue models that return speaker turns,
@@ -49,18 +50,21 @@ public enum SpeakerDiarization {
         batchModelIDs.contains(modelID) || liveModelIDs.contains(modelID)
     }
 
-    /// Whether a recording from `source` should ask for speaker turns.
-    public static func shouldRequest(for source: AudioCaptureSource?, enabled: Bool) -> Bool {
-        enabled && source?.includesSystemAudio == true
+    /// Whether a recording from `source`, or an imported audio file (often a
+    /// meeting, interview or call recording), should ask for speaker turns.
+    public static func shouldRequest(
+        for source: AudioCaptureSource?, importedFile: Bool = false, enabled: Bool
+    ) -> Bool {
+        enabled && (importedFile || source?.includesSystemAudio == true)
     }
 
     /// Short picker badge for diarization-capable models.
     public static let badge = "Speakers"
 
-    /// Shown when system audio is recorded with a model that cannot diarize.
+    /// Shown when system audio or an imported file is transcribed with a model that cannot diarize.
     public static func unsupportedWarning(modelName: String) -> String {
         "\(modelName) can't tell speakers apart. Choose a model marked \"\(badge)\" "
-            + "to label who said what in system audio."
+            + "to label who said what in system audio and imported files."
     }
 
     /// One fragment of a transcript and the provider's raw speaker identifier.

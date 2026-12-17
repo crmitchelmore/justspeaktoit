@@ -553,6 +553,12 @@
     <string name="history_failed">Failed: %1$s</string>
     <string name="history_save_failed">History could not be saved to storage. Recent changes are kept while the app is open and saved with the next change.</string>
     <string name="history_cleaned">Cleaned up</string>
+    <string name="history_speakers">Speakers</string>
+    <string name="history_speaker_rename_title">Name %1$s</string>
+    <string name="history_speaker_rename_body">The name replaces the label in this transcript and syncs with it.</string>
+    <string name="history_speaker_name">Name</string>
+    <string name="history_speaker_you">This is me</string>
+    <string name="history_speaker_rename_description">Rename %1$s</string>
     <string name="history_synced_from">Synced from %1$s</string>
     <string name="history_platform_mac">Mac</string>
     <string name="history_platform_ios">iPhone or iPad</string>

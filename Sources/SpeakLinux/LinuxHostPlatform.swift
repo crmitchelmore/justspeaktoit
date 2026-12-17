@@ -270,7 +270,7 @@ private final class LinuxIssueReportBridge: @unchecked Sendable {
             preview.includesDiagnostics ? 1 : 0, preview.isExporting ? 1 : 0,
             (preview.isOpening || preview.isCopying) ? 1 : 0,
             preview.report.issueURL != nil ? 1 : 0,
-            preview.status?.message ?? ""
+            preview.status?.message ?? "", preview.report.omissionSummary ?? ""
         ) == 0
     }
 

@@ -29,10 +29,10 @@ final class WindowsIssueReportBridge: @unchecked Sendable {
         let report = preview.report
         return withIssueReportStrings([
             preview.ticket.uuidString, report.title, report.body, report.jsonString,
-            report.issueURL?.absoluteString ?? "", preview.status?.message ?? ""
+            report.issueURL?.absoluteString ?? "", preview.status?.message ?? "", report.omissionSummary ?? ""
         ]) { values in
             jsti_issue_report_present(
-                handle, values[0], values[1], values[2], values[3], values[4], values[5],
+                handle, values[0], values[1], values[2], values[3], values[4], values[5], values[6],
                 preview.includesDiagnostics ? 1 : 0, preview.isExporting ? 1 : 0,
                 preview.isOpening || preview.isCopying ? 1 : 0
             ) == 0

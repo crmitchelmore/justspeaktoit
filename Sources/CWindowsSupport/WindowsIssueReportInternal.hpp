@@ -17,7 +17,7 @@ enum Control { draftLabel = 1001, draftText, jsonLabel, jsonText, includeBox, co
 static_assert(draftLabel > IDCONTINUE && privacyText < IDTIMEOUT,
               "Issue report controls must not overlap standard dialog command IDs.");
 struct Preview {
-    std::string ticket, title, body, json, url, status;
+    std::string ticket, title, body, json, url, status, omissions;
     bool includes = true, exporting = false, opening = false;
 };
 struct Request {

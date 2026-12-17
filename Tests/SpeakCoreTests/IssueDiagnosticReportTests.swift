@@ -167,6 +167,7 @@ final class IssueDiagnosticReportTests: XCTestCase {
         XCTAssertNil(json["context"])
         XCTAssertEqual(json["contextState"] as? String, "userRemoved")
         XCTAssertTrue(report.contextSummary.contains("removed diagnostics"))
+        XCTAssertEqual(report.omissionSummary, report.contextSummary)
         XCTAssertEqual(json["omissionReason"] as? String, "userRemoved")
         XCTAssertEqual((json["omittedSections"] as? [String])?.count, 5)
         assertAbsent(model.id, from: report)
@@ -247,6 +248,20 @@ final class IssueDiagnosticReportTests: XCTestCase {
 }
 
 final class IssueDiagnosticReportBoundaryTests: XCTestCase {
+    func testOmissionsSeparateUserRemovalFromOverflowWithoutChangingTheDraft() throws {
+        let failures = Array(repeating: RequestDiagnosticContext.Failure(), count: 11)
+        let events = Array(repeating: RequestDiagnosticContext.Event(stage: .request, outcome: .started), count: 18)
+        let report = IssueDiagnosticReport(failures: failures, events: events, omittedSections: [.failures])
+        let summary = try XCTUnwrap(report.omissionSummary)
+        XCTAssertEqual(summary, "You removed: failures. Omitted for length: 2 timeline events.")
+        XCTAssertFalse(report.body.contains(summary))
+        XCTAssertEqual((try object(report)["truncated"] as? [String: Int])?["failures"], 0)
+        let removed = IssueDiagnosticReport(
+            failures: failures, events: events, omittedSections: Set(IssueDiagnosticReport.Section.allCases)
+        )
+        XCTAssertEqual(removed.omissionSummary, "You removed diagnostics from this draft.")
+    }
+
     func testOversizedComposerURLIsUnavailableWithoutTruncatingTheArtifact() throws {
         let models = ModelCatalog.allOptions.sorted { $0.id.count > $1.id.count }.prefix(8).map {
             RequestDiagnosticContext.ModelSelection.project($0.id)
@@ -263,6 +278,7 @@ final class IssueDiagnosticReportBoundaryTests: XCTestCase {
                                           elapsedMilliseconds: 86_400_000), count: 16)
         )
         XCTAssertNil(report.issueURL)
+        XCTAssertNil(report.omissionSummary)
         XCTAssertTrue(report.contextSummary.contains("includes the recorded request-time context"))
         XCTAssertEqual(Data(report.jsonString.utf8), report.jsonData)
         XCTAssertTrue(report.body.contains(report.jsonString))

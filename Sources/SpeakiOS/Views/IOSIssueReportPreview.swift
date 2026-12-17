@@ -54,6 +54,9 @@ struct IOSIssueReportPreview: View {
                     Text(controller.report.body).textSelection(.enabled)
                 }
                 Section("JSON attachment") {
+                    if controller.includesDiagnostics, let summary = controller.report.omissionSummary {
+                        Text(summary).accessibilityIdentifier("issueReportOmissions")
+                    }
                     Text(controller.report.jsonString)
                         .font(.system(.caption, design: .monospaced))
                         .textSelection(.enabled)

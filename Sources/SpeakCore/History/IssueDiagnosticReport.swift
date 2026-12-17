@@ -15,6 +15,8 @@ public struct IssueDiagnosticReport: Sendable {
     public let jsonData: Data
     public let jsonString: String
     public let issueURL: URL?
+    /// Preview only. Counts reflect the same projection as the frozen JSON.
+    public let omissionSummary: String?
     package let contextSummary: String
 
     public init(
@@ -57,8 +59,27 @@ public struct IssueDiagnosticReport: Sendable {
         observedHandoff: RequestDiagnosticContext?,
         postProcessingObservation: RequestDiagnosticContext.PostProcessingObservation?
     ) {
+        self.init(
+            context: context, modelSelections: recordedModels, environment: environment,
+            failures: failures, events: events, omittedSections: omittedSections,
+            observedHandoff: observedHandoff, postProcessingObservation: postProcessingObservation
+        )
+    }
+
+    /// Accept lazy collections so History can report the full count without
+    /// running catalogue lookups on models beyond the report limit.
+    public init(
+        context: RequestDiagnosticContext? = nil,
+        modelSelections: some Collection<RequestDiagnosticContext.ModelSelection>,
+        environment: RequestDiagnosticContext.Environment = .unavailable,
+        failures: [RequestDiagnosticContext.Failure] = [],
+        events: [RequestDiagnosticContext.Event] = [],
+        omittedSections: Set<Section> = [],
+        observedHandoff: RequestDiagnosticContext? = nil,
+        postProcessingObservation: RequestDiagnosticContext.PostProcessingObservation? = nil
+    ) {
         let payload = Payload(
-            context: context, recordedModels: recordedModels, environment: environment,
+            context: context, recordedModels: modelSelections, environment: environment,
             failures: failures, events: events, omittedSections: omittedSections, observedHandoff: observedHandoff,
             postProcessingObservation: postProcessingObservation
         )
@@ -67,6 +88,7 @@ public struct IssueDiagnosticReport: Sendable {
         let encoded = try? encoder.encode(payload)
         let accepted = encoded.flatMap { $0.count <= Self.maximumJSONBytes ? $0 : nil }
         contextSummary = accepted == nil ? "Diagnostics could not be prepared." : payload.contextSummary
+        omissionSummary = accepted == nil ? nil : payload.omissionSummary
         // No byte slicing, partial JSON, raw encoding error or original payload
         // fallback. Failure itself is safe and visible on every output surface.
         let data = accepted ?? Data(#"{"schemaVersion":1,"reportState":"serializationUnavailable"}"#.utf8)
@@ -133,8 +155,24 @@ private extension IssueDiagnosticReport {
             return "This draft includes the recorded request-time context."
         }
 
+        var omissionSummary: String? {
+            if contextState == "userRemoved" { return contextSummary }
+            var notices: [String] = []
+            if !omittedSections.isEmpty {
+                notices.append("You removed: \(omittedSections.map(\.rawValue).joined(separator: ", ")).")
+            }
+            let counts = [(truncated.recordedModels, "model"), (truncated.failures, "failure"),
+                          (truncated.timeline, "timeline event")]
+            let cut = counts.compactMap { count, name in
+                count > 0 ? "\(count) \(name)\(count == 1 ? "" : "s")" : nil
+            }
+            if !cut.isEmpty { notices.append("Omitted for length: \(cut.joined(separator: ", ")).") }
+            return notices.isEmpty ? nil : notices.joined(separator: " ")
+        }
+
         init(
-            context: RequestDiagnosticContext?, recordedModels: [RequestDiagnosticContext.ModelSelection],
+            context: RequestDiagnosticContext?,
+            recordedModels: some Collection<RequestDiagnosticContext.ModelSelection>,
             environment: RequestDiagnosticContext.Environment, failures: [RequestDiagnosticContext.Failure],
             events: [RequestDiagnosticContext.Event], omittedSections: Set<Section>,
             observedHandoff: RequestDiagnosticContext?,
@@ -167,9 +205,9 @@ private extension IssueDiagnosticReport {
             self.omittedSections = Section.allCases.filter { omittedSections.contains($0) }
             self.omissionReason = omittedSections.isEmpty ? nil : "userRemoved"
             self.truncated = Truncation(
-                recordedModels: omittedSections.contains(.models) ? 0 : max(0, recordedModels.count - 8),
-                failures: omittedSections.contains(.failures) ? 0 : max(0, combinedFailures.count - 8),
-                timeline: omittedSections.contains(.timeline) ? 0 : max(0, combinedEvents.count - 16)
+                recordedModels: self.recordedModels.map { recordedModels.count - $0.count } ?? 0,
+                failures: self.failures.map { combinedFailures.count - $0.count } ?? 0,
+                timeline: self.timeline.map { combinedEvents.count - $0.count } ?? 0
             )
         }
 

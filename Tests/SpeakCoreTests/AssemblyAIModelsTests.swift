@@ -103,6 +103,20 @@ final class AssemblyAIModelsTests: XCTestCase {
         XCTAssertEqual(assembler.confirmedText, "Again, corrected. Again.")
         XCTAssertEqual(assembler.latestInterim, "Later")
         XCTAssertEqual(assembler.confirmedWithLatestInterim, "Again, corrected. Again. Later")
+
+        let snapshot = assembler.snapshot(terminal: false)
+        XCTAssertEqual(snapshot.segments.map(\.text), ["Again, corrected.", "Again."])
+        XCTAssertEqual(snapshot.confirmedText, "Again, corrected. Again.")
+        XCTAssertEqual(snapshot.pendingInterim, "Later")
+        XCTAssertEqual(snapshot.displayText, "Again, corrected. Again. Later")
+
+        _ = assembler.consume(try decodeTurn(
+            #"{"turn_order":0,"turn_is_formatted":true,"end_of_turn":true,"transcript":""}"#
+        ))
+        let revised = assembler.snapshot(terminal: true)
+        XCTAssertEqual(revised.segments.map(\.text), ["Again."])
+        XCTAssertEqual(revised.displayText, "Again. Later")
+        XCTAssertTrue(revised.isTerminal)
     }
 
     func testPCMFramerEmitsHundredMillisecondsAndPadsShortTailToFifty() {

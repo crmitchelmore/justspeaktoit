@@ -7,6 +7,8 @@ import SwiftUI
 struct HistorySpeakersMenu: View {
     let speakers: [String]
     let itemID: UUID
+    /// Names from recent History (`SpeakerNameMemory`), offered as one-tap choices.
+    var recentNames: [String] = []
     let onRename: (String, String) -> Void
     @State private var renaming: String?
     @State private var name = ""
@@ -51,6 +53,11 @@ struct HistorySpeakersMenu: View {
                     }
                     .disabled(label == SpeakerTranscript.youName)
                     .accessibilityIdentifier("historySpeakerYou-\(index)")
+                    let recent = recentNames.filter { !speakers.contains($0) }
+                    ForEach(Array(recent.enumerated()), id: \.element) { offset, name in
+                        Button(name) { onRename(label, name) }
+                            .accessibilityIdentifier("historySpeakerRecent-\(index)-\(offset)")
+                    }
                 } label: {
                     Text(label)
                         .font(.caption)

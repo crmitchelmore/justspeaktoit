@@ -122,6 +122,10 @@ enum LinuxHostPlatform: DesktopMonitorCapturePlatform, DesktopNativeWindowPlatfo
         }
     }
 
+    package static func historySpeakerNames(_ names: [String]) {
+        _ = jsti_window_set_history_speaker_names(names.joined(separator: "\n"))
+    }
+
     package static func historyPresentation(
         _ record: DesktopRecordingStore.Record, variant: DesktopTranscriptVariant, status: String
     ) {

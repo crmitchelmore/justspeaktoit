@@ -22,6 +22,11 @@ public struct HistoryView: View {
     @State private var dateRangeEnabled = false
     @State private var startDate = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
     @State private var endDate = Date()
+
+    /// Names from recent History, offered when naming a speaker (`SpeakerNameMemory`).
+    private var recentSpeakerNames: [String] {
+        SpeakerNameMemory.recentNames(from: historyManager.items.lazy.map(\.transcriptSpeakers))
+    }
     @State private var filteredItems: [iOSHistoryItem] = []
     /// Rows are built a page at a time; filtering still covers all history.
     @State private var pageWindow = HistoryPageWindow()
@@ -246,7 +251,8 @@ public struct HistoryView: View {
                         ),
                         onRenameSpeaker: { label, name in
                             Task { await historyManager.renameSpeakerAndWait(id: item.id, label: label, to: name) }
-                        }
+                        },
+                        recentSpeakerNames: recentSpeakerNames
                     )
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {

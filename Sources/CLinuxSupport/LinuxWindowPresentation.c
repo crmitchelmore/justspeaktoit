@@ -68,6 +68,13 @@ static void speakers_apply(gpointer pointer) {
     refresh_actions();
 }
 
+static void speaker_names_apply(gpointer pointer) { history_set_speaker_names(pointer); }
+
+int32_t jsti_window_set_history_speaker_names(const char *names) {
+    if (names == NULL || !g_utf8_validate(names, -1, NULL)) return -1;
+    return post(speaker_names_apply, g_strdup(names), g_free);
+}
+
 int32_t jsti_window_set_history_speakers(const char *record_id, const char *speakers) {
     if (record_id == NULL || speakers == NULL || !g_utf8_validate(speakers, -1, NULL)) return -1;
     Speakers *update = g_new0(Speakers, 1);

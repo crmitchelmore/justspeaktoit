@@ -138,6 +138,7 @@ fun HistoryScreen(
     }
     val models = remember(entries, modeLabels) { HistoryFilter.models(entries).sortedBy(modelName) }
     val visible = remember(entries, filter, modeLabels) { filter.matching(entries, modelName = modelName) }
+    val recentSpeakerNames = remember(entries) { recentSpeakerNames(entries) }
     val player = remember { HistoryAudioPlayer() }
     DisposableEffect(player) { onDispose { player.stop() } }
     // Nothing plays while the microphone records, or once its entry has gone.
@@ -232,7 +233,7 @@ fun HistoryScreen(
                 if (filter.isActive) item(key = "historyFilterSummary") { FilterSummary(visible.size, entries.size) }
             }
             items(visible, key = { it.id }) { entry ->
-                HistoryCard(entry, transcribe, player, history, sendToMac, actions)
+                HistoryCard(entry, transcribe, player, history, sendToMac, actions, recentSpeakerNames)
             }
         }
     }
@@ -312,6 +313,7 @@ private fun HistoryCard(
     reader: HistoryReader,
     sendToMac: SendToMacState,
     actions: HistoryActions,
+    recentSpeakerNames: List<String>,
 ) {
     val context = LocalContext.current
     var reporting by rememberSaveable { mutableStateOf(false) }
@@ -354,7 +356,9 @@ private fun HistoryCard(
                 Text(entry.text, style = MaterialTheme.typography.bodyLarge)
             }
             if (!failed) {
-                HistorySpeakers(entry) { label, name -> actions.onRenameSpeaker(entry.id, label, name) }
+                HistorySpeakers(entry, recentSpeakerNames) { label, name ->
+                    actions.onRenameSpeaker(entry.id, label, name)
+                }
             }
             val audio = entry.audioPath
             if (audio != null && player.failedPath == audio) {

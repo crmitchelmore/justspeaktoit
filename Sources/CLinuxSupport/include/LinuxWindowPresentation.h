@@ -52,6 +52,8 @@ int32_t jsti_window_set_history_presentation(
 int32_t jsti_window_set_transcript_variant(const char *record_id, int32_t variant, int32_t switchable);
 /* The record's speaker labels, newline-separated ("" for none), for Name speakers. */
 int32_t jsti_window_set_history_speakers(const char *record_id, const char *speakers);
+/* Names from recent History, newline-separated, that Name speakers offers. */
+int32_t jsti_window_set_history_speaker_names(const char *names);
 /* method: 0 paste into the focused app, 1 clipboard only. */
 int32_t jsti_window_set_text_output(int32_t method, int32_t restore_clipboard,
                                    int32_t can_restore_clipboard, const char *shortcut_hint);

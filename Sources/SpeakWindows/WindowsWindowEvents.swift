@@ -171,6 +171,7 @@ private func historyWindowEvent(_ event: DesktopNativeWindowEvent, value: String
     case .exportHistory: exportHistoryWindowEvent(value, holder: holder)
     case .openHistoryAudio: Task { await controller.openHistoryAudio(value) }
     case .historyLoadMore: Task { await controller.loadMoreHistory() }
+    case .historyRenameSpeaker: Task { await controller.renameSpeaker(value) }
     default: return false
     }
     return true

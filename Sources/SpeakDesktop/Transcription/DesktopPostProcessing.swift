@@ -174,7 +174,9 @@ public enum DesktopPostProcessing {
             throw DesktopPostProcessingError.unsupportedModel
         }
         if options.mode == .local {
-            let processed = TranscriptPostProcessingPolicy.processLocally(rawText)
+            let processed = SpeakerTranscript.keepingTurns(
+                of: rawText, in: TranscriptPostProcessingPolicy.processLocally(rawText)
+            )
             try Task.checkCancellation()
             return Outcome(
                 original: rawText, processedText: processed, modelIdentifier: model,
@@ -205,7 +207,8 @@ public enum DesktopPostProcessing {
                 throw LocalLLMError.invalidOutput
             }
             return Outcome(
-                original: rawText, processedText: output, modelIdentifier: model,
+                original: rawText, processedText: SpeakerTranscript.keepingTurns(of: rawText, in: output),
+                modelIdentifier: model,
                 systemPrompt: systemPrompt, userPrompt: userPrompt, response: nil
             )
         }
@@ -229,7 +232,7 @@ public enum DesktopPostProcessing {
         }
         return Outcome(
             original: rawText,
-            processedText: assistant.content,
+            processedText: SpeakerTranscript.keepingTurns(of: rawText, in: assistant.content),
             modelIdentifier: model,
             systemPrompt: systemPrompt,
             userPrompt: userPrompt,

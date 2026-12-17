@@ -31,6 +31,7 @@ extension DesktopHostController {
             try FileManager.default.copyItem(at: source, to: destination)
             var record = DesktopRecordingStore.Record(id: id, audioFilename: filename, modelIdentifier: settings.model)
             record.languageIdentifier = settings.configuration?.language
+            record.importedFile = true
             try await saveRecord(record)
             if closed {
                 var cancelled = record

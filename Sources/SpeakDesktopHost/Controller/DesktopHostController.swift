@@ -98,6 +98,8 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
     /// Actual History ownership of active voice work; nil for every non-History source.
     package var voiceOutputRecordID: UUID?
     package var voiceTextImportTask: Task<Void, Never>?
+    /// The latest speaker rename; each waits for the one before, so none saves a stale record.
+    var speakerRename: Task<Void, Never>?
     package var voiceTextImportRequestID: String?
     package var voiceGenerationTask: Task<Void, Never>?
     package var voiceSettingsRevision: UInt64 = 0

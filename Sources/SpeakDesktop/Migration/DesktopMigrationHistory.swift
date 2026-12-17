@@ -131,7 +131,7 @@ public enum DesktopMigrationHistory {
             audioFileURL: nil, networkExchanges: [], events: [], phaseTimestamps: .init(),
             trigger: .init(gesture: .uiButton, hotKeyDescription: "Desktop history (trigger not retained)",
                            outputMethod: .none), personalCorrections: nil, errors: errors + postProcessingErrors,
-            source: record.modelIdentifier.isEmpty ? .importedFile : nil
+            source: record.modelIdentifier.isEmpty || record.importedFile == true ? .importedFile : nil
         )
         guard case .object(let fields) = try DataMigrationCoding.value(item).storage else {
             throw DataMigrationError.invalid("Invalid desktop history metadata")

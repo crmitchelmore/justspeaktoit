@@ -177,7 +177,7 @@ private func linuxHistoryEvent(
             let variant: DesktopTranscriptVariant = slot == 0 ? .processed : .original
             Task { await controller.exportHistory(text: text, variant: variant, path: value) }
         } catch { LinuxHostPlatform.update(error.localizedDescription) }
-    case .openHistoryAudio: Task { await controller.openHistoryAudio(value) }
+    case .openHistoryAudio, .historyRenameSpeaker: linuxHistoryRecordEvent(event, value: value, controller: controller)
     case .searchHistory: holder.search(value)
     case .transcriptVersion:
         holder.selectVersion(slot == 1 ? .original : .processed, identifier: value)
@@ -186,6 +186,17 @@ private func linuxHistoryEvent(
     default: return false
     }
     return true
+}
+
+/// Actions on one saved recording that need no window state.
+private func linuxHistoryRecordEvent(
+    _ event: DesktopNativeWindowEvent, value: String, controller: LinuxAppController
+) {
+    Task {
+        if event == .openHistoryAudio { await controller.openHistoryAudio(value) } else {
+            await controller.renameSpeaker(value)
+        }
+    }
 }
 
 /// Settings events, applied in order. Returns false for unknown events.

@@ -136,13 +136,16 @@ public final class SharedRecordingImporter: ObservableObject {
         settings: AppSettings
     ) async throws {
         let audioURL = inbox.stagedURL(id: item.id, fileExtension: item.fileExtension)
-        let result = try await IOSBatchTranscriber.transcribeFile(
-            at: audioURL,
-            model: model,
-            apiKey: settings.batchAPIKey,
-            language: settings.preferredModelLanguage,
-            keywords: MetaMuseVoiceTranscribe.keywords(from: settings.transcriptionKeywords)
-        )
+        // A shared file is often a meeting or call: models marked Speakers label who said what.
+        let result = try await SpeakerDiarization.$isRequested.withValue(true) {
+            try await IOSBatchTranscriber.transcribeFile(
+                at: audioURL,
+                model: model,
+                apiKey: settings.batchAPIKey,
+                language: settings.preferredModelLanguage,
+                keywords: MetaMuseVoiceTranscribe.keywords(from: settings.transcriptionKeywords)
+            )
+        }
         guard !result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             // A file that produced no words is not a success; saying
             // "transcribed" here is exactly the kind of claim #945 and #952

@@ -118,6 +118,74 @@ static void on_issue_report(GtkButton *button, gpointer data) {
         emit(JSTI_EVENT_HISTORY_ISSUE_REPORT, history_page()->selected_id, 0);
 }
 
+static void speakers_response(AdwMessageDialog *dialog, const char *response, gpointer data) {
+    (void)data;
+    GtkDropDown *choice = g_object_get_data(G_OBJECT(dialog), "jsti-speaker-choice");
+    GtkEditable *entry = g_object_get_data(G_OBJECT(dialog), "jsti-speaker-name");
+    const char *id = g_object_get_data(G_OBJECT(dialog), "jsti-speaker-record");
+    GtkStringObject *label = GTK_STRING_OBJECT(gtk_drop_down_get_selected_item(choice));
+    const char *name = g_strcmp0(response, "you") == 0 ? "You" : gtk_editable_get_text(entry);
+    gboolean save = g_strcmp0(response, "save") == 0 && speaker_name_valid(name);
+    if (label != NULL && (g_strcmp0(response, "you") == 0 || save)) {
+        gchar *text = g_strdup_printf("%s\n%s\n%s", id, gtk_string_object_get_string(label), name);
+        emit(JSTI_EVENT_HISTORY_RENAME_SPEAKER, text, 0);
+        g_free(text);
+    }
+    gtk_window_destroy(GTK_WINDOW(dialog));
+}
+
+/* SpeakerTranscript.validName: trimmed, 1 to 40 characters, no colon or line break. */
+static gboolean speaker_name_valid(const char *name) {
+    gchar *trimmed = g_strstrip(g_strdup(name != NULL ? name : ""));
+    glong length = g_utf8_strlen(trimmed, -1);
+    gboolean valid = length > 0 && length <= 40 && strpbrk(trimmed, ":\r\n\v\f") == NULL &&
+        strstr(trimmed, "\xc2\x85") == NULL && strstr(trimmed, "\xe2\x80\xa8") == NULL &&
+        strstr(trimmed, "\xe2\x80\xa9") == NULL;
+    g_free(trimmed);
+    return valid;
+}
+
+static void speaker_name_changed(GtkEditable *entry, gpointer dialog) {
+    adw_message_dialog_set_response_enabled(ADW_MESSAGE_DIALOG(dialog), "save",
+        speaker_name_valid(gtk_editable_get_text(entry)));
+}
+
+/* Names one speaker of the presented record; the host replaces the label in its transcripts. */
+static void on_name_speakers(GtkButton *button, gpointer data) {
+    (void)button; (void)data;
+    HistoryPage *page = history_page();
+    if (ui.state != JSTI_STATE_IDLE || page->speakers == NULL || page->speakers[0] == '\0' ||
+        !history_selection_presented() || g_strcmp0(page->speakers_id, page->selected_id) != 0) return;
+    gchar **labels = g_strsplit(page->speakers, "\n", -1);
+    GtkWidget *dialog = adw_message_dialog_new(ui.window, "Name speakers",
+        "Choose a speaker and type their name. The name replaces the label in this transcript and syncs with it.");
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    GtkWidget *choice = gtk_drop_down_new_from_strings((const char *const *)labels);
+    jsti_accessible_set_name(choice, "Speaker");
+    GtkWidget *entry = gtk_entry_new();
+    gtk_entry_set_max_length(GTK_ENTRY(entry), 40);
+    gtk_entry_set_placeholder_text(GTK_ENTRY(entry), "Name");
+    gtk_accessible_update_property(GTK_ACCESSIBLE(entry), GTK_ACCESSIBLE_PROPERTY_LABEL, "Speaker name", -1);
+    gtk_box_append(GTK_BOX(box), choice);
+    gtk_box_append(GTK_BOX(box), entry);
+    adw_message_dialog_set_extra_child(ADW_MESSAGE_DIALOG(dialog), box);
+    g_strfreev(labels);
+    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
+    gtk_window_set_destroy_with_parent(GTK_WINDOW(dialog), TRUE);
+    g_object_set_data(G_OBJECT(dialog), "jsti-speaker-choice", choice);
+    g_object_set_data(G_OBJECT(dialog), "jsti-speaker-name", entry);
+    g_object_set_data_full(G_OBJECT(dialog), "jsti-speaker-record", g_strdup(page->selected_id), g_free);
+    adw_message_dialog_add_responses(ADW_MESSAGE_DIALOG(dialog),
+        "cancel", "Cancel", "you", "This is me", "save", "Save", NULL);
+    adw_message_dialog_set_response_appearance(ADW_MESSAGE_DIALOG(dialog), "save", ADW_RESPONSE_SUGGESTED);
+    adw_message_dialog_set_response_enabled(ADW_MESSAGE_DIALOG(dialog), "save", FALSE);
+    g_signal_connect(entry, "changed", G_CALLBACK(speaker_name_changed), dialog);
+    adw_message_dialog_set_default_response(ADW_MESSAGE_DIALOG(dialog), "save");
+    adw_message_dialog_set_close_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
+    g_signal_connect(dialog, "response", G_CALLBACK(speakers_response), NULL);
+    gtk_window_present(GTK_WINDOW(dialog));
+}
+
 static void on_export(GtkButton *button, gpointer data) {
     (void)button; (void)data;
     if (history_page()->selected_id == NULL || history_page()->export_text != NULL) return;
@@ -285,6 +353,10 @@ GtkWidget *build_history(GtkTextBuffer *buffer) {
     gtk_box_append(GTK_BOX(history_page()->detail), GTK_WIDGET(history_page()->issue_button));
     GtkWidget *management = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
     gtk_widget_set_halign(management, GTK_ALIGN_END);
+    history_page()->speakers_button = GTK_BUTTON(gtk_button_new_with_label("Name speakers…"));
+    g_signal_connect(history_page()->speakers_button, "clicked", G_CALLBACK(on_name_speakers), NULL);
+    gtk_widget_set_visible(GTK_WIDGET(history_page()->speakers_button), FALSE);
+    gtk_box_append(GTK_BOX(management), GTK_WIDGET(history_page()->speakers_button));
     history_page()->correction_results = GTK_BUTTON(gtk_button_new_with_label("Correction results"));
     g_signal_connect(history_page()->correction_results, "clicked", G_CALLBACK(on_correction_results), NULL);
     history_page()->history_delete = GTK_BUTTON(gtk_button_new_with_label("Delete…"));
@@ -296,7 +368,11 @@ GtkWidget *build_history(GtkTextBuffer *buffer) {
 }
 
 void history_page_start(void) { history_page()->presented_variant = -1; }
-void history_page_close(void) { g_clear_pointer(&history_page()->all_history_ids, g_free); }
+void history_page_close(void) {
+    g_clear_pointer(&history_page()->all_history_ids, g_free);
+    g_clear_pointer(&history_page()->speakers_id, g_free);
+    g_clear_pointer(&history_page()->speakers, g_free);
+}
 void history_set_import_button(GtkButton *button) { history_page()->import_button = button; }
 GtkWidget *history_audio_cleanup_button(void) {
     history_page()->audio_cleanup = GTK_BUTTON(gtk_button_new_with_mnemonic("Delete _audio…"));
@@ -334,6 +410,13 @@ void history_show_playback(const char *id, gint32 state, const char *text) {
 }
 const char *history_export_text(void) { return history_page()->export_text; }
 
+void history_set_speakers(const char *id, const char *speakers) {
+    g_free(history_page()->speakers_id);
+    g_free(history_page()->speakers);
+    history_page()->speakers_id = g_strdup(id);
+    history_page()->speakers = g_strdup(speakers);
+}
+
 void history_show_variant(gint32 variant) {
     if (variant >= 0) gtk_drop_down_set_selected(history_page()->version, (guint)variant);
 }
@@ -356,6 +439,10 @@ void refresh_history_actions(gboolean idle, gboolean has_text, gboolean copyable
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->correction_results), idle && presented);
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->export_button), idle && presented && has_text);
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->issue_button), idle && presented);
+    gboolean speakers = presented && history_page()->speakers != NULL && history_page()->speakers[0] != '\0' &&
+        g_strcmp0(history_page()->speakers_id, history_page()->selected_id) == 0;
+    gtk_widget_set_visible(GTK_WIDGET(history_page()->speakers_button), speakers);
+    gtk_widget_set_sensitive(GTK_WIDGET(history_page()->speakers_button), idle && speakers);
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->open_audio), has_record);
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->play), has_record && (idle || history_page()->playback_state != 0));
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->stop_play), has_record && history_page()->playback_state != 0);

@@ -27,6 +27,7 @@ import com.justspeaktoit.android.cloud.ProviderBalanceClient
 import com.justspeaktoit.android.cloud.ProviderBalanceClients
 import com.justspeaktoit.android.cloud.ProviderBalanceStore
 import com.justspeaktoit.android.cloud.RecorderFactory
+import com.justspeaktoit.android.cloud.SpeakerTranscript
 import com.justspeaktoit.android.cloud.WavRecorder
 import com.justspeaktoit.android.corrections.AutoCorrectionLearner
 import com.justspeaktoit.android.corrections.CorrectionRule
@@ -1096,6 +1097,15 @@ class DictationViewModel internal constructor(
         scope.launch {
             service.recordDeletions(listOf(id))
             historyOwner.remove(id, retention)
+        }
+    }
+
+    /** Names [label] in an entry's transcript (and the text cleanup replaced); the change syncs. */
+    fun renameSpeaker(id: String, label: String, name: String) {
+        historyOwner.edit(id, _state.value.retention) { entry ->
+            val text = SpeakerTranscript.renaming(label, name, entry.text)
+            val raw = entry.rawText?.let { SpeakerTranscript.renaming(label, name, it) }
+            if (text == entry.text && raw == entry.rawText) null else entry.copy(text = text, rawText = raw)
         }
     }
 

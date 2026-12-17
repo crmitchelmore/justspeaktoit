@@ -8,6 +8,7 @@ import com.justspeaktoit.android.cloud.CloudProvider
 import com.justspeaktoit.android.cloud.CloudService
 import com.justspeaktoit.android.cloud.RequestReleasedException
 import com.justspeaktoit.android.cloud.SharedAudio
+import com.justspeaktoit.android.cloud.SpeakerTranscript
 import com.justspeaktoit.android.ondevice.GeminiNanoCleanup
 import com.justspeaktoit.android.ondevice.GeminiNanoFailure
 import com.justspeaktoit.android.ondevice.GeminiNanoResult
@@ -112,7 +113,8 @@ internal class SessionRequests(
                     if (format == null) {
                         cloud.transcribe(model, key, file, languageTag, call, vocabulary = vocabulary)
                     } else {
-                        cloud.transcribe(model, key, file, languageTag, call, format, vocabulary)
+                        // A shared file is often a meeting or call: ask for who said what.
+                        cloud.transcribe(model, key, file, languageTag, call, format, vocabulary, diarize = true)
                     }
                 },
             )
@@ -151,7 +153,11 @@ internal class SessionRequests(
         } catch (e: ProviderException) {
             null
         }
-        return if (cleaned.isNullOrBlank()) CleanupOutcome.Failed else CleanupOutcome.Applied(cleaned)
+        return if (cleaned.isNullOrBlank()) {
+            CleanupOutcome.Failed
+        } else {
+            CleanupOutcome.Applied(SpeakerTranscript.keepingTurns(transcript, cleaned))
+        }
     }
 
     private suspend fun cleanupOnDevice(transcript: String, systemPrompt: String): CleanupOutcome {
@@ -159,7 +165,8 @@ internal class SessionRequests(
         val result = withTimeoutOrNull(timings.cleanupMs) { engine.clean(transcript, systemPrompt) }
             ?: return CleanupOutcome.OnDeviceFailed(GeminiNanoFailure.Failed)
         return when (result) {
-            is GeminiNanoResult.Cleaned -> CleanupOutcome.Applied(result.text)
+            is GeminiNanoResult.Cleaned ->
+                CleanupOutcome.Applied(SpeakerTranscript.keepingTurns(transcript, result.text))
             GeminiNanoResult.Skipped -> CleanupOutcome.Skipped
             is GeminiNanoResult.Failed -> CleanupOutcome.OnDeviceFailed(result.failure)
         }

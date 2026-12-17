@@ -66,6 +66,7 @@ enum {
     JSTI_EVENT_ISSUE_REPORT_OPEN = 154,
     JSTI_EVENT_ISSUE_REPORT_CLOSE = 155,
     JSTI_EVENT_HISTORY_LOAD_MORE = 156, /* the History page scrolled to its end; no text */
+    JSTI_EVENT_HISTORY_RENAME_SPEAKER = 157, /* text: History UUID, label and name, newline-separated */
     JSTI_EVENT_PROFILES = 140,
     /* Cloud sharing consent (CloudSharing.h): RESPONSE's text is the question's token and
      * index 1 allows, 0 is not now; WITHDRAW's text is the provider identifier. */

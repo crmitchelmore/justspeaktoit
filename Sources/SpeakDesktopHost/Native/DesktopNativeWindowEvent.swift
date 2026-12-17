@@ -49,6 +49,7 @@ package enum DesktopNativeWindowEvent: Int32, CaseIterable, Sendable {
     case issueReportOpen = 154
     case issueReportClose = 155
     case historyLoadMore = 156
+    case historyRenameSpeaker = 157      // text: History UUID, label and name on separate lines
     case settingsSearch = 160            // text: query
     case settingsSearchOpen = 161        // index: chosen row
     case systemResourceRelease = 170     // text: the row's id

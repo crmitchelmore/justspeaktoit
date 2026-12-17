@@ -79,6 +79,8 @@ class HistoryActions(
     val onDismissSendToMac: () -> Unit = {},
     /** Opens the full usage insights dashboard. */
     val onOpenInsights: () -> Unit = {},
+    /** Renames a speaker label in an entry's transcript: entry id, label, new name. */
+    val onRenameSpeaker: (String, String, String) -> Unit = { _, _, _ -> },
 )
 
 /** The read-aloud voice and pronunciation dictionary History reads entries with. */
@@ -350,6 +352,9 @@ private fun HistoryCard(
             }
             if (entry.text.isNotEmpty()) {
                 Text(entry.text, style = MaterialTheme.typography.bodyLarge)
+            }
+            if (!failed) {
+                HistorySpeakers(entry) { label, name -> actions.onRenameSpeaker(entry.id, label, name) }
             }
             val audio = entry.audioPath
             if (audio != null && player.failedPath == audio) {

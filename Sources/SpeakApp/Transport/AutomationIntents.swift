@@ -158,7 +158,12 @@ struct TranscribeAudioFileIntent: AppIntent {
     )
     let temporaryURL = try await Self.stageAudioForTranscription(file: file, fileExtension: fileExtension)
     defer { try? FileManager.default.removeItem(at: temporaryURL) }
-    let result = try await environment.transcription.transcribeFile(at: temporaryURL)
+    let diarize = SpeakerDiarization.shouldRequest(
+      for: nil, importedFile: true, enabled: environment.settings.identifySpeakersInSystemAudioEnabled
+    )
+    let result = try await SpeakerDiarization.$isRequested.withValue(diarize) {
+      try await environment.transcription.transcribeFile(at: temporaryURL)
+    }
     await Self.recordInHistory(result, in: environment)
     return .result(value: result.text)
   }

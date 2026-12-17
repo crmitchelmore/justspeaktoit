@@ -94,6 +94,24 @@ class BatchWireTest {
     }
 
     @Test
+    fun testDiarizedImports_askForAndLabelSpeakerTurns() {
+        val request = BatchWire.deepgram(
+            "https://api.deepgram.com/v1", "deepgram/nova-3", "k", audio, m4a, null, emptyList(), diarize = true,
+        )
+        assertTrue(queryItems(request.url).contains("diarize" to "true"))
+        val deepgram = """{"results":{"channels":[{"alternatives":[{"transcript":"hi hello"}]}],""" +
+            """"utterances":[{"speaker":0,"transcript":"hi"},{"speaker":1,"transcript":"hello"}]}}"""
+        assertEquals("Speaker 1: hi\nSpeaker 2: hello", BatchWire.deepgramText(deepgram, diarize = true))
+        assertEquals("hi hello", BatchWire.deepgramText(deepgram))
+        val assembly = """{"text":"hi hello","utterances":[{"speaker":"A","text":"hi"},{"speaker":"B","text":"hello"}]}"""
+        assertEquals("Speaker 1: hi\nSpeaker 2: hello", BatchWire.assemblyAIText(assembly, diarize = true))
+        assertEquals("hi hello", BatchWire.assemblyAIText(assembly, diarize = false))
+        val eleven = """{"text":"hi hello","words":[{"type":"word","text":"hi","speaker_id":"s0"},""" +
+            """{"type":"spacing","text":" "},{"type":"word","text":"hello","speaker_id":"s1"}]}"""
+        assertEquals("Speaker 1: hi\nSpeaker 2: hello", BatchWire.elevenLabsText(eleven, diarize = true))
+    }
+
+    @Test
     fun testAssemblyAI_uploadsThenSubmitsUniversalModelsWithKeyterms() {
         val upload = BatchWire.assemblyAIUpload("https://api.assemblyai.com/v2", "k", audio)
         assertEquals("https://api.assemblyai.com/v2/upload", upload.url)

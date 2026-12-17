@@ -44,7 +44,10 @@ class RequestReleasedException(cause: Throwable? = null) : Exception("Request re
 
 /** Blocking cloud requests; [CloudClient] in production. [call] lets another thread abort them. */
 interface CloudService {
-    /** [vocabulary] is the personal dictionary's terms; each provider bounds and sends them its own way. */
+    /**
+     * [vocabulary] is the personal dictionary's terms; each provider bounds and sends them its own way.
+     * [diarize] asks models that can tell speakers apart for `Speaker N:` turns (an imported file).
+     */
     fun transcribe(
         model: CloudModel,
         apiKey: String,
@@ -53,6 +56,7 @@ interface CloudService {
         call: CallHandle,
         format: SharedAudio.Format = SharedAudio.Format("wav", "audio/wav"),
         vocabulary: List<String> = emptyList(),
+        diarize: Boolean = false,
     ): String
 
     /** [systemPrompt] is the full cleanup instruction, built by [CleanupPolicy.systemPrompt]. */
@@ -92,9 +96,10 @@ class CloudClient(
         call: CallHandle,
         format: SharedAudio.Format,
         vocabulary: List<String>,
+        diarize: Boolean,
     ): String {
         if (!model.provider.isOpenAICompatible) {
-            return batch.transcribe(model, apiKey, audio, languageTag, call, format, vocabulary)
+            return batch.transcribe(model, apiKey, audio, languageTag, call, format, vocabulary, diarize)
         }
         // Whisper and GPT-4o transcription invent text from silence (#1788): a quiet recording comes back empty.
         if (WavFormat.isQuiet(audio)) return ""

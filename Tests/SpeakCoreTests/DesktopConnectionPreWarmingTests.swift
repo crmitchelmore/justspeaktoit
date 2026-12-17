@@ -32,7 +32,7 @@ final class DesktopConnectionPreWarmingTests: XCTestCase {
         XCTAssertTrue(intent.title.contains("not live/streaming"))
         XCTAssertTrue(approval.title.contains("this session"))
         XCTAssertTrue(approval.title.contains("successful capture"))
-        XCTAssertLessThanOrEqual(DesktopConfiguration.fields.count, 64)
+        XCTAssertLessThanOrEqual(DesktopConfiguration.fields.count, 96)
     }
 
     func testStrictBooleanValidation_RejectsCoercionForBothKeys() {

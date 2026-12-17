@@ -242,7 +242,10 @@ public struct HistoryView: View {
                         },
                         onSendToMac: sendToMac.sendAction(
                             text: item.bestText, model: item.model, duration: item.duration
-                        )
+                        ),
+                        onRenameSpeaker: { label, name in
+                            Task { await historyManager.renameSpeakerAndWait(id: item.id, label: label, to: name) }
+                        }
                     )
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {

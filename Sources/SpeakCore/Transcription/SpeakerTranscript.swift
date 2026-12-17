@@ -47,6 +47,42 @@ public enum SpeakerTranscript {
         }.joined(separator: "\n")
     }
 
+    /// Speakers to offer for naming: those of the polished transcript, or of the
+    /// raw one when cleanup dropped the labels. A transcript known to come from
+    /// several voices (system audio or an imported file) always counts; any
+    /// other only while it still has a provider's `Speaker N` label or a
+    /// speaker marked **You**, so ordinary notes such as `Note: …` /
+    /// `Reminder: …` are never offered for naming.
+    public static func namingCandidates(raw: String?, polished: String?, knownMultiSpeaker: Bool) -> [String] {
+        let fromPolished = speakers(in: polished ?? "")
+        let found = fromPolished.isEmpty ? speakers(in: raw ?? "") : fromPolished
+        guard knownMultiSpeaker || found.contains(where: { isProviderLabel($0) || $0 == youName }) else { return [] }
+        return found
+    }
+
+    /// Cleanup output that keeps `raw`'s speaker turns. Text that is not
+    /// speaker-labelled passes through. Cleanup that kept every label in order
+    /// is used as is; one that returned one line per turn but dropped or
+    /// changed the labels gets them back; anything else (turns merged, split or
+    /// lost) falls back to `raw`, because who said what matters more than polish.
+    public static func keepingTurns(of raw: String, in cleaned: String) -> String {
+        let turns = lines(of: raw)
+        guard speakers(in: raw).count > 1 else { return cleaned }
+        let rawLabels = turns.compactMap(label(of:))
+        let output = lines(of: cleaned)
+        if output.compactMap(label(of:)) == rawLabels, output.count == rawLabels.count { return cleaned }
+        // Labels moved or replaced, or turns merged or split: who said what is no longer trustworthy.
+        guard output.count == rawLabels.count, !output.contains(where: { label(of: $0) != nil }) else { return raw }
+        return zip(rawLabels, output).map { label, line in
+            let body = line.hasPrefix(label + ": ") ? String(line.dropFirst(label.count + 2)) : line
+            return label + ": " + body.trimmingCharacters(in: .whitespaces)
+        }.joined(separator: "\n")
+    }
+
+    private static func lines(of text: String) -> [String] {
+        text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
     /// A label as `SpeakerDiarization` writes it (`Speaker 3`), before naming.
     public static func isProviderLabel(_ label: String) -> Bool {
         label.hasPrefix("Speaker ") && label.dropFirst("Speaker ".count).allSatisfy(\.isNumber)
@@ -63,16 +99,12 @@ public enum SpeakerTranscript {
 }
 
 extension ApplicationHistoryItem {
-    /// Speakers in the polished transcript, or the raw one when cleanup dropped
-    /// the labels. Only a system-audio recording, or a transcript that still has
-    /// a provider's `Speaker N` label, counts, so ordinary notes such as
-    /// `Note: …` / `Reminder: …` are never offered for naming.
+    /// Speakers to offer for naming (`SpeakerTranscript.namingCandidates`).
     public var transcriptSpeakers: [String] {
-        let polished = SpeakerTranscript.speakers(in: postProcessedTranscription ?? "")
-        let speakers = polished.isEmpty ? SpeakerTranscript.speakers(in: rawTranscription ?? "") : polished
-        guard captureSource?.includesSystemAudio == true
-                || speakers.contains(where: SpeakerTranscript.isProviderLabel) else { return [] }
-        return speakers
+        SpeakerTranscript.namingCandidates(
+            raw: rawTranscription, polished: postProcessedTranscription,
+            knownMultiSpeaker: captureSource?.includesSystemAudio == true || source == .importedFile
+        )
     }
 
     /// The item with `label` renamed in its raw and polished transcripts, or nil
@@ -91,5 +123,33 @@ extension ApplicationHistoryItem {
         )
         item.captureSource = captureSource
         return item
+    }
+}
+
+extension HistoryRecord {
+    /// Speakers to offer for naming (`SpeakerTranscript.namingCandidates`).
+    public var transcriptSpeakers: [String] {
+        SpeakerTranscript.namingCandidates(
+            raw: rawTranscription, polished: postProcessedTranscription,
+            knownMultiSpeaker: captureSource?.includesSystemAudio == true || source == .importedFile
+        )
+    }
+
+    /// The record with `label` renamed in its raw and polished transcripts, or
+    /// nil when nothing would change.
+    public func renamingSpeaker(_ label: String, to name: String, updatedAt: Date = Date()) -> Self? {
+        let raw = rawTranscription.map { SpeakerTranscript.renaming(label, to: name, in: $0) }
+        let polished = postProcessedTranscription.map { SpeakerTranscript.renaming(label, to: name, in: $0) }
+        guard raw != rawTranscription || polished != postProcessedTranscription else { return nil }
+        return Self(
+            id: id, createdAt: createdAt, updatedAt: updatedAt, modelsUsed: modelsUsed, modelUsages: modelUsages,
+            rawTranscription: raw, postProcessedTranscription: polished, recordingDuration: recordingDuration,
+            cost: cost, audioFileURL: audioFileURL, networkExchanges: networkExchanges, events: events,
+            phaseTimestamps: phaseTimestamps, trigger: trigger, personalCorrections: personalCorrections,
+            errors: errors, source: source, postProcessingPrompt: postProcessingPrompt,
+            diagnosticContext: diagnosticContext, latency: latency, desktopHistory: desktopHistory,
+            model: model, wordCount: wordCount, originPlatform: originPlatform, errorMessage: errorMessage,
+            requestContext: requestContext, requestFailure: requestFailure, captureSource: captureSource
+        )
     }
 }

@@ -127,6 +127,82 @@ final class SpeakerDiarizationTests: XCTestCase {
         XCTAssertNil(renamed.renamingSpeaker("Speaker 9", to: "X"))
     }
 
+    func testShouldRequest_forImportedFilesWhenEnabled() {
+        XCTAssertTrue(SpeakerDiarization.shouldRequest(for: nil, importedFile: true, enabled: true))
+        XCTAssertFalse(SpeakerDiarization.shouldRequest(for: nil, importedFile: true, enabled: false))
+        XCTAssertFalse(SpeakerDiarization.shouldRequest(for: .mic, importedFile: false, enabled: true))
+    }
+
+    func testNamingCandidates_keepFullyNamedImportsAndYouButNotNotes() {
+        let named = "Alice: hi\nBob: hello"
+        XCTAssertEqual(SpeakerTranscript.namingCandidates(raw: named, polished: nil, knownMultiSpeaker: true),
+                       ["Alice", "Bob"])
+        XCTAssertEqual(SpeakerTranscript.namingCandidates(raw: named, polished: nil, knownMultiSpeaker: false), [])
+        XCTAssertEqual(
+            SpeakerTranscript.namingCandidates(raw: "You: hi\nBob: hello", polished: nil, knownMultiSpeaker: false),
+            ["You", "Bob"]
+        )
+        let imported = ApplicationHistoryItem(
+            modelsUsed: [], rawTranscription: named, postProcessedTranscription: nil, recordingDuration: 1,
+            cost: nil, audioFileURL: nil, networkExchanges: [], events: [], phaseTimestamps: .init(),
+            trigger: .init(gesture: .uiButton, hotKeyDescription: "", outputMethod: .none),
+            personalCorrections: nil, errors: [], source: .importedFile
+        )
+        XCTAssertEqual(imported.transcriptSpeakers, ["Alice", "Bob"])
+    }
+
+    func testKeepingTurns_restoresDroppedLabelsAndRejectsMergedTurns() {
+        let raw = "Speaker 1: hello there\nSpeaker 2: hi"
+        XCTAssertEqual(SpeakerTranscript.keepingTurns(of: raw, in: "Speaker 1: Hello there.\nSpeaker 2: Hi."),
+                       "Speaker 1: Hello there.\nSpeaker 2: Hi.")
+        XCTAssertEqual(SpeakerTranscript.keepingTurns(of: raw, in: "Hello there.\nHi."),
+                       "Speaker 1: Hello there.\nSpeaker 2: Hi.")
+        XCTAssertEqual(SpeakerTranscript.keepingTurns(of: raw, in: "Hello there. Hi."), raw)
+        XCTAssertEqual(SpeakerTranscript.keepingTurns(of: raw, in: "Speaker 2: Hi.\nSpeaker 1: Hello there."), raw)
+        XCTAssertEqual(SpeakerTranscript.keepingTurns(of: raw, in: "Alice: Hello there.\nBob: Hi."), raw)
+        XCTAssertEqual(SpeakerTranscript.keepingTurns(of: "just dictation", in: "Just dictation."), "Just dictation.")
+    }
+
+    func testCleanupUserMessage_asksToKeepTurnsOnlyForLabelledTranscripts() {
+        XCTAssertTrue(TranscriptCleanupPolicy.userMessage(transcript: "Speaker 1: a\nSpeaker 2: b")
+            .contains(TranscriptCleanupPolicy.speakerTurnsRule))
+        XCTAssertFalse(TranscriptCleanupPolicy.userMessage(transcript: "plain words")
+            .contains(TranscriptCleanupPolicy.speakerTurnsRule))
+    }
+
+    func testHistoryRecord_renamingSpeakerUpdatesBothTranscripts() throws {
+        let record = HistoryRecord(
+            rawTranscription: "Speaker 1: a\nSpeaker 2: b", postProcessedTranscription: "Speaker 1: A.\nSpeaker 2: B.",
+            recordingDuration: 1, originPlatform: "ios"
+        )
+        XCTAssertEqual(record.transcriptSpeakers, ["Speaker 1", "Speaker 2"])
+        let renamed = try XCTUnwrap(record.renamingSpeaker("Speaker 1", to: "Ana"))
+        XCTAssertEqual(renamed.rawTranscription, "Ana: a\nSpeaker 2: b")
+        XCTAssertEqual(renamed.postProcessedTranscription, "Ana: A.\nSpeaker 2: B.")
+        XCTAssertEqual(renamed.id, record.id)
+    }
+
+    func testAzure_requestsAndLabelsSpeakersWithinItsLengthLimit() throws {
+        let request = try AzureBatchTranscriptionClient.request(
+            origin: URL(string: "https://demo.cognitiveservices.azure.com")!, key: "k", audio: Data([1]),
+            model: AzureTranscriptionModels.fast, language: nil, keywords: [], diarize: true
+        )
+        let body = try XCTUnwrap(request.httpBody.flatMap { String(bytes: $0, encoding: .utf8) })
+        XCTAssertTrue(body.contains(#""diarization""#))
+        SpeakerDiarization.$isRequested.withValue(true) {
+            typealias Client = AzureBatchTranscriptionClient
+            XCTAssertTrue(Client.diarizes(model: AzureTranscriptionModels.mai2, duration: 600))
+            XCTAssertFalse(Client.diarizes(model: AzureTranscriptionModels.mai2, duration: 15_000))
+            XCTAssertFalse(Client.diarizes(model: AzureTranscriptionModels.mai15, duration: 60))
+        }
+        XCTAssertFalse(AzureBatchTranscriptionClient.diarizes(model: AzureTranscriptionModels.fast, duration: 60))
+        let result = try AzureBatchTranscriptionClient.result(data: Data(#"""
+        {"combinedPhrases":[{"text":"Hi. Hello."}],
+         "phrases":[{"text":"Hi.","speaker":0},{"text":"Hello.","speaker":1}]}
+        """#.utf8), model: AzureTranscriptionModels.fast, diarize: true)
+        XCTAssertEqual(result.text, "Speaker 1: Hi.\nSpeaker 2: Hello.")
+    }
+
     private static func item(raw: String?, polished: String?) -> ApplicationHistoryItem {
         ApplicationHistoryItem(
             modelsUsed: ["deepgram/nova-3"], rawTranscription: raw, postProcessedTranscription: polished,

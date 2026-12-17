@@ -65,6 +65,7 @@ final class DesktopSettingsSearchTests: XCTestCase {
         "Corrections": "Editor opened by Personal corrections, which is indexed.",
         "Pronunciation": "Editor opened by Pronunciation dictionary, which is indexed.",
         "Recording corrections": "Per-recording editor opened from History, not a setting.",
+        "Name speakers": "Per-recording dialog opened from History, not a setting.",
         "Legacy word dictionary": "Sub-editor of the Pronunciation dictionary, which is indexed.",
         "Stored correction candidates": "Sub-editor of Personal corrections, which is indexed."
     ]
@@ -199,8 +200,6 @@ final class DesktopSettingsSearchTests: XCTestCase {
             "rememberedLocalTranscriptionSource": state, "rememberedRemoteTranscriptionMode": state,
             "showStatusBarIconInDockOnly": appleOnly, "trackedKeyIdentifiers": state,
             "additionalTranscriptionHotKeys": "macOS-only until Windows/Linux parity in #1967.",
-            "identifySpeakersInSystemAudio": "Always on for Windows and Linux until the native editors can add "
-                + "a switch (#1994).",
             "deepgramStopGracePeriod": "Legacy key migrated to liveStopGracePeriod.",
             "mistralTTSModel": appleOnly, "ttsSpeed": appleOnly, "ttsPitch": appleOnly, "ttsAutoPlay": appleOnly,
             "ttsSaveToDirectory": appleOnly, "ttsUseSSML": appleOnly, "livePolishTailWindowChars": state,

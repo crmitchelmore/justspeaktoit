@@ -222,13 +222,15 @@ struct TranscribeAudioFileIntent: AppIntent {
         )
         defer { try? FileManager.default.removeItem(at: temporaryURL) }
 
-        let result = try await IOSBatchTranscriber.transcribeFile(
-            at: temporaryURL,
-            model: modelID,
-            apiKey: settings.batchAPIKey,
-            language: overrides.languageIdentifier ?? settings.preferredModelLanguage,
-            keywords: MetaMuseVoiceTranscribe.keywords(from: settings.transcriptionKeywords)
-        )
+        let result = try await SpeakerDiarization.$isRequested.withValue(true) {
+            try await IOSBatchTranscriber.transcribeFile(
+                at: temporaryURL,
+                model: modelID,
+                apiKey: settings.batchAPIKey,
+                language: overrides.languageIdentifier ?? settings.preferredModelLanguage,
+                keywords: MetaMuseVoiceTranscribe.keywords(from: settings.transcriptionKeywords)
+            )
+        }
         _ = await iOSHistoryManager.shared.recordTranscriptionAndWait(
             text: result.text,
             model: modelID,

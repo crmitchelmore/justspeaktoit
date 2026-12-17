@@ -239,9 +239,11 @@ object BatchWire {
         format: SharedAudio.Format,
         languageTag: String?,
         vocabulary: List<String>,
+        diarize: Boolean = false,
     ): Request {
         val model = deepgramModel(catalogId)
         val items = mutableListOf("model" to model, "punctuate" to "true", "numerals" to "true", "utterances" to "true")
+        if (diarize) items += "diarize" to "true"
         languageCode(languageTag)?.let { items += "language" to it }
         items += deepgramKeywords(model, vocabulary)
         return Request(
@@ -252,12 +254,28 @@ object BatchWire {
         )
     }
 
-    /** `results.channels[0].alternatives[0].transcript`; empty when Deepgram heard nothing. */
-    fun deepgramText(body: String): String = parse {
-        val alternative = JSONObject(body).optJSONObject("results")
-            ?.optJSONArray("channels")?.optJSONObject(0)
+    /**
+     * `results.channels[0].alternatives[0].transcript`; empty when Deepgram heard nothing. With [diarize],
+     * `Speaker N:` turns from `results.utterances` when more than one speaker was heard.
+     */
+    fun deepgramText(body: String): String = deepgramText(body, diarize = false)
+
+    fun deepgramText(body: String, diarize: Boolean): String = parse {
+        val results = JSONObject(body).optJSONObject("results")
+        val alternative = results?.optJSONArray("channels")?.optJSONObject(0)
             ?.optJSONArray("alternatives")?.optJSONObject(0)
-        alternative?.string("transcript").orEmpty()
+        val utterances = results?.optJSONArray("utterances")
+        val labelled = if (diarize && utterances != null) {
+            SpeakerTranscript.labelled(
+                (0 until utterances.length()).mapNotNull { utterances.optJSONObject(it) }.map {
+                    val speaker = (it.opt("speaker") as? Number)?.toString()
+                    SpeakerTranscript.Piece(speaker, " " + it.string("transcript").orEmpty())
+                },
+            )
+        } else {
+            null
+        }
+        labelled ?: alternative?.string("transcript").orEmpty()
     }
 
     // endregion
@@ -289,9 +307,11 @@ object BatchWire {
         audioUrl: String,
         languageTag: String?,
         vocabulary: List<String>,
+        diarize: Boolean = false,
     ): Request {
         val speechModels = assemblyAISpeechModels(catalogId)
         val json = JSONObject().put("audio_url", audioUrl).put("speech_models", JSONArray(speechModels))
+        if (diarize) json.put("speaker_labels", true)
         val terms = bounded(vocabulary, count = 100, length = 50)
         if (terms.isNotEmpty()) {
             if (ASSEMBLYAI_UNIVERSAL_35_PRO in speechModels) {
@@ -315,6 +335,22 @@ object BatchWire {
 
     fun assemblyAIUploadUrl(body: String): String = parse { JSONObject(body).requireString("upload_url") }
 
+    /** A completed transcript's `Speaker N:` turns from `utterances`, or `text`. */
+    fun assemblyAIText(body: String, diarize: Boolean): String = parse {
+        val json = JSONObject(body)
+        val utterances = json.optJSONArray("utterances")
+        val labelled = if (diarize && utterances != null) {
+            SpeakerTranscript.labelled(
+                (0 until utterances.length()).mapNotNull { utterances.optJSONObject(it) }.map {
+                    SpeakerTranscript.Piece(it.string("speaker"), " " + it.string("text").orEmpty())
+                },
+            )
+        } else {
+            null
+        }
+        (labelled ?: json.string("text").orEmpty()).trim()
+    }
+
     // endregion
 
     // region ElevenLabs (`ElevenLabsBatchClient`)
@@ -336,15 +372,36 @@ object BatchWire {
         format: SharedAudio.Format,
         languageTag: String?,
         vocabulary: List<String>,
+        diarize: Boolean = false,
     ): Request {
         val model = modelName(catalogId)
         val fields = mutableListOf("model_id" to model, "timestamps_granularity" to "word")
         languageCode(languageTag)?.let { fields += "language_code" to it }
+        if (diarize) fields += "diarize" to "true"
         if (model == "scribe_v2" || model == "scribe_v3") fields += elevenLabsKeyterms(vocabulary).map { "keyterms" to it }
         return form(
             fields, "file", "dictation.${format.extension}", uploadMimeType(format), audio,
             mapOf("xi-api-key" to apiKey), "$baseUrl/speech-to-text",
         )
+    }
+
+    /** `Speaker N:` turns from the words' `speaker_id` when diarised; otherwise `text`. */
+    fun elevenLabsText(body: String, diarize: Boolean): String = parse {
+        val json = JSONObject(body)
+        val words = json.optJSONArray("words")
+        val labelled = if (diarize && words != null) {
+            SpeakerTranscript.labelled(
+                (0 until words.length()).mapNotNull { words.optJSONObject(it) }
+                    .filter { it.string("type") != "audio_event" }
+                    .map {
+                        val speaker = if (it.string("type") == "word") it.string("speaker_id") else null
+                        SpeakerTranscript.Piece(speaker, it.string("text").orEmpty())
+                    },
+            )
+        } else {
+            null
+        }
+        labelled ?: json.requireString("text")
     }
 
     // endregion

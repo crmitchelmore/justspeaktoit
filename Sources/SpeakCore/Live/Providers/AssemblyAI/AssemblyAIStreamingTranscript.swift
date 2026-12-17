@@ -28,15 +28,21 @@ struct AssemblyAIStreamingTranscriptAssembler {
     private var interims: [Int: String] = [:]
 
     private var finalTexts: [String] {
-        finalTextByTurnOrder.keys.sorted().compactMap { finalTextByTurnOrder[$0] }
+        finalTextByTurnOrder.keys.sorted().compactMap { order in
+            guard let text = finalTextByTurnOrder[order], !text.isEmpty else { return nil }
+            return text
+        }
     }
-    var confirmedText: String { finalTexts.filter { !$0.isEmpty }.joined(separator: " ") }
+    var confirmedText: String { finalTexts.joined(separator: " ") }
     var latestInterim: String {
         guard let order = interims.keys.max() else { return "" }
         return interims[order] ?? ""
     }
     var confirmedWithLatestInterim: String {
-        [confirmedText, latestInterim].filter { !$0.isEmpty }.joined(separator: " ")
+        displayText(confirmed: confirmedText, interim: latestInterim)
+    }
+    private func displayText(confirmed: String, interim: String) -> String {
+        [confirmed, interim].filter { !$0.isEmpty }.joined(separator: " ")
     }
     /// The whole session so far: confirmed turns and the latest draft.
     var transcript: String { confirmedWithLatestInterim }
@@ -57,11 +63,14 @@ struct AssemblyAIStreamingTranscriptAssembler {
     }
 
     func snapshot(terminal: Bool) -> StreamingTranscriptSnapshot {
-        StreamingTranscriptSnapshot(
-            confirmedText: confirmedText,
-            pendingInterim: latestInterim,
-            displayText: confirmedWithLatestInterim,
-            segments: finalTexts.filter { !$0.isEmpty }.map {
+        let turns = finalTexts
+        let confirmed = turns.joined(separator: " ")
+        let interim = latestInterim
+        return StreamingTranscriptSnapshot(
+            confirmedText: confirmed,
+            pendingInterim: interim,
+            displayText: displayText(confirmed: confirmed, interim: interim),
+            segments: turns.map {
                 TranscriptionSegment(startTime: 0, endTime: 0, text: $0)
             },
             isTerminal: terminal

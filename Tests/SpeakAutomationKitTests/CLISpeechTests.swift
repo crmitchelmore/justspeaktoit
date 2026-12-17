@@ -114,6 +114,17 @@ final class CLISpeechTests: XCTestCase {
         XCTAssertEqual(try self.plan(["say", "--", "-5", "degrees"]).speechSource, .inline("-5 degrees"))
     }
 
+    func testUnknownOption_suggestsLiteralTextOnlyForSay() throws {
+        let client = StubAutomationClient(result: AutomationResult())
+        let hint = "speak say -- -example"
+        for command in ["say", "listen"] {
+            let output = try self.run([command, "-example"], client: client)
+            XCTAssertEqual(output.exitCode, CLIExitCode.usage)
+            XCTAssertEqual(output.stderr.contains(hint), command == "say")
+        }
+        XCTAssertTrue(client.sentRequests.isEmpty)
+    }
+
     func testSay_rejectsTextWithAFileAndUnsupportedFormats() {
         XCTAssertThrowsError(try CommandLineParser.parse(["say", "-f", "notes.txt", "extra"]))
         XCTAssertThrowsError(try CommandLineParser.parse(["say", "hi", "-o", "out.ogg"])) { error in
@@ -123,8 +134,10 @@ final class CLISpeechTests: XCTestCase {
         XCTAssertThrowsError(try CommandLineParser.parse(["listen", "--voice", "app"]))
     }
 
-    func testHelp_documentsSay() {
-        XCTAssertTrue(CommandLineParser.usage.contains("speak say"))
+    func testHelp_documentsSay() throws {
+        let synopsis = try XCTUnwrap(CommandLineParser.usage.split(separator: "\n").first { $0.contains("speak say") })
+        XCTAssertTrue(synopsis.contains("--timeout <seconds>"))
+        XCTAssertTrue(CommandLineParser.usage.contains("synthesis and playback"))
         XCTAssertTrue(CommandLineParser.usage.contains("speak voices"))
         XCTAssertTrue(CommandLineParser.usage.contains("--speed"))
         XCTAssertFalse(CommandLineParser.usage.contains("--favorite"))

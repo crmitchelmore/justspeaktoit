@@ -114,9 +114,11 @@ extension MobileTroubleshooting {
         case .rejected:
             return Finding(
                 check: check, title: "\(name) Rejected the \(role) Key",
-                detail: "\(name) did not accept the saved key. Replace it with a current key from your account.",
+                detail: "\(name) did not accept the saved key. " + (isCleanup
+                    ? "Replace it with a current key from your account."
+                    : "Replace it with a current key from your account, or choose another model."),
                 severity: .issue,
-                fixes: isCleanup ? [.openAPIKeys, .disablePostProcessing] : [.openAPIKeys],
+                fixes: isCleanup ? [.openAPIKeys, .disablePostProcessing] : [.openAPIKeys, .openTranscriptionSettings],
                 systemImage: image
             )
         case .unreadable:

@@ -71,12 +71,12 @@ struct OpenRouterAudioModelDetail: View {
     private var pricing: some View {
         Section("Provider pricing") {
             if model.pricing.isEmpty {
-                Text("Pricing is not listed for this model.")
+                Text(OpenRouterModelBrowserCatalog.pricingUnlisted)
             } else {
                 ForEach(model.pricing.keys.sorted(), id: \.self) { key in
                     LabeledContent(key, value: model.pricing[key] ?? "")
                 }
-                Text("These are the provider's listed values. Units vary by model; check OpenRouter before use.")
+                Text(OpenRouterModelBrowserCatalog.listedPricesNote)
                     .font(.caption).foregroundStyle(.secondary)
             }
             Link("Model details on OpenRouter", destination: modelURL)

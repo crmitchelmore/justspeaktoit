@@ -2,7 +2,6 @@ import Foundation
 import CWindowsSupport
 import SpeakDesktop
 import SpeakDesktopHost
-import SpeakDesktopNativeBindings
 
 /// History filters, deletion, recordings folder, cleanup and migration
 /// events, in settings order. False for others.
@@ -28,12 +27,12 @@ func windowsHistoryManagementEvent(
         holder.enqueueSettings { await controller.beginMigrationRestore(url, nativeFlags: index) }
     case .migrationRestoreResponse:
         holder.enqueueSettings { await controller.answerMigrationRestore(value, choice: index) }
-    default: return windowsCloudSharingEvent(event, value: value, index: index, holder: holder)
+    default: return false
     }
     return true
 }
 
-private func windowsCloudSharingEvent(
+func windowsCloudSharingEvent(
     _ event: DesktopNativeWindowEvent, value: String, index: Int, holder: WindowsEventContext
 ) -> Bool {
     let controller = holder.controller
@@ -45,12 +44,4 @@ private func windowsCloudSharingEvent(
     default: return false
     }
     return true
-}
-
-extension WindowsHostPlatform {
-    package static func historyFilters(models: [String], selection: DesktopHistoryFilter) {
-        if !DesktopNativeBindings.historyFilters(models: models, selection: selection) {
-            update("Could not update History filter controls.")
-        }
-    }
 }

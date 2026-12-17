@@ -35,7 +35,7 @@ struct OpenRouterOptionDetail: View {
             Section("Pricing") {
                 if let pricing = option.pricing {
                     LabeledContent("Input / output", value: pricing.displayName + " tokens")
-                    Text("Base prices can vary by context and provider; check OpenRouter before use.")
+                    Text(OpenRouterModelBrowserCatalog.pricingCaveat)
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("Pricing is not listed for this model.")

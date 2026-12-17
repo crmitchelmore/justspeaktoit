@@ -36,7 +36,7 @@ enum LinuxSettingsSearch {
     static func open(_ target: DesktopCommandPaletteTarget, holder: LinuxEventContext) {
         switch target {
         case .setting(let setting):
-            guard jsti_window_show_page(DesktopNativePage(setting.destination).rawValue) == 0 else { return }
+            guard LinuxHostPlatform.showPalettePage(DesktopNativePage(setting.destination)) else { return }
             if let index = setting.fieldIndex, index >= 0 {
                 _ = jsti_window_reveal_configuration_field(index)
             }
@@ -46,7 +46,7 @@ enum LinuxSettingsSearch {
                 LinuxHostPlatform.update("\(action.displayName) is not available right now.")
             }
         case .history(let identifier):
-            guard jsti_window_show_page(DesktopNativePage.history.rawValue) == 0 else { return }
+            guard LinuxHostPlatform.showPalettePage(.history) else { return }
             holder.submitHistoryPlayback(.reveal(identifier))
         }
     }

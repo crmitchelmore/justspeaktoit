@@ -327,11 +327,13 @@ public enum SettingsSearchAndroidExport {
         }
         struct Document: Encodable {
             let version: Int
+            let stopWords: [String]
             let synonyms: [[String]]
             let entries: [Entry]
         }
         let document = Document(
-            version: 1,
+            version: 2,
+            stopWords: SettingsSearchIndex.stopWords.sorted(),
             synonyms: SettingsSearchSynonyms.groups,
             entries: SettingsSearchCatalog.entries(for: .android).map {
                 Entry(

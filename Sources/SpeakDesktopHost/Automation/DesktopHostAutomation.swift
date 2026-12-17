@@ -40,7 +40,7 @@ extension DesktopHostController {
 
 extension DesktopHostController: AutomationCommandHost where Platform: DesktopHostAutomationPlatform {
     package func automationHistory(limit: Int) -> [AutomationHistoryEntry] {
-        history.values.sorted { $0.createdAt > $1.createdAt }.prefix(max(0, limit)).map { record in
+        DesktopHistorySearch.ordered(Array(history.values)).prefix(max(0, limit)).map { record in
             let text = record.displayText ?? ""
             return AutomationHistoryEntry(
                 id: record.id.uuidString, text: text, createdAt: record.createdAt,

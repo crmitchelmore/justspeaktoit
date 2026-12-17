@@ -55,6 +55,9 @@ Hosts render from the catalogue. They don't keep their own lists:
   `settingKeys`, unless it is exempted there with a reason;
 - a `SettingsTab` has no searchable page root.
 
+Search for **glossary** or **wordlist** to find vocabulary settings, including
+**Meta glossary** on macOS and **AssemblyAI wordlist** on Windows and Linux.
+
 `Tests/SpeakCoreTests/SettingsSearchIndexTests.swift` covers ranking, synonyms,
 typo tolerance, completions, recents and catalogue invariants (unique IDs and
 titles, and each setting key owned once per platform).
@@ -133,7 +136,7 @@ native settings heading has no entry for its platform.
 ## Android
 
 Kotlin can't read the Swift catalogue, so `SettingsSearchAndroidExport` writes it
-(entries marked `.android`, plus the synonym groups) to
+(entries marked `.android`, synonym groups and query stop words) to
 `android/app/src/main/assets/settings_search.json`.
 `SettingsSearchAndroidExportTests` fails when that asset is stale. To regenerate
 it, run:
@@ -146,7 +149,7 @@ UPDATE_SETTINGS_SEARCH_ANDROID=1 swift test --filter SettingsSearchAndroidExport
 (`cloud_catalog.json`), the read-aloud voice catalogue (`voice_catalog.json`) and
 the raw configuration schema (`settings_schema.json`) together.
 
-`SettingsSearchIndex.kt` mirrors the Swift ranking rules and adds one entry per
+`SettingsSearch.kt` mirrors the Swift ranking rules and adds one entry per
 `CloudCatalog` model and provider key. Settings has a search field with
 completions, results, recents and scroll-to-highlight. Result rows use the test
 tag `settingsSearchResult.<id>`. `SettingsSearchCoverageTest` fails when a

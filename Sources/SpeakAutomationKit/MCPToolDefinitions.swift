@@ -1,6 +1,11 @@
 import SpeakCore
 
 extension MCPRequestHandler {
+    private static let cappedTimeout: MCPJSONValue = [
+        "type": "number", "exclusiveMinimum": 0,
+        "description": .string("Positive deadline in seconds, capped at \(Int(AutomationLimits.maxTimeout)).")
+    ]
+
     static let toolDefinitions: [MCPToolDefinition] = [
         MCPToolDefinition(
             name: AutomationCommand.awaitTranscript.rawValue,
@@ -10,7 +15,9 @@ extension MCPRequestHandler {
                 "properties": [
                     "capture_id": ["type": "string", "format": "uuid"],
                     "since_id": ["type": "string", "format": "uuid"],
-                    "timeout_seconds": ["type": "number", "exclusiveMinimum": 0, "maximum": 600]
+                    "timeout_seconds": [
+                        "type": "number", "exclusiveMinimum": 0, "maximum": .double(AutomationLimits.maxAwaitTimeout)
+                    ]
                 ],
                 "required": ["capture_id"]
             ]
@@ -26,8 +33,15 @@ extension MCPRequestHandler {
             inputSchema: [
                 "type": "object",
                 "properties": [
-                    "path": ["type": "string", "description": "Absolute path to an audio file."],
-                    "timeout_seconds": ["type": "number", "description": "Deadline in seconds."]
+                    "path": [
+                        "type": "string", "minLength": 1, "maxLength": .integer(Int64(AutomationLimits.maxPathLength)),
+                        "description": .string(
+                            "Absolute audio file path (up to \(AutomationLimits.maxPathLength) characters). "
+                                + "The app accepts up to \(AutomationLimits.maxAudioFileBytes) bytes; "
+                                + "providers may allow less."
+                        )
+                    ],
+                    "timeout_seconds": Self.cappedTimeout
                 ],
                 "required": ["path"]
             ]
@@ -58,7 +72,10 @@ extension MCPRequestHandler {
                     "source": [
                         "type": "string",
                         "enum": .array(AudioCaptureSource.allCases.map { .string($0.rawValue) }),
-                        "description": "Audio source to capture: mic (default), system, or both (macOS 14.2+)."
+                        "description": .string(
+                            "Audio source: mic (default), system, or both. "
+                                + "System and mixed capture require macOS 14.2+, Windows or Linux."
+                        )
                     ]
                 ]
             ]
@@ -82,8 +99,8 @@ extension MCPRequestHandler {
                     "voice": [
                         "type": "string",
                         "description": .string(
-                            "Voice ID or name from list_voices; omit for the app's selected voice, "
-                                + "\"system\" for the on-device voice."
+                            "Voice ID or name from list_voices. Omit for the app's selected voice. "
+                                + "The \"system\" voice and fallback when unconfigured require an on-device voice."
                         )
                     ],
                     "provider": ["type": "string", "description": "Provider ID or name from list_voices."],
@@ -104,7 +121,7 @@ extension MCPRequestHandler {
                     "language": ["type": "string", "description": "automatic or a voice language ID, e.g. en-US."],
                     "path": ["type": "string", "description": "Audio file to write (.wav, .mp3 or .m4a)."],
                     "play": ["type": "boolean", "description": "Play aloud. Defaults to true without a path."],
-                    "timeout_seconds": ["type": "number", "description": "Deadline in seconds."]
+                    "timeout_seconds": Self.cappedTimeout
                 ],
                 "required": ["text"]
             ]

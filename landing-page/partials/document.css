@@ -124,6 +124,12 @@ strong { color: var(--text); }
 ul { padding-left: 1.4rem; }
 li + li { margin-top: 0.55rem; }
 
+table { width: 100%; border-collapse: collapse; }
+caption { text-align: left; font-weight: 600; }
+th, td { padding: 0.65rem 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+th:first-child { width: 26%; padding-right: 1rem; }
+td { color: var(--muted); }
+
 footer {
   padding: 2rem 0 4rem;
   border-top: 1px solid var(--border);

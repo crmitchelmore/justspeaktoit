@@ -167,7 +167,7 @@ struct AutomationServerSettingsCard: View, AppSettingsBindingProviding {
         Text(
           "Let the \"speak\" command-line tool and the bundled MCP server drive dictation on this Mac. "
             + "While this is on, any app or script running under your macOS account can start the "
-            + "microphone and read your transcription history."
+            + "microphone, see text as you speak, and read your transcription history."
         )
         .font(.callout)
         .foregroundStyle(.secondary)

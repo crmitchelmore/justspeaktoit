@@ -8,7 +8,7 @@ import XCTest
 final class HistoryListModelTests: XCTestCase {
   func testShow_listsEveryModelOnceAndKeepsFilters() {
     let list = HistoryListModel()
-    list.searchText = "alpha"
+    list.searchText = " ALPHA "
 
     list.show([
       self.makeItem(text: "alpha one", model: "deepgram/nova-3"),
@@ -19,6 +19,17 @@ final class HistoryListModelTests: XCTestCase {
     XCTAssertEqual(list.filteredItems.map(\.rawTranscription), ["alpha one", "alpha two"])
     XCTAssertEqual(Set(list.availableModels), ["deepgram/nova-3", "apple/local/SFSpeechRecognizer"])
     XCTAssertEqual(list.availableModels.count, 2)
+    list.searchText = "  \n"
+    XCTAssertFalse(list.isFilterActive)
+    XCTAssertEqual(list.filteredItems.count, 3)
+  }
+
+  func testInitialRange_countsCalendarDaysOverSpringClockChange() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/London"))
+    let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 4, day: 1, minute: 15)))
+    let list = HistoryListModel(now: now, calendar: calendar)
+    XCTAssertEqual(list.startDate, calendar.date(from: DateComponents(year: 2026, month: 3, day: 25)))
   }
 
   func testFilterChange_startsAgainFromTheFirstPage() {

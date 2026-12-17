@@ -151,6 +151,8 @@
     <string name="transfer_preview_title">Export from %1$s</string>
     <string name="transfer_preview_counts">New: %1$d · Updated: %2$d · Unchanged: %3$d · Skipped: %4$d</string>
     <string name="transfer_import_keys">Import API keys</string>
+    <string name="transfer_turn_off_history">Turn off History and delete local History</string>
+    <string name="transfer_turn_off_history_note">History is off in this backup. Leave this switch off to keep this phone’s History setting.</string>
     <string name="transfer_import_keys_note">API keys in this file: %1$d. They\'re imported only if you turn this on, and replace any saved for the same provider.</string>
     <string name="transfer_nothing">Importing this file wouldn\'t change anything.</string>
     <string name="transfer_stop_dictating">Stop dictating to import.</string>

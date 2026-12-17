@@ -809,6 +809,26 @@ class DictationViewModelTest {
     }
 
     @Test
+    fun testImportHistoryOff_preservesLocalRetentionUnlessExplicitlySelected() {
+        val vm = h.ready()
+        h.onMain { vm.setRetention(Retention.Off) }
+        val archive = ByteArrayOutputStream()
+        h.onMain { vm.exportConfiguration({ archive }, {}) }
+        h.awaitState { it.transfer.outcome == TransferOutcome.Exported }
+        h.onMain { vm.setRetention(Retention.Month) }
+        h.onMain { vm.inspectConfiguration { ByteArrayInputStream(archive.toByteArray()) } }
+        val initial = h.awaitState { !it.transfer.busy && it.transfer.preview != null }.transfer.preview
+        assertEquals(false, initial?.turnOffHistory)
+        h.onMain { vm.setImportTurnOffHistory(true) }
+        assertEquals(true, vm.state.value.transfer.preview?.turnOffHistory)
+        h.onMain { vm.setImportTurnOffHistory(false) }
+        assertEquals(initial, vm.state.value.transfer.preview)
+        h.onMain { vm.applyConfigurationImport() }
+        h.awaitState { it.transfer.outcome == TransferOutcome.Imported }
+        assertEquals(Retention.Month, h.prefs.retention)
+    }
+
+    @Test
     fun testPronunciationEdit_dismissesAnImportPlannedAgainstTheOldDictionary() {
         val vm = h.ready()
         val exported = PronunciationEntry(PronunciationEntry.newId(), "SQL", "sequel", "sequel")

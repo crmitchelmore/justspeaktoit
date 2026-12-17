@@ -143,6 +143,7 @@ class SettingsActions(
     val onImportConfiguration: () -> Unit = {},
     val onExportCredentialsChanged: (Boolean) -> Unit = {},
     val onImportCredentialsChanged: (Boolean) -> Unit = {},
+    val onImportTurnOffHistoryChanged: (Boolean) -> Unit = {},
     val onApplyConfigurationImport: () -> Unit = {},
     val onDismissConfiguration: () -> Unit = {},
     val onRequestMicrophone: () -> Unit = {},

@@ -1081,6 +1081,7 @@ class DictationViewModel internal constructor(
     }
 
     fun setRetention(retention: Retention) {
+        if (pendingImport != null) dismissConfigurationImport()
         prefs.retention = retention
         _state.update { it.copy(retention = retention) }
         historyOwner.refresh(retention, capture::recoverable)
@@ -1237,6 +1238,12 @@ class DictationViewModel internal constructor(
 
     fun setImportCredentials(enabled: Boolean) = updateTransfer { it.copy(importCredentials = enabled) }
 
+    fun setImportTurnOffHistory(enabled: Boolean) {
+        val plan = pendingImport ?: return
+        val keep = plan.keepingHistory ?: return
+        updateTransfer { it.copy(preview = if (enabled) plan.preview else keep.preview) }
+    }
+
     /**
      * Writes the configuration archive to the stream [open] returns. If the export does not finish,
      * [discard] removes the partly written file so it is never mistaken for a backup.
@@ -1303,8 +1310,8 @@ class DictationViewModel internal constructor(
                     null
                 }
             }
-            if (plan != null && edits != pronunciationEdits) {
-                // The dictionary changed while the archive was read, so this plan is already stale.
+            if (plan != null && (edits != pronunciationEdits || current.retention != _state.value.retention)) {
+                // The dictionary or retention changed while the archive was read.
                 updateTransfer { it.copy(busy = false) }
                 withContext(transferIo) { transferFiles.clear() }
                 return@launch
@@ -1313,7 +1320,7 @@ class DictationViewModel internal constructor(
             updateTransfer {
                 it.copy(
                     busy = false,
-                    preview = plan?.preview,
+                    preview = plan?.keepingHistory?.preview ?: plan?.preview,
                     outcome = if (plan == null) TransferOutcome.Unreadable else null,
                     detail = detail,
                 )
@@ -1323,9 +1330,15 @@ class DictationViewModel internal constructor(
 
     /** Applies the previewed import all or nothing. Refused while dictating, so a session keeps its settings. */
     fun applyConfigurationImport() {
-        val plan = pendingImport ?: return
+        val pending = pendingImport ?: return
         val current = _state.value
         if (current.transfer.busy || current.dictation.isActive) return
+        val plan = when (current.transfer.preview) {
+            null -> return
+            pending.preview -> pending
+            pending.keepingHistory?.preview -> pending.keepingHistory ?: return
+            else -> return
+        }
         pendingImport = null
         val includeCredentials = current.transfer.importCredentials
         val previousRetention = prefs.retention

@@ -35,6 +35,12 @@ need. The single source is `APIKeyGuidance` in SpeakCore
   at the provider. Apple key cards point to the replacement steps under
   **Create a key with minimum access**. Editors without that disclosure
   (including Android) show those steps inline. Guides never contain secrets.
+- On Windows and Linux in API Keys and on Mac in Local Voice Studio, **Test
+  entered key** checks the unsaved draft. Blank or whitespace-only input
+  selects **Test saved key**. Only a loopback studio can be tested without
+  a key. The separate Windows and Linux studio picker has no draft field;
+  **Test connection** uses the saved key if available and reports which
+  kind of check ran without reading the keyring just to open the picker.
 
 ## Updating
 

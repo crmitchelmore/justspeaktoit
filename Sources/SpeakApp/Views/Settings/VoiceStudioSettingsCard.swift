@@ -9,12 +9,13 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
 
   @State private var apiKeyDraft = ""
   @State private var draftIdentifier: String?
-  @State private var hasStoredAPIKey = false
+  @State private var keyStatus: (identifier: String, present: Bool)?
   @State private var isTestingConnection = false
   @State private var statusMessage: String?
   @State private var statusIsError = false
 
   private var credentialIdentifier: String? { try? settings.voiceStudioConfiguration.apiKeyCredentialIdentifier }
+  private var hasStoredAPIKey: Bool { keyStatus?.identifier == credentialIdentifier && keyStatus?.present == true }
 
   private var draftBinding: Binding<String> {
     Binding(
@@ -22,8 +23,13 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
       set: {
         draftIdentifier = credentialIdentifier
         apiKeyDraft = $0
+        statusMessage = nil
       }
     )
+  }
+
+  private var testDraft: String {
+    draftBinding.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
   @ViewBuilder
@@ -31,7 +37,7 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
     let validation = Result {
       try VoiceStudioEndpointPolicy.validate(
         baseURLString: settings.voiceStudioConfiguration.resolvedBaseURLString,
-        apiKey: hasStoredAPIKey ? "configured" : nil
+        apiKey: hasStoredAPIKey || !testDraft.isEmpty ? "configured" : nil
       )
     }
     switch validation {
@@ -99,8 +105,7 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
             Button("Save Key") {
               Task { await saveAPIKey() }
             }
-            .disabled(credentialIdentifier == nil
-              || draftBinding.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(credentialIdentifier == nil || testDraft.isEmpty)
             .accessibilityLabel("Save Voice Studio API Key")
             .accessibilityIdentifier("settings.voiceStudio.saveKey")
 
@@ -127,12 +132,7 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
         }
 
         HStack(spacing: 8) {
-          Button(isTestingConnection ? "Testing…" : "Test Connection") {
-            Task { await testConnection() }
-          }
-          .disabled(isTestingConnection)
-          .accessibilityLabel("Test Voice Studio Connection")
-          .accessibilityIdentifier("settings.voiceStudio.testConnection")
+          testButton
 
           if settings.voiceStudioKind.supportsVoiceDiscovery {
             Button("Refresh Voices") {
@@ -157,14 +157,27 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
       apiKeyDraft = ""
       draftIdentifier = nil
       statusMessage = nil
-      hasStoredAPIKey = false
     }
     .task(id: credentialIdentifier) {
       guard let identifier = credentialIdentifier else { return }
       let present = await environment.secureStorage.hasSecret(identifier: identifier)
       guard !Task.isCancelled, credentialIdentifier == identifier else { return }
-      hasStoredAPIKey = present
+      keyStatus = (identifier, present)
     }
+  }
+
+  private var testButton: some View {
+    let config = settings.voiceStudioConfiguration
+    let draft = testDraft
+    let target = APIKeyTestTarget(typed: draft, studio: config, hasSavedKey: hasStoredAPIKey)
+    let title = isTestingConnection ? "Testing…" : target.title
+    return Button(title) {
+      Task { await testConnection(config, target: target, draft: draft) }
+    }
+    .disabled(isTestingConnection || credentialIdentifier == nil || keyStatus?.identifier != credentialIdentifier
+      || (target == .saved && !hasStoredAPIKey))
+    .accessibilityLabel("\(title), Voice Studio")
+    .accessibilityIdentifier("settings.voiceStudio.testConnection")
   }
 
   @ViewBuilder
@@ -224,7 +237,7 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
       )
       guard credentialIdentifier == identifier else { return }
       apiKeyDraft = ""
-      hasStoredAPIKey = true
+      keyStatus = (identifier, true)
       statusIsError = false
       statusMessage = "Saved API key in Keychain for \(settings.voiceStudioKind.displayName)."
       onVoicesChanged()
@@ -241,7 +254,7 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
         identifier: identifier
       )
       guard credentialIdentifier == identifier else { return }
-      hasStoredAPIKey = false
+      keyStatus = (identifier, false)
       statusIsError = false
       statusMessage = "Removed Keychain API key for \(settings.voiceStudioKind.displayName). "
         + APIKeyGuidance.removalAdvice
@@ -252,24 +265,29 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
     }
   }
 
-  func testConnection() async {
+  private func testConnection(_ config: VoiceStudioConfiguration, target: APIKeyTestTarget, draft: String) async {
+    guard config == settings.voiceStudioConfiguration else { return }
     isTestingConnection = true
     defer { isTestingConnection = false }
 
-    let config = settings.voiceStudioConfiguration
     do {
-      let identifier = try config.apiKeyCredentialIdentifier
-      let draft = draftIdentifier == identifier ? apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines) : ""
-      let effectiveKey = draft.isEmpty ? try? await environment.secureStorage.secret(identifier: identifier) : draft
+      let effectiveKey: String?
+      switch target {
+      case .entered: effectiveKey = draft
+      case .saved:
+        effectiveKey = try await environment.secureStorage.secret(identifier: config.apiKeyCredentialIdentifier)
+      case .connection: effectiveKey = nil
+      }
+      guard config == settings.voiceStudioConfiguration, draft == testDraft else { return }
       let result = try await VoiceStudioAPI.testConnection(configuration: config, apiKey: effectiveKey)
-      guard config == settings.voiceStudioConfiguration else { return }
+      guard config == settings.voiceStudioConfiguration, draft == testDraft else { return }
       statusIsError = false
-      statusMessage = result.detailMessage
+      statusMessage = target.result(result.detailMessage)
       onVoicesChanged()
     } catch {
-      guard config == settings.voiceStudioConfiguration else { return }
+      guard config == settings.voiceStudioConfiguration, draft == testDraft else { return }
       statusIsError = true
-      statusMessage = error.localizedDescription
+      statusMessage = target.result(error.localizedDescription)
     }
   }
 }

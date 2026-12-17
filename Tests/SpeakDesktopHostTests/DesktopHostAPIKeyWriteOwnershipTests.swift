@@ -97,6 +97,23 @@ final class DesktopHostAPIKeyWriteOwnershipTests: XCTestCase {
         XCTAssertEqual(FakeLog.shared.key("cartesia.apiKey"), "synthetic-voice")
     }
 
+    func testCheckingEnteredKey_DoesNotReplaceOrClearSavedKeyFailure() async {
+        let identifier = StepFunCredential.credentialIdentifier
+        FakeLog.shared.setKey("{invalid}", name: identifier)
+        let saved = await controller.validateAPIKey(identifier: identifier, typed: " \u{a0}\n")
+        XCTAssertTrue(saved.hasPrefix("Saved key:"))
+        XCTAssertTrue(saved.contains(StepFunCredentialError.invalid.localizedDescription))
+
+        let entered = await controller.validateAPIKey(identifier: identifier, typed: " synthetic-new ")
+        XCTAssertTrue(entered.hasPrefix("Entered key (not saved):"))
+        XCTAssertTrue(entered.contains("access is checked when transcribing"))
+        XCTAssertFalse(entered.contains("Key saved"))
+        XCTAssertFalse(entered.contains("synthetic-new"))
+        XCTAssertEqual(FakeLog.shared.key(identifier), "{invalid}")
+        let rows = await controller.apiKeyRows()
+        XCTAssertTrue(rows.contains { $0.identifier == identifier && $0.hasError })
+    }
+
     func testConfirmedRemoval_ExplainsProviderRevocationWithoutRevealingTheKey() async {
         FakeLog.shared.setKey("synthetic-private", name: "cartesia.apiKey")
         let message = await controller.removeAPIKey(identifier: "cartesia.apiKey")

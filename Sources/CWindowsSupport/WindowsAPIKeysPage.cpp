@@ -8,7 +8,7 @@
 #include <vector>
 
 // Native API Keys dialog: one row per provider credential the host can use,
-// with Save/Replace, Remove (confirmed), Check validity and the provider's key
+// with Save/Replace, Remove (confirmed), Test and the provider's key
 // page. The host owns the credential store and every network check; this
 // dialog never shows a stored key and wipes typed text once it is handed over.
 // Account balances arrive on their own channel and never make the dialog busy.
@@ -115,12 +115,13 @@ void layout(HWND window) {
     move(detailID, margin, detailTop, width, detailHeight);
     move(keyLabelID, margin, keyTop + at(4), at(120), at(22));
     move(keyID, margin + at(128), keyTop, width - at(128), field);
-    const int actionWidth = (width - 4 * gap) / 5;
+    const int extra = at(24), actionWidth = (width - 4 * gap - extra) / 5;
+    const int stride = actionWidth + gap;
     move(saveID, margin, actionsTop, actionWidth, button);
-    move(removeID, margin + actionWidth + gap, actionsTop, actionWidth, button);
-    move(validateID, margin + 2 * (actionWidth + gap), actionsTop, actionWidth, button);
-    move(balanceID, margin + 3 * (actionWidth + gap), actionsTop, actionWidth, button);
-    move(linkID, margin + 4 * (actionWidth + gap), actionsTop, width - 4 * (actionWidth + gap), button);
+    move(removeID, margin + stride, actionsTop, actionWidth, button);
+    move(validateID, margin + 2 * stride, actionsTop, actionWidth + extra, button);
+    move(balanceID, margin + 3 * stride + extra, actionsTop, actionWidth, button);
+    move(linkID, margin + 4 * stride + extra, actionsTop, width - 4 * stride - extra, button);
     move(statusID, margin, statusTop, width, statusHeight);
     move(IDCANCEL, static_cast<int>(bounds.right) - margin - at(100), closeTop, at(100), button);
 }
@@ -132,7 +133,18 @@ const Row *selectedRow(const Dialog &dialog) {
     return &dialog.config.rows[static_cast<size_t>(dialog.selected)];
 }
 
-bool hasTypedKey(HWND window) { return GetWindowTextLengthW(GetDlgItem(window, keyID)) > 0; }
+bool hasTypedKey(HWND window) {
+    // Match the host's .whitespacesAndNewlines choice, not just the edit length.
+    wchar_t buffer[keyCapacity];
+    const int length = GetDlgItemTextW(window, keyID, buffer, keyCapacity);
+    const bool typed = std::any_of(buffer, buffer + length, [](wchar_t ch) {
+        return !(ch == L' ' || (ch >= L'\t' && ch <= L'\r') || ch == 0x85 || ch == 0xa0 || ch == 0x1680 ||
+            (ch >= 0x2000 && ch <= 0x200b) || ch == 0x2028 || ch == 0x2029 || ch == 0x202f ||
+            ch == 0x205f || ch == 0x3000);
+    });
+    SecureZeroMemory(buffer, sizeof(buffer));
+    return typed;
+}
 
 const Balance *balanceFor(const Dialog &dialog, const Row *row) {
     if (!row) return nullptr;
@@ -145,6 +157,7 @@ void updateActions(HWND window, Dialog &dialog) {
     const Row *row = selectedRow(dialog);
     const bool idle = row && !dialog.busy, typed = hasTypedKey(window);
     SetDlgItemTextW(window, saveID, row && row->saved ? L"&Replace key" : L"&Save key");
+    if (!dialog.busy) SetDlgItemTextW(window, validateID, typed ? L"&Test entered key" : L"&Test saved key");
     EnableWindow(GetDlgItem(window, saveID), idle && typed);
     EnableWindow(GetDlgItem(window, removeID), idle && row->saved);
     EnableWindow(GetDlgItem(window, validateID), idle && (typed || row->saved));
@@ -211,7 +224,7 @@ bool createControls(HWND window, Dialog &dialog) {
         add(L"EDIT", L"", ES_PASSWORD | ES_AUTOHSCROLL | WS_TABSTOP, keyID) &&
         add(L"BUTTON", L"&Save key", BS_PUSHBUTTON | WS_TABSTOP, saveID) &&
         add(L"BUTTON", L"Re&move key", BS_PUSHBUTTON | WS_TABSTOP, removeID) &&
-        add(L"BUTTON", L"&Check validity", BS_PUSHBUTTON | WS_TABSTOP, validateID) &&
+        add(L"BUTTON", L"&Test saved key", BS_PUSHBUTTON | WS_TABSTOP, validateID) &&
         add(L"BUTTON", L"Check &balance", BS_PUSHBUTTON | WS_TABSTOP, balanceID) &&
         add(L"BUTTON", L"&Get API key…", BS_PUSHBUTTON | WS_TABSTOP, linkID) &&
         add(L"STATIC", L"", SS_LEFT, statusID) &&
@@ -252,8 +265,8 @@ void act(HWND window, Dialog &dialog, int action) {
     std::string key = jsti::utf8(typed);
     if (!typed.empty()) SecureZeroMemory(&typed[0], typed.size() * sizeof(wchar_t));
     if (action == JSTI_API_KEY_SAVE && key.empty()) return;
-    SetDlgItemTextW(window, keyID, L"");
     dialog.busy = true;
+    SetDlgItemTextW(window, keyID, L"");
     SetDlgItemTextW(window, statusID, action == JSTI_API_KEY_REMOVE ? L"Removing…" : L"Checking the key…");
     updateActions(window, dialog);
     const std::string identifier = row->identifier;
@@ -519,6 +532,11 @@ bool jsti_api_keys_self_test(HWND owner, std::string &error) {
                 };
                 auto count = [&] { return SendDlgItemMessageW(window, listID, LB_GETCOUNT, 0, 0); };
                 auto enabled = [&](int id) { return IsWindowEnabled(GetDlgItem(window, id)) != FALSE; };
+                auto testTitle = [&] {
+                    wchar_t label[32] = {};
+                    GetDlgItemTextW(window, validateID, label, 32);
+                    return std::wstring(label);
+                };
                 auto type = [&](const wchar_t *text) {
                     SetDlgItemTextW(window, keyID, text);
                     SendMessageW(window, WM_COMMAND, MAKEWPARAM(keyID, EN_CHANGE), 0);
@@ -539,7 +557,8 @@ bool jsti_api_keys_self_test(HWND owner, std::string &error) {
                 select(0);
                 const bool unsaved = !enabled(saveID) && !enabled(removeID) && !enabled(validateID) && enabled(linkID);
                 type(L"sk-or-fixture-0000");
-                const bool typed = enabled(saveID) && enabled(validateID) && !enabled(removeID);
+                const bool typed = enabled(saveID) && enabled(validateID) && !enabled(removeID) &&
+                    testTitle() == L"&Test entered key";
                 click(saveID);
                 const bool wiped = GetWindowTextLengthW(GetDlgItem(window, keyID)) == 0;
                 const bool busy = dialog.busy && !enabled(saveID) && !enabled(validateID) && !enabled(keyID);
@@ -565,6 +584,14 @@ bool jsti_api_keys_self_test(HWND owner, std::string &error) {
                 const bool balanceIdle = !dialog.busy && enabled(keyID) && enabled(balanceID);
                 select(1);
                 const bool noBalance = !enabled(balanceID);
+                type(L" synthetic-new ");
+                const bool entered = testTitle() == L"&Test entered key";
+                click(validateID);
+                const bool held = testTitle() == L"&Test entered key" && !enabled(validateID);
+                refresh("Entered key (not saved): valid.");
+                type(L" \u00a0 ");
+                const bool saved = testTitle() == L"&Test saved key" && enabled(validateID);
+                type(L"");
                 click(validateID);
                 refresh("OpenAI key is valid.");
                 confirm = decline;
@@ -580,11 +607,12 @@ bool jsti_api_keys_self_test(HWND owner, std::string &error) {
                 const std::vector<Call> expected = {
                     Call{JSTI_API_KEY_SAVE, "openrouter.apiKey", "sk-or-fixture-0000"},
                     Call{JSTI_API_KEY_BALANCE, "openrouter.apiKey", "<none>"},
+                    Call{JSTI_API_KEY_VALIDATE, "openai.apiKey", " synthetic-new "},
                     Call{JSTI_API_KEY_VALIDATE, "openai.apiKey", "<none>"},
                     Call{JSTI_API_KEY_REMOVE, "openai.apiKey", "<none>"}
                 };
                 passed = listed && filtered && unsaved && typed && wiped && busy && kept && balanced && balanceIdle &&
-                    noBalance && declined && closed && calls == expected;
+                    noBalance && entered && held && saved && declined && closed && calls == expected;
                 if (!passed) error = "The API keys dialog did not match its row states or reported the wrong action.";
             }
         }

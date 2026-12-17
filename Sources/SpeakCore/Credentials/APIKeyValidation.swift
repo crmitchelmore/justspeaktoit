@@ -3,6 +3,41 @@ import Foundation
 import FoundationNetworking
 #endif
 
+/// Describes a check without keeping a copy of the key. Only loopback studios
+/// can make a connection probe without either kind of credential.
+package enum APIKeyTestTarget: Equatable, Sendable {
+    case entered, saved, connection
+
+    package init(typed: String, studio: VoiceStudioConfiguration? = nil, hasSavedKey: Bool = false) {
+        if !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            self = .entered
+        } else if !hasSavedKey, let studio,
+                  let endpoint = try? VoiceStudioEndpointPolicy.validate(
+                      baseURLString: studio.resolvedBaseURLString, apiKey: nil
+                  ), endpoint.isLoopback {
+            self = .connection
+        } else {
+            self = .saved
+        }
+    }
+
+    package var title: String {
+        switch self {
+        case .entered: "Test entered key"
+        case .saved: "Test saved key"
+        case .connection: "Test connection"
+        }
+    }
+
+    package func result(_ message: String) -> String {
+        switch self {
+        case .entered: "Entered key (not saved): \(message)"
+        case .saved: "Saved key: \(message)"
+        case .connection: "Connection without a key: \(message)"
+        }
+    }
+}
+
 /// Portable key checks for the API Keys page, dispatched by secure-storage
 /// identifier to the same provider validators the Mac uses. Callers must show
 /// only the outcome message: debug snapshots describe the probe request.
@@ -62,7 +97,7 @@ public enum APIKeyValidation {
             do {
                 _ = try AlibabaSpeechConfiguration(credentials: trimmed)
                 return .success(
-                    message: "Alibaba key, region and workspace saved. Access is checked when transcribing."
+                    message: "Alibaba key, region and workspace format is valid. Access is checked when transcribing."
                 )
             } catch { return .failure(message: error.localizedDescription) }
         default:

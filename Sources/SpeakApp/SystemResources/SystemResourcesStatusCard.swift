@@ -86,6 +86,8 @@ private struct SystemResourceHoldRow: View {
         Button(title, action: self.release)
           .buttonStyle(.bordered)
           .disabled(self.hold.isReleasing)
+          .accessibilityLabel("\(title): \(self.hold.title)")
+          .accessibilityValue(self.hold.isReleasing ? "Releasing" : "")
           .accessibilityIdentifier("systemResources.release.\(self.hold.owner)")
       }
     }

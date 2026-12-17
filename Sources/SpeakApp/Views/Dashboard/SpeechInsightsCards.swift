@@ -143,12 +143,17 @@ struct SpeechFillerCard: View {
             )
             .foregroundStyle(Color.brandAccentWarm)
             .interpolationMethod(.catmullRom)
+            .accessibilityLabel(Text("Week of \(point.weekStart, format: .dateTime.month().day().year())"))
+            .accessibilityValue(Text(
+              "\(point.fillerCount) fillers in \(point.totalWords) words, \(point.ratePer1kWords, format: .number.precision(.fractionLength(1))) per thousand"
+            ))
             AreaMark(
               x: .value("Week", point.weekStart, unit: .weekOfYear),
               y: .value("Fillers per 1k", point.ratePer1kWords)
             )
             .foregroundStyle(Color.brandAccentWarm.opacity(0.15).gradient)
             .interpolationMethod(.catmullRom)
+            .accessibilityHidden(true)
           }
           .chartYAxis {
             AxisMarks(position: .leading)
@@ -220,7 +225,7 @@ struct SpeechPaceCard: View {
           .frame(height: density.chartHeight)
 
           if !density.isCompact {
-            Text("Sessions by words-per-minute range")
+            Text("Sessions by words-per-minute range (\(summary.pace.sessionsMeasured) measured)")
               .font(.caption)
               .foregroundStyle(.secondary)
           }

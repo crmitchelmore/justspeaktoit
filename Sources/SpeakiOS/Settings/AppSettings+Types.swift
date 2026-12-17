@@ -101,6 +101,7 @@ extension AppSettings {
         case autoStopSilenceSeconds
         case postProcessingEnabled
         case postProcessingModel
+        case postProcessingSystemPrompt
         case autoPostProcess
         case hasLaunchedBefore
         case transcriptClipboardLifetimeSeconds

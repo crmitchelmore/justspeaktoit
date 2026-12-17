@@ -209,6 +209,7 @@ object AutomationIds {
     const val SETTINGS_CLEANUP_MODEL = "settings.cleanupModel"
     const val SETTINGS_CLEANUP_PROMPT = "settings.cleanupPrompt"
     const val SETTINGS_CLEANUP_PROMPT_RESET = "settings.cleanupPrompt.reset"
+    const val SETTINGS_CLEANUP_PROMPT_PREVIEW = "settings.cleanupPrompt.preview"
 
     /** Gemini Nano's status under the cleanup model row, its line in the cleanup picker, and the cleanup note. */
     const val SETTINGS_CLEANUP_GEMINI_NANO_STATUS = "settings.cleanupModel.geminiNano.status"

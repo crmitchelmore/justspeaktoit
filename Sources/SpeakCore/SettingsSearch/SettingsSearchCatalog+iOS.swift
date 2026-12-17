@@ -131,10 +131,12 @@ extension SettingsSearchCatalog {
             summary: "Auto-polish after recording, the cleanup model and prompt.",
             keywords: [
                 "auto-polish after recording", "model & prompt", "cleanup", "llm", "openrouter", "model discovery",
-                "effective policy preview"
+                "custom cleanup prompt", "custom prompt", "system prompt", "cleanup instructions",
+                "final prompt preview"
             ],
             settingKeys: [
-                "autoPostProcess", "postProcessingEnabled", "postProcessingModel", "cleanupModelDiscoveryEnabled"
+                "autoPostProcess", "postProcessingEnabled", "postProcessingModel", "cleanupModelDiscoveryEnabled",
+                "postProcessingSystemPrompt"
             ],
             platforms: .iOS
         ),

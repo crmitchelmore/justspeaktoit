@@ -23,14 +23,49 @@ struct PostProcessingSettingsView: View {
                 }
             }
 
-            Section("Effective Policy Preview") {
-                Text(TranscriptCleanupPolicy.systemPrompt())
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            CleanupPromptSection(prompt: $settings.postProcessingSystemPrompt)
         }
         .navigationTitle("Post-Processing")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The editable cleanup prompt, directly above the read-only final prompt it produces.
+struct CleanupPromptSection: View {
+    @Binding var prompt: String
+
+    var body: some View {
+        Section {
+            TextEditor(text: $prompt)
+                .font(.body.monospaced())
+                .frame(minHeight: 140)
+                .accessibilityLabel("Custom cleanup prompt")
+                .accessibilityIdentifier("postProcessingSystemPrompt")
+            if !prompt.isEmpty {
+                Button("Use Built-in Instructions", role: .destructive) { prompt = "" }
+                    .accessibilityIdentifier("postProcessingSystemPromptReset")
+            }
+        } header: {
+            Text("Custom Cleanup Prompt (editable)")
+        } footer: {
+            Text("Leave blank to use the built-in instructions. Applies to every cleanup model.")
+        }
+
+        Section {
+            Text(Self.preview(for: prompt))
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .accessibilityIdentifier("postProcessingPromptPreview")
+        } header: {
+            Text(TranscriptCleanupPolicy.previewTitle)
+        } footer: {
+            Text(TranscriptCleanupPolicy.previewExplanation)
+        }
+    }
+
+    static func preview(for prompt: String) -> String {
+        iOSPostProcessingManager.effectiveSystemPrompt(customPrompt: prompt)
     }
 }
 #endif

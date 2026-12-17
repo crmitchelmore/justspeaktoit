@@ -15,6 +15,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,11 +52,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.justspeaktoit.android.R
+import com.justspeaktoit.android.cloud.CleanupPolicy
 import com.justspeaktoit.android.diagnostics.AndroidIssueEnvironment
 import com.justspeaktoit.android.diagnostics.AndroidTroubleshooting
 import com.justspeaktoit.android.diagnostics.TroubleshootingFix
@@ -792,6 +795,26 @@ private fun CleanupPromptField(
             ) {
                 Text(stringResource(R.string.settings_cleanup_prompt_reset))
             }
+        }
+        // The read-only final prompt, directly below the editable one.
+        Text(
+            stringResource(R.string.settings_cleanup_prompt_preview_title),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Text(
+            stringResource(R.string.settings_cleanup_prompt_preview_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SelectionContainer {
+            Text(
+                CleanupPolicy.systemPrompt(text),
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().testTag(AutomationIds.SETTINGS_CLEANUP_PROMPT_PREVIEW),
+            )
         }
     }
 }

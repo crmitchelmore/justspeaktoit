@@ -27,6 +27,19 @@ sessions:
           - "Open the new History item and compare the raw and polished transcripts. Rename one speaker in Speakers."
         expected: "Both transcripts have Speaker 1/Speaker 2 lines that follow who spoke; cleanup fixed punctuation without merging or dropping turns. The new name replaces the label in both."
         final_gate: false
+      - id: "mac-cleanup-prompt-above-preview"
+        issues:
+          - 577
+        title: "Cleanup prompt editor sits above the final prompt preview on Mac"
+        minutes: 3
+        core: false
+        build: "Mac Alpha with \u201cCustom cleanup prompt (editable)\u201d above \u201cFinal prompt preview (read-only)\u201d"
+        steps:
+          - "Open Settings \u203a Post-processing (Pre- & Post-processing with AssemblyAI live). In the Cleanup card, type a two-line instruction in Custom cleanup prompt (editable)."
+          - "Check the Final prompt preview (read-only) directly below it, then change Output Language."
+          - "Switch between a remote model, a downloaded local model and Built-in rules."
+        expected: "The editable box is always visible above the preview for every model type. The preview starts with your instruction and updates with the language; Built-in rules says no prompt is sent but the box stays editable."
+        final_gate: false
       - id: "mac-system-audio-speaker-labels"
         issues:
           - 1994
@@ -932,6 +945,19 @@ sessions:
           - "Open History, tap a speaker chip under the transcript and choose Rename\u2026, enter a name and Save."
           - "Tap the other chip and choose Mark as You, then check the item on the Mac after sync."
         expected: "The transcript has Speaker 1/Speaker 2 lines. The name and You replace the labels in the transcript, and the change syncs to the Mac."
+        final_gate: false
+      - id: "iphone-custom-cleanup-prompt"
+        issues:
+          - 577
+        title: "Edit a custom cleanup prompt on iPhone"
+        minutes: 4
+        core: false
+        build: "iPhone Alpha with Settings \u203a Post-Processing \u203a Model & Prompt \u203a Custom Cleanup Prompt (editable)"
+        steps:
+          - "Open Settings \u203a Post-Processing \u203a Model & Prompt. Type \u201cWrite every sentence on its own line.\u201d in Custom Cleanup Prompt (editable)."
+          - "Check the Final prompt preview (read-only) below it, then leave and reopen the page."
+          - "Polish a short made-up dictation with a cloud model, then with an on-device model if one is downloaded. Tap Use Built-in Instructions."
+        expected: "The prompt is kept after reopening, the preview starts with it, and both polishes put each sentence on its own line. Clearing it restores the built-in preview."
         final_gate: false
       - id: "ios-keyboard-history-contrast"
         issues:
@@ -2016,6 +2042,19 @@ sessions:
           - "Open History, tap a speaker chip under the transcript, enter a name and Save."
           - "Tap the other chip and choose This is me."
         expected: "The transcript has Speaker 1/Speaker 2 lines. The name and You replace the labels, and cleanup (if on) kept one line per speaker turn."
+        final_gate: false
+      - id: "android-cleanup-prompt-preview"
+        issues:
+          - 577
+        title: "Cleanup prompt shows its final preview on Android"
+        minutes: 2
+        core: false
+        build: "Android Alpha with Final prompt preview (read-only) under Cleanup prompt"
+        steps:
+          - "Open Settings and find Cleanup prompt."
+          - "Type a one-line formatting instruction and read Final prompt preview (read-only) directly below."
+          - "Tap Use the built-in prompt."
+        expected: "The preview starts with your instruction as you type, and returns to the built-in instructions after the reset."
         final_gate: false
       - id: "android-on-device-offline"
         issues:

@@ -294,6 +294,7 @@ extension IOSSettingsConfiguration {
         // Cleanup
         bool("postProcessingEnabled", \.postProcessingEnabled)
         string("postProcessingModel", \.postProcessingModel)
+        string("postProcessingSystemPrompt", \.postProcessingSystemPrompt)
         bool("cleanupModelDiscoveryEnabled", \.cleanupModelDiscoveryEnabled)
         bool("autoPostProcess", \.autoPostProcess)
 

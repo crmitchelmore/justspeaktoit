@@ -166,8 +166,11 @@ public final class iOSPostProcessingManager: ObservableObject { // swiftlint:dis
         return result
     }
 
-    nonisolated static func effectiveSystemPrompt() -> String {
-        TranscriptCleanupPolicy.systemPrompt()
+    /// The cleanup policy built on the saved custom prompt (blank uses the built-in instructions).
+    nonisolated static func effectiveSystemPrompt(
+        customPrompt: String = AppSettings.storedPostProcessingSystemPrompt()
+    ) -> String {
+        TranscriptCleanupPolicy.systemPrompt(customBasePrompt: customPrompt)
     }
 
     nonisolated static func keyProviderName(for model: String) -> String {

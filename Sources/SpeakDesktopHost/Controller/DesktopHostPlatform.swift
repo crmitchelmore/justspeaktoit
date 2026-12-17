@@ -52,6 +52,7 @@ package protocol DesktopHostPlatform: Sendable {
     static var voiceConfigurationKeys: Set<String> { get }
     /// Shortcut configuration keys the host applies; see DesktopHostShortcutBindings.swift.
     static var shortcutConfigurationKeys: Set<String> { get }
+    static func primaryShortcut(_ settings: HotKeySettings) -> DesktopShortcutWindowsChord
     static func exportVoiceConfiguration(
         _ voiceOutput: VoiceOutputSettings?, over configuration: DesktopConfiguration
     ) throws -> DesktopConfiguration

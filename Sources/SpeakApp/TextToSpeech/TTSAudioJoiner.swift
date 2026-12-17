@@ -55,7 +55,11 @@ enum TTSAudioJoiner {
     let handle = try FileHandle(forWritingTo: outputURL)
     defer { try? handle.close() }
     for url in partURLs {
-      try handle.write(contentsOf: Data(contentsOf: url))
+      let input = try FileHandle(forReadingFrom: url)
+      defer { try? input.close() }
+      while let bytes = try input.read(upToCount: 64 * 1024), !bytes.isEmpty {
+        try handle.write(contentsOf: bytes)
+      }
     }
   }
 
@@ -64,21 +68,23 @@ enum TTSAudioJoiner {
     // rate and a channel count and the first part describes the output.
     let template = try AVAudioFile(forReading: partURLs[0])
     let output = try AVAudioFile(forWriting: outputURL, settings: template.fileFormat.settings)
+    guard let buffer = AVAudioPCMBuffer(pcmFormat: template.processingFormat, frameCapacity: 16_384) else {
+      throw TTSError.synthesisFailure("Not enough memory to join the generated audio")
+    }
 
-    for url in partURLs {
-      let part = try AVAudioFile(forReading: url)
-      // An empty part carries no speech, so it contributes nothing.
+    for (index, url) in partURLs.enumerated() {
+      let part = try index == 0 ? template : AVAudioFile(forReading: url)
       guard part.length > 0 else { continue }
-      // A failed allocation must stop the join. Skipping the part would drop
-      // words from the middle of the document and still report success.
-      guard let buffer = AVAudioPCMBuffer(
-        pcmFormat: part.processingFormat,
-        frameCapacity: AVAudioFrameCount(part.length)
-      ) else {
-        throw TTSError.synthesisFailure("Not enough memory to join the generated audio")
+      guard part.processingFormat == buffer.format else {
+        throw TTSError.synthesisFailure("The generated audio parts have different formats")
       }
-      try part.read(into: buffer)
-      try output.write(from: buffer)
+      while part.framePosition < part.length {
+        try part.read(into: buffer)
+        guard buffer.frameLength > 0 else {
+          throw TTSError.synthesisFailure("The generated audio ended unexpectedly")
+        }
+        try output.write(from: buffer)
+      }
     }
   }
 }

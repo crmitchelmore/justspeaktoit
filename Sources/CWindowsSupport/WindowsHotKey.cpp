@@ -1,8 +1,10 @@
 #include "include/CWindowsSupport.h"
 #include "WindowsSupportInternal.hpp"
+#include "WindowsTranscriptionHotKeys.hpp"
 #include "WindowsWindowChrome.hpp"
 #include <commctrl.h>
 #include <cwctype>
+#include <map>
 #include <mutex>
 #include <set>
 #include <vector>
@@ -39,7 +41,9 @@ Configuration configuration;
 // UI thread only.
 struct Runtime {
     HWND window = nullptr;
-    bool registered = false, held = false;
+    bool registered = false;
+    std::map<int, jsti::transcription::Row> additional;
+    std::set<UINT> held;
     UINT modifiers = fallbackModifiers, key = fallbackKey;
     BOOL (WINAPI *registerKey)(HWND, int, UINT, UINT) = RegisterHotKey;
     BOOL (WINAPI *unregisterKey)(HWND, int) = UnregisterHotKey;
@@ -70,6 +74,7 @@ bool validCombination(UINT modifiers, UINT key) {
 }
 
 std::wstring keyName(UINT key) {
+    if (key >= VK_F13 && key <= VK_F24) return L"F" + std::to_wstring(key - VK_F1 + 1);
     UINT scan = MapVirtualKeyW(key, MAPVK_VK_TO_VSC);
     switch (key) {
     case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN: case VK_PRIOR: case VK_NEXT: case VK_END:
@@ -96,7 +101,7 @@ void stopRelease(HWND window) {
         KillTimer(window, releaseTimer);
         KillTimer(window, deadlineTimer);
     }
-    runtime.held = false;
+    runtime.held.clear();
 }
 
 // Tells the host what is registered now, for System resources in use. UI
@@ -110,8 +115,37 @@ void announceRegistration() {
         context = registrationContext;
     }
     if (!callback) return;
-    const std::string name = runtime.registered ? jsti::utf8(comboName(runtime.modifiers, runtime.key)) : "";
-    callback(runtime.registered ? name.c_str() : nullptr, context);
+    std::string name = runtime.registered ? jsti::utf8(comboName(runtime.modifiers, runtime.key)) : "";
+    for (const auto &entry : runtime.additional) {
+        if (!name.empty()) name += ", ";
+        name += jsti::utf8(entry.second.title);
+    }
+    callback(name.empty() ? nullptr : name.c_str(), context);
+}
+
+// Never replace the primary registration or release unchanged chords. IDs
+// are derived from the chord, not its position in a possibly edited list.
+std::string registerAdditional(const std::vector<jsti::transcription::Row> &rows) {
+    std::map<int, jsti::transcription::Row> active;
+    std::wstring failures;
+    for (const auto &row : rows) {
+        if (!row.enabled) continue;
+        if ((row.modifiers == runtime.modifiers && row.key == runtime.key) ||
+            (!runtime.additional.count(row.id()) &&
+             !runtime.registerKey(runtime.window, row.id(), row.modifiers | MOD_NOREPEAT, row.key))) {
+            if (!failures.empty()) failures += L", ";
+            failures += row.title;
+            continue;
+        }
+        active.emplace(row.id(), row);
+    }
+    for (const auto &entry : runtime.additional) {
+        if (!active.count(entry.first)) runtime.unregisterKey(runtime.window, entry.first);
+    }
+    runtime.additional = std::move(active);
+    announceRegistration();
+    return failures.empty() ? "" : "Windows could not register " + jsti::utf8(failures) +
+        ". Choose another combination in Additional Transcription Hotkeys.";
 }
 
 // Probes availability on a separate identifier first, so a refused
@@ -246,6 +280,14 @@ void apply(HWND window, Dialog &dialog) {
         return;
     }
     const bool changed = modifiers != runtime.modifiers || key != runtime.key || !runtime.registered;
+    if (changed) {
+        for (const auto &row : jsti::transcription::snapshot().rows) {
+            if (row.modifiers == modifiers && row.key == key) {
+                SetDlgItemTextW(window, statusID, L"An additional transcription hotkey already uses this shortcut.");
+                return;
+            }
+        }
+    }
     if (changed && !registerCombination(dialog.owner, modifiers, key)) {
         const std::wstring message = comboName(modifiers, key) +
             L" is already used by Windows or another app. Choose another shortcut.";
@@ -293,8 +335,11 @@ HWND createDialog(HWND owner, Dialog &dialog) {
 // ---- window integration ----------------------------------------------------
 
 bool jsti_hotkey_reserves_sidebar_digit(int digit) {
-    return runtime.registered && runtime.modifiers == MOD_CONTROL &&
-        runtime.key == static_cast<UINT>('0' + digit);
+    const UINT key = static_cast<UINT>('0' + digit);
+    if (runtime.registered && runtime.modifiers == MOD_CONTROL && runtime.key == key) return true;
+    for (const auto &entry : runtime.additional)
+        if (entry.second.modifiers == MOD_CONTROL && entry.second.key == key) return true;
+    return false;
 }
 
 bool jsti_hotkey_available() {
@@ -318,23 +363,40 @@ bool jsti_hotkey_start(HWND window, std::string &failure) {
     const Configuration config = snapshot();
     runtime.window = window;
     runtime.registered = false;
-    runtime.held = false;
+    runtime.held.clear();
     runtime.modifiers = config.modifiers;
     runtime.key = config.key;
-    if (runtime.registerKey(window, hotkeyID, config.modifiers | MOD_NOREPEAT, config.key)) {
-        runtime.registered = true;
-        announceRegistration();
-        return true;
+    runtime.registered = runtime.registerKey(window, hotkeyID, config.modifiers | MOD_NOREPEAT, config.key) != 0;
+    failure = registerAdditional(jsti::transcription::snapshot().rows);
+    if (!runtime.registered) {
+        failure = jsti::utf8(comboName(config.modifiers, config.key)) +
+            " is unavailable. Another app may own it; choose another in Shortcut or use Record in this window. " + failure;
     }
-    announceRegistration();
-    failure = jsti::utf8(comboName(config.modifiers, config.key)) +
-        " is unavailable. Another app may own it; choose another in Shortcut or use Record in this window.";
-    return false;
+    return failure.empty();
+}
+
+void jsti_hotkey_refresh_additional() {
+    if (!runtime.window) return;
+    const auto failures = registerAdditional(jsti::transcription::snapshot().rows);
+    if (!failures.empty()) jsti_window_update(failures.c_str(), nullptr, -1);
+}
+
+void jsti_show_transcription_hotkeys(HWND owner) {
+    auto editor = jsti::transcription::snapshot();
+    if (!editor.callback) {
+        jsti_window_update("Additional transcription hotkeys are unavailable.", nullptr, -1);
+        return;
+    }
+    for (auto &row : editor.rows)
+        if (row.enabled && !runtime.additional.count(row.id())) row.title += L" — Not registered by Windows";
+    jsti::transcription::show(owner, std::move(editor));
 }
 
 void jsti_hotkey_stop(HWND window) {
     stopRelease(window);
     if (runtime.registered) runtime.unregisterKey(window, hotkeyID);
+    for (const auto &entry : runtime.additional) runtime.unregisterKey(window, entry.first);
+    runtime.additional.clear();
     runtime.registered = false;
     runtime.window = nullptr;
     announceRegistration();
@@ -349,28 +411,33 @@ void jsti_hotkey_set_registration_observer(JSTIHotKeyRegistrationCallback callba
 // WM_HOTKEY and WM_TIMER from the main window. Returns true when handled.
 bool jsti_hotkey_message(HWND window, UINT message, WPARAM wparam) {
     if (message == WM_HOTKEY) {
-        if (wparam != hotkeyID) return false;
+        const auto extra = runtime.additional.find(static_cast<int>(wparam));
+        if (wparam == hotkeyID ? !runtime.registered : extra == runtime.additional.end()) return false;
+        if (!IsWindowEnabled(window)) return true;
         if (!snapshot().gestures()) {
             jsti_window_hotkey_event(window, JSTI_EVENT_TOGGLE_RECORDING);
             return true;
         }
-        // A modal dialog disables the owner; transcription owns the session.
-        if (runtime.held || !IsWindowEnabled(window) || jsti_window_recording_state() == 2) return true;
-        runtime.held = true;
+        if (jsti_window_recording_state() == 2) return true;
+        const UINT key = wparam == hotkeyID ? runtime.key : extra->second.key;
+        if (!runtime.held.insert(key).second || runtime.held.size() > 1) return true;
         jsti_window_hotkey_event(window, JSTI_EVENT_HOTKEY_DOWN);
-        if (runtime.held && !SetTimer(window, releaseTimer, releasePollMilliseconds, nullptr)) {
-            runtime.held = false;
+        if (!runtime.held.empty() && !SetTimer(window, releaseTimer, releasePollMilliseconds, nullptr)) {
+            runtime.held.clear();
             jsti_window_hotkey_event(window, JSTI_EVENT_HOTKEY_UP);
         }
         return true;
     }
     if (message != WM_TIMER) return false;
     if (wparam == releaseTimer) {
-        if (runtime.held && (runtime.keyState(static_cast<int>(runtime.key)) & 0x8000)) return true;
+        const bool wasHeld = !runtime.held.empty();
+        for (auto it = runtime.held.begin(); it != runtime.held.end();) {
+            if (runtime.keyState(static_cast<int>(*it)) & 0x8000) ++it;
+            else it = runtime.held.erase(it);
+        }
+        if (!runtime.held.empty()) return true;
         KillTimer(window, releaseTimer);
-        if (!runtime.held) return true;
-        runtime.held = false;
-        jsti_window_hotkey_event(window, JSTI_EVENT_HOTKEY_UP);
+        if (wasHeld) jsti_window_hotkey_event(window, JSTI_EVENT_HOTKEY_UP);
         return true;
     }
     if (wparam == deadlineTimer) {
@@ -427,6 +494,7 @@ int jsti_window_set_hotkey(unsigned modifiers, unsigned virtualKey, const char *
 
 void jsti_window_clear_hotkey(void) {
     { std::lock_guard<std::mutex> lock(configurationMutex); configuration = Configuration(); }
+    jsti::transcription::clear();
     jsti_window_update(nullptr, nullptr, -1);
 }
 
@@ -453,6 +521,7 @@ struct Fixture {
     std::set<std::pair<UINT, UINT>> taken;
     std::vector<std::pair<int, std::pair<UINT, UINT>>> registered;
     bool keyDown = false;
+    std::set<int> pressed;
     int applies = 0;
     unsigned lastModifiers = 0, lastKey = 0;
     int lastStyle = -1;
@@ -474,7 +543,9 @@ BOOL WINAPI fakeUnregister(HWND, int id) {
     return entries.size() != before;
 }
 
-SHORT WINAPI fakeKeyState(int) { return fixture->keyDown ? static_cast<SHORT>(0x8000) : 0; }
+SHORT WINAPI fakeKeyState(int key) {
+    return fixture->keyDown || fixture->pressed.count(key) ? static_cast<SHORT>(0x8000) : 0;
+}
 
 void recordApply(unsigned modifiers, unsigned key, int style, void *) {
     ++fixture->applies;
@@ -585,7 +656,7 @@ bool jsti_hotkey_self_test(HWND owner, int (*observe)(void *), void *context, st
         local.keyDown = false;
         SendMessageW(owner, WM_TIMER, releaseTimer, 0);
         const int up = observe(context);
-        const bool released = !runtime.held;
+        const bool released = runtime.held.empty();
         if (down != JSTI_EVENT_HOTKEY_DOWN || stillDown != JSTI_EVENT_HOTKEY_DOWN || up != JSTI_EVENT_HOTKEY_UP ||
             !released) {
             error = "A gesture shortcut did not report exactly one press and its release."; return false;
@@ -602,8 +673,32 @@ bool jsti_hotkey_self_test(HWND owner, int (*observe)(void *), void *context, st
         SendMessageW(owner, WM_HOTKEY, hotkeyID, 0);
         EnableWindow(owner, TRUE);
         local.keyDown = false;
-        if (observe(context) != beforeModal || runtime.held) {
+        if (observe(context) != beforeModal || !runtime.held.empty()) {
             error = "A gesture press was reported behind a modal dialog."; return false;
+        }
+        const jsti::transcription::Row extra{L"F24", 0, VK_F24, true};
+        const jsti::transcription::Row taken{L"Ctrl+Shift+K", MOD_CONTROL | MOD_SHIFT, 'K', true};
+        if (registerAdditional({extra, taken}).find("Ctrl+Shift+K") == std::string::npos ||
+            local.registered.size() != 2 || !runtime.additional.count(extra.id())) {
+            error = "A refused extra did not leave both working shortcuts registered."; return false;
+        }
+        local.pressed = {'J', VK_F24};
+        SendMessageW(owner, WM_HOTKEY, hotkeyID, 0);
+        SendMessageW(owner, WM_HOTKEY, extra.id(), 0);
+        local.pressed.erase('J');
+        SendMessageW(owner, WM_TIMER, releaseTimer, 0);
+        if (observe(context) != JSTI_EVENT_HOTKEY_DOWN || runtime.held.size() != 1) {
+            error = "Releasing the primary ended an overlapping additional hold."; return false;
+        }
+        local.pressed.clear();
+        SendMessageW(owner, WM_TIMER, releaseTimer, 0);
+        if (observe(context) != JSTI_EVENT_HOTKEY_UP || !runtime.held.empty()) {
+            error = "The last held transcription key did not end the gesture."; return false;
+        }
+        registerAdditional({});
+        SendMessageW(owner, WM_HOTKEY, extra.id(), 0);
+        if (!registeredAs(MOD_CONTROL | MOD_ALT, 'J') || observe(context) != JSTI_EVENT_HOTKEY_UP) {
+            error = "Removing an extra changed the primary or allowed a stale press."; return false;
         }
         return true;
     };

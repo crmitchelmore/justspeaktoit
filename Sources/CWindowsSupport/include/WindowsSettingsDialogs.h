@@ -85,6 +85,21 @@ void jsti_window_clear_hotkey(void);
 /* UI thread only, from a hotkey event: arms the one gesture deadline timer,
  * which later sends HOTKEY_DEADLINE. Negative milliseconds cancel it. */
 int jsti_window_set_hotkey_deadline(int milliseconds);
+/* Additional transcription hotkeys use the same Ctrl/Alt/Shift and key
+ * catalogue on both desktops. An edit targets a specific saved revision. */
+typedef struct JSTITranscriptionHotKey {
+    const char *title;
+    uint32_t modifiers, virtual_key;
+    int32_t enabled;
+} JSTITranscriptionHotKey;
+typedef struct JSTITranscriptionEdit {
+    uint64_t revision;
+    int32_t index; /* -1 adds; virtual_key 0 removes the selected row */
+    uint32_t modifiers, virtual_key;
+} JSTITranscriptionEdit;
+typedef int32_t (*JSTITranscriptionEditCallback)(JSTITranscriptionEdit edit, void *context, char *error, size_t capacity);
+int32_t jsti_window_set_transcription_hotkeys(uint64_t revision, const JSTITranscriptionHotKey *rows, size_t count,
+    const JSTITranscriptionHotKey *keys, size_t key_count, JSTITranscriptionEditCallback callback, void *context);
 /* Voice output dialog: the canonical voices the host can speak with, as
  * UTF-8 labels, and the selected index. The callback runs on the UI thread
  * once per Apply with the chosen index. Thread safe; the context is borrowed

@@ -260,6 +260,7 @@ class MainActivity : ComponentActivity() {
                                 onImportConfiguration = { importConfiguration.launch(IMPORT_TYPES) },
                                 onExportCredentialsChanged = viewModel::setExportCredentials,
                                 onImportCredentialsChanged = viewModel::setImportCredentials,
+                                onImportTurnOffHistoryChanged = viewModel::setImportTurnOffHistory,
                                 onApplyConfigurationImport = viewModel::applyConfigurationImport,
                                 onDismissConfiguration = viewModel::dismissConfigurationImport,
                                 onRequestMicrophone = ::requestMicWithoutRecording,

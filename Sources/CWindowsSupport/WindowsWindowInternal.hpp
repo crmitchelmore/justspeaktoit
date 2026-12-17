@@ -58,6 +58,7 @@ bool jsti_hotkey_start(HWND window, std::string &failure);
 void jsti_hotkey_stop(HWND window);
 bool jsti_hotkey_message(HWND window, UINT message, WPARAM wparam);
 void jsti_show_hotkey_settings(HWND owner);
+void jsti_show_transcription_hotkeys(HWND owner);
 bool jsti_hotkey_self_test(HWND owner, int (*observe)(void *), void *context, std::string &error);
 bool jsti_action_shortcuts_available();
 bool jsti_action_shortcuts_start(HWND owner, std::string &failure);
@@ -146,6 +147,7 @@ constexpr int textOutputID = 170;
 constexpr int shortcutID = 171;
 // Opens the native Action shortcuts dialog (WindowsActionShortcuts.cpp).
 constexpr int actionShortcutsID = 478;
+constexpr int transcriptionHotKeysID = 479;
 constexpr int transcriptLabelID = 92;
 // Zero-size label created just before the transcript field, so UI Automation names it "Transcript".
 constexpr int transcriptNameID = 88;

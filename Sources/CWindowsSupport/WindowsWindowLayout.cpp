@@ -73,7 +73,7 @@ unsigned pagesOf(int identifier) {
     case correctionsID: return page(correctionsPage);
     case pronunciationID: return page(pronunciationPage);
     case comparisonID: return page(transcriptionPage);
-    case shortcutValueID: case shortcutID: case actionShortcutsID: return page(keyboardPage);
+    case shortcutValueID: case shortcutID: case actionShortcutsID: case transcriptionHotKeysID: return page(keyboardPage);
     case cloudSyncID: case phoneReceiverID: return page(cloudSyncPage);
     case aboutDetailsID: case setupGuideID: case permissionsID: case troubleshootingID: case privacyID:
         return page(aboutPage);
@@ -549,6 +549,8 @@ void layoutSettings(HWND window, const RECT &content) {
         place(window, shortcutID, box(left, y + scale(window, 40), scale(window, 200), row));
         place(window, configurationID, box(left + scale(window, 212), y + scale(window, 40), scale(window, 220), row));
         place(window, actionShortcutsID, box(left, y + scale(window, 52) + row, scale(window, 200), row));
+        place(window, transcriptionHotKeysID, box(left + scale(window, 212), y + scale(window, 52) + row,
+            scale(window, 250), row));
         break;
     }
     case cloudSyncPage: {

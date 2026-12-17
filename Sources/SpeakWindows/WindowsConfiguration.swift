@@ -44,6 +44,9 @@ extension WindowsNative {
         try DesktopNativeBindings.configureCleanupPromptPreview(
             outputLanguage: await holder.controller.postProcessingOptions().outputLanguage
         )
+        guard await configureActionShortcuts(holder) else {
+            throw WindowsNativeError(message: "Could not configure keyboard shortcuts.")
+        }
     }
 
     private static func configurationFailure(_ step: DesktopNativeConfiguration.Step) -> String {

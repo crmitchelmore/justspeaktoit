@@ -9,8 +9,9 @@ Speak is designed with privacy in mind. This document explains what data is coll
 ### What is captured?
 - **Microphone audio** is captured while recording or live transcription is active, including recordings started by shortcuts
 - Recordings may be retained locally for History, retry and export; cancellation retention depends on your settings
-- Apple Speech processes microphone audio on-device when the device and selected language support it. Its fallback can
-  use Apple's speech-recognition servers. If you separately enable cloud post-processing or voice output, transcript or
+- On Mac, live Apple Speech can use Apple's servers if the legacy recogniser cannot run on-device, including
+  when SpeechAnalyzer falls back to it. On iPhone and iPad, live Apple Speech requires on-device recognition
+  even for the fallback. If you separately enable cloud post-processing or voice output, transcript or
   assistant-response text is also sent to that feature's selected provider — see
   [Voice Output](#voice-output-text-to-speech) for every provider that can receive spoken text.
 
@@ -18,7 +19,7 @@ Speak is designed with privacy in mind. This document explains what data is coll
 
 | Provider | Data Location | Processing |
 |----------|---------------|------------|
-| Apple Speech | Device or Apple cloud | Audio is transcribed on-device when supported; otherwise Apple's speech service may process it |
+| Apple Speech | Device; possible Apple cloud fallback on Mac | Live recognition on iPhone and iPad is on-device only |
 | Deepgram | Cloud | Audio streamed to Deepgram for transcription |
 | Cartesia | Cloud | Audio streamed to Cartesia for transcription |
 | Gladia | Cloud | Audio streamed to Gladia for transcription |
@@ -97,18 +98,23 @@ down the screen are reference material describing what the app *can* use, not wh
 ## Network Activity
 
 ### When does Speak connect to the internet?
-- **Apple Speech**: For language-model download when needed, and for recognition when on-device processing is unavailable
+- **Apple Speech**: For language-model downloads and, on Mac, for live recognition if the legacy recogniser needs Apple's servers
 - **Cloud transcription providers**: When actively transcribing with a cloud model
 - **[Provider balances](provider-balances.md)**: Opening API Keys on macOS, iOS, Windows or Linux, or Settings on
   Android, can automatically check supported accounts with their saved keys. No recordings or transcripts are sent.
 - **Send to Mac**: On iOS, only when you pair with a Mac or send it a transcript, over your local network to that Mac
-- **iCloud History**: History, including raw and cleaned-up transcript text, syncs to your private CloudKit database
+- **iCloud History on Apple devices**: History, including raw and cleaned-up transcript text, syncs to your private CloudKit database
   automatically when the device is signed in to iCloud (macOS builds without iCloud support do not sync). It is on by
   default and can be turned off per device: on iOS in Settings → Sync → iCloud History Sync, and on Mac in Settings →
   General → iCloud Sync, which also covers Compare Models results. Off means nothing is uploaded, downloaded or deleted
   in iCloud; History already there stays, and turning sync back on uploads what was saved while it was off. Compare
   Models adds its results to History (and so to iCloud History) only when its Save results to History switch is on;
   it is off by default.
+- **iCloud History on Android, Windows and Linux**: In configured builds you can sign in through Apple's browser
+  sign-in page to sync original and cleaned transcripts, model, duration and other details. Recordings do not sync.
+  Without configuration, sync shows as unavailable. Android backup and device transfer exclude History and provider
+  keys. Only the iCloud sign-in token can be restored, through end-to-end encrypted cloud backup or direct transfer.
+  Signing out removes the token and its local backup copy, leaving History on the device.
 - **Encrypted API-Key Sync**: Only after you turn it on with a sync passphrase (iOS and Mac App Store builds)
 
 ### What is sent to cloud providers?

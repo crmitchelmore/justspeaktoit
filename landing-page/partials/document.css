@@ -126,6 +126,15 @@ li + li { margin-top: 0.55rem; }
 h3 { margin: 2rem 0 0.6rem; font-family: var(--display); font-size: 1.2rem; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; color: var(--text); }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .copy-block { position: relative; margin: 1rem 0 1.5rem; }
 .copy-block pre {
   margin: 0;

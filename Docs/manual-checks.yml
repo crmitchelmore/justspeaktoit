@@ -938,7 +938,7 @@ sessions:
         final_gate: false
       - id: "mac-azure-setup-guide-link"
         issues:
-          - 1999
+          - 2009
         title: "Open the Azure and MAI setup guide from the model picker on Mac"
         minutes: 3
         core: false
@@ -949,7 +949,7 @@ sessions:
           - "On the page, click Copy on the coding agent prompt and paste it into a text editor."
           - "Switch to Remote \u203a Streaming, choose Azure MAI-Transcribe-2-Streaming (Preview), then choose a non-Azure model."
         expected: "The link and its summary appear only while an Azure model is selected, in both Batch and Streaming. It opens the /mai guide in the browser, and the pasted prompt is the complete agent prompt with YOUR_SUBSCRIPTION_ID placeholders."
-        final_gate: false
+        final_gate: true
   - id: "iphone"
     device: "iPhone"
     title: "iPhone"

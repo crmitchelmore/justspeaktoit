@@ -153,4 +153,14 @@ test('the MAI guide pins the proxy script it tells people to download', async ()
   for (const [name, text] of [['mai.html', guide], ['Docs/azure-speech.md', doc]]) {
     assert.ok(text.includes(digest), `${name} lists the current proxy SHA-256; update the pinned commit and hash`);
   }
+  // Shallow CI checkouts may not have the pinned commit; full clones (pre-pr) check its contents too.
+  let pinned;
+  try {
+    pinned = execFileSync('git', ['show', `${pins(guide)[0]}:scripts/azure-speech-proxy.py`],
+      { cwd: source, stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return;
+  }
+  assert.equal(createHash('sha256').update(pinned).digest('hex'), digest,
+    'The pinned commit serves the current proxy script');
 });

@@ -63,15 +63,15 @@ az role assignment create \
 
 mkdir -p ~/.justspeaktoit &amp;&amp; chmod 700 ~/.justspeaktoit
 curl -fsSL -o ~/.justspeaktoit/azure-speech-proxy.py \
-  https://raw.githubusercontent.com/crmitchelmore/justspeaktoit/e07701b1e1a229c65acd0bf158e1cc542caef191/scripts/azure-speech-proxy.py
-echo "2cc07b9164e540c62f738679c93cf00cd22e709089b25f08b14c36d373b03136  $HOME/.justspeaktoit/azure-speech-proxy.py" | shasum -a 256 -c
-
-python3 ~/.justspeaktoit/azure-speech-proxy.py \
+  https://raw.githubusercontent.com/crmitchelmore/justspeaktoit/e07701b1e1a229c65acd0bf158e1cc542caef191/scripts/azure-speech-proxy.py \
+  &amp;&amp; echo "2cc07b9164e540c62f738679c93cf00cd22e709089b25f08b14c36d373b03136  $HOME/.justspeaktoit/azure-speech-proxy.py" | shasum -a 256 -c \
+  &amp;&amp; python3 ~/.justspeaktoit/azure-speech-proxy.py \
   --subscription YOUR_SUBSCRIPTION_ID \
   --resource https://YOUR_RESOURCE.cognitiveservices.azure.com \
   --token-file ~/.justspeaktoit/azure-proxy-token \
   --port 8765
 
+# The proxy only starts if the download and checksum succeed.
 # In another terminal: check it, then copy the app credential to the clipboard
 curl -s -H "Ocp-Apim-Subscription-Key: $(cat ~/.justspeaktoit/azure-proxy-token)" http://127.0.0.1:8765/health
 printf 'local-proxy/%s' "$(cat ~/.justspeaktoit/azure-proxy-token)" | pbcopy</code></pre>
@@ -111,16 +111,20 @@ Do not create app registrations, change subscription or key policies, store Entr
     </ul>
     <p>Full technical details are in the <a href="https://github.com/crmitchelmore/justspeaktoit/blob/main/Docs/azure-speech.md">Azure Speech guide on GitHub</a>.</p>
   </main>
+  <p class="visually-hidden" id="copy-status" role="status" aria-live="polite"></p>
   <!-- partial:document-footer:mai -->
   <script>
     for (const button of document.querySelectorAll('[data-copy-target]')) {
       button.addEventListener('click', async () => {
         const text = document.getElementById(button.dataset.copyTarget).innerText;
+        const status = document.getElementById('copy-status');
         try {
           await navigator.clipboard.writeText(text);
           button.textContent = 'Copied';
+          status.textContent = 'Copied to the clipboard.';
         } catch {
           button.textContent = 'Select and copy';
+          status.textContent = 'Copying failed. Select the text and copy it yourself.';
         }
         setTimeout(() => { button.textContent = 'Copy'; }, 2000);
       });

@@ -22,14 +22,18 @@ a **How to set up Azure and MAI** link when an Azure model is selected
   `local-proxy/` plus the token file's contents as the key.
 
 The proxy is not bundled with the app. The guide downloads it from a pinned
-commit and checks its hash; `landing-page/build.test.js` fails when the script
-changes, so bump both values here and in `landing-page/mai.html`:
+commit and checks its hash. `landing-page/build.test.js` fails when the script
+changes without a new hash, and, where the pinned commit is available (full
+clones such as `scripts/pre-pr`), when that commit's script differs from the
+hash. Bump both values here and in `landing-page/mai.html`:
 
 ```bash
 curl -fsSL -o ~/.justspeaktoit/azure-speech-proxy.py \
-  https://raw.githubusercontent.com/crmitchelmore/justspeaktoit/e07701b1e1a229c65acd0bf158e1cc542caef191/scripts/azure-speech-proxy.py
-echo "2cc07b9164e540c62f738679c93cf00cd22e709089b25f08b14c36d373b03136  $HOME/.justspeaktoit/azure-speech-proxy.py" | shasum -a 256 -c
+  https://raw.githubusercontent.com/crmitchelmore/justspeaktoit/e07701b1e1a229c65acd0bf158e1cc542caef191/scripts/azure-speech-proxy.py \
+  && echo "2cc07b9164e540c62f738679c93cf00cd22e709089b25f08b14c36d373b03136  $HOME/.justspeaktoit/azure-speech-proxy.py" | shasum -a 256 -c
 ```
+
+Only start the downloaded proxy after this command succeeds.
 
 The page also has a copyable prompt that lets a coding agent (Copilot, Claude
 Code or Codex) do the sign-in, role check, download, hash check, start and

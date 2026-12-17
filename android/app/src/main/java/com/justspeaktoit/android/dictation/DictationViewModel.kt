@@ -1336,7 +1336,7 @@ class DictationViewModel internal constructor(
         val plan = when (current.transfer.preview) {
             null -> return
             pending.preview -> pending
-            pending.keepingHistory?.preview -> pending.keepingHistory ?: return
+            pending.keepingHistory?.preview -> pending.keepingHistory
             else -> return
         }
         pendingImport = null

@@ -177,8 +177,12 @@ private func linuxHistoryEvent(
             let variant: DesktopTranscriptVariant = slot == 0 ? .processed : .original
             Task { await controller.exportHistory(text: text, variant: variant, path: value) }
         } catch { LinuxHostPlatform.update(error.localizedDescription) }
-    case .openHistoryAudio: Task { await controller.openHistoryAudio(value) }
-    case .historyRenameSpeaker: Task { await controller.renameSpeaker(value) }
+    case .openHistoryAudio, .historyRenameSpeaker:
+        Task {
+            if event == .openHistoryAudio { await controller.openHistoryAudio(value) } else {
+                await controller.renameSpeaker(value)
+            }
+        }
     case .searchHistory: holder.search(value)
     case .transcriptVersion:
         holder.selectVersion(slot == 1 ? .original : .processed, identifier: value)

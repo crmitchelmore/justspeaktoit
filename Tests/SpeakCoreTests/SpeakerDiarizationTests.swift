@@ -185,7 +185,8 @@ final class SpeakerDiarizationTests: XCTestCase {
             origin: URL(string: "https://demo.cognitiveservices.azure.com")!, key: "k", audio: Data([1]),
             model: AzureTranscriptionModels.fast, language: nil, keywords: [], diarize: true
         )
-        XCTAssertTrue(String(decoding: request.httpBody ?? Data(), as: UTF8.self).contains(#""diarization""#))
+        let body = try XCTUnwrap(request.httpBody.flatMap { String(bytes: $0, encoding: .utf8) })
+        XCTAssertTrue(body.contains(#""diarization""#))
         SpeakerDiarization.$isRequested.withValue(true) {
             typealias Client = AzureBatchTranscriptionClient
             XCTAssertTrue(Client.diarizes(model: AzureTranscriptionModels.mai2, duration: 600))

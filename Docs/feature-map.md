@@ -120,7 +120,7 @@ The flags live in `Project.swift`; release selection is in
 | F32 | Provider credit balances | Yes | Yes | Yes | Yes | Yes | | Android reads Deepgram, ElevenLabs, OpenRouter and Rev AI. |
 | F33 | Configuration export/import and backup | Yes | Yes | Yes | Yes | Yes | | Android: settings, profiles, corrections, History, WAV recordings, keys opt-in. Windows and Linux: every category, keys opt-in; models are named, never copied. |
 | F34 | Raw settings editor and config tools | Yes | Partial | Yes | Yes | Partial | #1608 | iOS and Android have the raw JSON editor but no automation server, so no config tools. Windows and Linux have the raw JSON editor window, `speak config` and MCP `get_configuration`/`set_configuration`. |
-| F35 | Automation (CLI, MCP, App Intents) | Yes | Yes | Yes | Yes | Limited | | |
+| F35 | Automation (CLI, MCP, App Intents) | Yes | Yes | Yes | Yes | Limited | | iOS recording intents require an active Live Activity, including after foreground recovery. |
 | F36 | Usage insights dashboard | Yes | Yes | Yes | Yes | Limited | | iOS, Android: no spend (their History records no cost). Android: no top words, vocabulary or word of the month (no lemmatiser); unspaced Chinese and Japanese text counts as one word per run. |
 | F37 | Opt-in analytics and crash reporting | Yes | Yes | Yes | Yes | Yes | | |
 | F38 | Tip jar / paid access | Yes | Yes | Yes | Yes | Yes | | Paid access is compiled dark on every platform (#648). Windows, Linux: About's Support development opens GitHub Sponsors or Ko-fi. Android: Google Play tips. |
@@ -457,6 +457,7 @@ The flags live in `Project.swift`; release selection is in
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Off until the user enables it; the `speak` CLI and MCP talk to an app-owned Unix socket or named pipe and drive the normal dictation path. iOS uses App Intents and Shortcuts.
+- **iOS recording:** Shortcuts and Controls need a Live Activity for the whole recording, even if the app is open. Losing it cancels a pending start or stops and saves an active take to its chosen destination. Turning off Live Activities in the app still hides the result row and leaves in-app recording optional; disabling them in system settings prevents intent recording (#1983).
 - **Live status:** Windows and Linux return the active live recording's preview in `speak status --json` and MCP status. An empty draft, including a retraction, is an empty string. Batch and idle status omit `liveText` (#1922).
 - **Refs:** `Sources/SpeakCore/Automation/AutomationCommandDispatch.swift`, `Sources/SpeakDesktopHost/Automation/DesktopHostAutomation.swift`, `Sources/SpeakApp/Transport/AutomationServer.swift`, `Sources/SpeakCLI`, `android/app/src/main/java/com/justspeaktoit/android/surfaces/DictateTileService.kt`
 - **Sunset:** none

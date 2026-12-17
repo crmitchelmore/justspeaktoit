@@ -1259,6 +1259,21 @@ sessions:
           - "Choose System Default."
         expected: "Each recording uses the chosen microphone. With the headset gone, recording still works on the built-in microphone, the recording screen says the chosen microphone isn't connected, and the picker shows Saved Microphone (Not Connected). Choosing System Default clears the notice."
         final_gate: false
+      - id: "iphone-intent-live-activity-lifetime"
+        issues:
+          - 1983
+        title: "Keep the microphone and Live Activity together during shortcut recording"
+        minutes: 5
+        core: false
+        build: "iOS Alpha containing the #1983 fix, preferably on iOS 27.2.1 or later"
+        steps:
+          - "Leave Live Activities enabled in system settings. Turn them off in the app under Recording & Shortcuts."
+          - "With the app open, start Transcribe Voice from Control Center, say a made-up phrase, then dismiss the Live Activity from the Lock Screen."
+          - "Check the microphone indicator and History. Run another take and stop it normally with the Action Button while locked."
+          - "Disable Live Activities for the app in system settings. Run Start Recording from Shortcuts and accept any request to open the app. Then try the in-app mic and stop it."
+          - "Restore both settings, then start and stop another take from Control Center."
+        expected: "Dismissing the indicator stops the take and saves it once. Normal Stop still works. With system Live Activities disabled, the shortcut explains why it cannot record and leaves the mic off; the in-app mic still works. No crash or stuck recording."
+        final_gate: false
       - id: "iphone-clipboard-e2e"
         issues:
           - 934

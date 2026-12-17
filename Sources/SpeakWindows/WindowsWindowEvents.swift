@@ -32,6 +32,7 @@ private func sharedWindowEvent(
     if transcriptEvent(event, value: value, holder: holder) { return }
     if historyWindowEvent(event, value: value, holder: holder) { return }
     if windowsHistoryManagementEvent(event, value: value, index: index, holder: holder) { return }
+    if windowsCloudSharingEvent(event, value: value, index: index, holder: holder) { return }
     if issueReportWindowEvent(event, value: value, included: index == 1, holder: holder) { return }
     if actionWindowEvent(event, value: value, holder: holder) { return }
     if holder.commandPalette.handle(event, query: value, row: index, holder: holder) { return }

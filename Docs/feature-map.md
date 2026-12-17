@@ -99,12 +99,12 @@ The flags live in `Project.swift`; release selection is in
 | F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | Linux uses exact executable paths on X11 and manual selection on Wayland. iOS and Android cannot see the frontmost app. |
 | F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections also restore the stored spelling's case. |
 | F13 | Transcription language selection | Yes | Yes | Yes | Yes | Yes | | |
-| F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | iOS keeps History in the recorder toolbar and Settings in the sidebar. |
-| F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Android filters by Cloud model or recognition mode. |
+| F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | Search ignores case and surrounding whitespace. iOS keeps History in the recorder toolbar and Settings in the sidebar. |
+| F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Includes the entire final local day. Android filters by Cloud model or recognition mode. |
 | F16 | History retry and audio playback | Yes | Yes | Yes | Yes | Yes | | Android keeps completed batch audio when “Keep recordings in History” is on. Failed downloaded-model transcriptions retain audio for retry. Cancelled recordings use a separate setting (F45). |
 | F17 | History sync | Yes | Yes | Yes | Yes | Yes | | Desktops and Android use CloudKit Web Services. |
-| F18 | Settings search | Yes | Yes | Yes | Yes | Yes | | |
-| F19 | Command palette | Yes | N/A | Yes | Yes | N/A | | Windows and Linux also list recent History. |
+| F18 | Settings search | Yes | Yes | Yes | Yes | Yes | | Glossary and wordlist find vocabulary settings. |
+| F19 | Command palette | Yes | N/A | Yes | Yes | N/A | | Windows and Linux list recent History and report failed navigation. |
 | F20 | Compare models | Yes | N/A | Yes | Yes | N/A | #1622 | Desktop-only by owner decision. |
 | F21 | Voice output / read aloud | Yes | Yes | Yes | Yes | Yes | | OpenAI `/v1/audio/speech` voices N/A on Android (retire 2027-01-06). |
 | F22 | Voice edit of selected text | Yes | Yes | Yes | Limited | Yes | | Linux: external editable AT-SPI fields with session selection access only. Android: from the dictation keyboard. |
@@ -120,7 +120,7 @@ The flags live in `Project.swift`; release selection is in
 | F32 | Provider credit balances | Yes | Yes | Yes | Yes | Yes | | Android reads Deepgram, ElevenLabs, OpenRouter and Rev AI. |
 | F33 | Configuration export/import and backup | Yes | Yes | Yes | Yes | Yes | | Android: settings, profiles, corrections, History, WAV recordings, keys opt-in. Windows and Linux: every category, keys opt-in; models are named, never copied. |
 | F34 | Raw settings editor and config tools | Yes | Partial | Yes | Yes | Partial | #1608 | iOS and Android have the raw JSON editor but no automation server, so no config tools. Windows and Linux have the raw JSON editor window, `speak config` and MCP `get_configuration`/`set_configuration`. |
-| F35 | Automation (CLI, MCP, App Intents) | Yes | Yes | Yes | Yes | Limited | | |
+| F35 | Automation (CLI, MCP, App Intents) | Yes | Yes | Yes | Yes | Limited | | Desktop validates audio metadata and describes deadlines and file limits. |
 | F36 | Usage insights dashboard | Yes | Yes | Yes | Yes | Limited | | iOS, Android: no spend (their History records no cost). Android: no top words, vocabulary or word of the month (no lemmatiser); unspaced Chinese and Japanese text counts as one word per run. |
 | F37 | Opt-in analytics and crash reporting | Yes | Yes | Yes | Yes | Yes | | |
 | F38 | Tip jar / paid access | Yes | Yes | Yes | Yes | Yes | | Paid access is compiled dark on every platform (#648). Windows, Linux: About's Support development opens GitHub Sponsors or Ko-fi. Android: Google Play tips. |
@@ -266,7 +266,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Every capture, including failures and cancellations, lands in History with friendly model names; search covers raw and processed text.
+- **How:** Every capture, including failures and cancellations, lands in History with friendly model names; search covers raw and processed text and ignores case and surrounding whitespace. Unrepresentable recording durations display as unknown on iOS, Windows and Linux.
 - **Refs:** `Sources/SpeakCore/History/HistoryPresentation.swift`, `Sources/SpeakDesktop/History/DesktopHistorySearch.swift`, `Sources/SpeakDesktopHost/History/DesktopHostHistory.swift`, `Sources/SpeakApp/History/HistoryManager.swift`, `android/app/src/main/java/com/justspeaktoit/android/history/History.kt`, `android/app/src/main/java/com/justspeaktoit/android/history/HistoryFilter.kt`
 - **Sunset:** none
 - **Nuances:** The iOS recorder keeps Settings in the split view sidebar so models can change alongside the transcript. The full History screen remains available from the toolbar at every width. Full iPhone Duo display coverage requires a build with the [iOS 27.1 SDK or later](https://developer.apple.com/iphone-duo/prepare/). See the [Duo recording workspace check](manual-checks.yml) for fold and resize qualification. See [iOS History persistence](ios-history-persistence.md). Cancelled recordings: [cancelled recordings](cancelled-recordings.md).
@@ -275,8 +275,8 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Filters narrow the visible list by model, error state and date; they never change stored entries.
-- **Refs:** `Sources/SpeakDesktop/History/DesktopHistoryFilter.swift`, `Sources/SpeakApp/History/HistoryListModel.swift`, `Sources/SpeakWindows/WindowsHistoryFilters.swift`, `Sources/SpeakLinux/LinuxHistoryFilters.swift`, `Sources/SpeakiOS/Views/HistoryFilterSheet.swift`, `Sources/SpeakiOS/Views/HistoryViewDerivedState.swift`, `android/app/src/main/java/com/justspeaktoit/android/history/HistoryFilter.kt`
+- **How:** Filters narrow the visible list by model, error state and date; they never change stored entries. The end day includes fractional seconds up to, but not including, the next local midnight. Mac starts the picker seven calendar days before today.
+- **Refs:** `Sources/SpeakDesktop/History/DesktopHistoryFilter.swift`, `Sources/SpeakApp/History/HistoryListModel.swift`, `Sources/SpeakWindows/WindowsHistoryFilters.swift`, `Sources/SpeakDesktopHost/Native/DesktopNativeWindowPlatform.swift`, `Sources/SpeakiOS/Views/HistoryFilterSheet.swift`, `Sources/SpeakiOS/Views/HistoryViewDerivedState.swift`, `android/app/src/main/java/com/justspeaktoit/android/history/HistoryFilter.kt`
 - **Sunset:** none
 - **Nuances:** Every platform uses the shared day policy (`HistorySearchQuery.normalizedDayRange`): whole local calendar days, inclusive, and an end before the start means the start day only; Android mirrors it in Kotlin with tests. Android filters by Cloud model or by recognition mode (On-device, Speech service), counts a kept recording whose later transcription failed as an error, and lets either date end stay open. iOS filters by the entry's transcription model and its recorded error. Wrapped GTK checkbox labels must be created explicitly (`Sources/CLinuxSupport/LinuxHistoryFilters.c`).
 
@@ -302,7 +302,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Every setting, card and page is an entry in `SettingsSearchCatalog` whose title equals the on-screen heading; hosts project it.
+- **How:** Every setting, card and page is an entry in `SettingsSearchCatalog` whose title equals the on-screen heading; hosts project it. Swift and Android share stop words and vocabulary synonyms including “glossary” and “wordlist”.
 - **Refs:** `Sources/SpeakCore/SettingsSearch/SettingsSearchCatalog.swift`, `Sources/SpeakCore/SettingsSearch/DesktopSettingsSearch.swift`, `Sources/SpeakiOS/Views/Settings/IOSSettingsSearch.swift`, `android/app/src/main/java/com/justspeaktoit/android/settings/SettingsSearch.kt`
 - **Sunset:** none
 - **Nuances:** Coverage tests fail on unindexed settings (`Tests/SpeakAppTests/SettingsSearchCoverageTests.swift`). Regenerate `android/app/src/main/assets/settings_search.json` after changing Android entries ([settings search](settings-search.md)).
@@ -311,6 +311,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS N/A · Windows Yes · Linux Yes · Android N/A
 - **Excluded:** iOS, Android (OS: no keyboard-first desktop shell; mobile uses settings search and system Shortcuts).
 - **Gaps:** none
+- **Navigation:** On Windows and Linux, if the window cannot open a page, the palette reports the failure without revealing a field or selecting a recording on another page.
 - **How:** One keyboard-first "Search for anything" palette (⌘K on the Mac, Ctrl+K or Ctrl+F on Windows and Linux) over the actions the host can run, then matching History, then settings; an empty query lists every action, recent History and recent then suggested settings. Ranking lives once in SpeakCore's `CommandPaletteSearch` (actions in `CommandPaletteAction.catalogue`); Windows and Linux use `DesktopCommandPaletteSession` over a `CommandPaletteHistorySnapshot` that the host's History refresh fills. Choosing an action runs it as its shortcut does; choosing a History record selects it on the History page.
 - **Refs:** `Sources/SpeakCore/CommandPalette/CommandPaletteSearch.swift`, `Sources/SpeakCore/CommandPalette/CommandPaletteAction.swift`, `Sources/SpeakCore/CommandPalette/DesktopCommandPaletteSession.swift`, `Sources/SpeakApp/Views/CommandPalette/CommandPaletteCommand.swift`, `Sources/SpeakApp/Views/Settings/SettingsSearchPalette.swift`, `Sources/SpeakWindows/WindowsCommandPalette.swift`, `Sources/SpeakLinux/LinuxSettingsSearch.swift`
 - **Sunset:** none
@@ -456,7 +457,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Limited
 - **Excluded:** none
 - **Gaps:** none
-- **How:** Off until the user enables it; the `speak` CLI and MCP talk to an app-owned Unix socket or named pipe and drive the normal dictation path. iOS uses App Intents and Shortcuts.
+- **How:** Off until the user enables it; the `speak` CLI and MCP talk to an app-owned Unix socket or named pipe and drive the normal dictation path. Mac discloses access to live text. Desktop checks file size before dispatch, describes file limits and capped deadlines, and orders tied History timestamps by ID on Windows and Linux. iOS uses App Intents and Shortcuts.
 - **Live status:** Windows and Linux return the active live recording's preview in `speak status --json` and MCP status. An empty draft, including a retraction, is an empty string. Batch and idle status omit `liveText` (#1922).
 - **Refs:** `Sources/SpeakCore/Automation/AutomationCommandDispatch.swift`, `Sources/SpeakDesktopHost/Automation/DesktopHostAutomation.swift`, `Sources/SpeakApp/Transport/AutomationServer.swift`, `Sources/SpeakCLI`, `android/app/src/main/java/com/justspeaktoit/android/surfaces/DictateTileService.kt`
 - **Sunset:** none

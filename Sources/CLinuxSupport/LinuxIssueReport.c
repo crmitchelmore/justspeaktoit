@@ -16,7 +16,7 @@ struct JSTIIssueReport {
     GtkWindow *window;
     GtkTextBuffer *body, *json;
     GtkWidget *body_view, *json_view;
-    GtkLabel *status;
+    GtkLabel *status, *omissions;
     GtkCheckButton *include;
     GtkWidget *copy, *save, *open;
     gboolean updating, pending_include, requested_include, action_acknowledged, can_open;
@@ -163,13 +163,14 @@ static gboolean bounded(const char *s, gsize maximum) {
 }
 struct Presentation {
     JSTIIssueReport *owner;
-    char *ticket, *title, *body, *json, *status;
+    char *ticket, *title, *body, *json, *status, *omissions;
     gboolean included, exporting, opening, can_open;
 };
 static void presentation_free(gpointer data) {
     Presentation *p = data;
     report_unref(p->owner);
-    g_free(p->ticket); g_free(p->title); g_free(p->body); g_free(p->json); g_free(p->status); g_free(p);
+    g_free(p->ticket); g_free(p->title); g_free(p->body); g_free(p->json); g_free(p->status);
+    g_free(p->omissions); g_free(p);
 }
 static gboolean window_close(GtkWindow *window, gpointer data) {
     (void)window;
@@ -193,6 +194,7 @@ static gboolean prepare_include(JSTIIssueReport *r, gboolean included) {
      * canonical shared projection. Do not invent a native removed report. */
     gtk_text_buffer_set_text(r->body, "Updating preview…", -1);
     gtk_text_buffer_set_text(r->json, "Updating preview…", -1);
+    gtk_label_set_text(r->omissions, "");
     gtk_widget_set_sensitive(r->body_view, FALSE); gtk_widget_set_sensitive(r->json_view, FALSE);
     share_controls(r, FALSE);
     return TRUE;
@@ -267,6 +269,9 @@ static void apply_presentation(Presentation *p) {
         g_signal_connect(r->include, "toggled", G_CALLBACK(include_changed), r);
         gtk_box_append(GTK_BOX(box), GTK_WIDGET(r->include));
         r->body_view = report_text(GTK_BOX(box), &r->body, "Issue draft");
+        r->omissions = GTK_LABEL(gtk_label_new(""));
+        gtk_label_set_wrap(r->omissions, TRUE); gtk_label_set_xalign(r->omissions, 0);
+        gtk_box_append(GTK_BOX(box), GTK_WIDGET(r->omissions));
         r->json_view = report_text(GTK_BOX(box), &r->json, "JSON attachment");
         r->status = GTK_LABEL(gtk_label_new("")); gtk_label_set_wrap(r->status, TRUE);
         gtk_box_append(GTK_BOX(box), GTK_WIDGET(r->status));
@@ -279,6 +284,8 @@ static void apply_presentation(Presentation *p) {
     r->updating = TRUE;
     gtk_window_set_title(r->window, p->title);
     gtk_text_buffer_set_text(r->body, p->body, -1); gtk_text_buffer_set_text(r->json, p->json, -1);
+    gtk_label_set_text(r->omissions, p->omissions);
+    gtk_widget_set_visible(GTK_WIDGET(r->omissions), p->omissions[0] != '\0');
     r->can_open = p->can_open;
     gtk_label_set_text(r->status, p->status[0] == '\0' && !p->can_open
         ? "Browser link unavailable. Copy the issue draft instead." : p->status);
@@ -313,12 +320,13 @@ static void present_post_free(gpointer data) {
 }
 int32_t jsti_issue_report_present(JSTIIssueReport *r, const char *ticket,
     const char *title, const char *body, const char *json, int32_t included,
-    int32_t exporting, int32_t opening, int32_t can_open, const char *status) {
+    int32_t exporting, int32_t opening, int32_t can_open, const char *status, const char *omissions) {
     if (r == NULL || is_retired(r) || !bounded(ticket, 36) || !g_uuid_string_is_valid(ticket) ||
-        !bounded(title, 256) || !bounded(body, 32768) || !bounded(json, 16384) || !bounded(status, 512)) return -1;
+        !bounded(title, 256) || !bounded(body, 32768) || !bounded(json, 16384) ||
+        !bounded(status, 512) || !bounded(omissions, 256)) return -1;
     Presentation *p = g_new0(Presentation, 1); p->owner = report_ref(r);
     p->ticket = g_strdup(ticket); p->title = g_strdup(title); p->body = g_strdup(body);
-    p->json = g_strdup(json); p->status = g_strdup(status);
+    p->json = g_strdup(json); p->status = g_strdup(status); p->omissions = g_strdup(omissions);
     p->included = included != 0; p->exporting = exporting != 0; p->opening = opening != 0; p->can_open = can_open != 0;
     g_mutex_lock(&r->lock);
     if (r->retired) { g_mutex_unlock(&r->lock); presentation_free(p); return -1; }
@@ -459,22 +467,26 @@ int32_t jsti_issue_report_self_test(char *error, size_t capacity) {
     JSTIIssueReport *owner = jsti_issue_report_create();
     Presentation p = { .owner = owner, .ticket = "00000000-0000-0000-0000-000000000001",
         .title = "Issue preview self-test", .body = "Fixed safe draft", .json = "{\"safe\":true}",
-        .status = "", .included = TRUE, .can_open = TRUE };
+        .status = "", .omissions = "Omitted for length: 3 failures.", .included = TRUE, .can_open = TRUE };
     apply_presentation(&p);
     if (owner->window != NULL) {
-        ui_okay = displayed_equals(owner->json, p.json) && prepare_include(owner, FALSE);
+        ui_okay = displayed_equals(owner->json, p.json) &&
+            g_str_equal(gtk_label_get_text(owner->omissions), p.omissions) && prepare_include(owner, FALSE);
         IssueRequest pending_copy = { .owner = owner, .cancel = g_cancellable_new(), .url = "Fixed safe draft" };
         ui_okay = ui_okay && !apply_copy(&pending_copy, synthetic_copy) && synthetic_copies == 0;
         g_object_unref(pending_copy.cancel);
         /* An old queued full projection cannot restore selectable diagnostics
          * or enable Copy while removal awaits the canonical acknowledgement. */
         apply_presentation(&p);
-        ui_okay = ui_okay && displayed_equals(owner->body, "Updating preview…") &&
+        ui_okay = ui_okay && g_str_equal(gtk_label_get_text(owner->omissions), "") &&
+            displayed_equals(owner->body, "Updating preview…") &&
             displayed_equals(owner->json, "Updating preview…") && !gtk_widget_get_sensitive(owner->body_view) &&
             !gtk_widget_get_sensitive(owner->json_view) && !gtk_widget_get_sensitive(owner->copy);
         p.included = FALSE; p.body = "User removed diagnostics"; p.json = "{}"; p.can_open = FALSE;
+        p.omissions = "You removed diagnostics from this draft.";
         apply_presentation(&p);
         ui_okay = ui_okay && displayed_equals(owner->body, p.body) && displayed_equals(owner->json, p.json) &&
+            g_str_equal(gtk_label_get_text(owner->omissions), p.omissions) &&
             gtk_widget_get_sensitive(owner->body_view) && gtk_widget_get_sensitive(owner->copy) &&
             !gtk_widget_get_sensitive(owner->open);
         p.opening = TRUE; apply_presentation(&p);
@@ -518,7 +530,7 @@ int32_t jsti_issue_report_self_test(char *error, size_t capacity) {
         !allowed_url("https://github.com.evil.test/crmitchelmore/justspeaktoit/issues/new") &&
         !allowed_url("https://user@github.com/crmitchelmore/justspeaktoit/issues/new") &&
         !allowed_url("file:///tmp/report.json") &&
-        jsti_issue_report_present(owner, "bad", "", "", "{}", 0, 0, 0, 0, "") == -1;
+        jsti_issue_report_present(owner, "bad", "", "", "{}", 0, 0, 0, 0, "", "") == -1;
     request_unref(drop); destroy_window(other); unregister_report(other); jsti_issue_report_destroy(other);
     request_unref(request); destroy_window(owner); unregister_report(owner); jsti_issue_report_destroy(owner);
     if (okay) return 0;

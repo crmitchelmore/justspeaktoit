@@ -159,7 +159,8 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
                       self.voiceCredentials.write?.id == request.id else {
                     completion(.failure(.completedForPreviousSelection)); return
                 }
-                self.update(request.operation == .remove ? "\(slot.providerName) Voice Output key removed."
+                self.update(request.operation == .remove
+                    ? "\(slot.providerName) Voice Output key removed. \(APIKeyGuidance.removalAdvice)"
                     : "\(slot.providerName) Voice Output key saved in \(Platform.credentialStoreName).")
                 completion(.success(()))
             } catch {

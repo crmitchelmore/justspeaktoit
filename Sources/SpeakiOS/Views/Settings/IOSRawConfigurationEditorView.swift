@@ -7,7 +7,9 @@ import UniformTypeIdentifiers
 /// validated against `SettingsSchema` and applied all or none (issue #1608).
 /// API keys appear only as whether each is stored.
 struct IOSRawConfigurationEditorView: View {
-    @State private var text = ""
+    @State private var draft = SettingsDocumentDraft()
+    @State private var confirmingRevert = false
+    @State private var loading = false
     @State private var errors: [SettingsIssue] = []
     @State private var warnings: [SettingsIssue] = []
     @State private var status: String?
@@ -20,7 +22,7 @@ struct IOSRawConfigurationEditorView: View {
     var body: some View {
         Form {
             Section {
-                TextEditor(text: $text)
+                TextEditor(text: $draft.text)
                     .font(.footnote.monospaced())
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -47,14 +49,29 @@ struct IOSRawConfigurationEditorView: View {
                     .accessibilityIdentifier("rawConfigurationImport")
                 Button("Export…") { export() }
                     .accessibilityIdentifier("rawConfigurationExport")
+                Button("Revert Draft") {
+                    if draft.hasUnsavedChanges {
+                        confirmingRevert = true
+                    } else {
+                        Task { await reload(reverting: true) }
+                    }
+                }
+                .accessibilityIdentifier("rawConfigurationRevert")
+                .confirmationDialog(
+                    "Discard unsaved edits?", isPresented: $confirmingRevert, titleVisibility: .visible
+                ) {
+                    Button("Reload Saved Settings", role: .destructive) { Task { await reload(reverting: true) } }
+                        .accessibilityIdentifier("rawConfigurationConfirmRevert")
+                }
                 Button("Reset to Defaults", role: .destructive) { confirmingReset = true }
                     .accessibilityIdentifier("rawConfigurationReset")
                     .accessibilityHint("Fills the editor with default values. Nothing is saved until you apply.")
             }
         }
+        .disabled(loading)
         .navigationTitle("Raw configuration")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await reload() }
+        .task { if !draft.hasUnsavedChanges { await reload() } }
         .confirmationDialog("Load default values?", isPresented: $confirmingReset, titleVisibility: .visible) {
             Button("Load Defaults") { resetToDefaults() }
         } message: {
@@ -101,22 +118,29 @@ struct IOSRawConfigurationEditorView: View {
 
     // MARK: Actions
 
-    private func reload() async {
-        show(await configuration.document())
-    }
-
-    private func show(_ document: SettingsDocument) {
-        guard let data = try? document.encodedJSON(), let json = String(data: data, encoding: .utf8) else { return }
-        text = json
+    private func reload(reverting: Bool = false) async {
+        loading = true
+        defer { loading = false }
+        let saved = await configuration.document()
+        do {
+            try draft.reload(saved)
+            if reverting { report(errors: [], warnings: [], status: "Reloaded saved settings.") }
+        } catch {
+            report(errors: [], warnings: [], status: "Could not reload settings: \(error.localizedDescription)")
+        }
     }
 
     private func resetToDefaults() {
-        show(configuration.defaultsDocument())
-        report(errors: [], warnings: [], status: "Defaults loaded. Apply to save them.")
+        do {
+            try draft.loadDefaults(configuration.defaultsDocument())
+            report(errors: [], warnings: [], status: "Defaults loaded. Apply to save them.")
+        } catch {
+            report(errors: [], warnings: [], status: error.localizedDescription)
+        }
     }
 
     private func validate() -> (SettingsDocument, SettingsValidationReport)? {
-        switch SettingsDocument.parse(Data(text.utf8)) {
+        switch SettingsDocument.parse(Data(draft.text.utf8)) {
         case .failure(let error):
             report(errors: error.issues, warnings: [], status: "The configuration is not valid.")
             return nil
@@ -141,7 +165,7 @@ struct IOSRawConfigurationEditorView: View {
                 result, foreign: IOSSettingsConfiguration.foreignValues(of: document, report: result))
             report(
                 errors: [], warnings: result.warnings,
-                status: result.changes.isEmpty ? "Nothing to change." : "Saved \(result.changes.count) change(s).")
+                status: draft.completionMessage(changes: result.changes.count))
             Task { await reload() }
         } catch let error as IOSSettingsConfiguration.ApplyError {
             report(errors: error.issues, warnings: [], status: "Nothing was saved.")
@@ -158,7 +182,7 @@ struct IOSRawConfigurationEditorView: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                text = try String(contentsOf: url, encoding: .utf8)
+                draft.loadImport(try String(contentsOf: url, encoding: .utf8))
                 _ = validate()
             } catch {
                 report(errors: [], warnings: [], status: "Could not read \(url.lastPathComponent).")
@@ -167,7 +191,7 @@ struct IOSRawConfigurationEditorView: View {
     }
 
     private func export() {
-        guard case .success(let document) = SettingsDocument.parse(Data(text.utf8)),
+        guard case .success(let document) = SettingsDocument.parse(Data(draft.text.utf8)),
               let data = try? document.encodedJSON()
         else {
             _ = validate()

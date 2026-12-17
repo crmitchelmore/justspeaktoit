@@ -173,6 +173,7 @@ struct QRCodeScannerView: View {
     @State private var pendingPayload: ConfigTransferPayload?
     @State private var importError: String?
     @State private var isImporting = false
+    @State private var importCompleted = false
 
     var body: some View {
         NavigationStack {
@@ -236,6 +237,12 @@ struct QRCodeScannerView: View {
                 if let payload = pendingPayload {
                     Text(ConfigTransferManager.importSummary(for: payload))
                 }
+            }
+            .alert("Configuration Imported", isPresented: $importCompleted) {
+                Button("Done") { dismiss() }
+                    .accessibilityIdentifier("configTransferDone")
+            } message: {
+                Text(ConfigTransferPresentation.sharingNotice)
             }
             .alert("Import Error", isPresented: .init(
                 get: { importError != nil },
@@ -339,7 +346,11 @@ struct QRCodeScannerView: View {
             pendingPayload = nil
             scannedEnvelope = nil
             isImporting = false
-            dismiss()
+            if payload.settings.isEmpty && payload.secrets.isEmpty {
+                dismiss()
+            } else {
+                importCompleted = true
+            }
         } catch {
             isImporting = false
             importError = error.localizedDescription

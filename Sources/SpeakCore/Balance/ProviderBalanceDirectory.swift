@@ -260,4 +260,13 @@ public enum ProviderBalanceDirectory {
     public static func isPrimaryCredential(_ identifier: String) -> Bool {
         account(forCredentialIdentifier: identifier)?.primaryCredentialIdentifier == identifier
     }
+
+    public static func searchKeywords(forCredentialIdentifier identifier: String) -> [String] {
+        guard let account = account(forCredentialIdentifier: identifier),
+              account.primaryCredentialIdentifier == identifier else { return [] }
+        switch account.support {
+        case .balance: return ["balance", "credit", "credits", "billing"]
+        case .billingLinkOnly: return ["billing"]
+        }
+    }
 }

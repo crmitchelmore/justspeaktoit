@@ -78,6 +78,34 @@ final class HistoryRecordTests: XCTestCase {
         XCTAssertEqual(try self.decode(encoded), record)
     }
 
+    func testTextEditsAndSpeakerRenames_preserveDiagnosticsAndAllowClearingPolish() throws {
+        let date = HistoryRecordFixtures.date
+        let record = HistoryRecord(
+            createdAt: date, rawTranscription: "Speaker 1: hi\nSpeaker 2: hello",
+            postProcessedTranscription: "Speaker 1: Hi!\nSpeaker 2: Hello.", recordingDuration: 2,
+            diagnosticContext: HistoryRecordFixtures.richMac().diagnosticContext,
+            model: "deepgram/nova-3", wordCount: 2, originPlatform: "ios", errorMessage: "Retry",
+            requestContext: .init(mode: .batch, destination: .history),
+            requestFailure: .init(stage: .request, code: .timeout, domain: .transport), captureSource: .both
+        )
+        let renamed = try XCTUnwrap(record.renamingSpeaker(
+            "Speaker 1", to: "Ana", updatedAt: date.addingTimeInterval(1)
+        ))
+        XCTAssertEqual(renamed.errorMessage, "Retry")
+        XCTAssertEqual(renamed.updatedAt, date.addingTimeInterval(1))
+        let edited = renamed.replacingLocalText(
+            postProcessedTranscription: nil, errorMessage: nil, updatedAt: date.addingTimeInterval(2)
+        )
+        XCTAssertEqual(edited.rawTranscription, "Ana: hi\nSpeaker 2: hello")
+        XCTAssertNil(edited.postProcessedTranscription)
+        XCTAssertNil(edited.errorMessage)
+        XCTAssertEqual(edited.updatedAt, date.addingTimeInterval(2))
+        let restored = try XCTUnwrap(edited.renamingSpeaker("Ana", to: "Speaker 1"))
+        XCTAssertEqual(restored.replacingLocalText(
+            postProcessedTranscription: record.postProcessedTranscription, errorMessage: "Retry", updatedAt: date
+        ), record)
+    }
+
     func testDateCodingStrategy_RemainsOwnedByTheCaller() throws {
         let record = HistoryRecordFixtures.richMac().historyRecord
         let data = try JSONEncoder().encode(record)

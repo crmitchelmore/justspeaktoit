@@ -102,11 +102,10 @@ extension LinuxWindow {
         ) else {
             throw DesktopHostError(message: "Additional transcription hotkeys could not be shown.")
         }
-        holder.globalActionShortcuts.configure(bindings, holder: holder)
         let revision = LinuxActionShortcutEditorState.shared.configure(bindings)
         let strings = DesktopNativeStrings()
         let rows = actionShortcutRows(
-            bindings, strings: strings, globalNotes: holder.globalActionShortcuts.notes(for: bindings)
+            bindings, strings: strings, globalNotes: holder.shortcuts.actions.notes(for: bindings)
         )
         let presets = DesktopShortcutPreset.allCases
         guard let reset = presets.firstIndex(of: .standard) else {

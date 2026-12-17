@@ -219,6 +219,19 @@ class BatchWireTest {
     }
 
     @Test
+    fun testBlankTurns_doNotAddSpeakersToSonioxOrModulate() {
+        val solo = """{"speaker":1,"text":"Hi"},{"speaker":2,"text":" "}"""
+        val pair = """$solo,{"speaker":3,"text":"Hello"}"""
+        val model = "modulate/velma-2-stt-batch"
+        assertEquals("Hi.", BatchWire.modulateText("""{"text":"Hi.","utterances":[$solo]}""", model))
+        val expected = "Speaker 1: Hi\nSpeaker 3: Hello"
+        assertEquals(expected, BatchWire.modulateText("""{"text":"Hi Hello","utterances":[$pair]}""", model))
+        val tokens = """{"speaker":"1","text":"Hi"},{"speaker":"2","text":" "}"""
+        assertEquals("Hi.", BatchWire.sonioxText("""{"text":"Hi.","tokens":[$tokens]}"""))
+        assertEquals(expected, BatchWire.sonioxText("""{"tokens":[$tokens,{"speaker":"3","text":"Hello"}]}"""))
+    }
+
+    @Test
     fun testSonioxText_groupsTokensBySpeakerOnlyWhenThereIsMoreThanOne() {
         val one = """{"text":"Hello world","tokens":[{"text":"Hello","speaker":"1"},{"text":" world","speaker":"1"}]}"""
         assertEquals("Hello world", BatchWire.sonioxText(one))

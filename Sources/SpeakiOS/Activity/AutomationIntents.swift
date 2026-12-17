@@ -20,6 +20,7 @@ enum AutomationIntentError: LocalizedError {
     case openRouterKeyMissing
     case noPolishOutput
     case keyboardSessionFinished
+    case keyboardSessionStarting
 
     var errorDescription: String? {
         switch self {
@@ -36,6 +37,8 @@ enum AutomationIntentError: LocalizedError {
             return "Polish Text needs an OpenRouter API key. Add one in Settings."
         case .noPolishOutput:
             return "The model returned no text."
+        case .keyboardSessionStarting:
+            return "Keyboard dictation is still starting. Try stopping again in a moment."
         case .keyboardSessionFinished:
             return "That dictation belongs to the Just Speak keyboard, so it was finished into its own "
                 + "text field. There is no transcript to hand back to this Shortcut."
@@ -118,8 +121,13 @@ public struct StopDictationIntent: AudioRecordingIntent {
         // discard the field the keyboard is aiming at and publish a pickup
         // offer instead. The words went to the field, not to this Shortcut, so
         // say so rather than returning someone else's transcript or "".
-        if await finishedKeyboardSessionIfActive() {
+        switch await keyboardStopOutcome() {
+        case .starting:
+            throw AutomationIntentError.keyboardSessionStarting
+        case .finishing:
             throw AutomationIntentError.keyboardSessionFinished
+        case .proceed:
+            break
         }
         // Captured before the stop: the polish that follows belongs to this
         // capture, and the wait must not be satisfied by an earlier one's.

@@ -54,7 +54,7 @@ public final class PronunciationRenderer: @unchecked Sendable {
             }
         }
 
-        if case .activeDictionary = retention { retainExpressions(of: entries) }
+        pruneCache(for: entries)
         return result
     }
 
@@ -106,7 +106,7 @@ public final class PronunciationRenderer: @unchecked Sendable {
     }
 
     var cachedExpressionCount: Int { lock.withLock { regexCache.count } }
-    func finishSSMLDictionaryPass(_ entries: [PronunciationEntry]) {
+    func pruneCache(for entries: [PronunciationEntry]) {
         if case .activeDictionary = retention { retainExpressions(of: entries) }
     }
     /// Expressions compiled so far; unchanged by warm passes.

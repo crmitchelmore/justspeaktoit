@@ -115,6 +115,7 @@ bool jsti_openrouter_browser_self_test(HWND owner, std::string &error);
 
 int jsti_owned_window_save_snapshot(HWND window, const char *path, char *error, size_t errorCapacity);
 // WindowsWindowBridge.cpp; also called by the action shortcuts and the self-test.
+void jsti_window_hotkey_event(HWND window, int event);
 void jsti_window_action_command(HWND window, int run, const char *page);
 
 namespace jsti_window {
@@ -123,7 +124,6 @@ constexpr UINT updateMessage = WM_APP + 1;
 constexpr UINT profilesMessage = WM_APP + 17;
 constexpr UINT guideMessage = WM_APP + 86, permissionsMessage = WM_APP + 87;
 constexpr UINT audioCleanupMessage = WM_APP + 23;
-constexpr int hotkeyID = 1;
 constexpr int modelRefreshID = 140;
 constexpr int modelStatusID = 141;
 // Opens Browse OpenRouter models… for Remote Batch transcription models.
@@ -238,10 +238,10 @@ constexpr int apiKeysID = 491;
 constexpr UINT apiKeysMessage = WM_APP + 98;
 constexpr UINT cloudSharingMessage = WM_APP + 130;
 // The sidebar's settings search: its label (the box's accessible name), the box,
-// the results list and the empty state. UI Automation exposes these control IDs
+// the results list, empty state and History hint. UI Automation exposes these IDs
 // as the elements' AutomationId, so they stay fixed.
 constexpr int settingsSearchLabelID = 494, settingsSearchID = 495, settingsResultsID = 496,
-    settingsNoMatchID = 497;
+    settingsNoMatchID = 497, settingsHistoryHintID = 477;
 // Results from jsti_window_set_settings_search_results, a field reveal from
 // jsti_window_reveal_configuration_field, and a deferred focus-loss check.
 constexpr UINT settingsSearchMessage = WM_APP + 120, revealFieldMessage = WM_APP + 121,

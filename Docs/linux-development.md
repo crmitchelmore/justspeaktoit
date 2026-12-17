@@ -652,7 +652,7 @@ shows the desktop's actual assignments and any refusals. Without the portal,
 bind `justspeaktoit --toggle` in desktop settings; it cannot report holds.
 The first press and last release of overlapping shortcuts drive one gesture.
 
-### X11 global action shortcuts (source only; NOT_RUN)
+### X11 global action shortcuts
 
 On X11, enabled **Work in other apps** bindings now request a separate native
 action group after the existing dictation listener finishes registration.
@@ -672,9 +672,12 @@ matching retains lock-only CapsLock/NumLock tolerance without ignoring AltGr;
 repeated admitted key presses and modifier changes while held do not dispatch
 another action.
 
-Rebinding fences the previous generation before submitting cleanup and a
-replacement on the owned native queue. Late rejected startup closes inline on
-that queue before the next registration begins. Native registration and joins
+Dictation and global actions share one native registration queue. When an
+import moves keys between them, changed action grabs are released first,
+dictation updates its additional keys without dropping Ctrl+Alt+Space, then
+the new action group registers. `--integration-test x11-hotkey-transfer`
+swaps two live grabs in both directions under Xvfb. Late rejected startup
+closes inline before the next registration begins. Native registration and joins
 stay off the settings/GTK queues. Closing fences callbacks immediately;
 native stop retains callback context until its worker has joined. Target and
 consented selection capture precede the final bounded callback admission.
@@ -683,14 +686,11 @@ and shutdown behavior; rebind does not cancel an already-admitted action.
 Selected-text speech still requires explicit Voice Output session access and
 an external editable AT-SPI field; registration grants no selection access.
 
-Portable projection/queue regressions and a display-free native event-handler
-fixture are authored; the latter joins the existing native self-test rather
-than adding another fixture child or runtime budget. **Compiler, test and
-native execution are NOT_RUN here.** Exact-head Apple/portable checks,
-X11/GTK coexistence, registration failures, physical repeat/lock/layout
-behavior and shutdown still need native qualification. Xlib server loss can
-remain fatal despite reporting poll-detected listener failures. Linux
-system-wide Escape remains a separate gap.
+Portable tests cover projection and queue ordering; the native self-test
+includes a display-free event-handler fixture. The Xvfb checks do not
+qualify physical keyboards, arbitrary layouts or real desktop conflicts.
+Xlib server loss can remain fatal despite reporting poll-detected listener
+failures. Linux system-wide Escape remains a separate gap.
 
 ### Escape and dictation delivery
 

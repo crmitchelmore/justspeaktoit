@@ -1,0 +1,3 @@
+<resources>
+    <string name="settings_key_removal_guidance">Remove deletes the saved key from this app. This does not revoke the key at the provider. Replacing it? Save the new key here first, then revoke the old one at the provider.</string>
+</resources>

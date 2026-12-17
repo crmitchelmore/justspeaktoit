@@ -8,36 +8,25 @@ import CLinuxSupport
 final class LinuxGlobalActionShortcuts: @unchecked Sendable {
     private let transitions = NSLock()
     private let lock = NSLock()
-    private let worker = DesktopShortcutRegistrationQueue(label: "jsti.linux-global-actions")
-    private var started = false
+    private let worker: DesktopShortcutRegistrationQueue
     private var stopped = false
     private var bindings: DesktopShortcutBindings?
     private var lifetime: DesktopShortcutListenerLifetime?
     private var notes: [DesktopShortcutAction: String] = [:]
     private var listenerFailed = false
 
+    init(worker: DesktopShortcutRegistrationQueue) {
+        self.worker = worker
+    }
+
     func notes(for bindings: DesktopShortcutBindings) -> [DesktopShortcutAction: String] {
         lock.withLock { self.bindings == bindings ? notes : [:] }
     }
 
-    func start(_ holder: LinuxEventContext) {
+    func configure(_ value: DesktopShortcutBindings, dictationReady: Bool, holder: LinuxEventContext) {
         guard LinuxHostPlatform.session.displayServer == .x11 else { return }
-        transitions.withLock {
-            let saved: DesktopShortcutBindings? = lock.withLock {
-                guard !started, !stopped else { return nil }
-                started = true
-                return bindings ?? .defaults
-            }
-            if let saved { request(saved, holder: holder, force: true) }
-        }
-    }
-
-    func configure(_ value: DesktopShortcutBindings, holder: LinuxEventContext) {
-        guard LinuxHostPlatform.session.displayServer == .x11 else { return }
-        transitions.withLock { request(value, holder: holder, force: false) }
-    }
-
-    private func request(_ value: DesktopShortcutBindings, holder: LinuxEventContext, force: Bool) {
+        transitions.lock()
+        defer { transitions.unlock() }
         let plan = DesktopLinuxGlobalShortcutPlan(
             bindings: value,
             runnable: Set(DesktopShortcutAction.allCases.filter {
@@ -48,13 +37,13 @@ final class LinuxGlobalActionShortcuts: @unchecked Sendable {
         let next = DesktopShortcutListenerLifetime()
         var prior: DesktopShortcutListenerLifetime?
         let shouldRegister = lock.withLock {
-            guard !stopped, force || bindings != value else { return false }
+            guard !stopped, bindings != value || (dictationReady && lifetime == nil) else { return false }
             bindings = value
             prior = lifetime
             lifetime = nil
             notes = plan.refusals
             listenerFailed = false
-            guard started else { return false }
+            guard dictationReady else { return false }
             lifetime = next
             for entry in plan.entries { notes[entry.action] = "Checking X11 shortcut availability..." }
             return next.begin()

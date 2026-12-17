@@ -71,6 +71,9 @@ struct HistoryIssueReportPreview: View {
                     Text(controller.report.body)
                     Divider()
                     Text("JSON attachment").font(.headline)
+                    if let summary = controller.report.omissionSummary {
+                        Text(summary).accessibilityIdentifier("issueReportOmissions")
+                    }
                     Text(controller.report.jsonString).font(.system(.caption, design: .monospaced))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

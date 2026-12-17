@@ -1,0 +1,13 @@
+<resources>
+    <string name="transfer_sharing_notice">Permissions to share data with AI providers don’t transfer. This device may ask again.</string>
+    <string name="issue_report_removed">You removed diagnostics from this draft.</string>
+    <string name="issue_report_truncated">Omitted for length: %1$s.</string>
+    <plurals name="issue_report_models">
+        <item quantity="one">%1$d model</item>
+        <item quantity="other">%1$d models</item>
+    </plurals>
+    <plurals name="issue_report_failures">
+        <item quantity="one">%1$d failure</item>
+        <item quantity="other">%1$d failures</item>
+    </plurals>
+</resources>

@@ -31,11 +31,22 @@ need. The single source is `APIKeyGuidance` in SpeakCore
   (`providerRecommendation`, nil when none is published) and Speak's own advice
   (`APIKeyGuidance.appAdvice`, labelled as Speak's).
 - Replacing a key reuses the same credential identifier, so selected models,
-  prompts and voices stay in place. Guides never contain secrets.
+  prompts and voices stay in place. Removing a saved key does not revoke it
+  at the provider. Apple key cards point to the replacement steps under
+  **Create a key with minimum access**. Editors without that disclosure
+  (including Android) show those steps inline. Guides never contain secrets.
+- On Windows and Linux in API Keys and on Mac in Local Voice Studio, **Test
+  entered key** checks the unsaved draft. Blank or whitespace-only input
+  selects **Test saved key**. Only a loopback studio can be tested without
+  a key. The separate Windows and Linux studio picker has no draft field;
+  **Test connection** uses the saved key if available and reports which
+  kind of check ran without reading the keyring just to open the picker.
 
 ## Updating
 
-Check each provider's linked `sources`, change the entry, and move
+Keep a short, distinct topic beside each URL in `references`. Apple shows the
+topic and host together; `sources` still exposes the URLs in that order.
+When changing permission guidance, check each provider's linked `sources`, change the entry, and move
 `APIKeyGuidance.lastVerified` to the date of that check. `APIKeyGuidanceTests`
 fails when a known credential has no guide, a link is not plain HTTPS, an
 optional check widens the minimum, a limitation is not stated, or a desktop

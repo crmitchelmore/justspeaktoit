@@ -6,12 +6,13 @@ extension SonioxBatchClient {
         transcription: SonioxTranscription,
         model: String
     ) -> TranscriptionResult {
-        let segments = self.groupedSegments(from: transcript.tokens)
+        let labelled = self.shouldLabelSpeakers(in: transcript.tokens)
+        let segments = self.groupedSegments(from: transcript.tokens, labelled: labelled)
         let duration = transcription.audioDurationMs.map { TimeInterval($0) / 1000 }
             ?? segments.map(\.endTime).max()
             ?? 0
         return TranscriptionResult(
-            text: self.formattedTranscript(from: transcript),
+            text: labelled ? segments.map(\.text).joined(separator: "\n") : transcript.text,
             segments: segments.isEmpty
                 ? [TranscriptionSegment(startTime: 0, endTime: duration, text: transcript.text)]
                 : segments,
@@ -24,9 +25,9 @@ extension SonioxBatchClient {
         )
     }
 
-    private func groupedSegments(from tokens: [SonioxTranscriptToken]) -> [TranscriptionSegment] {
+    private func groupedSegments(from tokens: [SonioxTranscriptToken], labelled: Bool) -> [TranscriptionSegment] {
         guard !tokens.isEmpty else { return [] }
-        guard self.shouldLabelSpeakers(in: tokens) else {
+        guard labelled else {
             return self.groupSingleSpeakerSegments(from: tokens)
         }
 
@@ -37,6 +38,13 @@ extension SonioxBatchClient {
         var endMs = tokens[0].endMs
         var confidences = [tokens[0].confidence]
 
+        func appendTurn() {
+            guard !currentText.allSatisfy(\.isWhitespace) else { return }
+            grouped.append(self.labelledSegment(
+                speaker: currentSpeaker, text: currentText, startMs: startMs, endMs: endMs, confidences: confidences
+            ))
+        }
+
         for token in tokens.dropFirst() {
             let speaker = self.groupingKey(for: token)
             if speaker == currentSpeaker {
@@ -44,15 +52,7 @@ extension SonioxBatchClient {
                 endMs = token.endMs
                 confidences.append(token.confidence)
             } else {
-                grouped.append(
-                    self.labelledSegment(
-                        speaker: currentSpeaker,
-                        text: currentText,
-                        startMs: startMs,
-                        endMs: endMs,
-                        confidences: confidences
-                    )
-                )
+                appendTurn()
                 currentSpeaker = speaker
                 currentText = token.text
                 startMs = token.startMs
@@ -60,15 +60,7 @@ extension SonioxBatchClient {
                 confidences = [token.confidence]
             }
         }
-        grouped.append(
-            self.labelledSegment(
-                speaker: currentSpeaker,
-                text: currentText,
-                startMs: startMs,
-                endMs: endMs,
-                confidences: confidences
-            )
-        )
+        appendTurn()
         return grouped
     }
 
@@ -162,16 +154,8 @@ extension SonioxBatchClient {
         return confidences.reduce(0, +) / Double(confidences.count)
     }
 
-    private func formattedTranscript(from transcript: SonioxTranscript) -> String {
-        let segments = self.groupedSegments(from: transcript.tokens)
-        guard self.shouldLabelSpeakers(in: transcript.tokens), !segments.isEmpty else {
-            return transcript.text
-        }
-        return segments.map(\.text).joined(separator: "\n")
-    }
-
     private func shouldLabelSpeakers(in tokens: [SonioxTranscriptToken]) -> Bool {
-        Set(tokens.map { self.groupingKey(for: $0) }).count > 1
+        Set(tokens.compactMap { $0.text.allSatisfy(\.isWhitespace) ? nil : self.groupingKey(for: $0) }).count > 1
     }
 
     private func groupingKey(for token: SonioxTranscriptToken) -> String {

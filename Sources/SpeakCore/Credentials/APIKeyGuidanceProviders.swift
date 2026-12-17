@@ -33,10 +33,10 @@ extension APIKeyGuidance {
                 providerRecommendation: "set an expiration date when you create a project API key and keep a regular rotation process."
             ),
             notes: ["Transcription and Voice Output use separate stored OpenAI keys, so each can be restricted to its own use."],
-            sources: [
-                url("https://developers.openai.com/api/docs/guides/rbac"),
-                url("https://developers.openai.com/api/docs/guides/production-best-practices"),
-                url("https://help.openai.com/en/articles/8867743-assign-api-key-permissions")
+            references: [
+                .init("Role-based access", "https://developers.openai.com/api/docs/guides/rbac"),
+                .init("Production best practices", "https://developers.openai.com/api/docs/guides/production-best-practices"),
+                .init("Assign key permissions", "https://help.openai.com/en/articles/8867743-assign-api-key-permissions")
             ]
         ),
         APIKeyProviderGuide(
@@ -60,9 +60,9 @@ extension APIKeyGuidance {
                 providerRecommendation: "set a credit limit on every key. OpenRouter documents an expires_at field only for keys created through its management API."
             ),
             notes: ["One OpenRouter key serves every OpenRouter feature you use in Speak."],
-            sources: [
-                url("https://openrouter.ai/docs/api/api-reference/api-keys/create-keys"),
-                url("https://openrouter.ai/docs/api_reference/authentication")
+            references: [
+                .init("Create keys", "https://openrouter.ai/docs/api/api-reference/api-keys/create-keys"),
+                .init("Authentication", "https://openrouter.ai/docs/api_reference/authentication")
             ]
         ),
         APIKeyProviderGuide(
@@ -83,10 +83,10 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.configurable("an expiration date or duration")),
             notes: [],
-            sources: [
-                url("https://developers.deepgram.com/docs/create-additional-api-keys"),
-                url("https://developers.deepgram.com/docs/working-with-roles"),
-                url("https://developers.deepgram.com/reference/auth/tokens/grant")
+            references: [
+                .init("Create additional keys", "https://developers.deepgram.com/docs/create-additional-api-keys"),
+                .init("Roles and permissions", "https://developers.deepgram.com/docs/working-with-roles"),
+                .init("Grant a temporary token", "https://developers.deepgram.com/reference/auth/tokens/grant")
             ]
         ),
         APIKeyProviderGuide(
@@ -108,9 +108,9 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.configurable("Expire After (15 minutes to 30 days, or Never)")),
             notes: ["ElevenLabs names these speech_to_text, text_to_speech, voices_read and user_read in its API; check the labels in the dialog."],
-            sources: [
-                url("https://elevenlabs.io/docs/overview/administration/workspaces/api-keys"),
-                url("https://elevenlabs.io/docs/api-reference/authentication")
+            references: [
+                .init("Workspace API keys", "https://elevenlabs.io/docs/overview/administration/workspaces/api-keys"),
+                .init("Authentication", "https://elevenlabs.io/docs/api-reference/authentication")
             ]
         ),
         APIKeyProviderGuide(
@@ -135,7 +135,7 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented),
             notes: ["Soniox lets you edit permissions later without changing the key."],
-            sources: [url("https://docs.soniox.com/guides/api-key-permissions")]
+            references: [.init("API key permissions", "https://docs.soniox.com/guides/api-key-permissions")]
         ),
         APIKeyProviderGuide(
             providerName: "xAI",
@@ -152,9 +152,9 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented, providerRecommendation: "rotate keys regularly."),
             notes: ["xAI limits keys with endpoint and model ACLs but does not document the ACL names for its speech endpoints, so Speak cannot name them exactly. Its expireTime field is documented only for the management API."],
-            sources: [
-                url("https://docs.x.ai/developers/management-api-guide"),
-                url("https://docs.x.ai/console/faq/security")
+            references: [
+                .init("Management API", "https://docs.x.ai/developers/management-api-guide"),
+                .init("Console security", "https://docs.x.ai/console/faq/security")
             ]
         ),
         APIKeyProviderGuide(
@@ -173,7 +173,7 @@ extension APIKeyGuidance {
                 providerRecommendation: "regular rotation improves security. Expiration cannot be changed after creation."
             ),
             notes: [],
-            sources: [url("https://docs.mistral.ai/admin/identity-access/api-keys")]
+            references: [.init("Manage API keys", "https://docs.mistral.ai/admin/identity-access/api-keys")]
         ),
         APIKeyProviderGuide(
             providerName: "Anthropic",
@@ -186,9 +186,9 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented, providerRecommendation: "rotate API keys regularly and set a workspace spend limit."),
             notes: ["Speak uses Anthropic's OpenAI-compatible endpoint for transcript cleanup only."],
-            sources: [
-                url("https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk"),
-                url("https://platform.claude.com/docs/en/manage-claude/authentication")
+            references: [
+                .init("OpenAI SDK compatibility", "https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk"),
+                .init("Authentication", "https://platform.claude.com/docs/en/manage-claude/authentication")
             ]
         ),
         APIKeyProviderGuide(
@@ -207,9 +207,9 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented, providerRecommendation: "rotate API keys periodically (e.g., quarterly)."),
             notes: [],
-            sources: [
-                url("https://console.groq.com/docs/model-permissions"),
-                url("https://console.groq.com/docs/production-readiness/security-onboarding")
+            references: [
+                .init("Model permissions", "https://console.groq.com/docs/model-permissions"),
+                .init("Security setup", "https://console.groq.com/docs/production-readiness/security-onboarding")
             ]
         ),
         APIKeyProviderGuide(
@@ -233,9 +233,9 @@ extension APIKeyGuidance {
                 providerRecommendation: "periodically create new keys, move applications to them and delete the old ones; keep the old key until the new one works."
             ),
             notes: ["Google offers no narrower per-feature restriction than the Gemini API."],
-            sources: [
-                url("https://aistudio.google.com/docs/api-key"),
-                url("https://docs.cloud.google.com/docs/authentication/api-keys-best-practices")
+            references: [
+                .init("AI Studio API keys", "https://aistudio.google.com/docs/api-key"),
+                .init("Key best practices", "https://docs.cloud.google.com/docs/authentication/api-keys-best-practices")
             ]
         ),
         APIKeyProviderGuide(
@@ -254,7 +254,7 @@ extension APIKeyGuidance {
                 providerRecommendation: "use the two keys to rotate: move clients to Key 1, regenerate Key 2, switch to Key 2, then regenerate Key 1."
             ),
             notes: [],
-            sources: [url("https://learn.microsoft.com/en-us/azure/ai-services/rotate-keys")]
+            references: [.init("Rotate keys", "https://learn.microsoft.com/en-us/azure/ai-services/rotate-keys")]
         )
     ]
 
@@ -274,7 +274,7 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notOffered),
             notes: ["Keys work only in their region. Mainland China keys are created at bailian.console.aliyun.com instead."],
-            sources: [url("https://www.alibabacloud.com/help/en/model-studio/get-api-key")]
+            references: [.init("Get a Model Studio key", "https://www.alibabacloud.com/help/en/model-studio/get-api-key")]
         ),
         APIKeyProviderGuide(
             providerName: "AssemblyAI",
@@ -291,7 +291,7 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented),
             notes: [],
-            sources: [url("https://www.assemblyai.com/docs/account-management")]
+            references: [.init("Account management", "https://www.assemblyai.com/docs/account-management")]
         ),
         APIKeyProviderGuide(
             providerName: "Cartesia",
@@ -306,7 +306,7 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented),
             notes: [],
-            sources: [url("https://docs.cartesia.ai/get-started/authenticate-your-client-applications")]
+            references: [.init("Client authentication", "https://docs.cartesia.ai/get-started/authenticate-your-client-applications")]
         ),
         APIKeyProviderGuide(
             providerName: "Speechmatics",
@@ -320,7 +320,7 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented),
             notes: [],
-            sources: [url("https://docs.speechmatics.com/get-started/authentication")]
+            references: [.init("Authentication", "https://docs.speechmatics.com/get-started/authentication")]
         ),
         APIKeyProviderGuide(
             providerName: "Rev.ai",
@@ -338,7 +338,7 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented),
             notes: ["Rev.ai allows two tokens at once, so create the replacement before deleting the old one."],
-            sources: [url("https://docs.rev.ai/get-started/")]
+            references: [.init("Getting started", "https://docs.rev.ai/get-started/")]
         ),
         APIKeyProviderGuide(
             providerName: "Gladia",
@@ -352,7 +352,7 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented),
             notes: [],
-            sources: [url("https://docs.gladia.io/api-reference/authentication")]
+            references: [.init("Authentication", "https://docs.gladia.io/api-reference/authentication")]
         ),
         APIKeyProviderGuide(
             providerName: "Modulate",
@@ -365,7 +365,7 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented),
             notes: [],
-            sources: [url("https://docs.modulate.ai/guides/authentication")]
+            references: [.init("Authentication", "https://docs.modulate.ai/guides/authentication")]
         ),
         APIKeyProviderGuide(
             providerName: "Smallest AI",
@@ -376,7 +376,7 @@ extension APIKeyGuidance {
             requirements: [APIKeyPermissionRequirement(.transcription, permissions: [], endpoints: ["/waves/v1/stt/"])],
             expiry: APIKeyExpiryGuidance(.notDocumented, providerRecommendation: "rotate keys periodically from the API Keys page."),
             notes: [],
-            sources: [url("https://docs.smallest.ai/waves/documentation/getting-started/authentication")]
+            references: [.init("Authentication", "https://docs.smallest.ai/waves/documentation/getting-started/authentication")]
         ),
         APIKeyProviderGuide(
             providerName: "Reson8",
@@ -389,7 +389,7 @@ extension APIKeyGuidance {
             ],
             expiry: APIKeyExpiryGuidance(.notDocumented),
             notes: [],
-            sources: [url("https://docs.reson8.dev/authentication/")]
+            references: [.init("Authentication", "https://docs.reson8.dev/authentication/")]
         ),
         APIKeyProviderGuide(
             providerName: "StepFun",
@@ -403,9 +403,9 @@ extension APIKeyGuidance {
                 "Keys are region-bound: platform.stepfun.ai keys work only internationally and platform.stepfun.com "
                     + "(China) keys only in China. Choose the matching region before saving."
             ],
-            sources: [
-                url("https://platform.stepfun.ai/docs/en/quickstart/overview.md"),
-                url("https://platform.stepfun.com/docs/zh/quickstart/create-api-key")
+            references: [
+                .init("Quickstart (English)", "https://platform.stepfun.ai/docs/en/quickstart/overview.md"),
+                .init("Create a key (Chinese)", "https://platform.stepfun.com/docs/zh/quickstart/create-api-key")
             ]
         ),
         APIKeyProviderGuide(
@@ -422,7 +422,7 @@ extension APIKeyGuidance {
                 providerRecommendation: "to rotate, create a new key, move applications to it, then delete the old key."
             ),
             notes: [],
-            sources: [url("https://dev.meta.ai/docs/authentication")]
+            references: [.init("Authentication", "https://dev.meta.ai/docs/authentication")]
         )
     ]
 }

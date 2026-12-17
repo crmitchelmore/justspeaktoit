@@ -33,7 +33,10 @@ enum IOSSettingsSearch {
                 section: .apiKeys,
                 systemImage: "key.fill",
                 summary: "Add or remove the \(key.title) key (\(key.category)).",
-                keywords: [key.title, "\(key.title) key", "api key", "token", key.category],
+                keywords: [key.title, "\(key.title) key", "api key", "token", key.category]
+                    + ProviderBalanceDirectory.searchKeywords(
+                        forCredentialIdentifier: ProviderCredentialCatalogue.apiKeyIdentifier(for: key.id)
+                    ),
                 platforms: .iOS
             )
         }

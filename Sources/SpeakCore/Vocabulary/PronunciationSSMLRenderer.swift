@@ -41,7 +41,7 @@ extension PronunciationRenderer {
             }
             pieces = Self.coalescingSpeechText(next)
         }
-        finishSSMLDictionaryPass(entries)
+        pruneCache(for: entries)
         return pieces.map(\.xml).joined()
     }
 

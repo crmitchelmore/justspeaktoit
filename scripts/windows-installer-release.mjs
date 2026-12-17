@@ -25,6 +25,13 @@ export const pointerAsset = 'windows-installer-pointer.json';
 export const appInstallerAsset = 'JustSpeakToIt.appinstaller';
 export const receiptAsset = 'windows-installer.json';
 export const runtimePolicyPath = 'scripts/windows-bundle/runtime-policy.json';
+// msix_layout.verify_bundle checks the local decoder modules and Cohere notices
+// independently of the general Windows runtime policy.
+const rehearsalPolicyPaths = [
+    runtimePolicyPath,
+    'scripts/windows-local-runtime/dependencies.json',
+    'Sources/CLocalASR/Cohere/pin.json',
+];
 const tagPattern = /^(alpha-build|stable-candidate)-[1-9][0-9]*$/;
 
 // Mirrors windows_installer.package_version: a 12-digit YYYYMMDDhhmm build
@@ -94,14 +101,9 @@ export function rehearsalTag(command = run) {
         // with none, report '' so the workflow skips the rehearsal.
         const qualified = name => JSON.parse(command('gh', ['release', 'view', name, '--repo', repo, '--json', 'assets']))
             .assets.some(asset => asset.name === 'desktop-qualification.json');
-        const compatible = name => {
-            try {
-                command('git', ['diff', '--quiet', `${name}^{commit}`, 'HEAD', '--', runtimePolicyPath]);
-                return true;
-            } catch {
-                return false;
-            }
-        };
+        const compatible = name => command('git', [
+            'diff', '--name-only', `${name}^{commit}`, 'HEAD', '--', ...rehearsalPolicyPaths,
+        ]) === '';
         const usable = name => qualified(name) && compatible(name);
         if (usable(tag)) return tag;
         const candidates = JSON.parse(command('gh', ['release', 'list', '--repo', repo, '--limit', '40',

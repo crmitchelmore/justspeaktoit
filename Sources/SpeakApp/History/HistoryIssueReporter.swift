@@ -11,11 +11,11 @@ enum HistoryIssueReporter {
         let failures = item.diagnosticContext?.requestFailure.map { [$0] + legacyPhases } ?? legacyPhases
         // A successful legacy entry has no request context, so its catalogue-safe
         // recorded models are what make a wrong-model report actionable.
-        let recordedModels = item.errors.isEmpty && item.diagnosticContext?.requestContext == nil
-            ? item.modelsUsed.prefix(8).map { RequestDiagnosticContext.ModelSelection.project($0) } : []
+        let models = item.errors.isEmpty && item.diagnosticContext?.requestContext == nil ? item.modelsUsed : []
         return IssueDiagnosticReport(
-            context: item.diagnosticContext?.requestContext, recordedModels: recordedModels, failures: failures,
-            events: timeline(for: item),
+            context: item.diagnosticContext?.requestContext,
+            modelSelections: models.lazy.map { RequestDiagnosticContext.ModelSelection.project($0) },
+            failures: failures, events: timeline(for: item),
             omittedSections: includeDiagnostics ? [] : Set(IssueDiagnosticReport.Section.allCases),
             observedHandoff: item.diagnosticContext?.observedHandoff,
             postProcessingObservation: item.diagnosticContext?.postProcessingObservation

@@ -16,19 +16,17 @@ object SpeakerTranscript {
     /** One fragment of a transcript; `text` carries its own leading spacing, a null speaker continues. */
     data class Piece(val speaker: String?, val text: String)
 
-    /** `Speaker N: text` lines, numbered by first appearance, or null for fewer than two speakers. */
+    /** Number speakers by first nonblank turn, or return null for fewer than two voices with text. */
     fun labelled(pieces: List<Piece>): String? {
-        val order = LinkedHashMap<String, Int>()
-        val turns = mutableListOf<Pair<Int, StringBuilder>>()
+        val turns = mutableListOf<Pair<String, StringBuilder>>()
         var leading = ""
         for (piece in pieces) {
             val raw = piece.speaker?.trim().orEmpty()
             if (raw.isNotEmpty()) {
-                val index = order.getOrPut(raw) { order.size + 1 }
-                if (turns.lastOrNull()?.first == index) {
+                if (turns.lastOrNull()?.first == raw) {
                     turns.last().second.append(piece.text)
                 } else {
-                    turns += index to StringBuilder(leading + piece.text)
+                    turns += raw to StringBuilder(leading + piece.text)
                     leading = ""
                 }
             } else if (turns.isEmpty()) {
@@ -37,10 +35,15 @@ object SpeakerTranscript {
                 turns.last().second.append(piece.text)
             }
         }
-        if (order.size < 2) return null
-        return turns.mapNotNull { (speaker, text) ->
-            text.toString().trim().takeIf { it.isNotEmpty() }?.let { "Speaker $speaker: $it" }
-        }.joinToString("\n")
+        if (turns.size < 2) return null
+        val order = mutableMapOf<String, Int>()
+        val lines = turns.mapNotNull { (speaker, text) ->
+            val body = text.toString().trim()
+            if (body.isEmpty()) return@mapNotNull null
+            val number = order.getOrPut(speaker) { order.size + 1 }
+            "Speaker $number: $body"
+        }
+        return if (order.size > 1) lines.joinToString("\n") else null
     }
 
     /** Distinct labels in order of appearance, or empty when [text] is not speaker-labelled. */
@@ -65,6 +68,9 @@ object SpeakerTranscript {
         return trimmed
     }
 
+    fun wouldMerge(label: String, name: String, speakers: List<String>): Boolean =
+        validName(name)?.let { it != label && it in speakers } == true
+
     /** Replaces [label] at the start of each of its lines with [name]; anything invalid is unchanged. */
     fun renaming(label: String, name: String, text: String): String {
         val valid = validName(name) ?: return text
@@ -76,21 +82,12 @@ object SpeakerTranscript {
         }
     }
 
-    /** Whether [catalogId]'s Android batch route returns `Speaker N:` turns for an imported file. */
+    /** History only: synced speakers can come from models Android cannot request. */
     fun labelsSpeakers(catalogId: String?): Boolean {
         val id = catalogId ?: return false
-        return id in SPEAKER_MODELS || SPEAKER_PROVIDERS.any { id.startsWith(it) && !id.endsWith("-streaming") }
+        return id in GeneratedCloudCatalog.speakerHistoryModelIds ||
+            (!id.endsWith("-streaming") && GeneratedCloudCatalog.legacySpeakerHistoryPrefixes.any { id.startsWith(it) })
     }
-
-    // Android's own diarizing routes plus models other platforms label with, whose entries arrive by sync.
-    private val SPEAKER_PROVIDERS = listOf(
-        "deepgram/", "assemblyai/", "elevenlabs/", "speechmatics/", "gladia/", "azure/", "revai/",
-    )
-    private val SPEAKER_MODELS = setOf(
-        "mistral/voxtral-mini-transcribe-3-0", "mistral/voxtral-small-transcribe-3-0", "modulate/velma-2-stt-batch",
-        "soniox/stt-async-v6", "google/gemini-3.5-transcribe", "openai/gpt-4o-transcribe-diarize",
-        "xai/speech-to-text", "mistral/voxtral-mini-latest", "modulate/velma-2-stt-streaming",
-    )
 
     fun isProviderLabel(label: String): Boolean =
         label.startsWith("Speaker ") && label.length > "Speaker ".length &&

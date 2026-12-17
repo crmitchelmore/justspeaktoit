@@ -383,6 +383,15 @@
       "id" : "ru_RU"
     }
   ],
+  "legacySpeakerHistoryPrefixes" : [
+    "assemblyai/",
+    "azure/",
+    "deepgram/",
+    "elevenlabs/",
+    "gladia/",
+    "revai/",
+    "speechmatics/"
+  ],
   "liveTranscriptionModels" : [
     {
       "apiName" : "nova-3",
@@ -1412,6 +1421,40 @@
       "credentialId" : "anthropic.apiKey",
       "id" : "anthropic"
     }
+  ],
+  "speakerHistoryModelIds" : [
+    "assemblyai/universal-2",
+    "assemblyai/universal-3-5-pro",
+    "azure/fast-transcription",
+    "azure/mai-transcribe-2",
+    "azure/mai-transcribe-2.5",
+    "deepgram/base",
+    "deepgram/enhanced",
+    "deepgram/nova",
+    "deepgram/nova-2-streaming",
+    "deepgram/nova-3",
+    "deepgram/nova-3-streaming",
+    "elevenlabs/scribe_v2",
+    "elevenlabs/scribe_v2_medical",
+    "elevenlabs/scribe_v3",
+    "gladia/solaria-1",
+    "google/gemini-3.5-transcribe",
+    "mistral/voxtral-mini-latest",
+    "mistral/voxtral-mini-transcribe-3-0",
+    "mistral/voxtral-small-transcribe-3-0",
+    "modulate/velma-2-stt-batch",
+    "modulate/velma-2-stt-streaming",
+    "openai/gpt-4o-transcribe-diarize",
+    "revai/default",
+    "soniox/stt-async-v6",
+    "soniox/stt-rt-v3-streaming",
+    "soniox/stt-rt-v4-streaming",
+    "soniox/stt-rt-v5-streaming",
+    "soniox/stt-rt-v6-streaming",
+    "speechmatics/enhanced",
+    "speechmatics/enhanced-streaming",
+    "speechmatics/standard",
+    "xai/speech-to-text"
   ],
   "spokenFormatting" : {
     "attachingPunctuation" : "!\"'),.:;?]}’”…",

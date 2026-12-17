@@ -272,6 +272,17 @@ class ConfigTransferTest {
     }
 
     @Test
+    fun sharingNotice_requiresImportedSettingsOrAcceptedKeys() {
+        val plan = ConfigImporter.plan(export(includeCredentials = true), MemoryPrefs(), emptyList(), emptySet(), nowMs)
+        assertEquals(TransferOutcome.ImportedConfiguration, plan.successOutcome(includeCredentials = false))
+
+        val withoutSettings = plan.copy(settings = SettingsChange())
+        assertEquals(TransferOutcome.Imported, withoutSettings.successOutcome(includeCredentials = false))
+        assertEquals(TransferOutcome.ImportedConfiguration, withoutSettings.successOutcome(includeCredentials = true))
+        assertEquals(TransferOutcome.Imported, withoutSettings.copy(credentials = emptyMap()).successOutcome(true))
+    }
+
+    @Test
     fun credentials_areImportedOnlyWhenChosen() = runBlocking {
         val prefs = MemoryPrefs()
         val secrets = MemorySecrets(openAi to "sk-mine")

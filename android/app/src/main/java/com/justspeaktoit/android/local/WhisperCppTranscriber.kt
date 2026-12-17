@@ -135,7 +135,7 @@ internal object WhisperAudio {
         }
         val payload = size - WavFormat.HEADER_BYTES
         if (payload > MAX_SECONDS * WavFormat.BYTES_PER_SECOND) {
-            throw LocalTranscriptionException(DictationFailure.AudioTooLarge, "Recording too long")
+            throw LocalTranscriptionException(DictationFailure.LocalAudioLimit, "Recording too long")
         }
         if (payload == 0L) throw LocalTranscriptionException(DictationFailure.NoSpeech, "Empty recording")
         val bytes = try {

@@ -34,12 +34,12 @@ public struct FileSpeechBatchClient: TranscriptionProvider {
             guard let credential = try? StepFunCredential(credentials: key) else {
                 return .failure(message: StepFunCredentialError.invalid.localizedDescription)
             }
-            return .success(message: "Key saved for StepFun \(credential.region.displayName); "
+            return .success(message: "StepFun \(credential.region.displayName) key format is valid; "
                 + "access is checked when transcribing.")
         }
         // No documented free entitlement probe for these STT APIs. Do not
         // upload audio just to validate a credential or claim it was verified.
-        return .success(message: "Key saved; \(metadata.displayName) access is checked when transcribing.")
+        return .success(message: "\(metadata.displayName) access is checked when transcribing.")
     }
 
     public func transcribeFile(

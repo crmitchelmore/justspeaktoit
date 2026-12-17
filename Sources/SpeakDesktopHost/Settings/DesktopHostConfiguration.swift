@@ -366,7 +366,8 @@ extension DesktopHostController {
             ? " Connection preparation intent retained without session approval. "
                 + "Approve on this device, then complete a successful capture; live/streaming warming is unavailable."
             : ""
-        return status + autoClean + preparation + automationImportNotice()
+        return status + " " + ConfigTransferPresentation.sharingNotice
+            + autoClean + preparation + automationImportNotice()
             + localModelImportNotice(document, settings: changed)
             + (unknown.isEmpty ? "" : " Preserved but not applied: \(unknown.joined(separator: ", ")).")
     }

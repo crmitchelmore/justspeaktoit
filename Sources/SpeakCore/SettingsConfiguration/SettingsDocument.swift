@@ -1,5 +1,44 @@
 import Foundation
 
+/// Imported text and defaults are drafts, not a new baseline for Revert.
+public struct SettingsDocumentDraft: Sendable {
+    public var text = ""
+    private var savedText = ""
+    private var imported = false
+
+    public init() {}
+
+    public var hasUnsavedChanges: Bool { text != savedText }
+
+    public mutating func loadImport(_ json: String) {
+        text = json
+        imported = true
+    }
+
+    public mutating func loadDefaults(_ defaults: SettingsDocument) throws {
+        text = try Self.jsonText(defaults)
+        imported = false
+    }
+
+    public func completionMessage(changes: Int) -> String {
+        let result = changes == 0 ? "Nothing to change." : "Saved \(changes) change(s)."
+        return imported ? "\(result) \(ConfigTransferPresentation.sharingNotice)" : result
+    }
+
+    public mutating func reload(_ saved: SettingsDocument) throws {
+        savedText = try Self.jsonText(saved)
+        text = savedText
+        imported = false
+    }
+
+    private static func jsonText(_ document: SettingsDocument) throws -> String {
+        guard let json = String(data: try document.encodedJSON(), encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        return json
+    }
+}
+
 /// One problem with a raw configuration, at a JSON path such as
 /// `settings.ttsSpeed`.
 public struct SettingsIssue: Codable, Hashable, Sendable {

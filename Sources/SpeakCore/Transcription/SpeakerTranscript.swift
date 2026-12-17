@@ -12,6 +12,13 @@ public enum SpeakerTranscript {
     /// The name for the person at this device's microphone.
     public static let youName = "You"
     public static let maximumNameLength = 40
+    public static let nameGuidance =
+        "Use 1 to \(maximumNameLength) characters without a colon or line break."
+
+    public static func mergeWarning(for label: String, proposedName: String, speakers: [String]) -> String? {
+        guard let name = validName(proposedName), name != label, speakers.contains(name) else { return nil }
+        return "Both speakers will be called “\(name)”. If only one speaker remains, you can no longer rename them."
+    }
 
     /// Distinct speaker labels in order of first appearance, or empty when the
     /// text is not a speaker-labelled transcript.
@@ -142,14 +149,8 @@ extension HistoryRecord {
         let polished = postProcessedTranscription.map { SpeakerTranscript.renaming(label, to: name, in: $0) }
         guard raw != rawTranscription || polished != postProcessedTranscription else { return nil }
         return Self(
-            id: id, createdAt: createdAt, updatedAt: updatedAt, modelsUsed: modelsUsed, modelUsages: modelUsages,
-            rawTranscription: raw, postProcessedTranscription: polished, recordingDuration: recordingDuration,
-            cost: cost, audioFileURL: audioFileURL, networkExchanges: networkExchanges, events: events,
-            phaseTimestamps: phaseTimestamps, trigger: trigger, personalCorrections: personalCorrections,
-            errors: errors, source: source, postProcessingPrompt: postProcessingPrompt,
-            diagnosticContext: diagnosticContext, latency: latency, desktopHistory: desktopHistory,
-            model: model, wordCount: wordCount, originPlatform: originPlatform, errorMessage: errorMessage,
-            requestContext: requestContext, requestFailure: requestFailure, captureSource: captureSource
+            copying: self, rawTranscription: raw, postProcessedTranscription: polished,
+            errorMessage: errorMessage, updatedAt: updatedAt
         )
     }
 }

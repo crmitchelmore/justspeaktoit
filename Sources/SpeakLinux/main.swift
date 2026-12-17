@@ -103,7 +103,6 @@ func runWindow(controller: LinuxAppController, holder: LinuxEventContext) throws
 /// Fences callbacks, drains settings and closes the controller after the window closes.
 private func shutDownWindow(controller: LinuxAppController, holder: LinuxEventContext) throws {
     try blocking {
-        holder.globalActionShortcuts.stop()
         holder.shortcuts.stop()
         holder.historyPaste.stop()
         LinuxSelectedTextTarget.stopSessionAccess()
@@ -234,7 +233,7 @@ case "keyring", "capture", "mixed-capture", "portal", "x11-hotkey", "x11-hotkey-
         }
     } catch { fail(error) }
     exit(0)
-case nil, "x11", "x11-profile-session": break
+case nil, "x11", "x11-hotkey-transfer", "x11-profile-session": break
 default: fail(DesktopHostError(message: "Unknown integration check \(integrationCheck ?? "")."))
 }
 
@@ -245,7 +244,7 @@ let screenshotDirectory = arguments.firstIndex(of: "--ui-screenshots").flatMap {
 // The X11 check and the screenshot tour run inside a throwaway window like the smoke test.
 let profileSessionProbe = integrationCheck == "x11-profile-session"
 let smokeTest = arguments.contains("--ui-smoke-test") || integrationCheck == "x11"
-    || profileSessionProbe || screenshotDirectory != nil
+    || integrationCheck == "x11-hotkey-transfer" || profileSessionProbe || screenshotDirectory != nil
 let session = LinuxDesktopSession()
 let directory: URL
 if profileSessionProbe {
@@ -289,6 +288,11 @@ do {
     defer { jsti_setup_clear() }
     holder.screenshotDirectory = screenshotDirectory
     if integrationCheck == "x11" { holder.windowCheck = { try LinuxIntegrationChecks.x11() } }
+    if integrationCheck == "x11-hotkey-transfer" {
+        holder.windowCheck = { [unowned holder] in
+            try blocking { try await LinuxIntegrationChecks.x11HotkeyTransfer(holder, directory: directory) }
+        }
+    }
     if let probeEffects {
         holder.windowCheck = {
             try blocking { try await LinuxProfileSessionProbe.run(controller: controller, effects: probeEffects) }

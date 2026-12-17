@@ -47,7 +47,7 @@ internal class SharedAudioImporter(
                     if (read < 0) break
                     total += read
                     if (total > SharedAudio.MAX_BYTES) {
-                        throw CloudException(DictationFailure.AudioTooLarge, "Audio too large")
+                        throw CloudException(DictationFailure.SharedAudioTooLarge, "Shared audio too large")
                     }
                     out.write(buffer, 0, read)
                 }

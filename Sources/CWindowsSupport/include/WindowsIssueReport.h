@@ -11,7 +11,7 @@ extern "C" {
 /* One ephemeral, frozen safe report, never a History record or configuration.
  * Strings are borrowed only during calls and copied before return; bounds are
  * UTF-8 bytes: ticket/request 36, title 512, body 65536, JSON 16384,
- * generated URL 7500, fixed status 1024, suggested filename 255.
+ * generated URL 7500, fixed status 1024, preview omissions 256, suggested filename 255.
  * Result callback: 0 accepted/selected, 1 cancelled, 2 failed. value is a
  * borrowed selected path only for a successful chooser and is never logged.
  * Successful enqueue transfers callback/context completion ownership: exactly
@@ -27,7 +27,7 @@ enum JSTIIssueReportAction {
 JSTIIssueReport *jsti_issue_report_create(void);
 void jsti_issue_report_release(JSTIIssueReport *report);
 int32_t jsti_issue_report_present(JSTIIssueReport *report, const char *ticket, const char *title,
-    const char *body, const char *json, const char *url, const char *status,
+    const char *body, const char *json, const char *url, const char *status, const char *omissions,
     int32_t includes_diagnostics, int32_t is_exporting, int32_t is_opening);
 void jsti_issue_report_retire(JSTIIssueReport *report);
 int32_t jsti_issue_report_copy(JSTIIssueReport *report, const char *request, const char *body,

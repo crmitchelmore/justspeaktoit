@@ -44,7 +44,8 @@ unsigned pagesOf(int identifier) {
         return page(aboutPage);
     switch (identifier) {
     case statusID: case recordID: case importID: return all;
-    case settingsSearchLabelID: case settingsSearchID: case settingsResultsID: case settingsNoMatchID: return all;
+    case settingsSearchLabelID: case settingsSearchID: case settingsResultsID: case settingsNoMatchID:
+    case settingsHistoryHintID: return all;
     case transcriptID: case transcriptNameID: case copyID: return page(dashboardPage) | page(historyPage);
     case transcriptLabelID: case chipSessionsID: case chipTimeID: case chipSpendID:
     case insightSessionsID: case insightTimeID: case insightAverageID: case insightSpendID:
@@ -108,7 +109,7 @@ Role roleOf(HWND window, int identifier) {
     case automationID: case loginItemID: return Role::toggle;
     case statusID: case aboutDetailsID: return Role::status;
     case historyDetailID: case modelStatusID: case transcriptLabelID: case settingsSearchLabelID:
-    case settingsNoMatchID: return Role::caption;
+    case settingsNoMatchID: case settingsHistoryHintID: return Role::caption;
     case playbackTimeID: case shortcutValueID: return Role::value;
     case chipSessionsID: case chipTimeID: case chipSpendID: case historySessionsID: case historyErrorsID:
     case historyAverageID: case historySpendID: return Role::chipValue;
@@ -638,6 +639,8 @@ int layoutSettingsSearch(HWND window, int sidebarWidth, int bottom) {
     const int captionHeight = jsti::chrome::measure(dc, L"Search for anything", inner, jsti::chrome::Font::caption, dpi);
     const int lineHeight = jsti::chrome::measure(dc, L"Ag", inner, jsti::chrome::Font::body, dpi);
     const int noMatchHeight = jsti::chrome::measure(dc, L"No results", inner, jsti::chrome::Font::caption, dpi);
+    const int hintHeight = jsti::chrome::measure(dc, controlText(GetDlgItem(window, settingsHistoryHintID)),
+                                                inner, jsti::chrome::Font::caption, dpi);
     ReleaseDC(window, dc);
     int y = scale(window, 58);
     const RECT label = box(scale(window, 22), y, inner, captionHeight);
@@ -651,6 +654,8 @@ int layoutSettingsSearch(HWND window, int sidebarWidth, int bottom) {
     place(window, settingsSearchID, box(field.left + scale(window, 10), field.top + (heightOf(field) - editHeight) / 2,
                                         widthOf(field) - scale(window, 20), editHeight));
     y = field.bottom + scale(window, 12);
+    place(window, settingsHistoryHintID, box(scale(window, 22), y, inner, hintHeight));
+    if (settingsSearchOpen(window)) y += hintHeight + scale(window, 8);
     place(window, settingsResultsID, RECT{scale(window, 10), y, sidebarWidth - scale(window, 10),
                                           std::max<int>(y + settingsResultHeight(window), bottom - scale(window, 12))});
     place(window, settingsNoMatchID, box(scale(window, 22), y, inner, noMatchHeight));

@@ -317,6 +317,64 @@ extension LinuxIntegrationChecks {
         try require(presses.events == [1, 0, 1, 0], "the extra tap was not delivered: \(presses.events)")
     }
 
+    /// Exchange two live X11 grabs in a single import, with no intermediate unbound configuration.
+    static func x11HotkeyTransfer(_ holder: LinuxEventContext, directory: URL) async throws {
+        try require(LinuxHostPlatform.session.displayServer == .x11, "shortcut transfers need X11")
+        let controller = holder.controller
+        let first = DesktopShortcutBinding(keyCode: 38, modifiers: [.command, .option]) // Ctrl+Alt+J
+        let second = DesktopShortcutBinding(keyCode: 40, modifiers: [.command, .option]) // Ctrl+Alt+K
+        func stage(dictation: DesktopShortcutBinding, action: DesktopShortcutBinding) async throws {
+            guard let chord = dictation.windowsChord else {
+                throw DesktopHostError(message: "The test dictation shortcut has no desktop equivalent.")
+            }
+            var bindings = DesktopShortcutBindings(preset: .off)
+            try await controller.saveShortcutBindings(bindings)
+            let saved = await controller.transcriptionHotKeys
+            let edited = try saved.editing(index: saved.rows.isEmpty ? -1 : 0,
+                                           modifiers: chord.modifiers, virtualKey: chord.virtualKey)
+            try await controller.saveTranscriptionHotKeys(edited, replacing: saved)
+            bindings[.speakClipboard] = action
+            try await controller.saveShortcutBindings(bindings)
+        }
+
+        let path = directory.appendingPathComponent("swap.json").path
+        let original = directory.appendingPathComponent("original.json").path
+        try await stage(dictation: first, action: second)
+        try await controller.exportConfiguration(path: path)
+        try await stage(dictation: second, action: first)
+        try await controller.exportConfiguration(path: original)
+        try await LinuxWindow.configureActionShortcuts(holder)
+        holder.shortcuts.start(holder)
+        try await requireGrabs(holder, dictation: second, action: first)
+        for _ in 0..<3 {
+            try await holder.performConfigurationAction(1, values: [path], editorID: nil)
+            try await requireGrabs(holder, dictation: first, action: second)
+            try await holder.performConfigurationAction(1, values: [original], editorID: nil)
+            try await requireGrabs(holder, dictation: second, action: first)
+        }
+        print("X11 shortcuts: importing settings swapped the dictation and global action grabs.")
+    }
+
+    private static func requireGrabs(
+        _ holder: LinuxEventContext, dictation: DesktopShortcutBinding, action: DesktopShortcutBinding
+    ) async throws {
+        let saved = await holder.controller.transcriptionHotKeys
+        try require(saved.rows.map(\.registration) == [dictation.windowsChord]
+            && saved.actions[.speakClipboard] == action, "the shortcut configuration did not round-trip")
+        for _ in 0..<500 {
+            let note = holder.shortcuts.actions.notes(for: saved.actions)[.speakClipboard] ?? ""
+            if !note.isEmpty && !note.hasPrefix("Checking") {
+                try require(note.hasPrefix("All apps (X11)"), "global action: \(note)")
+                let extra = holder.shortcuts.configure(saved, holder: holder)[0] ?? ""
+                try require(extra == "All apps (X11)", "additional dictation key: \(extra)")
+                await holder.finishSettings()
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        throw DesktopHostError(message: "Timed out waiting for the X11 shortcut registrations.")
+    }
+
     private static func x11HotkeyPhase(_ phase: Int, prefix: String, events: () -> [Int32]) throws {
         let produced = "\(prefix).phase-\(phase)"
         for _ in 0..<1_000 where !FileManager.default.fileExists(atPath: produced) {

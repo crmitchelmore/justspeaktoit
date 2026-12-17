@@ -828,7 +828,7 @@ class DictationViewModelTest {
         h.onMain { vm.setImportTurnOffHistory(false) }
         assertEquals(initial, vm.state.value.transfer.preview)
         h.onMain { vm.applyConfigurationImport() }
-        h.awaitState { it.transfer.outcome == TransferOutcome.Imported }
+        h.awaitState { it.transfer.outcome == TransferOutcome.ImportedConfiguration }
         assertEquals(Retention.Month, h.prefs.retention)
     }
 

@@ -30,7 +30,6 @@ final class LinuxEventContext: DesktopNativeEventHolder, @unchecked Sendable {
     private var shortcutTail: Task<Void, Never>?
     let shortcuts: LinuxShortcuts
     let transcriptionEditor = DesktopNativeTranscriptionEditor()
-    let globalActionShortcuts = LinuxGlobalActionShortcuts()
     let automation: LinuxAutomationSwitch
     let apiKeys = DesktopAPIKeyRequests()
     /// Provider balances beside API keys, on their own channel to the dialog.

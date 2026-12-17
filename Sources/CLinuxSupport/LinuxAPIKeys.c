@@ -103,6 +103,25 @@ static void rebuild(Form *form, const char *keep) {
     g_object_unref(names);
     form->suppress = FALSE;
 }
+static gboolean has_typed_key(Form *form) {
+    const gchar *text = gtk_editable_get_text(GTK_EDITABLE(form->key));
+    for (; *text; text = g_utf8_next_char(text)) {
+        gunichar ch = g_utf8_get_char(text);
+        if (!g_unichar_isspace(ch) && ch != '\v' && ch != 0x85 && ch != 0x200b) return TRUE;
+    }
+    return FALSE;
+}
+static void update_test_button(Form *form) {
+    const JSTILinuxAPIKeyRow *row = selected(form);
+    gboolean typed = has_typed_key(form);
+    if (!form->pending)
+        gtk_button_set_label(GTK_BUTTON(form->check), typed ? "Test entered key" : "Test saved key");
+    gtk_widget_set_sensitive(form->check, idle && !form->pending && row != NULL && (typed || row->saved));
+}
+static void key_changed(GtkEditable *editable, gpointer data) {
+    (void)editable;
+    if (active == data) update_test_button(active);
+}
 static void enable(Form *form) {
     const JSTILinuxAPIKeyRow *row = selected(form);
     gboolean available = idle && !form->pending;
@@ -110,7 +129,7 @@ static void enable(Form *form) {
     gtk_widget_set_sensitive(GTK_WIDGET(form->filter), available);
     gtk_widget_set_sensitive(GTK_WIDGET(form->key), available && row != NULL);
     gtk_widget_set_sensitive(form->save, available && row != NULL);
-    gtk_widget_set_sensitive(form->check, available && row != NULL);
+    update_test_button(form);
     gtk_widget_set_sensitive(form->remove, available && row != NULL && row->saved);
     gtk_widget_set_sensitive(form->website, available && row != NULL && row->url[0] != '\0');
     gtk_widget_set_sensitive(form->refresh, available);
@@ -168,12 +187,12 @@ static void request(Form *form, gint action) {
         return;
     }
     gchar *secret = g_strdup(action == JSTI_LINUX_API_KEY_REMOVE || action == JSTI_LINUX_API_KEY_REFRESH ? "" : typed);
+    form->pending = TRUE;
     gtk_editable_set_text(GTK_EDITABLE(form->key), "");
     g_free(form->request); form->request = g_uuid_string_random();
     g_mutex_lock(&lock);
     g_free(current_request); current_request = g_strdup(form->request);
     g_mutex_unlock(&lock);
-    form->pending = TRUE;
     enable(form);
     gtk_label_set_text(form->message, action == JSTI_LINUX_API_KEY_REFRESH
         ? "Reading saved key states. Your desktop keyring may need to be unlocked."
@@ -314,7 +333,7 @@ void jsti_api_keys_open(GtkWindow *owner) {
     adw_preferences_group_set_title(ADW_PREFERENCES_GROUP(group), "Provider credentials");
     adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(group),
         "Opening and refreshing read your desktop keyring, not the provider. Save validates before storing; "
-        "Check key also contacts the selected provider. Stored keys are never shown or prefilled.");
+        "testing a key can also contact the selected provider. Stored keys are never shown or prefilled.");
     form->filter = ADW_COMBO_ROW(adw_combo_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(form->filter), "Show");
     GtkStringList *filters = gtk_string_list_new(filter_names);
@@ -355,7 +374,7 @@ void jsti_api_keys_open(GtkWindow *owner) {
     GtkWidget *primary = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     form->save = button("Save and validate", G_CALLBACK(save_clicked), form);
     gtk_widget_add_css_class(form->save, "suggested-action");
-    form->check = button("Check key", G_CALLBACK(check_clicked), form);
+    form->check = button("Test saved key", G_CALLBACK(check_clicked), form);
     form->remove = button("Remove saved key", G_CALLBACK(remove_clicked), form);
     gtk_box_append(GTK_BOX(primary), form->save); gtk_box_append(GTK_BOX(primary), form->check);
     gtk_box_append(GTK_BOX(primary), form->remove);
@@ -369,6 +388,7 @@ void jsti_api_keys_open(GtkWindow *owner) {
     gtk_box_append(GTK_BOX(column), secondary);
     g_signal_connect(form->provider, "notify::selected", G_CALLBACK(selection_changed), form);
     g_signal_connect(form->filter, "notify::selected", G_CALLBACK(filter_changed), form);
+    g_signal_connect(form->key, "changed", G_CALLBACK(key_changed), form);
     adw_toolbar_view_set_content(ADW_TOOLBAR_VIEW(toolbar), column);
     adw_window_set_content(ADW_WINDOW(form->window), toolbar);
     g_mutex_lock(&lock); opened = TRUE; g_mutex_unlock(&lock);
@@ -533,8 +553,10 @@ int32_t jsti_api_keys_self_test(GtkWindow *owner, char *error, size_t capacity) 
     adw_combo_row_set_selected(active->filter, 0);
     valid = valid && active->visible->len == 2 && adw_combo_row_get_selected(active->provider) == 0;
     valid = valid && !active->pending && gtk_window_get_modal(active->window) &&
-        !gtk_widget_get_sensitive(active->remove);
+        !gtk_widget_get_sensitive(active->remove) && !gtk_widget_get_sensitive(active->check);
     gtk_editable_set_text(GTK_EDITABLE(active->key), "discard-on-selection");
+    valid = valid && gtk_widget_get_sensitive(active->check) &&
+        g_strcmp0(gtk_button_get_label(GTK_BUTTON(active->check)), "Test entered key") == 0;
     adw_combo_row_set_selected(active->provider, 1);
     valid = valid && gtk_editable_get_text(GTK_EDITABLE(active->key))[0] == '\0' &&
         gtk_widget_get_sensitive(active->remove) && !gtk_widget_get_sensitive(active->website);
@@ -543,12 +565,16 @@ int32_t jsti_api_keys_self_test(GtkWindow *owner, char *error, size_t capacity) 
     valid = valid && !gtk_widget_get_sensitive(active->balance) &&
         balance_copy("second.apiKey", "", 1, 0) == NULL && balance_copy("", "Balance", 1, 0) == NULL &&
         balance_copy("second.apiKey", "Balance", 2, 0) == NULL;
+    gtk_editable_set_text(GTK_EDITABLE(active->key), " \xc2\xa0 ");
+    valid = valid && gtk_widget_get_sensitive(active->check) &&
+        g_strcmp0(gtk_button_get_label(GTK_BUTTON(active->check)), "Test saved key") == 0;
     gtk_editable_set_text(GTK_EDITABLE(active->key), "typed-before-balance");
     Balance *balance = balance_copy("second.apiKey", "Balance: $4.10 credit.", 1, 1);
     balance_apply(balance); balance_free(balance);
     valid = valid && g_strcmp0(gtk_editable_get_text(GTK_EDITABLE(active->key)), "typed-before-balance") == 0 &&
         strstr(adw_action_row_get_subtitle(active->details), "Balance: $4.10 credit.") != NULL &&
-        gtk_widget_get_sensitive(active->balance);
+        gtk_widget_get_sensitive(active->balance) &&
+        g_strcmp0(gtk_button_get_label(GTK_BUTTON(active->check)), "Test entered key") == 0;
     gint before_balance = fixture.calls;
     balance_clicked(NULL, active);
     valid = valid && fixture.balances == 1 && fixture.calls == before_balance && !active->pending;

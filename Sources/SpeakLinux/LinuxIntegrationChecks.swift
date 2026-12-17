@@ -196,31 +196,7 @@ enum LinuxIntegrationChecks {
     static func portal() throws {
         try require(LinuxPortal.version(of: LinuxPortal.globalShortcuts) != nil, "GlobalShortcuts is not offered")
         try require(LinuxPortal.version(of: LinuxPortal.remoteDesktop) != nil, "RemoteDesktop is not offered")
-        final class Presses: @unchecked Sendable {
-            let lock = NSLock()
-            var events: [Int32] = []
-        }
-        let presses = Presses()
-        var trigger = [CChar](repeating: 0, count: 128)
-        try NativeCallbackContext.withScoped(presses) { context in
-            try LinuxNative.call {
-                jsti_shortcuts_start(
-                    LinuxShortcuts.portalShortcutID, "Start or stop dictation", "CTRL+ALT+space", { pressed, context in
-                        guard let presses = NativeCallbackContext<Presses>.resolve(context) else { return }
-                        presses.lock.withLock { presses.events.append(pressed) }
-                    }, context, &trigger, trigger.count, $0, $1
-                )
-            }
-            let bound = String(cString: trigger)
-            try require(bound == "Ctrl+Alt+Space", "the bound trigger was \(bound)")
-            // The fake portal presses and releases the shortcut after binding.
-            for _ in 0..<200 where presses.lock.withLock({ presses.events.count }) < 2 {
-                Thread.sleep(forTimeInterval: 0.01)
-            }
-            jsti_shortcuts_stop()
-        }
-        try require(presses.lock.withLock { presses.events } == [1, 0], "shortcut events were \(presses.events)")
-        print("GlobalShortcuts: bound Ctrl+Alt+Space and received Activated then Deactivated.")
+        try portalHotkeys()
 
         // First run: no token, consent, a new token saved to the keyring.
         try? LinuxCredentialStore.save("", name: LinuxOutputNativeAdapter.restoreTokenCredential)
@@ -264,42 +240,81 @@ enum LinuxIntegrationChecks {
 }
 
 extension LinuxIntegrationChecks {
+    private final class Presses: @unchecked Sendable {
+        private let lock = NSLock()
+        private var received: [Int32] = []
+        var events: [Int32] { lock.withLock { received } }
+        func append(_ event: Int32) { lock.withLock { received.append(event) } }
+    }
+
+    private static func portalHotkeys() throws {
+        let presses = Presses()
+        try NativeCallbackContext.withScoped(presses) { context in
+            let keys = [
+                LinuxShortcuts.primary, .init(keysym: 0xFFD5, modifiers: 0), .init(keysym: 0xFFD2, modifiers: 0)
+            ]
+            let bound = try LinuxShortcutAssignment.bind(keys, x11: false, callback: { event, context in
+                NativeCallbackContext<Presses>.resolve(context)?.append(event)
+            }, context: context)
+            defer { jsti_shortcuts_stop() }
+            try require(bound.map(\.assigned) == [true, true, false], "portal partial assignment was not reported")
+            try require(
+                bound[0].detail == "Ctrl+Alt+Space" && bound[1].detail == "Ctrl+F24" && !bound[2].detail.isEmpty,
+                "the portal's actual triggers or refusal were lost"
+            )
+            for _ in 0..<200 where presses.events.count < 4 { Thread.sleep(forTimeInterval: 0.01) }
+            try require(presses.events == [1, 0, 1, 0], "portal shortcut events were \(presses.events)")
+        }
+        print("GlobalShortcuts: combined overlapping keys, ignored an unassigned key and received a separate tap.")
+    }
+
     /// The X11 Ctrl+Alt+Space grab: the script presses the key with XTest once
     /// the grab is in place (signalled by creating JSTI_TEST_READY_FILE).
     static func x11Hotkey(lockStates: Bool = false) throws {
         let readyFile = try environment("JSTI_TEST_READY_FILE")
-        final class Presses: @unchecked Sendable {
-            let lock = NSLock()
-            var events: [Int32] = []
-        }
         let presses = Presses()
         try NativeCallbackContext.withScoped(presses) { context in
-            try LinuxNative.call {
-                jsti_x11_hotkey_start(
-                    LinuxShortcuts.x11Keysym, LinuxShortcuts.x11Modifiers, { pressed, context in
-                        guard let presses = NativeCallbackContext<Presses>.resolve(context) else { return }
-                        presses.lock.withLock { presses.events.append(pressed) }
-                    }, context, $0, $1
-                )
+            let primary = LinuxShortcuts.primary
+            let extra = DesktopShortcutLinuxChord(keysym: 0x6A, modifiers: primary.modifiers)
+            func bind(_ keys: [DesktopShortcutLinuxChord]) throws -> [LinuxShortcutAssignment] {
+                try LinuxShortcutAssignment.bind(keys, x11: true, callback: { event, context in
+                    NativeCallbackContext<Presses>.resolve(context)?.append(event)
+                }, context: context)
             }
+            let bound = try bind(lockStates ? [primary] : [primary, extra, extra])
             defer { jsti_x11_hotkey_stop() }
+            try require(bound.map(\.assigned) == (lockStates ? [true] : [true, true, false]),
+                        "X11 did not register the available shortcuts independently")
             try Data().write(to: URL(fileURLWithPath: readyFile), options: .atomic)
             if lockStates {
                 for phase in 0...5 {
-                    try x11HotkeyPhase(phase, prefix: readyFile) { presses.lock.withLock { presses.events } }
+                    try x11HotkeyPhase(phase, prefix: readyFile) { presses.events }
                 }
             } else {
-                for _ in 0..<1_000 where presses.lock.withLock({ presses.events.count }) < 2 {
-                    Thread.sleep(forTimeInterval: 0.01)
-                }
+                try x11Overlap(readyFile, presses: presses)
+                try require(try bind([primary]).first?.assigned == true, "removing the extra lost the primary")
+                try Data().write(to: URL(fileURLWithPath: readyFile + ".removed"), options: .atomic)
+                for _ in 0..<1_000 where presses.events.count < 6 { Thread.sleep(forTimeInterval: 0.01) }
             }
         }
-        let events = presses.lock.withLock { presses.events }
-        let expected: [Int32] = Array([[Int32]](repeating: [1, 0], count: lockStates ? 5 : 1).joined())
+        let events = presses.events
+        let expected: [Int32] = Array([[Int32]](repeating: [1, 0], count: lockStates ? 5 : 3).joined())
         try require(events == expected, "the grab reported \(events), expected \(expected)")
         print(lockStates
             ? "X11 shortcut: extra Shift refused; five exact presses/releases survived CapsLock/NumLock states."
-            : "X11 shortcut: Ctrl+Alt+Space grab reported one press and one release.")
+            : "X11 shortcuts: overlapping hold, extra tap and primary after removal worked.")
+    }
+
+    private static func x11Overlap(_ prefix: String, presses: Presses) throws {
+        let held = prefix + ".held"
+        for _ in 0..<1_000 where !FileManager.default.fileExists(atPath: held) { Thread.sleep(forTimeInterval: 0.01) }
+        try require(FileManager.default.fileExists(atPath: held), "the overlapping key was not pressed")
+        for _ in 0..<100 where presses.events.isEmpty { Thread.sleep(forTimeInterval: 0.01) }
+        Thread.sleep(forTimeInterval: 0.08)
+        try require(presses.events == [1], "the first release ended the overlapping hold: \(presses.events)")
+        try Data().write(to: URL(fileURLWithPath: prefix + ".ack"), options: .atomic)
+        for _ in 0..<1_000 where presses.events.count < 4 { Thread.sleep(forTimeInterval: 0.01) }
+        try require(presses.events == [1, 0, 1, 0], "the extra tap was not delivered: \(presses.events)")
     }
 
     private static func x11HotkeyPhase(_ phase: Int, prefix: String, events: () -> [Int32]) throws {

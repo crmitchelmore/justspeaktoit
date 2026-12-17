@@ -10,6 +10,8 @@
 /* General > Output, and Keyboard > Shortcut. */
 GtkWidget *output_group(void);
 GtkWidget *shortcut_group(void);
+GtkWidget *transcription_hotkeys_group(void);
+void transcription_hotkeys_set_idle(gboolean idle);
 /* The Setup card's text output line, e.g. "Paste into the focused app · clipboard restored". */
 gchar *output_summary(void);
 /* The shortcut row's hint, or NULL. */

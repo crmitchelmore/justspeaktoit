@@ -2,7 +2,18 @@ import Foundation
 import SpeakCore
 import SpeakDesktop
 import SpeakDesktopHost
+import SpeakDesktopNativeBindings
 import CLinuxSupport
+
+func linuxTranscriptionEdit(
+    _ edit: JSTITranscriptionEdit, _ context: UnsafeMutableRawPointer?,
+    _ error: UnsafeMutablePointer<CChar>?, _ capacity: Int
+) -> Int32 {
+    guard let holder = NativeCallbackContext<LinuxEventContext>.resolve(context) else { return -1 }
+    return holder.transcriptionEditor.submit(edit, holder: holder, error: error, capacity: capacity) {
+        try await LinuxWindow.configureActionShortcuts(holder)
+    }
+}
 
 final class LinuxActionShortcutEditorState: @unchecked Sendable {
     static let shared = LinuxActionShortcutEditorState()
@@ -54,7 +65,11 @@ func linuxActionShortcutEdit(_ wire: String, holder: LinuxEventContext) {
     let edit = base.editingLinux(
         request.rows, runnable: runnable,
         blocking: { action, chord in
-            linuxShortcutBlocker(chord, isGlobal: globals[action] == true)
+            if let key = DesktopShortcutBinding(linux: chord, isGlobal: false, isEnabled: true)?.windowsChord,
+               holder.transcriptionEditor.reserves(key) {
+                return "an additional transcription hotkey"
+            }
+            return linuxShortcutBlocker(chord, isGlobal: globals[action] == true)
         },
         warning: { action, chord in
             guard globals[action] != true, chord.modifiers == DesktopShortcutLinuxChord.control,
@@ -77,8 +92,7 @@ func linuxActionShortcutEdit(_ wire: String, holder: LinuxEventContext) {
 }
 
 private func linuxShortcutBlocker(_ chord: DesktopShortcutLinuxChord, isGlobal: Bool) -> String? {
-    let dictation = DesktopShortcutLinuxChord(keysym: LinuxShortcuts.x11Keysym, modifiers: LinuxShortcuts.x11Modifiers)
-    if chord == dictation { return "the Linux dictation shortcut" }
+    if chord == LinuxShortcuts.primary { return "the Linux dictation shortcut" }
     if isGlobal, LinuxHostPlatform.session.displayServer == .x11, !DesktopLinuxGlobalShortcutPlan.isSafe(chord) {
         return "ordinary typing (global actions need Ctrl or Alt, or F13-F24)"
     }

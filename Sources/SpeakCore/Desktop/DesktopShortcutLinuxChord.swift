@@ -43,8 +43,12 @@ public struct DesktopShortcutLinuxChord: Hashable, Sendable {
         if modifiers & Self.control != 0 { parts.append("Ctrl") }
         if modifiers & Self.alt != 0 { parts.append("Alt") }
         if modifiers & Self.shift != 0 { parts.append("Shift") }
-        parts.append(DesktopShortcutKey.all.first { $0.linuxKeysym == keysym }?.name
-            ?? String(format: "Key 0x%X", keysym))
+        if (0xFFD2...0xFFD5).contains(keysym) {
+            parts.append("F\(keysym - 0xFFBE + 1)")
+        } else {
+            parts.append(DesktopShortcutKey.all.first { $0.linuxKeysym == keysym }?.name
+                ?? String(format: "Key 0x%X", keysym))
+        }
         return parts.joined(separator: "+")
     }
 }

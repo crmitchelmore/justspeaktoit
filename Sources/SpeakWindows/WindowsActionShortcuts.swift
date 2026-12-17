@@ -2,12 +2,17 @@ import Foundation
 import SpeakDesktop
 import SpeakCore
 import SpeakDesktopHost
+import SpeakDesktopNativeBindings
 import CWindowsSupport
 
 extension WindowsHostPlatform {
-    /// Windows applies the Mac's action shortcuts, so import and export report
-    /// them as supported rather than preserved.
-    package static var shortcutConfigurationKeys: Set<String> { [DesktopShortcutBindings.preferenceKey] }
+    package static var shortcutConfigurationKeys: Set<String> {
+        [DesktopShortcutBindings.preferenceKey, DesktopTranscriptionHotKeys.preferenceKey]
+    }
+
+    package static func primaryShortcut(_ settings: WindowsHotKeySettings) -> DesktopShortcutWindowsChord {
+        .init(modifiers: settings.modifiers, virtualKey: settings.virtualKey)
+    }
 }
 
 /// Exhaustive Windows projection of the shared action catalogue.
@@ -163,9 +168,13 @@ extension WindowsNative {
     /// back to the defaults when a hand-edited value cannot be shown.
     @discardableResult
     static func configureActionShortcuts(_ holder: WindowsEventContext) async -> Bool {
-        let bindings = await holder.controller.shortcutBindings
+        let saved = await holder.controller.transcriptionHotKeys
+        let bindings = saved.actions
         let hotKey = await holder.controller.hotKeySettings()
         let context = holder.callbackContext
+        guard holder.transcriptionEditor.present(saved, context: context, callback: windowsTranscriptionEdit) else {
+            return false
+        }
         WindowsActionShortcutState.shared.update(bindings: bindings, hotKey: hotKey)
         if applyActionShortcuts(bindings, context: context) { return true }
         WindowsActionShortcutState.shared.update(bindings: .defaults)
@@ -213,6 +222,18 @@ extension WindowsNative {
     }
 }
 
+private func windowsTranscriptionEdit(
+    _ edit: JSTITranscriptionEdit, _ context: UnsafeMutableRawPointer?,
+    _ error: UnsafeMutablePointer<CChar>?, _ capacity: Int
+) -> Int32 {
+    guard let holder = NativeCallbackContext<WindowsEventContext>.resolve(context) else { return -1 }
+    return holder.transcriptionEditor.submit(edit, holder: holder, error: error, capacity: capacity) {
+        guard await WindowsNative.configureActionShortcuts(holder) else {
+            throw WindowsNativeError(message: "The saved shortcuts could not be activated.")
+        }
+    }
+}
+
 /// The native dialog's check and save, on the UI thread. The rows are checked
 /// against the last configured bindings; an accepted save joins the settings
 /// queue, and a failed write puts the saved shortcuts back.
@@ -236,7 +257,10 @@ func actionShortcutsCheck( // swiftlint:disable:this function_parameter_count
     }
     let edit = base.editing(
         edited, runnable: WindowsActionShortcutRun.runnable,
-        blocking: { _, chord in WindowsActionShortcuts.dictationOwner(hotKey, chord) },
+        blocking: { _, chord in
+            holder.transcriptionEditor.reserves(chord) ? "an additional transcription hotkey"
+                : WindowsActionShortcuts.dictationOwner(hotKey, chord)
+        },
         warning: { action, chord in
             let global = edited.first { $0.action == action }?.isGlobal == true
             return global && WindowsActionShortcuts.canBeGlobal(action)

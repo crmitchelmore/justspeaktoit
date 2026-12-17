@@ -5,6 +5,7 @@
 #include "LinuxWindowDashboardState.h"
 #include "LinuxWindowHistoryPage.h"
 #include "LinuxWindowModelsPage.h"
+#include "LinuxWindowOutputPage.h"
 #include "LinuxWindowStoragePage.h"
 
 void emit(gint32 event, const char *text, gint32 index) {
@@ -15,6 +16,7 @@ void emit(gint32 event, const char *text, gint32 index) {
 void refresh_actions(void) {
     gboolean idle = ui.state == JSTI_STATE_IDLE;
     jsti_action_shortcut_editor_set_idle(idle);
+    transcription_hotkeys_set_idle(idle);
     jsti_api_keys_set_idle(idle);
     gchar *text = displayed_transcript();
     gboolean has_text = text != NULL && text[0] != '\0';

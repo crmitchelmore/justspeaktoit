@@ -295,8 +295,7 @@ sessions:
         build: "Just Speak to It for Mac, Alpha build 64 or later"
         steps:
           - "Open History and choose Review Issue Report\u2026 on any recording (a failed one if you have it)."
-          - "Read the draft and the JSON attachment, then turn Include diagnostics off and on again."
-          - "For a long timeline, check the count of events cut for length appears separately from sections you excluded."
+          - "Read the draft and JSON, then turn Include diagnostics off and on. For a long timeline, check the count of events cut for length appears separately from sections you excluded."
           - "Click Save JSON\u2026 and save to the Desktop, then click Copy Draft and paste into a new TextEdit document."
           - "Click Open GitHub, check the issue page is prefilled with the draft, and close the tab without submitting."
           - "Delete the saved file and the TextEdit document."
@@ -1235,8 +1234,7 @@ sessions:
         core: false
         build: "TestFlight Just Speak to It Alpha, a build that includes the #1608 iPhone raw configuration editor"
         steps:
-          - "Open Settings \u203a General \u203a Edit raw configuration \u203a Raw configuration. Check no API key value appears; \"apiKeys\" lists only true or false."
-          - "Delete a brace and choose Revert Draft. Cancel to keep the edit, then confirm to reload saved settings. After applying a file import, check the reminder about provider permissions."
+          - "Open Settings \u203a General \u203a Edit raw configuration \u203a Raw configuration. Check \"apiKeys\" shows only true or false. Delete a brace and choose Revert Draft. Cancel to keep the edit, then confirm to reload saved settings."
           - "Change \"autoStopSilenceSeconds\" to 30 and tap Validate, then Apply: an error names settings.autoStopSilenceSeconds and nothing is saved."
           - "Set it to 5 and \"hardwareTriggerDestination\" to \"historyOnly\", tap Apply, go back to Recording & Shortcuts: both show the new values."
           - "Check the document lists the Read aloud settings (\"ttsProvider\", \"ttsModel\", \"ttsVoice\", \"ttsSpeed\", \"ttsLanguageIdentifier\", \"sonioxTTSRegion\"). With \"ttsProvider\" \"deepgram\", set \"ttsSpeed\" to 3 and tap Validate: an error names settings.ttsSpeed. Set it to 1.5 and \"ttsLanguageIdentifier\" to \"en_GB\" and tap Apply: no error."

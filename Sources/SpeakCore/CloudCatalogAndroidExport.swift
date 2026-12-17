@@ -133,10 +133,9 @@ public enum CloudCatalogAndroidExport {
 
     private struct Cleanup: Encodable {
         let provider, model, systemPrompt: String
-        /// The section that ends a prompt built on the user's own base prompt.
-        let customPromptClosing: String
-        /// Added to the user message for a speaker-labelled transcript.
-        let speakerTurnsRule: String
+        /// The section that ends a prompt built on the user's own base prompt, and the rule added to the
+        /// user message for a speaker-labelled transcript.
+        let customPromptClosing, speakerTurnsRule: String
     }
 
     /// `VoiceEditPolicy`'s prompt and the instruction words that keep requested formatting, so the

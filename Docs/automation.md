@@ -548,7 +548,7 @@ of the client's PATH (replace `<you>` with your user name, or use
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
-| `transcribe_file` | `path` (required), `timeout_seconds` | Transcript text |
+| `transcribe_file` | `path` (required, 1–4096 characters), `timeout_seconds` | Transcript text |
 | `get_history` | `limit` (1–200, default 10) | Recent transcriptions, newest first |
 | `start_dictation` | Optional `source`: `mic` (default), `system` or `both` (system and mixed capture on macOS 14.2+, Windows and Linux) | Confirmation once the session is live |
 | `stop_dictation` | — | Transcript of the finished session |
@@ -558,6 +558,12 @@ of the client's PATH (replace `<you>` with your user name, or use
 | `list_voices` | `provider` | Providers, voices and models `speak_text` can use, marking the app's voice |
 | `get_configuration` | `keys`, `prefix` | Current settings, their schema (type, default, allowed values or range, platforms) and which API keys are stored |
 | `set_configuration` | `changes` (required object), `dry_run` | What changed or would change, ignored keys and warnings |
+
+For `transcribe_file`, provide the absolute path to a local audio file. The app
+checks the file size before dispatch and accepts up to 512 MiB (536870912 bytes);
+the provider may impose a lower limit. For both `transcribe_file` and `speak_text`,
+`timeout_seconds` must be positive. The app caps values above 3600 rather than
+rejecting them.
 
 Every tool also returns `structuredContent` with the same fields as the CLI's
 `--json` `data` object.

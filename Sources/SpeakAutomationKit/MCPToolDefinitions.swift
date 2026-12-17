@@ -1,6 +1,11 @@
 import SpeakCore
 
 extension MCPRequestHandler {
+    private static let cappedTimeout: MCPJSONValue = [
+        "type": "number", "exclusiveMinimum": 0,
+        "description": .string("Positive deadline in seconds, capped at \(Int(AutomationLimits.maxTimeout)).")
+    ]
+
     static let toolDefinitions: [MCPToolDefinition] = [
         MCPToolDefinition(
             name: AutomationCommand.awaitTranscript.rawValue,
@@ -28,8 +33,15 @@ extension MCPRequestHandler {
             inputSchema: [
                 "type": "object",
                 "properties": [
-                    "path": ["type": "string", "description": "Absolute path to an audio file."],
-                    "timeout_seconds": ["type": "number", "description": "Deadline in seconds."]
+                    "path": [
+                        "type": "string", "minLength": 1, "maxLength": .integer(Int64(AutomationLimits.maxPathLength)),
+                        "description": .string(
+                            "Absolute audio file path (up to \(AutomationLimits.maxPathLength) characters). "
+                                + "The app accepts up to \(AutomationLimits.maxAudioFileBytes) bytes; "
+                                + "providers may allow less."
+                        )
+                    ],
+                    "timeout_seconds": Self.cappedTimeout
                 ],
                 "required": ["path"]
             ]
@@ -109,7 +121,7 @@ extension MCPRequestHandler {
                     "language": ["type": "string", "description": "automatic or a voice language ID, e.g. en-US."],
                     "path": ["type": "string", "description": "Audio file to write (.wav, .mp3 or .m4a)."],
                     "play": ["type": "boolean", "description": "Play aloud. Defaults to true without a path."],
-                    "timeout_seconds": ["type": "number", "description": "Deadline in seconds."]
+                    "timeout_seconds": Self.cappedTimeout
                 ],
                 "required": ["text"]
             ]

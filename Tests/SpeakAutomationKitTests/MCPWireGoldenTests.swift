@@ -49,15 +49,16 @@ final class MCPWireGoldenTests: XCTestCase {
             + #"nscript"},{"description":"Report app status and the active local capture identity, when present.","i"#
             + #"nputSchema":{"properties":{},"type":"object"},"name":"status"},{"description":"Transcribe a local au"#
             + #"dio file using the user's configured provider.","inputSchema":{"properties":{"path":{"description":""#
-            + #"Absolute path to an audio file.","type":"string"},"timeout_seconds":{"description":"Deadline in seco"#
-            + #"nds.","type":"number"}},"required":["path"],"type":"object"},"name":"transcribe_file"},{"description"#
+            + #"Absolute audio file path (up to 4096 characters). The app accepts up to 536870912 bytes; providers m"#
+            + #"ay allow less.","maxLength":4096,"minLength":1,"type":"string"},"timeout_seconds":{"description":"Po"#
+            + #"sitive deadline in seconds, capped at 3600.","exclusiveMinimum":0,"type":"number"}},"required":["pat"#
+            + #"h"],"type":"object"},"name":"transcribe_file"},{"description"#
             + #"":"Return the most recent transcriptions, newest first.","inputSchema":{"properties":{"limit":{"desc"#
             + #"ription":"How many entries to return (default 10).","maximum":200,"minimum":1,"type":"integer"}},"ty"#
             + #"pe":"object"},"name":"get_history"},{"description":"Start a dictation session in the app. Idempotent"#
             + #" per call id.","inputSchema":{"properties":{"source":{"description":"Audio source: mic (default), sy"#
             + #"stem, or both. System and mixed capture require macOS 14.2+, Windows or Linux.","enum":["mic","syste"#
-            + #"m","both"],"type":"string"}},"type":"ob"#
-            + #"ject"},"name":"start_dictation"},{"descripti"#
+            + #"m","both"],"type":"string"}},"type":"object"},"name":"start_dictation"},{"descripti"#
             + #"on":"Stop the active dictation session and return its transcript.","inputSchema":{"properties":{},"t"#
             + #"ype":"object"},"name":"stop_dictation"},{"description":"Speak text aloud with the app's voices, or s"#
             + #"ave it as an audio file. Returns once playback finishes and the file is complete.","inputSchema":{"p"#
@@ -69,7 +70,8 @@ final class MCPWireGoldenTests: XCTestCase {
             + #" ID or name from list_voices.","type":"string"},"quality":{"enum":["standard","high","highest"],"typ"#
             + #"e":"string"},"speed":{"description":"Speaking rate; 1 is normal. Checked against the voice.","maximu"#
             + #"m":4,"minimum":0.25,"type":"number"},"text":{"description":"The text to speak.","maxLength":100000,""#
-            + #"type":"string"},"timeout_seconds":{"description":"Deadline in seconds.","type":"number"},"voice":{"d"#
+            + #"type":"string"},"timeout_seconds":{"description":"Positive deadline in seconds, capped at 3600.","ex"#
+            + #"clusiveMinimum":0,"type":"number"},"voice":{"d"#
             + #"escription":"Voice ID or name from list_voices. Omit for the app's selected voice. The \"system\" vo"#
             + #"ice and fallback when unconfigured require an on-device voice.","type":"string"}},"required":["text""#
             + #"],"type":"object"},"name":"speak_text"},{"de"#

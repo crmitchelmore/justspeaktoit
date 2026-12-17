@@ -47,6 +47,8 @@ typedef struct HistoryPage {
     GtkButton *speakers_button;
     gchar *speakers_id;
     gchar *speakers;
+    /* Names from recent History, newline-separated, offered by Name speakers. */
+    gchar *speaker_names;
 } HistoryPage;
 
 #pragma GCC visibility push(hidden)

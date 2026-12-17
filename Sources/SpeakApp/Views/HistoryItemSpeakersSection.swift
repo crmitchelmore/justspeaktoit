@@ -10,6 +10,10 @@ struct HistoryItemSpeakersSection: View {
     var body: some View {
         let speakers = item.transcriptSpeakers
         if !speakers.isEmpty {
+            // Names from recent History, so a regular colleague is one click away.
+            let recent = SpeakerNameMemory.recentNames(
+                from: environment.history.items.prefix(200).map(\.transcriptSpeakers)
+            ).filter { !speakers.contains($0) }
             VStack(alignment: .leading, spacing: 8) {
                 Label("Speakers", systemImage: "person.2.wave.2")
                     .font(.subheadline.weight(.semibold))
@@ -17,7 +21,7 @@ struct HistoryItemSpeakersSection: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 ForEach(Array(speakers.enumerated()), id: \.element) { index, label in
-                    SpeakerNameField(label: label, index: index) { name in
+                    SpeakerNameField(label: label, index: index, recentNames: recent) { name in
                         Task { await environment.history.renameSpeaker(label, to: name, in: item) }
                     }
                 }
@@ -31,6 +35,7 @@ struct HistoryItemSpeakersSection: View {
 private struct SpeakerNameField: View {
     let label: String
     let index: Int
+    let recentNames: [String]
     let rename: (String) -> Void
     @State private var name = ""
 
@@ -48,6 +53,18 @@ private struct SpeakerNameField: View {
                 .accessibilityLabel("Mark \(label) as you")
                 .accessibilityIdentifier("history.speakers.you.\(index)")
                 .speakTooltip("Label this speaker as you.")
+            if !recentNames.isEmpty {
+                Menu("Recent") {
+                    ForEach(recentNames, id: \.self) { recent in
+                        Button(recent) { name = recent; commit() }
+                    }
+                }
+                .controlSize(.small)
+                .fixedSize()
+                .accessibilityLabel("Recent names for \(label)")
+                .accessibilityIdentifier("history.speakers.recent.\(index)")
+                .speakTooltip("Use a name from earlier recordings.")
+            }
         }
         .onAppear { name = label }
         .onChange(of: label) { _, newLabel in name = newLabel }

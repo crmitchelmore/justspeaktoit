@@ -34,3 +34,15 @@ extension DesktopHostController {
         }
     }
 }
+
+extension DesktopHostPlatform {
+    package static func historySpeakerNames(_ names: [String]) {}
+}
+
+extension DesktopHostController {
+    /// Names from the newest 200 records, offered by Name speakers.
+    func publishSpeakerNames() {
+        let recent = history.values.sorted { $0.createdAt > $1.createdAt }.prefix(200).map(\.transcriptSpeakers)
+        Platform.historySpeakerNames(SpeakerNameMemory.recentNames(from: Array(recent)))
+    }
+}

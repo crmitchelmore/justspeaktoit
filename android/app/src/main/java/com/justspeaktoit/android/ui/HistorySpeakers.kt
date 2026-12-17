@@ -31,12 +31,12 @@ import com.justspeaktoit.android.history.HistoryEntry
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HistorySpeakers(entry: HistoryEntry, onRename: (label: String, name: String) -> Unit) {
-    // Only imported files are labelled here, by a model that tells speakers apart; that keeps names
-    // editable after every `Speaker N` label has been named.
-    val speakers = SpeakerTranscript.namingCandidates(
-        entry.rawText, entry.text, knownMultiSpeaker = SpeakerTranscript.labelsSpeakers(entry.model),
-    )
+internal fun HistorySpeakers(
+    entry: HistoryEntry,
+    recentNames: List<String>,
+    onRename: (label: String, name: String) -> Unit,
+) {
+    val speakers = entrySpeakers(entry)
     if (speakers.isEmpty()) return
     var renaming by rememberSaveable(entry.id) { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -55,15 +55,21 @@ internal fun HistorySpeakers(entry: HistoryEntry, onRename: (label: String, name
         }
     }
     renaming?.let { label ->
-        SpeakerNameDialog(label, onDismiss = { renaming = null }) { name ->
+        SpeakerNameDialog(label, recentNames.filter { it !in speakers }, onDismiss = { renaming = null }) { name ->
             renaming = null
             onRename(label, name)
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SpeakerNameDialog(label: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun SpeakerNameDialog(
+    label: String,
+    recentNames: List<String>,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
     var name by rememberSaveable(label) { mutableStateOf(label) }
     val valid = SpeakerTranscript.validName(name)
     AlertDialog(
@@ -84,6 +90,18 @@ private fun SpeakerNameDialog(label: String, onDismiss: () -> Unit, onSave: (Str
                     enabled = label != SpeakerTranscript.YOU_NAME,
                     modifier = Modifier.testTag(AutomationIds.HISTORY_SPEAKER_YOU),
                 ) { Text(stringResource(R.string.history_speaker_you)) }
+                if (recentNames.isNotEmpty()) {
+                    Text(stringResource(R.string.history_speaker_recent), style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        recentNames.forEach { recent ->
+                            AssistChip(
+                                onClick = { onSave(recent) },
+                                label = { Text(recent) },
+                                modifier = Modifier.testTag(AutomationIds.historySpeakerRecent(recent)),
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -96,3 +114,15 @@ private fun SpeakerNameDialog(label: String, onDismiss: () -> Unit, onSave: (Str
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
+
+// Only imported files are labelled here, by a model that tells speakers apart; that keeps names
+// editable after every `Speaker N` label has been named.
+private fun entrySpeakers(entry: HistoryEntry): List<String> = SpeakerTranscript.namingCandidates(
+    entry.rawText, entry.text, knownMultiSpeaker = SpeakerTranscript.labelsSpeakers(entry.model),
+)
+
+/** Names given in recent History (`SpeakerNameMemory` in SpeakCore), newest first, without labels or You. */
+internal fun recentSpeakerNames(entries: List<HistoryEntry>, limit: Int = 8): List<String> =
+    entries.asSequence().take(200).flatMap { entrySpeakers(it).asSequence() }
+        .filter { !SpeakerTranscript.isProviderLabel(it) && it != SpeakerTranscript.YOU_NAME }
+        .distinct().take(limit).toList()

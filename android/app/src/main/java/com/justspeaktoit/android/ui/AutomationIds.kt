@@ -56,6 +56,7 @@ object AutomationIds {
     const val HISTORY_SPEAKER_NAME = "history.speaker.name"
     const val HISTORY_SPEAKER_SAVE = "history.speaker.save"
     const val HISTORY_SPEAKER_YOU = "history.speaker.you"
+    fun historySpeakerRecent(name: String) = "history.speaker.recent.$name"
     const val SETTINGS_BACK = "settings.back"
     const val SETTINGS_SPOKEN_FORMATTING = "settings.spokenFormatting"
     fun dictationStyle(id: String) = "settings.dictationStyle.$id"

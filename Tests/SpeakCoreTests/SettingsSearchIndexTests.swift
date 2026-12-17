@@ -16,6 +16,14 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertEqual(macIndex.search("trig").first?.entry.id, "shortcuts.triggerKey")
     }
 
+    func testSearch_titleHitStillScoresRemainingKeywords() {
+        let hit = macIndex.search("MICROPHONE -- headset").first
+        XCTAssertEqual(hit?.entry.id, "general.microphone")
+        XCTAssertEqual(hit?.matchedKeyword, "headset")
+        XCTAssertEqual(hit?.score, 170)
+        XCTAssertTrue(macIndex.completions(for: "auto / stop on").contains("auto-stop on silence"))
+    }
+
     func testSearch_keywordAndSynonymFindsSettingByIntent() {
         let escape = macIndex.search("discard recording")
         XCTAssertEqual(escape.first?.entry.id, "shortcuts.activation")
@@ -77,6 +85,9 @@ final class SettingsSearchIndexTests: XCTestCase {
         XCTAssertTrue(SettingsSearchIndex.isWithin(1, "colour", "color"))
         XCTAssertFalse(SettingsSearchIndex.isWithin(1, "colour", "clr"))
         XCTAssertTrue(SettingsSearchIndex.isWithin(2, "microphnoe", "microphone"))
+        XCTAssertFalse(SettingsSearchIndex.isWithin(1, "microphnoe", "microphone"))
+        XCTAssertTrue(SettingsSearchIndex.isWithin(1, "a🐈", "a"))
+        XCTAssertTrue(SettingsSearchIndex.isWithin(1, "a", ""))
     }
 }
 

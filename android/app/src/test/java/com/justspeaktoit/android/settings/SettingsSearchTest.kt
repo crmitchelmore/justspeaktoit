@@ -18,6 +18,16 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun titleHitStillScoresRemainingKeywords() {
+        val hit = index.search("TRANSCRIPTS -- grammar").first()
+        assertEquals("android.cleanup", hit.entry.id)
+        assertEquals("grammar", hit.matchedKeyword)
+        assertEquals(170, hit.score)
+        assertTrue(index.completions("post / pro").contains("post-processing"))
+        assertFalse(index.search("transcripts zzqxv").any { it.entry.id == "android.cleanup" })
+    }
+
+    @Test
     fun keywordsSynonymsAndInflectionsFindIntent() {
         assertEquals("android.keepAudio", index.search("keep audio").first().entry.id)
         assertEquals("android.keepAudio", index.search("discard recording").first().entry.id)
@@ -62,6 +72,10 @@ class SettingsSearchTest {
     fun editDistance() {
         assertTrue(SettingsSearchIndex.isWithin(1, "colour", "color"))
         assertFalse(SettingsSearchIndex.isWithin(1, "colour", "clr"))
+        assertTrue(SettingsSearchIndex.isWithin(2, "microphnoe", "microphone"))
+        assertFalse(SettingsSearchIndex.isWithin(1, "microphnoe", "microphone"))
+        assertFalse(SettingsSearchIndex.isWithin(1, "a🐈", "a"))
+        assertTrue(SettingsSearchIndex.isWithin(1, "a", ""))
     }
 }
 

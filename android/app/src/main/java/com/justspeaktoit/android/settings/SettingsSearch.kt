@@ -27,12 +27,14 @@ data class SettingsSearchResult(val entry: SettingsSearchEntry, val score: Int, 
  * every meaningful query word must match.
  */
 class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups: List<List<String>>) {
-    private class Phrase(val original: String, val normalized: String, val words: List<String>)
+    private class Phrase(val original: String) {
+        val words = SettingsSearchIndex.words(original)
+        val normalized = words.joinToString(" ")
+    }
 
     private class Document(val entry: SettingsSearchEntry) {
-        val title = normalize(entry.title)
-        val titleWords = words(entry.title)
-        val keywords = entry.keywords.map { Phrase(it, normalize(it), words(it)) }
+        val title = Phrase(entry.title)
+        val keywords = entry.keywords.map(::Phrase)
         val sectionWords = words(entry.sectionTitle)
         val summaryWords = words(entry.summary)
         val settingKeys = entry.settingKeys.map { it.lowercase() }
@@ -49,8 +51,8 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
     fun entry(id: String): SettingsSearchEntry? = byId[id]?.entry
 
     fun search(query: String, limit: Int = 25): List<SettingsSearchResult> {
-        val normalizedQuery = normalize(query)
-        val all = normalizedQuery.split(' ').filter { it.isNotEmpty() }
+        val all = words(query)
+        val normalizedQuery = all.joinToString(" ")
         val meaningful = all.filter { it !in STOP_WORDS }
         val tokens = meaningful.ifEmpty { all }
         if (tokens.isEmpty()) return emptyList()
@@ -65,7 +67,8 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
         if (normalizedQuery.isEmpty()) return emptyList()
         val seen = mutableSetOf<String>()
         val ranked = mutableListOf<Pair<String, Int>>()
-        fun consider(phrase: String, normalized: String, isTitle: Boolean) {
+        fun consider(phrase: Phrase, isTitle: Boolean) {
+            val normalized = phrase.normalized
             if (normalized == normalizedQuery || normalized in seen) return
             val rank = when {
                 normalized.startsWith(normalizedQuery) -> if (isTitle) 0 else 1
@@ -73,11 +76,11 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
                 else -> return
             }
             seen += normalized
-            ranked += phrase to rank * 1_000 + normalized.length
+            ranked += phrase.original to rank * 1_000 + normalized.length
         }
         for (document in documents) {
-            consider(document.entry.title, document.title, true)
-            for (keyword in document.keywords) consider(keyword.original, keyword.normalized, false)
+            consider(document.title, true)
+            for (keyword in document.keywords) consider(keyword, false)
         }
         return ranked.sortedWith(compareBy({ it.second }, { it.first })).take(limit).map { it.first }
     }
@@ -92,7 +95,7 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
             if (match.hitTitle) titleHits++
             if (keyword == null) keyword = match.keyword
         }
-        if (document.title == query) total += 300 else if (document.title.startsWith(query)) total += 150
+        if (document.title.normalized == query) total += 300 else if (document.title.normalized.startsWith(query)) total += 150
         val exact = document.keywords.firstOrNull { it.normalized == query }
         if (exact != null) {
             total += 120
@@ -108,6 +111,7 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
 
     private fun bestMatch(token: String, document: Document): Match? {
         var best = directMatch(token, document)
+        if (best?.score == 100) return best
         for (synonym in synonyms[token].orEmpty()) {
             val match = directMatch(synonym, document) ?: continue
             val scaled = Match(match.score * 4 / 5, match.keyword, match.hitTitle)
@@ -122,14 +126,14 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
             if (score > (best?.score ?: 0)) best = Match(score, keyword, hitTitle)
         }
         val allowsInfix = token.length >= 3
-        for (word in document.titleWords) {
+        for (word in document.title.words) {
             when {
-                word == token -> offer(100, hitTitle = true)
+                word == token -> return Match(100, null, hitTitle = true)
                 word.startsWith(token) -> offer(80, hitTitle = true)
                 extends(token, word) -> offer(60, hitTitle = true)
             }
         }
-        if (allowsInfix && document.title.contains(token)) offer(40, hitTitle = true)
+        if (allowsInfix && document.title.normalized.contains(token)) offer(40, hitTitle = true)
         for (keyword in document.keywords) {
             for (word in keyword.words) {
                 when {
@@ -147,7 +151,7 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
             val tolerance = if (token.length >= 8) 2 else 1
             val keyword = document.keywords.firstOrNull { phrase -> phrase.words.any { isWithin(tolerance, token, it) } }
             when {
-                document.titleWords.any { isWithin(tolerance, token, it) } -> offer(12, hitTitle = true)
+                document.title.words.any { isWithin(tolerance, token, it) } -> offer(12, hitTitle = true)
                 keyword != null -> offer(10, keyword.original)
             }
         }
@@ -210,8 +214,10 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
 
         fun normalize(text: String): String = words(text).joinToString(" ")
 
+        private val wordSeparator = Regex("[^\\p{L}\\p{N}]+")
+
         fun words(text: String): List<String> =
-            text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+            text.lowercase().split(wordSeparator).filter { it.isNotEmpty() }
 
         /** Whether `token` is an inflection of `word`, such as "cancelled" for "cancel". */
         private fun extends(token: String, word: String): Boolean =
@@ -221,8 +227,8 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
         fun isWithin(tolerance: Int, lhs: String, rhs: String): Boolean {
             if (kotlin.math.abs(lhs.length - rhs.length) > tolerance) return false
             var previous = IntArray(rhs.length + 1) { it }
+            var current = IntArray(rhs.length + 1)
             for (row in lhs.indices) {
-                val current = IntArray(rhs.length + 1)
                 current[0] = row + 1
                 var rowMinimum = current[0]
                 for (column in rhs.indices) {
@@ -231,7 +237,9 @@ class SettingsSearchIndex(val entries: List<SettingsSearchEntry>, synonymGroups:
                     rowMinimum = minOf(rowMinimum, current[column + 1])
                 }
                 if (rowMinimum > tolerance) return false
+                val scratch = previous
                 previous = current
+                current = scratch
             }
             return previous[rhs.length] <= tolerance
         }

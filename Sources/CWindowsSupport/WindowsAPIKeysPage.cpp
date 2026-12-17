@@ -100,7 +100,8 @@ void layout(HWND window) {
     const int bottom = static_cast<int>(bounds.bottom) - margin;
     auto move = [&](int id, int x, int y, int w, int h) { MoveWindow(GetDlgItem(window, id), x, y, w, h, TRUE); };
     const int closeTop = bottom - button;
-    const int statusTop = closeTop - gap - at(44);
+    const int statusHeight = at(66);
+    const int statusTop = closeTop - gap - statusHeight;
     const int actionsTop = statusTop - gap - button;
     const int keyTop = actionsTop - gap - field;
     const int detailHeight = at(88);
@@ -120,7 +121,7 @@ void layout(HWND window) {
     move(validateID, margin + 2 * (actionWidth + gap), actionsTop, actionWidth, button);
     move(balanceID, margin + 3 * (actionWidth + gap), actionsTop, actionWidth, button);
     move(linkID, margin + 4 * (actionWidth + gap), actionsTop, width - 4 * (actionWidth + gap), button);
-    move(statusID, margin, statusTop, width, at(44));
+    move(statusID, margin, statusTop, width, statusHeight);
     move(IDCANCEL, static_cast<int>(bounds.right) - margin - at(100), closeTop, at(100), button);
 }
 

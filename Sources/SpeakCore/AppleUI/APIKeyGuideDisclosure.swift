@@ -14,7 +14,7 @@ public struct APIKeyGuideDisclosure: View {
     public var body: some View {
         if let guide = APIKeyGuidance.guide(for: identifier) {
             let linkID = "api-key-guide-\(identifier)-\(uses.rawValue)"
-            DisclosureGroup("Create a key with minimum access") {
+            DisclosureGroup(APIKeyGuidance.disclosureTitle) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(guide.lines(for: uses).enumerated()), id: \.offset) { _, line in
                         Text(line)

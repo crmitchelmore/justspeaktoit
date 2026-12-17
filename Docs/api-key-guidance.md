@@ -31,7 +31,10 @@ need. The single source is `APIKeyGuidance` in SpeakCore
   (`providerRecommendation`, nil when none is published) and Speak's own advice
   (`APIKeyGuidance.appAdvice`, labelled as Speak's).
 - Replacing a key reuses the same credential identifier, so selected models,
-  prompts and voices stay in place. Guides never contain secrets.
+  prompts and voices stay in place. Removing a saved key does not revoke it
+  at the provider. Apple key cards point to the replacement steps under
+  **Create a key with minimum access**. Editors without that disclosure
+  (including Android) show those steps inline. Guides never contain secrets.
 
 ## Updating
 

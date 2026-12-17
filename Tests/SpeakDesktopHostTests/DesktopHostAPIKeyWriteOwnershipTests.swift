@@ -97,6 +97,15 @@ final class DesktopHostAPIKeyWriteOwnershipTests: XCTestCase {
         XCTAssertEqual(FakeLog.shared.key("cartesia.apiKey"), "synthetic-voice")
     }
 
+    func testConfirmedRemoval_ExplainsProviderRevocationWithoutRevealingTheKey() async {
+        FakeLog.shared.setKey("synthetic-private", name: "cartesia.apiKey")
+        let message = await controller.removeAPIKey(identifier: "cartesia.apiKey")
+        XCTAssertEqual(FakeLog.shared.key("cartesia.apiKey"), "")
+        XCTAssertTrue(message.contains("does not revoke the key at the provider"))
+        XCTAssertTrue(message.contains("revoke the old one"))
+        XCTAssertFalse(message.contains("synthetic-private"))
+    }
+
     func testUnconfirmedPartialRemoval_NeverDisclosesNativeVaultErrorContents() async throws {
         FakeLog.shared.installKeyWriteHook { _, name in
             FakeLog.shared.setKey("", name: name)
@@ -104,6 +113,7 @@ final class DesktopHostAPIKeyWriteOwnershipTests: XCTestCase {
         }
         let message = await controller.removeAPIKey(identifier: "cartesia.apiKey")
         XCTAssertTrue(message.contains("could not be confirmed"))
+        XCTAssertFalse(message.contains("key removed"))
         XCTAssertEqual(FakeLog.shared.key("cartesia.apiKey"), "")
         XCTAssertFalse(message.contains("synthetic-secret"))
         XCTAssertFalse(FakeLog.shared.allStatuses.joined().contains("synthetic-secret"))

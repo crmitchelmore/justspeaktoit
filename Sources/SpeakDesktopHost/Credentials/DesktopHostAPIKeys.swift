@@ -204,7 +204,8 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
         apiKeyCheckFailures.remove(identifier)
         await apiKeyChanged(identifier)
         guard !closed, !Task.isCancelled else { return Self.apiKeysWriteFinishedMessage }
-        return report("\(entry.label) key removed from \(Platform.credentialStoreName).")
+        let removed = "\(entry.label) key removed from \(Platform.credentialStoreName)."
+        return report("\(removed) \(APIKeyGuidance.removalAdvice)")
     }
 
     /// Checks the typed key, or the saved key when nothing is typed. Network

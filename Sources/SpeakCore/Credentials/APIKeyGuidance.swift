@@ -194,9 +194,16 @@ public enum APIKeyGuidance {
         + "expiry you will reliably renew, review it when you review billing, and replace it at once if it may "
         + "have leaked."
 
-    static let replacementAdvice = "Replacing a key: create the new key first, paste it here and save. Speak keeps "
-        + "it under the same name, so your models, prompts and voices stay selected. Then delete the old key "
-        + "at the provider."
+    static let disclosureTitle = "Create a key with minimum access"
+    private static let removalNotice = "This does not revoke the key at the provider."
+    private static let replacementSteps = "Save the new key here first, then revoke the old one at the provider."
+    static let replacementAdvice = "Replacing a key: \(replacementSteps) Speak keeps the new key under the same "
+        + "name, so your models, prompts and voices stay selected."
+
+    package static let removalGuide = "\(removalNotice) For replacement steps, see “\(disclosureTitle)”."
+
+    /// Editors without the full disclosure show the steps in place.
+    package static let removalAdvice = "\(removalNotice) Replacing it? \(replacementSteps)"
 
     public static func guide(for identifier: String) -> APIKeyProviderGuide? {
         guides.first { $0.identifiers.contains(identifier) }

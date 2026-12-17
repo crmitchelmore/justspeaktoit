@@ -243,7 +243,8 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
       guard credentialIdentifier == identifier else { return }
       hasStoredAPIKey = false
       statusIsError = false
-      statusMessage = "Removed Keychain API key for \(settings.voiceStudioKind.displayName)."
+      statusMessage = "Removed Keychain API key for \(settings.voiceStudioKind.displayName). "
+        + APIKeyGuidance.removalAdvice
       onVoicesChanged()
     } catch {
       statusIsError = true

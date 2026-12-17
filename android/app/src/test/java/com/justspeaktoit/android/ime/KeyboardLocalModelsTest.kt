@@ -1,6 +1,8 @@
 package com.justspeaktoit.android.ime
 
 import com.justspeaktoit.android.local.LocalCleanupPrompt
+import com.justspeaktoit.android.local.WhisperModel
+import com.justspeaktoit.android.local.pinnedModel
 import com.justspeaktoit.android.settings.DictationProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +24,14 @@ class KeyboardLocalModelsTest {
         assertEquals(60, KeyboardLocalModels.whisperLimitSeconds(BASE_BYTES))
         assertEquals("Small is app-only", 0, KeyboardLocalModels.whisperLimitSeconds(SMALL_BYTES))
         assertEquals("Turbo is app-only", 0, KeyboardLocalModels.whisperLimitSeconds(TURBO_BYTES))
+    }
+
+    @Test
+    fun testKeyboardDoesNotUseWhisperEstimatesForParakeet() {
+        val small = pinnedModel().copy(bytes = TINY_BYTES)
+        assertEquals(120, KeyboardLocalModels.recordingLimitSeconds(small))
+        assertEquals(0, KeyboardLocalModels.recordingLimitSeconds(small.copy(decoder = WhisperModel.Decoder.ParakeetTDT)))
+        assertEquals(0, KeyboardLocalModels.recordingLimitSeconds(small.copy(decoder = WhisperModel.Decoder.CohereTranscribe)))
     }
 
     @Test

@@ -54,6 +54,7 @@ def download_with_retry(source, timeout, path, limit, oversize):
 
 
 LOCAL_RUNTIME_PINS = HERE.parent / "windows-local-runtime" / "dependencies.json"
+TRANSCRIBE_PIN = json.loads((HERE.parent.parent / "Sources/CLocalASR/Cohere/pin.json").read_text(encoding="utf-8"))
 # The build that supplies each architecture's production executable: the Mac
 # cross-build for x64, the native Windows build for ARM64.
 APPLICATION_HOSTS = {"x64": "Darwin", "arm64": "Windows"}
@@ -258,9 +259,9 @@ def load_microsoft_runtime(bundle_path, lock, log, architecture="x64"):
             "productName": properties.get("ProductName"), "skipped": skipped}
 
 
-# --- local inference runtime (whisper.cpp) -------------------------------------------------
+# --- local inference runtime (whisper.cpp and transcribe.cpp) -------------------------------
 def load_local_runtime(directory, pins_path=LOCAL_RUNTIME_PINS, architecture="x64"):
-    """Authenticate a whisper.cpp runtime build against its manifest and the repository pins.
+    """Authenticate the speech runtime build against its manifest and the repository pins.
 
     The DLLs are built on Windows by scripts/windows-local-runtime/build-whisper-runtime.py.
     Every file must match the manifest's size and SHA-256 and be a native DLL
@@ -279,7 +280,8 @@ def load_local_runtime(directory, pins_path=LOCAL_RUNTIME_PINS, architecture="x6
         raise BundleError("no whisper.cpp runtime is pinned for " + architecture)
     whisper, sdk = pins["whisperCpp"], target["vulkanSdk"]
     expectations = {"runtime": "whisper.cpp", "architecture": architecture, "version": whisper["version"],
-                    "commit": whisper["commit"], "cmakeArguments": target["cmakeArguments"],
+                    "commit": whisper["commit"], "repository": whisper["repository"],
+                    "transcribeCpp": TRANSCRIBE_PIN, "cmakeArguments": target["cmakeArguments"],
                     "pinsSHA256": sha256(pins_bytes.replace(b"\r\n", b"\n")),
                     "vulkanSdk": None if sdk is None else {key: sdk[key] for key in ("version", "sha256", "bytes")}}
     for key, value in expectations.items():
@@ -305,9 +307,12 @@ def load_local_runtime(directory, pins_path=LOCAL_RUNTIME_PINS, architecture="x6
         image = windows_pe.PEImage(data, name)
         if not image.runs_natively_on(architecture) or not image.is_dll:
             raise BundleError("%s is not a native %s DLL (it is %s)" % (name, architecture, image.architecture))
+        cohere = name == "jsti_cohere.dll"
+        source = TRANSCRIBE_PIN if cohere else whisper
         modules[name.lower()] = {"name": name, "bytes": data, "provenance": {
-            "runtime": "whisper.cpp", "version": manifest["version"], "commit": manifest["commit"],
-            "compiler": manifest.get("compiler"), "vulkanSdk": manifest["vulkanSdk"]["version"] if sdk else None,
+            "runtime": "transcribe.cpp" if cohere else "whisper.cpp",
+            "version": source["version"], "commit": source["commit"],
+            "compiler": manifest.get("compiler"), "vulkanSdk": manifest["vulkanSdk"]["version"] if sdk and not cohere else None,
             "builtBy": "scripts/windows-local-runtime/build-whisper-runtime.py"}}
     missing = sorted(set(name.lower() for name in target["requiredModules"]) - set(modules))
     if missing or sum(1 for name in modules if is_variant(name)) < target["minimumCpuVariants"]:
@@ -315,7 +320,10 @@ def load_local_runtime(directory, pins_path=LOCAL_RUNTIME_PINS, architecture="x6
     licence = directory / "runtime" / "LICENSE-whisper.cpp.txt"
     if not licence.is_file() or digest_file(licence) != whisper["licenseSHA256"]:
         raise BundleError("the whisper.cpp licence is missing or differs from its pin")
-    return {"modules": modules, "license": licence.read_bytes(), "manifest": manifest,
+    notices = directory / "runtime" / "LICENSE-transcribe.cpp.txt"
+    if not notices.is_file() or notices.is_symlink() or digest_file(notices) != TRANSCRIBE_PIN["noticesSHA256"]:
+        raise BundleError("the transcribe.cpp notices are missing or differ from their pin")
+    return {"modules": modules, "license": licence.read_bytes(), "transcribeLicense": notices.read_bytes(), "manifest": manifest,
             "manifestSHA256": sha256((directory / "runtime-manifest.json").read_bytes())}
 
 

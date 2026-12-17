@@ -1,8 +1,8 @@
 import Foundation
 
 /// The published Azure Speech and MAI setup guide (`landing-page/mai.html`).
-/// Every platform's transcription model picker links to it while an Azure
-/// model is selected; Docs/azure-speech.md is the source of truth for its content.
+/// The model pickers and Windows Azure resource dialog link to it.
+/// Docs/azure-speech.md is the source of truth for its content.
 public enum AzureSpeechSetupGuide {
     public static let url = URL(string: "https://justspeaktoit.com/mai")!
     public static let linkTitle = "How to set up Azure and MAI"

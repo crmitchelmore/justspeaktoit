@@ -34,7 +34,13 @@ sealed interface ModelInstallState {
     data object Installed : ModelInstallState
 }
 
-data class LocalModelItem<out M : PinnedModel>(val model: M, val state: ModelInstallState)
+data class LocalModelItem<out M : PinnedModel>(
+    val model: M,
+    val state: ModelInstallState,
+    val fitsDevice: Boolean = true,
+) {
+    val usable: Boolean get() = fitsDevice && state == ModelInstallState.Installed
+}
 
 /** Downloaded models as Settings shows them. */
 data class LocalModelsState(
@@ -54,9 +60,9 @@ data class LocalModelsState(
     val selected: LocalModelItem<WhisperModel>?
         get() = models.firstOrNull { it.model.catalogId == selectedId }
 
-    /** Catalogue IDs of the models downloaded and verified on this phone. */
+    /** A restored model below the memory floor can be removed but cannot run. */
     val installedIds: Set<String>
-        get() = models.filter { it.state == ModelInstallState.Installed }.mapTo(mutableSetOf()) { it.model.catalogId }
+        get() = models.filter { it.usable }.mapTo(mutableSetOf()) { it.model.catalogId }
 }
 
 /** Downloaded cleanup models (#1660) as Settings shows them. */
@@ -77,7 +83,7 @@ data class CleanupModelsState(
 
     /** The chosen model is downloaded and offered here, and the runtime loaded. */
     val ready: Boolean
-        get() = runtimeAvailable && selected?.state == ModelInstallState.Installed
+        get() = runtimeAvailable && selected?.usable == true
 }
 
 /** What downloaded cleanup adds to [LocalModelSetup]: its catalogue, its own store and the runtime. */
@@ -108,7 +114,7 @@ class LocalModelSetup(
     fun manager(scope: CoroutineScope, io: CoroutineDispatcher) =
         LocalModelManager(catalog, store, downloader, totalMemoryBytes, network, scope, io)
 
-    /** Cleanup models share the downloader, network rule and memory floor with Whisper models. */
+    /** Cleanup models share the downloader, network rule and memory floor with transcription models. */
     fun cleanupManager(scope: CoroutineScope, io: CoroutineDispatcher) = cleanup?.let {
         LocalModelManager(it.catalog, it.store, downloader, totalMemoryBytes, network, scope, io)
     }
@@ -120,7 +126,7 @@ fun interface NetworkGate {
 }
 
 /**
- * Downloads, verifies and removes pinned models (Whisper for transcription, GGUF for cleanup). Each
+ * Downloads, verifies and removes pinned transcription and cleanup models. Each
  * download runs in [scope] on [io] while the app is open; a stopped one resumes from its partial file
  * next time. State is published through [models].
  */
@@ -163,25 +169,25 @@ class LocalModelManager<M : PinnedModel>(
             val states = disk + kept.mapValues { it.value.state }
             val installed = states.filterValues { it == ModelInstallState.Installed }.keys
             _models.value = PinnedModels.offered(catalog, totalMemoryBytes, installed).map { model ->
-                kept[model.catalogId] ?: LocalModelItem(model, states.getValue(model.catalogId))
+                kept[model.catalogId] ?: LocalModelItem(
+                    model, states.getValue(model.catalogId), model.fitsDevice(totalMemoryBytes),
+                )
             }
         }
     }
 
     fun find(id: String?): M? = PinnedModels.find(catalog, id)
 
-    /** The verified file for [id], or null when that model is not downloaded. Reads the disk. */
-    fun installedFile(id: String): File? = installedModel(id)?.second
-
-    /** [id]'s model and file, or null when that model is not downloaded. Reads the disk. */
-    fun installedModel(id: String): Pair<M, File>? = find(id)?.takeIf(store::isInstalled)?.let { it to store.file(it) }
+    /** [id]'s model and file, or null when it is not downloaded or cannot run here. Reads the disk. */
+    fun installedModel(id: String): Pair<M, File>? =
+        find(id)?.takeIf { it.fitsDevice(totalMemoryBytes) && store.isInstalled(it) }?.let { it to store.file(it) }
 
     fun isInstalled(id: String?): Boolean = find(id)?.let(store::isInstalled) == true
 
     /** Starts or resumes [id]'s download, unless one is running or the network does not allow it. */
     @OptIn(DelicateCoroutinesApi::class) // CoroutineStart.ATOMIC; see the job below.
     fun download(id: String, allowMobileData: Boolean) {
-        val model = find(id) ?: return
+        val model = find(id)?.takeIf { it.fitsDevice(totalMemoryBytes) } ?: return
         if (jobs[id]?.isActive == true) return
         if (!network.canDownload(allowMobileData)) {
             set(id, ModelInstallState.WaitingForWifi)

@@ -188,11 +188,15 @@ def assemble(application, swift, microsoft, licenses, app_license, policy, lock,
                       "provenance": {"url": entry["url"], "license": entry["license"], "covers": entry["covers"]}})
         license_names.append(entry["name"])
     if local_runtime:
-        entries["licenses/LICENSE-whisper.cpp.txt"] = local_runtime["license"]
-        files.append({"path": "licenses/LICENSE-whisper.cpp.txt", "bytes": len(local_runtime["license"]),
-                      "sha256": sha256(local_runtime["license"]), "source": "license",
-                      "provenance": {"url": local_runtime["manifest"]["repository"], "license": "MIT",
-                                     "covers": "whisper.cpp and ggml runtime DLLs"}})
+        sources = [("whisper.cpp", local_runtime["license"], local_runtime["manifest"])]
+        if "transcribeCpp" in local_runtime["manifest"]:
+            sources.append(("transcribe.cpp", local_runtime["transcribeLicense"], local_runtime["manifest"]["transcribeCpp"]))
+        for name, text, pin in sources:
+            path = "licenses/LICENSE-" + name + ".txt"
+            entries[path] = text
+            files.append({"path": path, "bytes": len(text), "sha256": sha256(text), "source": "license",
+                          "provenance": {"url": pin["repository"], "license": "MIT",
+                                         "covers": name + " and its bundled dependencies"}})
     app_license_name = "LICENSE-JustSpeakToIt.txt"
     generated = {
         "licenses/" + app_license_name: app_license,
@@ -246,7 +250,7 @@ def assemble(application, swift, microsoft, licenses, app_license, policy, lock,
             "localInferenceRuntime": None if not local_runtime else {
                 key: local_runtime["manifest"].get(key)
                 for key in ("runtime", "architecture", "version", "commit", "repository", "cmakeArguments", "compiler",
-                            "vulkanSdk")
+                            "vulkanSdk", "transcribeCpp")
             } | {"manifestSHA256": local_runtime["manifestSHA256"],
                  "modules": sorted(name for name in local_files if name.lower() in local_runtime["modules"])},
         },

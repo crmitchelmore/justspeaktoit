@@ -20,6 +20,7 @@ struct HistoryItemRow: View {
     var onSendToMac: (() -> Void)?
     /// Renames a speaker label (`label`, `name`) in this entry's transcripts.
     var onRenameSpeaker: ((String, String) -> Void)?
+    var recentSpeakerNames: [String] = []
     @State private var isExpanded = false
 
     var body: some View {
@@ -46,7 +47,10 @@ struct HistoryItemRow: View {
             }
 
             if let onRenameSpeaker, !isReprocessing, !item.transcriptSpeakers.isEmpty {
-                HistorySpeakersMenu(speakers: item.transcriptSpeakers, itemID: item.id, onRename: onRenameSpeaker)
+                HistorySpeakersMenu(
+                    speakers: item.transcriptSpeakers, itemID: item.id, recentNames: recentSpeakerNames,
+                    onRename: onRenameSpeaker
+                )
             }
 
             let details = item.sessionDetails

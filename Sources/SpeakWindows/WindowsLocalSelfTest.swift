@@ -68,9 +68,9 @@ enum WindowsLocalSelfTest {
         return true
     }
 
-    /// `--local-transcription-self-test <wav> --expect <phrase> [--model <catalogue id>]`:
+    /// `--local-transcription-self-test <wav> --expect <phrase> [--model <catalogue id>] [--language <code>]`:
     /// downloads (or reuses) the pinned model through the app's own installer
-    /// into `JSTI_LOCAL_MODEL_DIRECTORY`, loads the bundled whisper.cpp runtime
+    /// into `JSTI_LOCAL_MODEL_DIRECTORY`, loads the bundled runtime
     /// and transcribes the WAV. Needs network on first use.
     static func transcribe(arguments: [String]) async throws {
         func value(after flag: String) -> String? {
@@ -97,7 +97,8 @@ enum WindowsLocalSelfTest {
         let runtime = try WindowsWhisperRuntime.open(allowGPU: allowGPU)
         let started = Date()
         let result = try await DesktopLocalTranscription.transcribe(
-            audioURL: URL(fileURLWithPath: audio), model: spec, modelFile: file, language: "en",
+            audioURL: URL(fileURLWithPath: audio), model: spec, modelFile: file,
+            language: value(after: "--language") ?? "en",
             recognizer: WindowsWhisperRecognizer(runtime: runtime)
         )
         let elapsed = Date().timeIntervalSince(started)
@@ -123,7 +124,8 @@ enum WindowsLocalSelfTest {
         let samples = [Float](repeating: 0.1, count: 16_000)
         let cancelled = Task {
             try await runtime.transcribe(
-                samples: samples, modelFile: file, modelSHA256: spec.artifact.sha256, language: nil
+                samples: samples, modelFile: file, modelSHA256: spec.artifact.sha256, language: "en",
+                decoder: spec.decoder
             )
         }
         cancelled.cancel()
@@ -135,7 +137,8 @@ enum WindowsLocalSelfTest {
         // for another digest, and bytes that do not match are never used.
         do {
             _ = try await runtime.transcribe(
-                samples: samples, modelFile: file, modelSHA256: String(repeating: "0", count: 64), language: nil
+                samples: samples, modelFile: file, modelSHA256: String(repeating: "0", count: 64), language: "en",
+                decoder: spec.decoder
             )
             throw WindowsNativeError(message: "A model whose bytes do not match the digest was used.")
         } catch DesktopLocalTranscriptionError.modelDoesNotMatchDigest {}

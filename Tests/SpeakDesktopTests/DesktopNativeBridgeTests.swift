@@ -87,6 +87,16 @@ final class DesktopNativeBridgeTests: XCTestCase {
             samples: [0], modelFile: URL(fileURLWithPath: "/ok"), modelSHA256: "digest", language: "en"
         )
         XCTAssertEqual(text, "transcript")
+        let parakeet = try XCTUnwrap(WhisperCppModels.model(forCatalogueID: FluidAudioLocalModels.parakeetTDTv3ID))
+        let batch = try await DesktopNativeWhisperRecognizer(runtime: runtime).transcribe(
+            samples: [0], modelFile: URL(fileURLWithPath: "/ok"), model: parakeet, language: nil
+        )
+        XCTAssertEqual(batch, "Parakeet transcript", "Select the decoder from the pin, not the file name")
+        let cohere = try XCTUnwrap(WhisperCppModels.model(forCatalogueID: FluidAudioLocalModels.cohereTranscribeID))
+        let result = try await DesktopNativeWhisperRecognizer(runtime: runtime).transcribe(
+            samples: [0], modelFile: URL(fileURLWithPath: "/ok"), model: cohere, language: "fr"
+        )
+        XCTAssertEqual(result, "Cohere fr")
         do {
             _ = try await runtime.transcribe(
                 samples: [0], modelFile: URL(fileURLWithPath: "/mismatch"), modelSHA256: "digest", language: nil
@@ -132,10 +142,15 @@ final class DesktopNativeBridgeTests: XCTestCase {
         jobCreate: { OpaquePointer(bitPattern: 0x30) },
         jobCancel: { _ in },
         jobDestroy: { _ in },
-        transcribe: { _, path, _, _, _, _, _, _, text, error, capacity in
+        transcribe: { _, path, _, decoder, _, _, language, _, _, text, error, capacity in
             switch path.map(String.init(cString:)) {
             case "/ok":
-                text?.pointee = strdup("transcript")
+                switch decoder {
+                case 0: text?.pointee = strdup("transcript")
+                case 1: text?.pointee = strdup("Parakeet transcript")
+                case 2: text?.pointee = strdup("Cohere " + (language.map(String.init(cString:)) ?? ""))
+                default: return -1
+                }
                 return 0
             case "/mismatch": return 2
             default:

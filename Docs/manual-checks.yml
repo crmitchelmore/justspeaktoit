@@ -25,6 +25,21 @@ sessions:
           - "With the cursor in a scratch note, send a made-up History entry from each device."
         expected: "Only the retained device can paste. The forgotten device must pair again."
         final_gate: false
+      - id: "mac-recent-speaker-names"
+        issues:
+          - 1994
+        title: "Reuse a recent speaker name in History on Mac"
+        minutes: 3
+        core: false
+        build: "Mac Alpha with recent speaker names"
+        prerequisites:
+          - "Two speaker-labelled History items (system audio or imported files), one already with a speaker named, for example Alex."
+        steps:
+          - "Open the other speaker-labelled item in History."
+          - "In Speakers, open Recent beside Speaker 1."
+          - "Choose Alex."
+        expected: "Recent lists Alex (never Speaker N or You), and choosing it renames Speaker 1 to Alex in the raw and polished transcripts."
+        final_gate: false
       - id: "mac-live-system-audio-speaker-labels"
         issues:
           - 1994
@@ -2159,6 +2174,20 @@ sessions:
           - "Tap Use the built-in prompt."
         expected: "The preview starts with your instruction as you type, and returns to the built-in instructions after the reset."
         final_gate: false
+      - id: "android-downloaded-batch-asr"
+        issues:
+          - 1961
+        title: "Transcribe offline with Parakeet and Cohere in the Android app"
+        minutes: 8
+        core: false
+        build: "Android Alpha with 5 GiB of reported memory for Parakeet or a 64-bit phone with 7 GiB for Cohere"
+        steps:
+          - "In Downloaded models, download Parakeet TDT v2 and v3 over Wi-Fi, plus Cohere 2B if offered. Choose v2, select Downloaded mode, turn off cleanup and go offline."
+          - "Dictate English for over 30 seconds, pausing briefly between sentences. Check History. Switch to v3 and repeat in another supported language if possible."
+          - "If available, select Cohere, set English or Spanish explicitly and dictate in that language. Cancel a longer transcription and try again."
+          - "Open the keyboard in a blank note and check which engine it names. Remove the downloads when finished."
+        expected: "Each completed recording includes the first and last words. History names the chosen model. The keyboard loads neither Parakeet nor Cohere. Note phone, RAM, time after Stop and any memory warnings."
+        final_gate: false
       - id: "android-spoken-formatting"
         issues:
           - 1961
@@ -3353,6 +3382,19 @@ sessions:
           - "Choose Local Cleanup (Offline), enter a new prompt, Apply and reopen Post-processing. Switch back to the previous model."
         expected: "The named, read-only preview follows the draft, language and switches. Blank instructions show the built-in prompt. Rules say no prompt is sent, but edits are saved and reappear in the model preview."
         final_gate: false
+      - id: "windows-downloaded-batch-asr"
+        issues:
+          - 1961
+        title: "Use Parakeet and Cohere offline on Windows"
+        minutes: 7
+        core: false
+        build: "Windows Alpha with Parakeet TDT and Cohere 2B in Local models"
+        steps:
+          - "Download Parakeet TDT v2 and v3 and Cohere 2B. Turn off polish and networking. Choose Local, Batch, then v2."
+          - "Dictate in English for over 30 seconds, then switch to v3 and retry with a second recording."
+          - "Select Cohere and dictate in a supported language you set explicitly. Check History and the Local Live picker. Remove the downloads while idle."
+        expected: "All recordings finish after Stop with the first and last words present. History names the right model, none of these models appears under Live, and all can be removed without restarting."
+        final_gate: false
       - id: "windows-spoken-formatting"
         issues:
           - 1961
@@ -3598,6 +3640,19 @@ sessions:
           - "Search Settings for withdraw consent and choose the result."
         expected: "Before anything is recorded the question names each provider, what it gets and its privacy policy, and Narrator reads each by name. Not now and Escape record and send nothing. After Allow, dictation works and the question never shows again for that provider. Withdraw removes it from the list, announces the change and the next start asks again. The search result opens About."
         final_gate: true
+      - id: "windows-mai-guide"
+        issues:
+          - 1999
+        title: "Open the Azure and MAI guide from the Windows resource dialog"
+        minutes: 2
+        core: false
+        build: "Windows Alpha with the #1999 setup guide button"
+        steps:
+          - "Search Settings for MAI setup guide. Choose Model, then Azure Speech resource\u2026."
+          - "Type example.invalid in Resource endpoint without pressing Apply. With Narrator on, Tab to How to set up Azure and MAI and press Space."
+          - "Return to the dialog, choose Cancel, then reopen it."
+        expected: "Narrator names the button. The browser opens justspeaktoit.com/mai without any endpoint text, the dialog stays open and Cancel leaves the saved endpoint unchanged."
+        final_gate: false
       - id: "windows-local-voice-studio"
         issues:
           - 1823
@@ -3687,6 +3742,19 @@ sessions:
           - "Toggle each lexicon switch. With Orca, Tab to the preview below the editor, try typing, then Tab out. Clear the instructions."
           - "Choose Local Cleanup (Offline), enter a new prompt, Apply and reopen Post-processing. Switch back to the previous model."
         expected: "The named, read-only preview follows the draft, language and switches. Blank instructions show the built-in prompt. Rules say no prompt is sent, but edits are saved and reappear in the model preview."
+        final_gate: false
+      - id: "linux-downloaded-batch-asr"
+        issues:
+          - 1961
+        title: "Switch between Parakeet, Cohere and Whisper offline on Linux"
+        minutes: 7
+        core: false
+        build: "Linux Alpha with the bundled Parakeet and Cohere decoders"
+        steps:
+          - "Download Parakeet TDT v2 and v3, Cohere 2B and Whisper Tiny. Turn off polish and networking. Choose Local, Batch, then v2."
+          - "Dictate in English for over 30 seconds. Switch to v3 and import a short recording."
+          - "Choose Cohere and dictate in a supported language you set explicitly. Switch back to Tiny and dictate again. Check History and the Local Live picker."
+        expected: "All four actions finish offline. The long recording includes the first and last sentence. History shows the chosen models. Only Whisper is available in Local Live."
         final_gate: false
       - id: "linux-spoken-formatting"
         issues:
@@ -3951,6 +4019,19 @@ sessions:
           - "Search Settings for withdraw consent and choose the result."
         expected: "Before anything is recorded the question names each provider, what it gets and its privacy policy, and Orca reads each by name. Not now and Escape record and send nothing. After Allow, dictation works and the question never shows again for that provider. Withdraw removes it from the list, announces the change and the next start asks again. The search result opens About."
         final_gate: true
+      - id: "linux-mai-guide"
+        issues:
+          - 1999
+        title: "Open the Azure and MAI guide from the Linux model picker"
+        minutes: 2
+        core: false
+        build: "Linux Alpha with the #1999 setup guide button"
+        steps:
+          - "Search Settings for MAI setup guide. Choose Model, then select an Azure model under Remote \u203a Batch."
+          - "With Orca on, Tab to How to set up Azure and MAI below the resource endpoint and press Space."
+          - "Return to Transcription, select an Azure model under Streaming, then select a non-Azure model."
+        expected: "Orca names the button. It opens justspeaktoit.com/mai without a key or endpoint. The button and endpoint appear together for Azure models and disappear together for other models."
+        final_gate: false
       - id: "linux-local-voice-studio"
         issues:
           - 1823

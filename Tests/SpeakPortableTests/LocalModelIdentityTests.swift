@@ -128,7 +128,7 @@ final class LocalModelIdentityTests: XCTestCase {
             "local/whisperkit/base"
         )
         XCTAssertNil(LocalModelIdentity.whisperBatchModelID(fromLiveModelID: "local/whisperkit/base"))
-        for model in WhisperCppModels.all {
+        for model in WhisperCppModels.all where model.decoder == .whisper {
             let live = LocalModelIdentity.whisperLiveModelID(forBatchModelID: model.catalogueID)
             XCTAssertEqual(LocalModelIdentity.whisperBatchModelID(fromLiveModelID: live), model.catalogueID)
         }

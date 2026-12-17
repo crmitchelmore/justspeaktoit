@@ -1,7 +1,7 @@
 import Foundation
 import SpeakCore
 
-/// The whisper.cpp and SHA-256 entry points of the Windows and Linux native
+/// The speech and SHA-256 entry points of the Windows and Linux native
 /// adapters. Both hosts export the same C ABI; each supplies its functions here.
 /// It holds only C function references, so sharing it is safe.
 public struct DesktopNativeLocalTranscriptionBridge: @unchecked Sendable {
@@ -19,9 +19,9 @@ public struct DesktopNativeLocalTranscriptionBridge: @unchecked Sendable {
     public let jobCreate: () -> OpaquePointer?
     public let jobCancel: (OpaquePointer?) -> Void
     public let jobDestroy: (OpaquePointer?) -> Void
-    /// runtime, model path, model SHA-256, samples, count, language, threads, job, text, error, capacity.
+    /// runtime, model path, SHA-256, decoder ID, samples, count, language, threads, job, text, error, capacity.
     public let transcribe: (
-        OpaquePointer?, UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<Float>?, Int,
+        OpaquePointer?, UnsafePointer<CChar>?, UnsafePointer<CChar>?, Int32, UnsafePointer<Float>?, Int,
         UnsafePointer<CChar>?, Int32, OpaquePointer?, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?,
         ErrorBuffer?, Int
     ) -> Int32
@@ -43,7 +43,7 @@ public struct DesktopNativeLocalTranscriptionBridge: @unchecked Sendable {
         jobCancel: @escaping (OpaquePointer?) -> Void,
         jobDestroy: @escaping (OpaquePointer?) -> Void,
         transcribe: @escaping (
-            OpaquePointer?, UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<Float>?, Int,
+            OpaquePointer?, UnsafePointer<CChar>?, UnsafePointer<CChar>?, Int32, UnsafePointer<Float>?, Int,
             UnsafePointer<CChar>?, Int32, OpaquePointer?, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?,
             ErrorBuffer?, Int
         ) -> Int32,
@@ -170,12 +170,13 @@ public final class DesktopNativeWhisperRuntime: @unchecked Sendable {
         modelFile.path.withCString { bridge.releaseModelAt(native, $0) } == 1
     }
 
-    /// Runs whisper.cpp on a dedicated thread; task cancellation aborts it.
+    /// Runs the selected decoder on a dedicated thread; task cancellation aborts it.
     /// Loading hashes the bytes the runtime reads, and only bytes whose
     /// SHA-256 is `modelSHA256` are used; otherwise it throws
     /// `DesktopLocalTranscriptionError.modelDoesNotMatchDigest`.
     public func transcribe(
-        samples: [Float], modelFile: URL, modelSHA256: String, language: String?, threads: Int = 0
+        samples: [Float], modelFile: URL, modelSHA256: String, language: String?, threads: Int = 0,
+        decoder: WhisperCppModel.Decoder = .whisper
     ) async throws -> String {
         let job = WhisperJob(bridge: bridge)
         return try await withTaskCancellationHandler {
@@ -183,7 +184,7 @@ public final class DesktopNativeWhisperRuntime: @unchecked Sendable {
             return try await withCheckedThrowingContinuation { continuation in
                 let request = Request(
                     samples: samples, modelFile: modelFile, modelSHA256: modelSHA256, language: language,
-                    threads: threads
+                    threads: threads, decoder: decoder
                 )
                 let thread = Thread { [self] in
                     continuation.resume(with: Self.run(bridge: bridge, native: native, job: job, request: request))
@@ -201,6 +202,7 @@ public final class DesktopNativeWhisperRuntime: @unchecked Sendable {
         let modelSHA256: String
         let language: String?
         let threads: Int
+        let decoder: WhisperCppModel.Decoder
     }
 
     private static func run(
@@ -214,8 +216,9 @@ public final class DesktopNativeWhisperRuntime: @unchecked Sendable {
                 request.modelSHA256.withCString { digest in
                     withOptionalCString(request.language) { language in
                         bridge.transcribe(
-                            native, path, digest, buffer.baseAddress, buffer.count, language, Int32(request.threads),
-                            job.native, &text, &error, error.count
+                            native, path, digest, request.decoder.nativeID,
+                            buffer.baseAddress, buffer.count, language, Int32(request.threads), job.native,
+                            &text, &error, error.count
                         )
                     }
                 }
@@ -251,7 +254,7 @@ private final class WhisperJob: @unchecked Sendable {
     func cancel() { bridge.jobCancel(native) }
 }
 
-/// `DesktopLocalRecognizer` over the whisper.cpp runtime.
+/// `DesktopLocalRecognizer` over the bundled native speech runtime.
 public struct DesktopNativeWhisperRecognizer: DesktopLocalRecognizer {
     private let runtime: DesktopNativeWhisperRuntime
 
@@ -261,7 +264,8 @@ public struct DesktopNativeWhisperRecognizer: DesktopLocalRecognizer {
         samples: [Float], modelFile: URL, model: WhisperCppModel, language: String?
     ) async throws -> String {
         try await runtime.transcribe(
-            samples: samples, modelFile: modelFile, modelSHA256: model.artifact.sha256, language: language
+            samples: samples, modelFile: modelFile, modelSHA256: model.artifact.sha256, language: language,
+            decoder: model.decoder
         )
     }
 }

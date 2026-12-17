@@ -247,10 +247,9 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             const auto &links = tip ? aboutState().tipLinks : aboutState().aboutLinks;
             const size_t index = static_cast<size_t>(command - (tip ? tipLinkBaseID : aboutLinkBaseID));
             if (HIWORD(wparam) == BN_CLICKED && state.page == aboutPage && index < links.size()) {
-                const auto result = reinterpret_cast<INT_PTR>(
-                    ShellExecuteW(window, L"open", links[index].url.c_str(), nullptr, nullptr, SW_SHOWNORMAL)
-                );
-                if (result <= 32) showFailure(window, "Could not open your browser. Check your default browser settings.");
+                if (!links[index].open(window)) {
+                    showFailure(window, "Could not open your browser. Check your default browser settings.");
+                }
             }
             return 0;
         }

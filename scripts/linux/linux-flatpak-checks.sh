@@ -84,11 +84,12 @@ echo '== pinned runtime and license in the installed package'
 # shellcheck disable=SC2016 # The script is expanded by the sandboxed shell, not this one.
 flatpak run --command=sh "$app" -ec '
   test "$JSTI_WHISPER_RUNTIME_DIRECTORY" = /app/lib/justspeaktoit
-  for name in libggml-base.so.0 libggml.so.0 libwhisper.so.1; do
+  for name in libggml-base.so.0 libggml.so.0 libwhisper.so.1 libparakeet.so.1 libjsti_cohere.so; do
     test -f "/app/lib/justspeaktoit/$name"
     test ! -L "/app/lib/justspeaktoit/$name"
   done
   test -f /app/share/licenses/com.justspeaktoit.JustSpeakToIt/whisper.cpp/LICENSE
+  test -f /app/share/licenses/com.justspeaktoit.JustSpeakToIt/transcribe.cpp/LICENSE
   ls /app/lib/justspeaktoit/libggml-cpu-*.so
 '
 

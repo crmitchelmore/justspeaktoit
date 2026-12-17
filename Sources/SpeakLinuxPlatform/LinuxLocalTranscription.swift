@@ -38,8 +38,11 @@ extension DesktopNativeWhisperRuntime {
         return executable.deletingLastPathComponent()
     }
 
-    /// The runtime's main library, whose presence means the runtime is installed.
+    /// Whisper and Parakeet share whisper.cpp; Cohere's ggml stays in its own module.
     public static let libraryName = "libwhisper.so.1"
+    public static let parakeetLibraryName = "libparakeet.so.1"
+    public static let cohereLibraryName = "libjsti_cohere.so"
+    public static let decoderLibraries = [libraryName, parakeetLibraryName, cohereLibraryName]
     /// Present only in runtimes built with the optional Vulkan backend.
     public static let vulkanBackendName = "libggml-vulkan.so"
 

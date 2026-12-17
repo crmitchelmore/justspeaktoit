@@ -110,6 +110,8 @@ int jsti_window_set_history_presentation(const char *record_id, int selected, in
 /* The record's speaker labels, newline-separated ("" for none). Name speakers
  * is enabled only for the selected record when it has labels. Thread safe. */
 int jsti_window_set_history_speakers(const char *record_id, const char *speakers_utf8);
+/* Names from recent History, newline-separated, that Name speakers offers. Thread safe. */
+int jsti_window_set_history_speaker_names(const char *names_utf8);
 /* Snapshot this window's displayed transcript on its UI thread before an action
  * or modal dialog. Returns 0 including valid empty text, 2 when the buffer is too
  * small (required includes NUL), or -1 when unavailable/invalid/over 8 MiB UTF-8.

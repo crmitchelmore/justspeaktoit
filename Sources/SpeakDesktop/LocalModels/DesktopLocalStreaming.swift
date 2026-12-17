@@ -12,9 +12,9 @@ public enum DesktopLocalStreaming {
         LocalModelIdentity.whisperLiveModelID(forBatchModelID: model.catalogueID)
     }
 
-    /// Picker options in catalogue order, one per executable batch model.
+    /// Only Whisper has a live route. TDT and Parakeet Realtime EOU are different models.
     public static func options(host: LocalModelHostSupport) -> [ModelCatalog.Option] {
-        DesktopLocalTranscription.models(host: host).map { model in
+        DesktopLocalTranscription.models(host: host).filter { $0.decoder == .whisper }.map { model in
             ModelCatalog.Option(
                 id: liveModelID(for: model),
                 displayName: model.displayName + " (on-device, live)",

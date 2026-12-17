@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import SpeakCore
 
-/// whisper.cpp artefacts extend the shared catalogue; they never form a second
+/// Desktop ASR artefacts extend the shared catalogue; they never form a second
 /// model list. These invariants make a new catalogue entry or a new pin fail
 /// here until both sides agree.
 final class WhisperCppModelsTests: XCTestCase {
@@ -12,8 +12,9 @@ final class WhisperCppModelsTests: XCTestCase {
         XCTAssertEqual(Set(pinned).count, pinned.count, "One pin per catalogue entry")
         XCTAssertTrue(Set(pinned).isSubset(of: Set(catalogue)))
         XCTAssertEqual(pinned, catalogue.filter { pinned.contains($0) }, "Pins follow catalogue order")
-        for id in pinned {
-            XCTAssertEqual(ModelCatalog.localTranscription.first { $0.id == id }?.engine, .whisperKit)
+        for model in WhisperCppModels.all {
+            let entry = ModelCatalog.localTranscription.first { $0.id == model.catalogueID }
+            XCTAssertEqual(entry?.engine, model.decoder == .whisper ? .whisperKit : .fluidAudio)
         }
     }
 
@@ -23,52 +24,66 @@ final class WhisperCppModelsTests: XCTestCase {
         // one must be a deliberate, reviewed change to this list.
         XCTAssertEqual(WhisperCppModels.all.map(\.catalogueID), [
             "local/whisperkit/tiny", "local/whisperkit/base", "local/whisperkit/small",
-            "local/whisperkit/large-v3-turbo"
+            "local/whisperkit/large-v3-turbo",
+            FluidAudioLocalModels.parakeetTDTv2ID, FluidAudioLocalModels.parakeetTDTv3ID,
+            FluidAudioLocalModels.cohereTranscribeID
         ])
         XCTAssertNil(WhisperCppModels.model(forCatalogueID: "local/whisperkit/distil-large-v3"))
         XCTAssertNil(WhisperCppModels.model(forCatalogueID: "local/whisperkit/distil-large-v3-turbo"))
     }
 
     func testArtefactsArePinnedByRevisionSizeAndDigest() {
-        let revision = WhisperCppModels.revision
-        XCTAssertEqual(revision.count, 40)
         for model in WhisperCppModels.all {
+            XCTAssertTrue(HuggingFaceWhisperModel.isHex(model.revision, count: 40))
             let artifact = model.artifact
             XCTAssertEqual(artifact.url.scheme, "https")
             XCTAssertEqual(artifact.url.host, "huggingface.co")
             XCTAssertEqual(
                 artifact.url.absoluteString,
-                "https://huggingface.co/\(WhisperCppModels.repository)/resolve/\(revision)/\(artifact.filename)"
+                "https://huggingface.co/\(model.repository)/resolve/\(model.revision)/\(artifact.filename)"
             )
             XCTAssertEqual(artifact.url.lastPathComponent, artifact.filename)
-            XCTAssertTrue(artifact.filename.hasPrefix("ggml-") && artifact.filename.hasSuffix(".bin"))
+            if model.decoder == .cohereTranscribe {
+                XCTAssertTrue(artifact.filename.hasSuffix(".gguf"))
+                XCTAssertEqual(artifact.license, "Apache-2.0")
+                XCTAssertEqual(model.backend, .transcribeCppGGUF)
+            } else {
+                XCTAssertTrue(artifact.filename.hasPrefix("ggml-") && artifact.filename.hasSuffix(".bin"))
+                XCTAssertEqual(artifact.license, model.decoder == .whisper ? "MIT" : "CC-BY-4.0")
+                XCTAssertEqual(model.backend, .whisperCppGGML)
+            }
             XCTAssertTrue(artifact.sha256.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil)
             XCTAssertGreaterThan(artifact.byteCount, 10_000_000)
-            XCTAssertEqual(artifact.license, "MIT")
             XCTAssertTrue(artifact.allowedHosts.contains("huggingface.co"))
-            XCTAssertEqual(model.backend, .whisperCppGGML)
             XCTAssertFalse(model.displayName.contains("WhisperKit"), "A whisper.cpp host does not run WhisperKit")
         }
         XCTAssertEqual(Set(WhisperCppModels.all.map(\.artifact.sha256)).count, WhisperCppModels.all.count)
     }
 
-    func testCatalogueEntriesGainTheWhisperCppBackendOnlyThroughAPin() {
+    func testCatalogueEntriesGainADesktopBackendOnlyThroughAPin() {
         let mac = LocalModelHostSupport.macOS(channel: .appStore)
         let directAppleSilicon = LocalModelHostSupport.macOS(channel: .direct, isAppleSilicon: true)
         for entry in ModelCatalog.localTranscription {
-            let pinned = WhisperCppModels.model(forCatalogueID: entry.id) != nil
-            XCTAssertEqual(entry.backends.contains(.whisperCppGGML), pinned, entry.id)
+            let pin = WhisperCppModels.model(forCatalogueID: entry.id)
+            XCTAssertEqual(entry.backends.contains(.whisperCppGGML), pin?.backend == .whisperCppGGML, entry.id)
+            XCTAssertEqual(entry.backends.contains(.transcribeCppGGUF), pin?.backend == .transcribeCppGGUF, entry.id)
             switch entry.engine {
             case .whisperKit:
                 XCTAssertEqual(entry.backend, .whisperKitCoreML, "The Whisper primary backend is unchanged")
                 XCTAssertEqual(mac.preferredBackend(for: entry), .whisperKitCoreML)
             case .fluidAudio:
-                XCTAssertFalse(pinned, "FluidAudio Core ML models do not use whisper.cpp")
                 XCTAssertEqual(entry.backend, .fluidAudioCoreML)
-                XCTAssertEqual(entry.backends, [.fluidAudioCoreML])
+                if entry.id == FluidAudioLocalModels.cohereTranscribeID {
+                    XCTAssertEqual(entry.backends, [.fluidAudioCoreML, .transcribeCppGGUF])
+                } else if entry.id == FluidAudioLocalModels.parakeetTDTv2ID ||
+                            entry.id == FluidAudioLocalModels.parakeetTDTv3ID {
+                    XCTAssertEqual(entry.backends, [.fluidAudioCoreML, .whisperCppGGML])
+                } else {
+                    XCTAssertEqual(entry.backends, [.fluidAudioCoreML])
+                }
                 XCTAssertEqual(mac.preferredBackend(for: entry), .fluidAudioCoreML)
             case .phonon:
-                XCTAssertFalse(pinned, "Phonon cannot gain a whisper.cpp route")
+                XCTAssertNil(pin, "Phonon cannot gain a desktop ASR route")
                 XCTAssertEqual(entry.backend, .phononFermion)
                 XCTAssertEqual(entry.backends, [.phononFermion])
                 XCTAssertEqual(directAppleSilicon.preferredBackend(for: entry), .phononFermion)

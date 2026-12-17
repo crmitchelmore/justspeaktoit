@@ -435,18 +435,17 @@ class RuntimeCleanupTests(unittest.TestCase):
         for name in self.target['requiredModules']:
             data = ('owned bytes ' + name).encode()
             (root / name).write_bytes(data)
+            if '.so.' not in name:
+                continue
             (root / (name + '.23.0')).write_bytes(data)
             (root / (name.split('.so.')[0] + '.so')).symlink_to(name + '.23.0')
         for index in range(self.target['minimumCpuVariants']):
             (root / ('libggml-cpu-test_%d.so' % index)).write_bytes(b'owned CPU module')
         (root / self.policy['vulkan']['module']).write_bytes(b'owned Vulkan module')
-        (root / 'libparakeet.so.1.9.4').write_bytes(b'owned unused module')
-        (root / 'libparakeet.so.1').symlink_to('libparakeet.so.1.9.4')
-        (root / 'libparakeet.so').symlink_to('libparakeet.so.1')
 
     def inspect(self, path):
         return {'type': 'DYN', 'machine': self.target['elfMachine'], 'soname': path.name,
-                'needed': ['libggml-base.so.0'] if path.name != 'libggml-base.so.0' else ['libc.so.6'],
+                'needed': ['libc.so.6'] if path.name in ('libggml-base.so.0', 'libjsti_cohere.so') else ['libggml-base.so.0'],
                 'searchPaths': ['$ORIGIN']}
 
     def verify(self, root, cleanup=False, inspect=None):
@@ -463,21 +462,22 @@ class RuntimeCleanupTests(unittest.TestCase):
             (root / 'libparakeet.so').unlink()
             (root / 'libparakeet.so').symlink_to(outside)
             kept = {p.name: p.read_bytes() for p in root.iterdir()
-                    if not p.is_symlink() and not p.name.endswith('.23.0') and 'parakeet' not in p.name}
+                    if not p.is_symlink() and not p.name.endswith('.23.0')}
             self.verify(root, cleanup=True)
             for name, data in kept.items():
                 self.assertFalse((root / name).is_symlink())
                 self.assertEqual((root / name).read_bytes(), data)
             self.assertEqual(outside.read_bytes(), b'preserve external target')
-            self.assertFalse(any('parakeet' in p.name or p.name.endswith('.23.0') for p in root.iterdir()))
-            # Existing manifest cleanup still owns only the three development links.
+            self.assertFalse(any(p.name.endswith('.23.0') for p in root.iterdir()))
+            # Manifest cleanup owns the development links, not their targets.
             for name in self.target['requiredModules']:
-                (root / (name.split('.so.')[0] + '.so')).unlink()
+                if '.so.' in name:
+                    (root / (name.split('.so.')[0] + '.so')).unlink()
             self.verify(root)
             self.assertEqual(set(p.name for p in root.iterdir()), set(kept))
 
-    def test_needed_parakeet_fullversion_or_missing_edge_refuses_before_any_delete(self):
-        for needed in ['libparakeet.so.1', 'libwhisper.so.1.23.0', 'libmissing.so.1']:
+    def test_needed_fullversion_or_missing_edge_refuses_before_any_delete(self):
+        for needed in ['libparakeet.so.1.23.0', 'libwhisper.so.1.23.0', 'libmissing.so.1']:
             with tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 self.fixture(root)
@@ -501,14 +501,14 @@ class RuntimeCleanupTests(unittest.TestCase):
             self.assertEqual(set(root.iterdir()), before)
 
     def test_missing_canonical_cpu_or_vulkan_module_refuses(self):
-        for name in ['libwhisper.so.1', 'libggml-cpu-test_0.so', self.policy['vulkan']['module']]:
+        for name in ['libwhisper.so.1', 'libparakeet.so.1', 'libjsti_cohere.so', 'libggml-cpu-test_0.so', self.policy['vulkan']['module']]:
             with tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 self.fixture(root)
                 (root / name).unlink()
                 with self.assertRaisesRegex(ValueError, 'missing'):
                     self.verify(root, True)
-                self.assertTrue((root / 'libparakeet.so.1.9.4').exists())
+                self.assertTrue((root / 'libparakeet.so.1.23.0').exists())
 
     def test_canonical_symlink_unknown_library_and_oversized_inventory_refuse(self):
         for variant in ['symlink', 'unknown', 'inventory']:
@@ -525,7 +525,7 @@ class RuntimeCleanupTests(unittest.TestCase):
                         (root / ('extra-%d' % index)).touch()
                 with self.assertRaises(ValueError):
                     self.verify(root, True)
-                self.assertTrue((root / 'libparakeet.so.1.9.4').exists())
+                self.assertTrue((root / 'libparakeet.so.1.23.0').exists())
 
     def test_wrong_machine_type_soname_or_search_path_refuses(self):
         for change in [{'machine': 'wrong'}, {'type': 'EXEC'}, {'soname': 'libother.so.1'},
@@ -535,7 +535,7 @@ class RuntimeCleanupTests(unittest.TestCase):
                 self.fixture(root)
                 with self.assertRaises(ValueError):
                     self.verify(root, True, lambda path: dict(self.inspect(path), **change))
-                self.assertTrue((root / 'libparakeet.so.1.9.4').exists())
+                self.assertTrue((root / 'libparakeet.so.1.23.0').exists())
 
     def test_installed_check_refuses_leftovers_and_never_performs_cleanup(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -563,32 +563,37 @@ class RuntimeCleanupTests(unittest.TestCase):
 
     def test_manifest_contract_accepts_only_checkout_local_verifier_and_policy(self):
         pin = json.loads((ROOT / 'scripts/windows-local-runtime/dependencies.json').read_text())['whisperCpp']
+        cohere = json.loads((ROOT / 'Sources/CLocalASR/Cohere/pin.json').read_text())
         manifest = {'finish-args': [
             '--share=network', '--share=ipc', '--socket=wayland', '--socket=fallback-x11',
             '--socket=pulseaudio', '--device=dri', '--talk-name=org.kde.StatusNotifierWatcher',
         '--system-talk-name=org.freedesktop.Avahi',
             '--env=JSTI_WHISPER_RUNTIME_DIRECTORY=/app/lib/justspeaktoit', '--env=GGML_NO_BACKTRACE=1'],
-            'modules': [{'name': 'whisper-cpp', 'sources': [dict(type='git', **pin),
+            'modules': [{'name': 'transcribe-cpp', 'sources': [{'type': 'dir'},
+                {'type': 'file', 'url': f"{cohere['repository']}/archive/{cohere['commit']}.tar.gz", 'sha256': cohere['sha256']}]},
+                {'name': 'whisper-cpp', 'sources': [dict(type='git', **pin),
                 {'type': 'file', 'path': 'verify-flatpak-manifest.py', 'dest-filename': 'jsti-flatpak-runtime.py'},
                 {'type': 'file', 'path': '../../scripts/linux-local-runtime/dependencies.json',
                  'dest-filename': 'jsti-linux-runtime-policy.json'}],
                 'config-opts': ['-DCMAKE_INSTALL_LIBDIR=lib/justspeaktoit', '-DGGML_NATIVE=OFF',
                                 '-DGGML_CPU_ALL_VARIANTS=ON', '-DGGML_VULKAN=ON'],
-                'post-install': ['cp -L /app/lib/justspeaktoit/$name',
+                'post-install': ['for name in libparakeet.so.1; do cp -L /app/lib/justspeaktoit/$name; done',
                     'python3 "$FLATPAK_BUILDER_BUILDDIR/jsti-flatpak-runtime.py" '
                     '--runtime-directory /app/lib/justspeaktoit '
                     '--runtime-policy "$FLATPAK_BUILDER_BUILDDIR/jsti-linux-runtime-policy.json" --cleanup-runtime'],
-                'cleanup': []}]}
+                'cleanup': ['/lib/justspeaktoit/libparakeet.so']}]}
         with contextlib.redirect_stdout(io.StringIO()):
             FLATPAK['verify'](manifest)
             absolute = copy.deepcopy(manifest)
-            for source in absolute['modules'][0]['sources'][1:]:
+            for source in absolute['modules'][1]['sources'][1:]:
                 source['path'] = str((ROOT / 'packaging/linux' / source['path']).resolve())
             FLATPAK['verify'](absolute)
-        for mutation in ['foreign-policy', 'missing-policy', 'vulkan-off', 'guard-before-copy']:
+        for mutation in ['foreign-policy', 'missing-policy', 'vulkan-off', 'guard-before-copy', 'cohere-pin']:
             candidate = copy.deepcopy(manifest)
-            module = candidate['modules'][0]
-            if mutation == 'foreign-policy':
+            module = candidate['modules'][1]
+            if mutation == 'cohere-pin':
+                candidate['modules'][0]['sources'][1]['sha256'] = '0' * 64
+            elif mutation == 'foreign-policy':
                 module['sources'][2]['path'] = '/tmp/unowned-policy.json'
             elif mutation == 'missing-policy':
                 module['sources'].pop()
@@ -606,7 +611,7 @@ class RuntimeCleanupTests(unittest.TestCase):
         for value in ['path: verify-flatpak-manifest.py', 'path: ../../scripts/linux-local-runtime/dependencies.json',
                       '-DGGML_CPU_ALL_VARIANTS=ON', '-DGGML_VULKAN=ON', 'whisper.cpp/LICENSE']:
             self.assertIn(value, text)
-        self.assertNotIn('- /lib/justspeaktoit/libparakeet.so', text)
+        self.assertIn('- /lib/justspeaktoit/libparakeet.so\n', text)
         checks = (ROOT / 'scripts/linux/linux-flatpak-checks.sh').read_text()
         self.assertIn('flatpak info --user --show-location "$app"', checks)
         self.assertIn('--runtime-directory "$installed_root/files/lib/justspeaktoit"', checks)

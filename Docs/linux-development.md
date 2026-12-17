@@ -805,7 +805,7 @@ proven on a physical desktop.
 | Import and conversion | Verified for stereo WAV, MP3, M4A (AAC) and Opus | `LinuxAudioConversionTests` checks 44.1 kHz stereo WAV to 16 kHz mono. On Omarchy, `speak transcribe` decoded a four-second synthetic speech fixture in all three compressed formats with the selected Whisper Tiny CPU model. The command returned text and left History empty. M4A required the GStreamer libav AAC decoder. Installed Flatpak codec coverage is tracked separately. |
 | Live transcription transport (SwiftNIO, `SpeakLinuxWebSocket`) | Verified against the loopback probe | `SpeakLinuxWebSocketTests`: echo, PCM frames, ping/pong payload, peer close code and reason with acknowledgement, 2 × 2 MiB through a slow peer, fragmented Unicode and binary, cancellation of pending receive and pre-handshake send, abrupt disconnect, oversize, refused upgrade, and the shared Mistral client's four Voxtral scenarios. TLS (`wss`) to real providers, and live providers other than Mistral's protocol peer, **unverified**; HTTP(S) proxies are **not** honoured by this transport |
 | Live transcription in the app | Wired to the same shared live clients as Windows (OpenAI, Deepgram, AssemblyAI, Speechmatics, Soniox, ElevenLabs, xAI dedicated speech-to-text, Mistral, Gladia, Cartesia, Rev.ai, Azure Voice Live, Reson8, Google Gemini, Meta Muse and Modulate); Grok Voice remains unexposed | Final-head native transport and real-provider acceptance remain **unverified**; source wiring and protocol fixtures do not establish provider receipts |
-| Azure Speech resource endpoint | Settings shows an entry row while an Azure model is selected; entries are checked with the shared `DesktopHostAzureResource` rules before saving, and live Azure refuses to start without one | `DesktopHostAzureResourceTests`; the window self-test checks the row follows the picker |
+| Azure Speech resource endpoint | Selecting an Azure model shows the endpoint and **How to set up Azure and MAI**. The guide opens without sending the endpoint. `DesktopHostAzureResource` validates entries before saving; live Azure requires an endpoint. | `DesktopHostAzureResourceTests`; the window self-test checks the guide destination, keyboard focus and visibility of both controls as the selection changes |
 | iCloud sync: History with the Mac, API-key import | Same shared flow as Windows (`DesktopHostCloudSync`); the flow, the adapters and the group verified against the fake CloudKit server | `DesktopHostCloudSyncTests` (sign-in, History both ways, deletion, sign-out, timeout, shutdown); `LinuxCloudKitTransportTests` and `LinuxLoopbackListenerTests` (fake server over a real loopback socket through URLSession and OpenSSL, callback, idle connections, cancellation); `LinuxEnvelopeCryptographyTests` (the CryptoKit/CNG vectors); window self-test; keyring integration check. A live CloudKit receipt, the Console setup (API token, callback URL, Production schema), a real Apple ID sign-in in a browser and the OpenURI portal inside Flatpak are **unverified** |
 | Shortcut styles (press, hold, double-tap, both) | Session rules verified in the shared host | `SpeakDesktopHostTests`; the X11 grab reports press and release (integration check); portal Deactivated on real desktops **unverified** |
 | History playback in the app | Verified player (a tone plays to the end through PipeWire) | App WAV recordings only; other imports use Open audio; audible hardware output **unverified** |
@@ -870,13 +870,16 @@ formats, provenance, persistence and the **unexecuted** regression/native-contro
 evidence boundary. The earlier pinned-model receipts below do not qualify imports.
 
 Linux transcribes recordings and imported files on this computer with the same
-whisper.cpp 1.9.4 runtime and pinned GGML models as Windows
+whisper.cpp 1.9.4 and transcribe.cpp 0.6.0 runtimes and pinned weights as Windows
 ([windows-development.md](windows-development.md#on-device-transcription)).
 
-- **Catalogue.** `LocalModelHostSupport.linux` runs whisper.cpp's GGML backend,
-  so Linux projects exactly the shared catalogue entries Windows does (Whisper
-  Tiny, Base, Small and Large v3 Turbo, under their canonical
-  `local/whisperkit/...` identifiers). `LocalModelHostSupportTests` and
+- **Catalogue.** `LocalModelHostSupport.linux` supports the same backends and
+  entries as Windows: Whisper Tiny, Base, Small and Large v3 Turbo under
+  `local/whisperkit/...`, Parakeet TDT v2 and v3 and Cohere Transcribe 03-2026
+  under `local/fluidaudio/...`. Parakeet and Cohere use the CPU in batch mode only,
+  with the same bounded windows, language policy
+  and [attributed conversions](windows-development.md#on-device-transcription)
+  as Windows and Android. `LocalModelHostSupportTests` and
   `DesktopLocalTranscriptionTests` fail if the two hosts ever differ.
 - **Shared workflow.** Downloads, verification, readiness, recognition and
   removal ownership moved from the Windows host into `SpeakDesktopHost`
@@ -899,14 +902,19 @@ whisper.cpp 1.9.4 runtime and pinned GGML models as Windows
   refused without being read. Cancelling stops a load within 1 MiB and
   caches nothing. At most four readers live at once, so readers left blocked
   by a source that never resumes cannot pile up: a load is refused until
-  their reads return.
-- **Runtime.** `LinuxWhisper.c` opens `libggml-base.so.0`, `libggml.so.0` and
-  `libwhisper.so.1` by absolute path, in dependency order, from the executable's
+  their reads return. For Cohere's path-only API the reader copies bytes to
+  an anonymous `memfd` while hashing, seals it after verification and hands
+  `/proc/self/fd/<fd>` to the loader. The cached mapping never depends on a
+  second read of the download path.
+- **Runtime.** `LinuxWhisper.c` opens `libggml-base.so.0`, `libggml.so.0`,
+  `libwhisper.so.1` and `libparakeet.so.1` by absolute path, in dependency order, from the executable's
   directory or `JSTI_WHISPER_RUNTIME_DIRECTORY`, so their sonames resolve to
   those copies and neither `LD_LIBRARY_PATH` nor the system is searched (the
   libraries carry no RPATH or RUNPATH). The directory and libraries must not be
-  links or writable by other users. It refuses any `whisper_version()` other
-  than 1.9.4 (the headers vendored for Windows are shared, not copied), then
+  links or writable by other users. Both decoders must report version
+  1.9.4 (the headers vendored for Windows are shared, not copied). A separate
+  `libjsti_cohere.so` exposes the versioned `jsti_cohere_v1` API and keeps
+  transcribe.cpp's patched ggml private. The loader then
   registers the best-scoring `libggml-cpu-*.so` variant and, with the GPU choice
   on and `libggml-vulkan.so` present, Vulkan. It picks those files itself:
   ggml's own loader would also load whatever `GGML_BACKEND_PATH` names. At
@@ -938,7 +946,9 @@ pin (tag, commit, licence and JFK fixture digests) from
 pin, and takes the Linux CMake switches from
 `scripts/linux-local-runtime/dependencies.json`: shared libraries,
 `GGML_BACKEND_DL` with every x86-64 CPU variant, OpenMP and native tuning off,
-no RPATH. It refuses any library that is not an x86-64 shared object, carries
+no RPATH. A second CMake build uses `Sources/CLocalASR/Cohere/pin.json` to
+verify the transcribe.cpp archive and notices and build its CPU module.
+The builder refuses any library that is not an x86-64 shared object, carries
 a search path or needs anything but the C and C++ runtimes and its own
 libraries, and writes `runtime/`, `fixtures/jfk.wav` and `runtime-manifest.json`
 (sizes, SHA-256, sonames, needed libraries, compiler).
@@ -950,6 +960,14 @@ python3 scripts/linux-local-runtime/build-whisper-runtime.py \
 export JSTI_WHISPER_RUNTIME_DIRECTORY=/tmp/whisper-runtime/runtime
 .build/debug/SpeakLinux --local-transcription-self-test \
   /tmp/whisper-runtime/fixtures/jfk.wav --expect 'ask not what your country can do for you'
+for version in v2 v3; do
+  .build/debug/SpeakLinux --local-transcription-self-test \
+    /tmp/whisper-runtime/fixtures/jfk.wav --model "local/fluidaudio/parakeet-tdt-$version" \
+    --expect 'ask not what your country can do for you'
+done
+.build/debug/SpeakLinux --local-transcription-self-test \
+  /tmp/whisper-runtime/fixtures/jfk.wav --model local/fluidaudio/cohere-transcribe-03-2026 \
+  --language en --expect 'ask not what your country can do for you'
 ```
 
 In a 4-vCPU container shared with other builds, the tiny model transcribed the
@@ -958,7 +976,7 @@ benchmark. `--vulkan` adds `libggml-vulkan.so` (it needs `libvulkan-dev` and
 `glslc`, and uses the system's `libvulkan.so.1`); it has not been built or run.
 Only x86-64 is pinned.
 
-The Flatpak manifest includes pinned whisper.cpp 1.9.4 and CPU variants plus
+The Flatpak manifest includes the pinned Cohere module, whisper.cpp 1.9.4 and CPU variants plus
 the optional Vulkan backend, installed in `/app/lib/justspeaktoit`. The manifest
 sets `JSTI_WHISPER_RUNTIME_DIRECTORY` to that app-owned path; native builds
 retain their executable-directory default. Models download into the sandbox

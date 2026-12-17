@@ -31,6 +31,8 @@ struct ModelStreamState {
     mutable std::mutex lock;
     std::condition_variable changed;
     std::wstring path;
+    Handle pin;
+    std::wstring pinnedPath;
     std::vector<unsigned char> slots[slotCount];
     size_t lengths[slotCount] = {};
     size_t first = 0;    // The oldest filled slot.
@@ -62,9 +64,29 @@ FILE *openModel(const std::wstring &path, ModelStreamFailure &why) {
     return file;
 }
 
+// Keep an additional read handle on the same file object before hashing any
+// bytes. Reopening the resolved volume path avoids following a mutable link
+// a second time. Pipes and network shares have no such local path.
+bool pinLocalFile(FILE *file, ModelStreamState &state) {
+    const auto handle = reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(file)));
+    if (GetFileType(handle) != FILE_TYPE_DISK) return false;
+    state.pin.value = ReOpenFile(handle, GENERIC_READ, FILE_SHARE_READ, 0);
+    if (state.pin.value == INVALID_HANDLE_VALUE) return false;
+    const DWORD length = GetFinalPathNameByHandleW(state.pin.value, state.pinnedPath.data(),
+        static_cast<DWORD>(state.pinnedPath.size()), FILE_NAME_NORMALIZED | VOLUME_NAME_GUID);
+    if (!length || length >= state.pinnedPath.size()) return false;
+    state.pinnedPath.resize(length);
+    return true;
+}
+
 void readModel(std::shared_ptr<ModelStreamState> state) {
     ModelStreamFailure why = ModelStreamFailure::none;
     FILE *file = openModel(state->path, why);
+    if (file && !state->pinnedPath.empty() && !pinLocalFile(file, *state)) {
+        std::fclose(file);
+        file = nullptr;
+        why = ModelStreamFailure::cannotPin;
+    }
     std::unique_lock<std::mutex> lock(state->lock);
     state->failed = !file;
     state->why = why;
@@ -107,9 +129,10 @@ ModelStream::~ModelStream() {
     state->changed.notify_all();
 }
 
-bool ModelStream::open(const std::wstring &path, std::string &error) {
+bool ModelStream::open(const std::wstring &path, std::string &error, bool pinForReopen) {
     auto created = std::make_shared<ModelStreamState>();
     created->path = path;
+    if (pinForReopen) created->pinnedPath.resize(32768);
     for (auto &slot : created->slots) slot.resize(modelStreamChunk);
     if (liveReaders.fetch_add(1) >= maxLiveReaders) {
         liveReaders.fetch_sub(1);
@@ -171,5 +194,10 @@ size_t ModelStream::take(void *output, size_t size, Cancelled cancelled, void *d
 ModelStreamFailure ModelStream::failure() const {
     std::lock_guard<std::mutex> guard(state->lock);
     return state->why;
+}
+
+std::string ModelStream::pinnedPath() const {
+    std::lock_guard<std::mutex> guard(state->lock);
+    return state->ended && !state->failed ? utf8(state->pinnedPath) : std::string();
 }
 }

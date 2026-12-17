@@ -8,7 +8,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -192,7 +191,7 @@ class LlamaCppCleaner(
 
     override suspend fun complete(model: File, system: String, user: String): String {
         if (!available) throw LocalCleanupException(LocalCleanupFailure.RuntimeMissing, "Runtime missing")
-        return running.withLock { withContext(io) { run(model, system, user) } }
+        return localInference.withLock { withContext(io) { run(model, system, user) } }
     }
 
     private suspend fun run(model: File, system: String, user: String): String {
@@ -235,9 +234,6 @@ class LlamaCppCleaner(
     }
 
     private companion object {
-        /** One model in memory at a time, across the app and the keyboard, which share a process. */
-        val running = Mutex()
-
         const val MAX_THREADS = 4
 
         /** As the desktop adapter; the native side also stops at the context window. */

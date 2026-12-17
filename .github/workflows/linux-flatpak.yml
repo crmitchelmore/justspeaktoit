@@ -14,6 +14,7 @@ on:
       - Sources/SpeakLinux*/**
       - Sources/CLinux*/**
       - Sources/CLlamaCpp/**
+      - Sources/CLocalASR/**
       - Sources/CMigrationArchive/**
       - Sources/CRecordingFileSupport/**
       - Sources/SpeakAutomationKit/**
@@ -30,6 +31,7 @@ on:
       - scripts/migration/verify-miniz.py
       - scripts/migration/migration_dependency.py
       - scripts/windows-local-runtime/dependencies.json
+      - scripts/linux-local-runtime/dependencies.json
       - .github/workflows/linux-flatpak.yml
   # Pull requests build the Flatpak only when its own packaging changes;
   # "Linux Desktop" proves shared and Linux source on pull requests, and every
@@ -218,7 +220,7 @@ jobs:
                     'scripts/linux/stage-linux-desktop.py', 'scripts/local-llm-runtime', 'scripts/desktop-analytics',
                     'scripts/assets/generate-desktop-icons.py', 'scripts/migration/verify-miniz.py',
                     'scripts/migration/migration_dependency.py',
-                    'scripts/windows-local-runtime/dependencies.json']
+                    'scripts/windows-local-runtime/dependencies.json', 'scripts/linux-local-runtime/dependencies.json']
           subprocess.run([*git, 'diff', '--exit-code', built_sha, 'HEAD', '--', *inputs], check=True)
           metadata['builtRevision'] = built_sha
           evidence.write_text(json.dumps(metadata, indent=2) + '\n')

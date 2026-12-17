@@ -2,6 +2,7 @@
 #include "WindowsSupportInternal.hpp"
 #include "WindowsWindowChrome.hpp"
 #include "WindowsWindowInternal.hpp"
+#include <algorithm>
 #include <mutex>
 #include <vector>
 
@@ -19,9 +20,23 @@ constexpr int maximumNameLength = 40;
 struct Speakers {
     std::string record;
     std::vector<std::wstring> labels;
+    std::vector<std::wstring> recentNames;
 };
 std::mutex speakersMutex;
 Speakers speakers;
+
+std::vector<std::wstring> lines(const std::wstring &all) {
+    std::vector<std::wstring> result;
+    size_t start = 0;
+    while (start <= all.size() && !all.empty()) {
+        const size_t end = all.find(L'\n', start);
+        const std::wstring line = all.substr(start, end == std::wstring::npos ? std::wstring::npos : end - start);
+        if (!line.empty()) result.push_back(line);
+        if (end == std::wstring::npos) break;
+        start = end + 1;
+    }
+    return result;
+}
 
 struct Dialog {
     Speakers config;
@@ -44,7 +59,7 @@ void speakersLayout(HWND window) {
     move(speakerLabelID, margin, at(62), width, at(22));
     move(speakerID, margin, at(86), width, at(200));
     move(nameLabelID, margin, at(122), width, at(22));
-    move(nameID, margin, at(146), width, at(28));
+    move(nameID, margin, at(146), width, at(160));
     move(problemID, margin, at(178), width, at(22));
     const int top = static_cast<int>(bounds.bottom) - margin - button;
     const int right = static_cast<int>(bounds.right) - margin;
@@ -69,7 +84,7 @@ bool speakersCreateControls(HWND window, Dialog &dialog) {
         add(L"STATIC", L"&Speaker", 0, speakerLabelID) &&
         add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, speakerID) &&
         add(L"STATIC", L"&Name", 0, nameLabelID) &&
-        add(L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, nameID) &&
+        add(L"COMBOBOX", L"", CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP, nameID) &&
         add(L"STATIC", L"", SS_LEFT, problemID) &&
         add(L"BUTTON", L"This is &me", BS_PUSHBUTTON | WS_TABSTOP, youID) &&
         add(L"BUTTON", L"Sa&ve", BS_DEFPUSHBUTTON | WS_GROUP | WS_TABSTOP, IDOK) &&
@@ -79,7 +94,13 @@ bool speakersCreateControls(HWND window, Dialog &dialog) {
         SendDlgItemMessageW(window, speakerID, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
     }
     SendDlgItemMessageW(window, speakerID, CB_SETCURSEL, 0, 0);
-    SendDlgItemMessageW(window, nameID, EM_LIMITTEXT, maximumNameLength, 0);
+    SendDlgItemMessageW(window, nameID, CB_LIMITTEXT, 4 * maximumNameLength, 0);
+    // Names from recent History: pick one or type a new name.
+    for (const auto &name : dialog.config.recentNames) {
+        const auto &labels = dialog.config.labels;
+        if (std::find(labels.begin(), labels.end(), name) != labels.end()) continue;
+        SendDlgItemMessageW(window, nameID, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name.c_str()));
+    }
     speakersRefreshFont(window, dialog);
     speakersLayout(window);
     return true;
@@ -105,7 +126,13 @@ std::wstring validName(const std::wstring &name) {
     const size_t first = name.find_first_not_of(L" \t");
     if (first == std::wstring::npos) return L"";
     const std::wstring trimmed = name.substr(first, name.find_last_not_of(L" \t") - first + 1);
-    if (trimmed.size() > static_cast<size_t>(maximumNameLength) || trimmed.find_first_of(L":\r\n\u000B\u000C\u0085\u2028\u2029") !=
+    // Characters as Swift counts them, roughly: no low surrogates or combining marks.
+    size_t characters = 0;
+    for (wchar_t unit : trimmed) {
+        if ((unit >= 0xDC00 && unit <= 0xDFFF) || (unit >= 0x0300 && unit <= 0x036F)) continue;
+        ++characters;
+    }
+    if (characters > static_cast<size_t>(maximumNameLength) || trimmed.find_first_of(L":\r\n\u000B\u000C\u0085\u2028\u2029") !=
         std::wstring::npos) return L"";
     return trimmed;
 }
@@ -174,21 +201,23 @@ void jsti_show_history_speakers(HWND owner, const std::string &record) {
 int jsti_window_set_history_speakers(const char *recordID, const char *labels) {
     if (!recordID || !labels) return -1;
     try {
-        Speakers updated;
         std::wstring all;
         if (!jsti::wide(labels, all)) return -1;
-        updated.record = recordID;
-        size_t start = 0;
-        while (start <= all.size() && !all.empty()) {
-            const size_t end = all.find(L'\n', start);
-            const std::wstring label = all.substr(start, end == std::wstring::npos ? std::wstring::npos : end - start);
-            if (!label.empty()) updated.labels.push_back(label);
-            if (end == std::wstring::npos) break;
-            start = end + 1;
-        }
         std::lock_guard<std::mutex> lock(speakersMutex);
-        speakers = std::move(updated);
+        speakers.record = recordID;
+        speakers.labels = lines(all);
     } catch (const std::exception &) { return -1; }
     jsti_window_update(nullptr, nullptr, -1);
+    return 0;
+}
+
+int jsti_window_set_history_speaker_names(const char *names) {
+    if (!names) return -1;
+    try {
+        std::wstring all;
+        if (!jsti::wide(names, all)) return -1;
+        std::lock_guard<std::mutex> lock(speakersMutex);
+        speakers.recentNames = lines(all);
+    } catch (const std::exception &) { return -1; }
     return 0;
 }

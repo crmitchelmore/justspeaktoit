@@ -61,15 +61,15 @@ final class LocalModelHostSupportTests: XCTestCase {
         XCTAssertTrue(appStore.executableModels(in: postProcessing).isEmpty)
     }
 
-    func testWindowsExposesOnlyWhisperCppQualifiedCatalogueEntries() throws {
+    func testWindowsExposesOnlyQualifiedTranscriptionEntries() throws {
         let windows = LocalModelHostSupport.windows
 
-        XCTAssertEqual(windows.backends, [.whisperCppGGML])
+        XCTAssertEqual(windows.backends, [.whisperCppGGML, .transcribeCppGGUF])
         let qualified = Set(WhisperCppModels.all.map(\.catalogueID))
         XCTAssertEqual(
             windows.executableModels(in: transcription).map(\.id),
             transcription.map(\.id).filter { qualified.contains($0) },
-            "Catalogue order, and only entries with pinned GGML weights"
+            "Catalogue order, and only entries with pinned desktop weights"
         )
         XCTAssertTrue(windows.executableModels(in: streaming).isEmpty)
         XCTAssertTrue(windows.executableModels(in: postProcessing).isEmpty)
@@ -80,14 +80,15 @@ final class LocalModelHostSupportTests: XCTestCase {
             XCTAssertFalse(windows.canExecute(backend))
         }
         for model in windows.executableModels(in: transcription) {
-            XCTAssertEqual(windows.preferredBackend(for: model), .whisperCppGGML)
+            let pin = try XCTUnwrap(WhisperCppModels.model(forCatalogueID: model.id))
+            XCTAssertEqual(windows.preferredBackend(for: model), pin.backend)
         }
     }
 
-    /// Both desktop hosts run the same whisper.cpp pin, so a newly pinned
+    /// Both desktop hosts run the same decoder pins, so a newly pinned
     /// catalogue entry appears on Windows and Linux together, with the same
     /// identifiers and order, and neither gains a runtime the other lacks.
-    func testLinuxProjectsExactlyTheWindowsWhisperCppEntries() throws {
+    func testLinuxProjectsExactlyTheWindowsTranscriptionEntries() throws {
         let linux = LocalModelHostSupport.linux
         let windows = LocalModelHostSupport.windows
 
@@ -95,13 +96,14 @@ final class LocalModelHostSupportTests: XCTestCase {
         XCTAssertEqual(linux.executableModels(in: transcription), windows.executableModels(in: transcription))
         XCTAssertEqual(
             Set(linux.executableModels(in: transcription).map(\.id)), Set(WhisperCppModels.all.map(\.catalogueID)),
-            "Every pinned GGML entry, and nothing else"
+            "Every pinned desktop entry, and nothing else"
         )
         XCTAssertTrue(linux.executableModels(in: streaming).isEmpty)
         XCTAssertTrue(linux.executableModels(in: postProcessing).isEmpty)
         XCTAssertTrue(linux.executableModels(in: try Self.importedTranscriptionModels()).isEmpty)
         for model in linux.executableModels(in: transcription) {
-            XCTAssertEqual(linux.preferredBackend(for: model), .whisperCppGGML)
+            let pin = try XCTUnwrap(WhisperCppModels.model(forCatalogueID: model.id))
+            XCTAssertEqual(linux.preferredBackend(for: model), pin.backend)
         }
     }
 

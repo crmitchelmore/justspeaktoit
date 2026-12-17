@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the pinned whisper.cpp runtime libraries for the Linux app.
+"""Build the pinned whisper.cpp and transcribe.cpp runtime libraries for the Linux app.
 
 Reads the whisper.cpp pin (repository, tag, commit, licence digest and JFK
 fixture) from ``scripts/windows-local-runtime/dependencies.json``, so the
@@ -116,6 +116,8 @@ def check_library(name, elf, target, runtime_names, system_libraries):
     if elf["soname"] is not None and elf["soname"] != name:
         raise RuntimeError_("%s names itself %s" % (name, elf["soname"]))
     for needed in elf["needed"]:
+        if name == "libjsti_cohere.so" and needed in runtime_names:
+            raise RuntimeError_("the Cohere CPU module must not depend on " + needed)
         if needed not in system_libraries and needed not in runtime_names:
             raise RuntimeError_("%s needs %s, which is neither a system C/C++ runtime library nor part of the "
                                 "whisper.cpp runtime" % (name, needed))
@@ -177,9 +179,9 @@ def main(argv=None):
     build = work / ("build-vulkan" if args.vulkan else "build")
     arguments = cmake_arguments(pins, target, args.vulkan)
     WINDOWS.run(["cmake", "-S", source, "-B", build] + arguments)
-    # Only libwhisper and what it links: the ggml libraries and every CPU
-    # backend module (ggml depends on them), not parakeet or the examples.
-    WINDOWS.run(["cmake", "--build", build, "--target", "whisper", "--parallel", str(args.jobs)])
+    # Both decoders link the same ggml libraries and CPU backend modules.
+    WINDOWS.run(["cmake", "--build", build, "--target", "whisper", "parakeet", "--parallel", str(args.jobs)])
+    cohere, notices = WINDOWS.build_cohere(work, build / "bin", arguments, args.jobs)
     files = collect(pins, target, build / "bin", args.vulkan)
     compiler, compiler_path = WINDOWS.compiler_version(build)
     runtime = output / "runtime"
@@ -188,6 +190,7 @@ def main(argv=None):
         shutil.copyfile((build / "bin" / row["name"]).resolve(), runtime / row["name"])
         os.chmod(runtime / row["name"], 0o755)
     shutil.copyfile(license_path, runtime / "LICENSE-whisper.cpp.txt")
+    shutil.copyfile(notices, runtime / notices.name)
     fixtures = output / "fixtures"
     fixtures.mkdir()
     shutil.copyfile(source / fixture["path"], fixtures / "jfk.wav")
@@ -199,6 +202,7 @@ def main(argv=None):
         "version": whisper["version"],
         "commit": commit,
         "repository": whisper["repository"],
+        "transcribeCpp": cohere,
         "cmakeArguments": arguments,
         "vulkan": args.vulkan,
         "compiler": compiler,

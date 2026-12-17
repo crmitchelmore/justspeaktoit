@@ -17,9 +17,10 @@ public struct LocalModelRuntime: RawRepresentable, Hashable, Sendable {
     public static let sherpaOnnx = LocalModelRuntime(rawValue: "sherpa-onnx")
     /// llama.cpp language models.
     public static let llamaCpp = LocalModelRuntime(rawValue: "llama.cpp")
-    /// whisper.cpp, executing Whisper as GGML weights in process on the CPU or
-    /// through a GPU backend such as Vulkan.
+    /// whisper.cpp, executing Whisper (CPU or Vulkan) and Parakeet TDT (CPU) in process.
     public static let whisperCpp = LocalModelRuntime(rawValue: "whisper.cpp")
+    /// transcribe.cpp, executing Cohere Transcribe on the CPU.
+    public static let transcribeCpp = LocalModelRuntime(rawValue: "transcribe.cpp")
     /// Fermion's external MLX runtime for Phonon on Apple silicon.
     public static let fermion = LocalModelRuntime(rawValue: "fermion")
 }
@@ -60,6 +61,7 @@ public struct LocalModelBackend: Hashable, Sendable {
     public static let sherpaOnnx = LocalModelBackend(runtime: .sherpaOnnx, artifactFormat: .onnx)
     public static let llamaCppGGUF = LocalModelBackend(runtime: .llamaCpp, artifactFormat: .gguf)
     public static let whisperCppGGML = LocalModelBackend(runtime: .whisperCpp, artifactFormat: .ggml)
+    public static let transcribeCppGGUF = LocalModelBackend(runtime: .transcribeCpp, artifactFormat: .gguf)
     public static let phononFermion = LocalModelBackend(runtime: .fermion, artifactFormat: .fermion)
 }
 
@@ -68,8 +70,8 @@ public protocol DownloadedLocalModel {
     /// The primary backend; `nil` when no backend can execute the model.
     var backend: LocalModelBackend? { get }
     /// Every backend with a qualified artefact for this model. Most entries
-    /// have exactly one; a catalogue Whisper entry also has pinned GGML
-    /// weights for whisper.cpp. Defaults to `backend`.
+    /// have exactly one; qualified ASR entries also have pinned GGML or GGUF
+    /// weights. Defaults to `backend`.
     var backends: Set<LocalModelBackend> { get }
 }
 
@@ -90,13 +92,13 @@ extension LocalTranscriptionModel: DownloadedLocalModel {
         }
     }
 
-    /// Core ML for every WhisperKit entry, plus whisper.cpp for a catalogue
-    /// entry that `WhisperCppModels` pins to verified GGML weights. Imported
-    /// Core ML models never gain a whisper.cpp route by sharing a name.
+    /// A second route requires a pin for the same catalogue ID and engine.
+    /// Imported Core ML models never gain a GGML route by sharing a name.
     public var backends: Set<LocalModelBackend> {
         var result: Set<LocalModelBackend> = backend.map { [$0] } ?? []
-        if engine == .whisperKit, WhisperCppModels.model(forCatalogueID: id) != nil {
-            result.insert(.whisperCppGGML)
+        if let pin = WhisperCppModels.model(forCatalogueID: id),
+           engine == (pin.decoder == .whisper ? .whisperKit : .fluidAudio) {
+            result.insert(pin.backend)
         }
         return result
     }
@@ -122,20 +124,13 @@ public struct LocalModelHostSupport: Equatable, Sendable {
     /// A host with no local runtime.
     public static let unsupported = LocalModelHostSupport(backends: [])
 
-    /// Windows runs pinned GGML Whisper weights through the bundled
-    /// whisper.cpp runtime (Vulkan when a driver provides it, otherwise the
-    /// CPU). Only catalogue entries `WhisperCppModels` qualifies project into
-    /// it, along with validated standard Whisper GGML imports;
-    /// sherpa-onnx, llama.cpp and Core ML artefacts stay unavailable.
+    /// Windows runs GGML Whisper and Parakeet through whisper.cpp, and the pinned
+    /// Cohere GGUF through transcribe.cpp. Imports remain standard Whisper only.
     /// Whether the runtime DLLs are present is a separate runtime check.
-    public static let windows = LocalModelHostSupport(backends: [.whisperCppGGML])
+    public static let windows = LocalModelHostSupport(backends: [.whisperCppGGML, .transcribeCppGGUF])
 
-    /// Linux runs the same pinned GGML Whisper weights through a whisper.cpp
-    /// runtime built from the same pin and loaded from beside the executable
-    /// (the CPU, or Vulkan when the runtime was built with it). It therefore
-    /// projects exactly the entries Windows does; whether the libraries are
-    /// present is a separate runtime check.
-    public static let linux = LocalModelHostSupport(backends: [.whisperCppGGML])
+    /// Linux builds both libraries from the same pins as Windows.
+    public static let linux = LocalModelHostSupport(backends: windows.backends)
 
     /// iOS and iPadOS run WhisperKit's Core ML models in process, for batch
     /// transcription of completed recordings. The downloads are model weights

@@ -127,7 +127,7 @@ class DictationSessionControllerTest {
             },
             publish = { states.value = it },
             liveSessions = live,
-            downloaded = DownloadedTranscription({ downloadedModels[it] }, localTranscriber),
+            downloaded = DownloadedTranscription({ id -> downloadedModels[id]?.let { pinnedModel(id) to it } }, localTranscriber),
             downloadedCleanup = DownloadedCleanup(
                 installed = { id -> downloadedModels[id]?.let { pinnedModel(id) to it } },
                 verify = { _, _ -> true },

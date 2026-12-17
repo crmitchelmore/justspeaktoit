@@ -40,7 +40,8 @@ final class HuggingFaceWhisperModelTests: XCTestCase {
         XCTAssertEqual(coreML.backends, [.whisperKitCoreML])
         XCTAssertEqual(imported.model.backend, .whisperCppGGML)
         XCTAssertNil(WhisperCppModels.model(forCatalogueID: imported.id))
-        XCTAssertEqual(WhisperCppModels.all.map(\.catalogueID), [
+        XCTAssertEqual(imported.model.decoder, .whisper)
+        XCTAssertEqual(WhisperCppModels.all.filter { $0.decoder == .whisper }.map(\.catalogueID), [
             "local/whisperkit/tiny", "local/whisperkit/base", "local/whisperkit/small",
             "local/whisperkit/large-v3-turbo"
         ])

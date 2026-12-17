@@ -73,7 +73,7 @@ class PinTests(unittest.TestCase):
                        "-DGGML_OPENMP=OFF", "-DGGML_NATIVE=OFF"]:
             self.assertIn(shared, windows, "Linux and Windows x64 agree on " + shared)
         self.assertEqual(RUNTIME.expected_modules(self.pins, self.target, vulkan=False),
-                         ["libggml-base.so.0", "libggml.so.0", "libwhisper.so.1"])
+                         ["libggml-base.so.0", "libggml.so.0", "libwhisper.so.1", "libparakeet.so.1", "libjsti_cohere.so"])
 
     def test_vulkan_is_opt_in_and_admits_only_the_system_loader(self):
         arguments = RUNTIME.cmake_arguments(self.pins, self.target, vulkan=True)
@@ -120,10 +120,16 @@ class LibraryPolicyTests(unittest.TestCase):
             self.check(SAMPLE_READELF.replace("DYN (Shared object file)", "EXEC (Executable file)"))
         with self.assertRaisesRegex(RUNTIME.RuntimeError_, "names itself"):
             self.check(SAMPLE_READELF, name="libggml.so.0")
+        with self.assertRaisesRegex(RUNTIME.RuntimeError_, "Cohere CPU module"):
+            self.check(SAMPLE_READELF.replace("libwhisper.so.1", "libjsti_cohere.so"), name="libjsti_cohere.so")
 
     def test_collection_requires_every_module_and_enough_cpu_variants(self):
         clean = RUNTIME.parse_readelf(SAMPLE_READELF.replace("  0x000000000000000e (SONAME)", "  x"))
         clean["soname"] = None
+
+        def inspect(path):
+            return dict(clean, needed=["libc.so.6"]) if path.name == "libjsti_cohere.so" else clean
+
         with tempfile.TemporaryDirectory() as directory:
             binaries = pathlib.Path(directory)
             for name in ["libggml-base.so.0", "libggml.so.0"]:
@@ -132,17 +138,23 @@ class LibraryPolicyTests(unittest.TestCase):
                 RUNTIME.collect(self.pins, self.target, binaries, False, inspect=lambda path: clean)
             (binaries / "libwhisper.so.1.9.4").write_bytes(b"\x7fELF whisper")
             (binaries / "libwhisper.so.1").symlink_to("libwhisper.so.1.9.4")
+            with self.assertRaisesRegex(RUNTIME.RuntimeError_, "libparakeet.so.1"):
+                RUNTIME.collect(self.pins, self.target, binaries, False, inspect=lambda path: clean)
+            (binaries / "libparakeet.so.1").write_bytes(b"\x7fELF")
+            with self.assertRaisesRegex(RUNTIME.RuntimeError_, "libjsti_cohere.so"):
+                RUNTIME.collect(self.pins, self.target, binaries, False, inspect=inspect)
+            (binaries / "libjsti_cohere.so").write_bytes(b"\x7fELF")
             for variant in ["x64", "sse42", "haswell"]:
                 (binaries / ("libggml-cpu-%s.so" % variant)).write_bytes(b"\x7fELF")
             with self.assertRaisesRegex(RUNTIME.RuntimeError_, "too few CPU backend variants"):
                 RUNTIME.collect(self.pins, self.target, binaries, False, inspect=lambda path: clean)
             for variant in ["sandybridge", "skylakex", "icelake", "zen4", "alderlake"]:
                 (binaries / ("libggml-cpu-%s.so" % variant)).write_bytes(b"\x7fELF")
-            (binaries / "libparakeet.so.1").write_bytes(b"\x7fELF")
-            files = RUNTIME.collect(self.pins, self.target, binaries, False, inspect=lambda path: clean)
+            (binaries / "libunrelated.so.1").write_bytes(b"\x7fELF")
+            files = RUNTIME.collect(self.pins, self.target, binaries, False, inspect=inspect)
         names = [row["name"] for row in files]
-        self.assertEqual(names[:3], ["libggml-base.so.0", "libggml.so.0", "libwhisper.so.1"])
-        self.assertNotIn("libparakeet.so.1", names, "Only the pinned modules are collected")
+        self.assertEqual(names[:4], ["libggml-base.so.0", "libggml.so.0", "libwhisper.so.1", "libparakeet.so.1"])
+        self.assertNotIn("libunrelated.so.1", names, "Only the pinned modules are collected")
         whisper = files[2]
         self.assertEqual(whisper["bytes"], len(b"\x7fELF whisper"), "The soname link's target is recorded")
         self.assertEqual(sum(1 for row in files if row["kind"] == "cpu-backend"), 8)

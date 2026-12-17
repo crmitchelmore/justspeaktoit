@@ -4,6 +4,8 @@ import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudException
 import com.justspeaktoit.android.history.HistoryEntry
 import com.justspeaktoit.android.history.HistoryStatus
+import com.justspeaktoit.android.local.WhisperModel
+import com.justspeaktoit.android.local.pinnedModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -105,7 +107,7 @@ class HistoryRetryTest {
     }
 
     private val local = FakeLocalTranscriber()
-    private val localModels = mutableMapOf<String, File>()
+    private val localModels = mutableMapOf<String, Pair<WhisperModel, File>>()
     private val localRetry by lazy {
         HistoryRetry(
             cloud,
@@ -130,7 +132,7 @@ class HistoryRetryTest {
         val formatting = SpokenFormatting(enabled = true)
         cloud.onTranscribe = { speech }
         local.onTranscribe = { speech }
-        localModels[BASE_MODEL] = folder.newFile("ggml-base.bin")
+        localModels[BASE_MODEL] = pinnedModel(BASE_MODEL) to folder.newFile("ggml-base.bin")
         val audio = folder.newFile("kept.wav")
         val updated = retry.transcribe(kept(audio), model, "en-GB", formatting = formatting)
         val offline = localRetry.transcribeLocal(downloaded(audio), BASE_MODEL, "en-GB", formatting = formatting)
@@ -141,7 +143,7 @@ class HistoryRetryTest {
     @Test
     fun testDownloadedRetry_transcribesOnThePhoneWithTheChosenModel() {
         val model = folder.newFile("ggml-small.bin")
-        localModels[SMALL_MODEL] = model
+        localModels[SMALL_MODEL] = pinnedModel(SMALL_MODEL) to model
         local.onTranscribe = { " on the phone " }
         val audio = folder.newFile("a.wav")
 
@@ -152,8 +154,20 @@ class HistoryRetryTest {
         assertEquals(SMALL_MODEL, updated.model)
         assertEquals(RecognitionMode.Downloaded.name, updated.mode)
         assertNull(updated.audioPath)
-        assertEquals(FakeLocalTranscriber.Call(model, audio, "de-DE"), local.calls.single())
+        assertEquals(FakeLocalTranscriber.Call(pinnedModel(SMALL_MODEL), model, audio, "de-DE"), local.calls.single())
         assertTrue("a downloaded retry never uploads", cloud.transcriptions.isEmpty())
+    }
+
+    @Test
+    fun testDownloadedRetry_forwardsTheSelectedParakeetPinNotTheOriginalWhisperDecoder() = runBlocking {
+        val pin = pinnedModel("local/fluidaudio/parakeet-tdt-v3").copy(decoder = WhisperModel.Decoder.ParakeetTDT)
+        val file = folder.newFile(pin.filename)
+        localModels[pin.catalogId] = pin to file
+        val audio = folder.newFile("kept.wav")
+        val updated = localRetry.transcribeLocal(downloaded(audio), pin.catalogId, "fr-FR")
+        assertEquals(pin.catalogId, updated.model)
+        assertEquals(FakeLocalTranscriber.Call(pin, file, audio, "fr-FR"), local.calls.single())
+        assertTrue(cloud.transcriptions.isEmpty())
     }
 
     @Test

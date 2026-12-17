@@ -2,16 +2,17 @@ package com.justspeaktoit.android.dictation
 
 import com.justspeaktoit.android.local.LocalTranscriber
 import com.justspeaktoit.android.local.LocalTranscriptionException
+import com.justspeaktoit.android.local.WhisperModel
 import java.io.File
 
 /**
- * Transcribes a recording with a downloaded Whisper model, for a session and for a History retry.
+ * Transcribes a recording with a downloaded model, for a session and for a History retry.
  * Nothing else is ever substituted: a model that is not downloaded is [DictationFailure.ModelMissing],
  * one that will not load is [DictationFailure.ModelCorrupt], and the caller keeps the recording.
  */
 internal class DownloadedTranscription(
-    /** The verified file for a catalogue ID, or null when that model is not downloaded. */
-    private val installedFile: (String) -> File?,
+    /** Keep the pin with the file: the GGML extension alone cannot identify the decoder. */
+    private val installed: (String) -> Pair<WhisperModel, File>?,
     private val transcriber: LocalTranscriber,
 ) {
     /** The transcript; throws [LocalTranscriptionException]. Cancelling the call stops the model. */
@@ -19,9 +20,9 @@ internal class DownloadedTranscription(
         if (!transcriber.available) {
             throw LocalTranscriptionException(DictationFailure.LocalModelFailed, "Runtime unavailable")
         }
-        val model = modelId?.let(installedFile)
+        val (pin, model) = modelId?.let(installed)
             ?: throw LocalTranscriptionException(DictationFailure.ModelMissing, "Model not downloaded")
-        return transcriber.transcribe(model, audio, languageTag)
+        return transcriber.transcribe(pin, model, audio, languageTag)
     }
 
     suspend fun transcribe(modelId: String?, audio: File, languageTag: String?): DictationEvent = try {
@@ -33,11 +34,11 @@ internal class DownloadedTranscription(
     companion object {
         /** No runtime: every request fails visibly. Used where downloaded models are not wired. */
         val Unavailable = DownloadedTranscription(
-            installedFile = { null },
+            installed = { null },
             transcriber = object : LocalTranscriber {
                 override val available = false
 
-                override suspend fun transcribe(model: File, audio: File, languageTag: String?): String =
+                override suspend fun transcribe(pin: WhisperModel, model: File, audio: File, languageTag: String?): String =
                     throw LocalTranscriptionException(DictationFailure.LocalModelFailed, "Runtime unavailable")
             },
         )

@@ -53,16 +53,19 @@ def readme_text(metadata, closure_names, microsoft, local_runtime=None, architec
         "and " + microsoft_runtime_name(microsoft, architecture) + ".",
         "",
     ] + ([
-        "On-device transcription: whisper.cpp " + local_runtime["manifest"]["version"] + " (whisper.dll and the",
-        "ggml DLLs). It uses a Vulkan GPU when the graphics driver provides vulkan-1.dll",
-        "and the CPU otherwise. Models are downloaded in the app (Settings > Local models).",
+        "On-device transcription: whisper.cpp " + local_runtime["manifest"]["version"] + " (whisper.dll, parakeet.dll and the",
+        "ggml DLLs). Whisper uses a Vulkan GPU when the graphics driver provides vulkan-1.dll",
+        "and the CPU otherwise. Parakeet uses the CPU. Download models in Settings > Local models.",
         "",
     ] if local_runtime and local_runtime["manifest"]["vulkanSdk"] else [
-        "On-device transcription: whisper.cpp " + local_runtime["manifest"]["version"] + " (whisper.dll and the",
+        "On-device transcription: whisper.cpp " + local_runtime["manifest"]["version"] + " (whisper.dll, parakeet.dll and the",
         "ggml DLLs). It runs on the CPU; this build has no GPU backend. Models are",
         "downloaded in the app (Settings > Local models).",
         "",
-    ] if local_runtime else []) + [
+    ] if local_runtime else []) + ([
+        "Cohere Transcribe uses the CPU-only transcribe.cpp module (jsti_cohere.dll).",
+        "",
+    ] if local_runtime and local_runtime["manifest"].get("transcribeCpp") else []) + [
         "bundle-manifest.json lists every file with its SHA-256 and origin;",
         "THIRD-PARTY-NOTICES.txt and the licenses folder hold the licence terms.",
         "",
@@ -99,13 +102,18 @@ def notices_text(app_license_name, swift_files, microsoft_files, microsoft, lock
         built = "  Built from source by scripts/windows-local-runtime/build-whisper-runtime.py with " + str(
             manifest.get("compiler"))
         lines += ["whisper.cpp " + manifest["version"] + " (commit " + manifest["commit"] + "), including ggml: "
-                  + ", ".join(sorted(module["name"] for module in local_runtime["modules"].values())),
+                  + ", ".join(sorted(module["name"] for module in local_runtime["modules"].values()
+                                     if module["name"] != "jsti_cohere.dll")),
                   "  Licence: MIT (licenses/LICENSE-whisper.cpp.txt)"]
         if manifest["vulkanSdk"]:
             lines += [built + "; the Vulkan SDK " + manifest["vulkanSdk"]["version"] + " was used at build time only.",
                       "  vulkan-1.dll is not redistributed: it comes from the graphics driver when present.", ""]
         else:
             lines += [built + "; CPU backend only, no GPU backend.", ""]
+        if cohere := manifest.get("transcribeCpp"):
+            lines += ["transcribe.cpp " + cohere["version"] + " (commit " + cohere["commit"] + "): jsti_cohere.dll",
+                      "  Licence: MIT, including third-party notices (licenses/LICENSE-transcribe.cpp.txt)",
+                      built + "; CPU only, private ggml.", ""]
     lines += ["Windows operating-system modules (kernel32, user32, the Universal CRT and other API sets) are not redistributed.", ""]
     return "\n".join(lines)
 

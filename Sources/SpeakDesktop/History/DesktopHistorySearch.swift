@@ -61,10 +61,10 @@ public enum DesktopHistorySearch {
     public static func availableModels(
         in records: [DesktopRecordingStore.Record], including identifiers: Set<String> = []
     ) -> [String] {
-        Set(records.flatMap { modelIdentifiers(for: $0) }).union(identifiers).sorted {
-            let left = fold(modelDisplayName(for: $0)), right = fold(modelDisplayName(for: $1))
-            return left == right ? $0 < $1 : left < right
-        }
+        Set(records.flatMap { modelIdentifiers(for: $0) }).union(identifiers)
+            .map { (id: $0, name: fold(modelDisplayName(for: $0))) }
+            .sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
+            .map(\.id)
     }
 
     /// Search retains desktop Unicode/profile matching; the remaining criteria
@@ -113,7 +113,7 @@ public enum DesktopHistorySearch {
     ) -> [DesktopRecordingStore.Record] {
         let folded = fold(query)
         let visible = records.filter {
-            (folded.isEmpty || searchText($0).contains(folded)) && matches($0, constraints: constraints)
+            matches($0, constraints: constraints) && (folded.isEmpty || searchText($0).contains(folded))
         }
         return ordered(visible)
     }

@@ -37,12 +37,11 @@ struct HistoryViewDerivedState {
     let availableModels: [String]
 
     init(items: [iOSHistoryItem], query: HistorySearchQuery) {
-        let newItems = items.filter { query.matches($0.presentationItem) }
+        let newItems = query.isActive ? items.filter { query.matches($0.presentationItem) } : items
         filteredItems = newItems
         statistics = HistoryPresentationStatistics(items: newItems.map(\.presentationItem))
-        availableModels = Array(Set(items.map(\.model))).sorted {
-            ModelCatalog.friendlyName(for: $0) < ModelCatalog.friendlyName(for: $1)
-        }
+        availableModels = Set(items.map(\.model)).map { (id: $0, name: ModelCatalog.friendlyName(for: $0)) }
+            .sorted { $0.name < $1.name }.map(\.id)
     }
 }
 

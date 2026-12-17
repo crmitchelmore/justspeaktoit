@@ -77,7 +77,11 @@ refuses a lower version.
    build. The website follows that pointer, which can lag the Alpha pointer.
 
 Manual run: Actions > Windows installer > Run workflow, with a manifest tag to
-publish (from `main`) or blank to rehearse the current Alpha.
+publish (from `main`) or blank for a rehearsal. Without a manifest, the installer
+and Store workflows use the current qualified Alpha or the newest qualified
+fallback whose Windows runtime policy, local ASR module pins and Cohere pin
+match the checkout. If none matches, they report that and skip packaging.
+An explicit manifest never falls back to another build.
 
 **What signing does and does not give.** Keep these separate:
 

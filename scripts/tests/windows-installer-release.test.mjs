@@ -75,13 +75,12 @@ test('the public pointer only moves to a newer manifest build', () => {
     assert.ok(!canPromote({build: '202610301700'}, {build: '202610301641'}));
 });
 
-function fakeReleases(pointer, qualified, compatible = qualified) {
+function fakeReleases(pointer, qualified, changedFiles = {}) {
     return (command, args) => {
         if (command === 'git') {
-            assert.deepEqual(args.slice(0, 2), ['diff', '--quiet']);
-            assert.equal(args.at(-1), 'scripts/windows-bundle/runtime-policy.json');
-            if (!compatible.includes(args[2].replace('^{commit}', ''))) throw Error('policy differs');
-            return '';
+            assert.deepEqual(args.slice(0, 2), ['diff', '--name-only']);
+            const changed = changedFiles[args[2].replace('^{commit}', '')] ?? [];
+            return changed.filter(path => args.slice(args.indexOf('--') + 1).includes(path)).join('\n');
         }
         assert.equal(command, 'gh');
         if (args[1] === 'download') {
@@ -109,10 +108,23 @@ test('rehearsals fall back to the newest published, qualified Alpha', () => {
     assert.equal(rehearsalTag(fakeReleases('alpha-build-70', [])), '');
 });
 
-test('rehearsals skip Alphas assembled under a different runtime policy', () => {
-    assert.equal(rehearsalTag(fakeReleases('alpha-build-70', ['alpha-build-69', 'alpha-build-70'], ['alpha-build-69'])),
-        'alpha-build-69');
-    assert.equal(rehearsalTag(fakeReleases('alpha-build-70', ['alpha-build-69', 'alpha-build-70'], [])), '');
+test('rehearsals require the Windows runtime policy and both local ASR pins to match', () => {
+    const qualified = ['alpha-build-69', 'alpha-build-70'];
+    for (const path of ['scripts/windows-bundle/runtime-policy.json', 'scripts/windows-local-runtime/dependencies.json',
+        'Sources/CLocalASR/Cohere/pin.json']) {
+        const changed = {'alpha-build-70': [path], 'alpha-build-69': ['Docs/windows-installer.md']};
+        assert.equal(rehearsalTag(fakeReleases('alpha-build-70', qualified, changed)), 'alpha-build-69', path);
+        changed['alpha-build-69'].push(path);
+        assert.equal(rehearsalTag(fakeReleases('alpha-build-70', qualified, changed)), '', path);
+    }
+});
+
+test('a failed policy comparison is not a successful no-candidate rehearsal', () => {
+    const releases = fakeReleases('alpha-build-70', ['alpha-build-70']);
+    assert.throws(() => rehearsalTag((command, args) => {
+        if (command === 'git') throw Error('missing commit');
+        return releases(command, args);
+    }), /missing commit/);
 });
 
 test('installer bundles are verified against the commit each runtime bundle was built from', () => {

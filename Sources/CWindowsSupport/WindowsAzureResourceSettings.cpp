@@ -239,8 +239,7 @@ bool jsti_azure_resource_settings_self_test(HWND owner, std::string &error) {
                 const bool shown = jsti::wide(saved, expectedSaved) && controlText(window, endpointID) == expectedSaved &&
                     !guide.title.empty() && controlText(window, azureGuideID) == guide.title &&
                     (GetWindowLongPtrW(GetDlgItem(window, azureGuideID), GWL_STYLE) & WS_TABSTOP) &&
-                    guide.url.rfind(L"https://", 0) == 0 && guide.url.size() > 8 &&
-                    guide.url.compare(guide.url.size() - 4, 4, L"/mai") == 0;
+                    guide.url == L"https://justspeaktoit.com/mai";
                 SetDlgItemTextW(window, endpointID, L"https://refused.example");
                 SendMessageW(window, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), 0);
                 std::wstring reason;

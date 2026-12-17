@@ -11,7 +11,7 @@ int32_t model_picker_self_test(char *error, size_t capacity) {
     const char *uri = guide != NULL ? g_object_get_data(G_OBJECT(guide), "about-uri") : NULL;
     if (!GTK_IS_BUTTON(guide) || !gtk_widget_get_focusable(guide) ||
         g_strcmp0(gtk_button_get_label(GTK_BUTTON(guide)), "How to set up Azure and MAI") != 0 ||
-        uri == NULL || !g_str_has_prefix(uri, "https://") || !g_str_has_suffix(uri, "/mai") ||
+        g_strcmp0(uri, "https://justspeaktoit.com/mai") != 0 ||
         jsti_window_configure_azure_guide("Invalid", "file:///test") != -1)
         return fail(error, capacity, "the Azure guide button or its HTTPS destination is missing");
     /* The resource row and setup guide follow the picker together. */

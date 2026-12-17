@@ -184,6 +184,9 @@ final class MigrationController: ObservableObject {
                                                                    originalFolder: originalFolder)
             }
             self.status = "Imported \(categories.count) categories. Recovery backup retained."
+            if !categories.isDisjoint(with: [.settings, .credentials]) {
+                self.status += " " + ConfigTransferPresentation.sharingNotice
+            }
             self.importedModels = categories.contains(.models)
             self.modelReferences = self.references(in: plan)
             self.recordingItems = (try? self.store.recordingItems()) ?? []

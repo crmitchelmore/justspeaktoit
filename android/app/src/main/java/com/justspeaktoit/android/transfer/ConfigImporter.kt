@@ -76,7 +76,14 @@ internal data class ImportPlan(
     val audio: Map<String, File>,
     val credentials: Map<String, String>,
     val staged: Collection<File>,
-)
+) {
+    fun successOutcome(includeCredentials: Boolean): TransferOutcome =
+        if (settings != SettingsChange() || (includeCredentials && credentials.isNotEmpty())) {
+            TransferOutcome.ImportedConfiguration
+        } else {
+            TransferOutcome.Imported
+        }
+}
 
 /**
  * Plans an import as SpeakCore's `DataMigrationPlanner` does: records are merged into the existing

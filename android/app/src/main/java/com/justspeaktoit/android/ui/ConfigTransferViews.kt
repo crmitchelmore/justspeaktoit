@@ -81,6 +81,8 @@ private fun TransferStatus(state: ConfigTransferState, dictating: Boolean) {
             TransferOutcome.Exported -> stringResource(R.string.settings_transfer_exported)
             TransferOutcome.ExportFailed -> stringResource(R.string.settings_transfer_export_failed)
             TransferOutcome.Imported -> stringResource(R.string.settings_transfer_imported)
+            TransferOutcome.ImportedConfiguration -> stringResource(R.string.settings_transfer_imported) +
+                " " + stringResource(R.string.transfer_sharing_notice)
             TransferOutcome.ImportFailed -> stringResource(R.string.settings_transfer_import_failed)
             TransferOutcome.Unreadable -> listOfNotNull(
                 stringResource(R.string.settings_transfer_unreadable),

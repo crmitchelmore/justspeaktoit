@@ -194,7 +194,9 @@ extension DesktopHostController {
         if applied.vocabularyChanged { parts.append("vocabulary updated") }
         if applied.settingsChanged { parts.append("settings updated") }
         if applied.credentials > 0 { parts.append("\(applied.credentials) API key(s) saved") }
-        return "Restore finished: " + parts.joined(separator: ", ") + "."
+        let status = "Restore finished: " + parts.joined(separator: ", ") + "."
+        guard applied.settingsChanged || applied.credentials > 0 else { return status }
+        return status + " " + ConfigTransferPresentation.sharingNotice
     }
 
     /// Reloads the vocabulary editor's store from disk so it cannot write back

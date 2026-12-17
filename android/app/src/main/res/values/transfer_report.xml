@@ -1,0 +1,3 @@
+<resources>
+    <string name="transfer_sharing_notice">Permissions to share data with AI providers don’t transfer. This device may ask again.</string>
+</resources>

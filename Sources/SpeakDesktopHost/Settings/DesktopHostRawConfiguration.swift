@@ -174,6 +174,7 @@ extension DesktopHostController {
         }
         var outcome = try validateRawConfiguration(text).outcome
         outcome.text = text
+        if !outcome.failed { outcome.warnings.append(ConfigTransferPresentation.sharingNotice) }
         return outcome
     }
 

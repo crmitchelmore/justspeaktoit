@@ -90,6 +90,7 @@ final class DesktopHostRawConfigurationTests: XCTestCase {
         let outcome = await controller.rawConfiguration(.importFile, text: file.path)
         XCTAssertEqual(outcome.text, text)
         XCTAssertEqual(outcome.status, "Valid. 1 change(s) ready.")
+        XCTAssertTrue(outcome.warnings.contains(ConfigTransferPresentation.sharingNotice))
         let configuration = try await controller.configuration()
         XCTAssertEqual(configuration.enabled("showHUD"), true)
 

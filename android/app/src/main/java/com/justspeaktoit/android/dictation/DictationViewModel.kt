@@ -1397,7 +1397,7 @@ class DictationViewModel internal constructor(
                     busy = false,
                     preview = null,
                     importCredentials = false,
-                    outcome = if (ok) TransferOutcome.Imported else TransferOutcome.ImportFailed,
+                    outcome = if (ok) plan.successOutcome(includeCredentials) else TransferOutcome.ImportFailed,
                     generation = if (ok) it.generation + 1 else it.generation,
                 )
             }

@@ -70,7 +70,8 @@ fun RawConfigurationEditor(state: DictationUiState, onApply: (Map<String, Any?>)
     val busyMessage = stringResource(R.string.raw_config_busy)
     val resetMessage = stringResource(R.string.raw_config_reset_done)
     val exportedMessage = stringResource(R.string.raw_config_exported)
-    val importedMessage = stringResource(R.string.raw_config_imported)
+    val importedMessage = stringResource(R.string.raw_config_imported) +
+        " " + stringResource(R.string.transfer_sharing_notice)
     val fileErrorMessage = stringResource(R.string.raw_config_file_error)
 
     fun validate(document: String): RawConfigurationReport =

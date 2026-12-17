@@ -8,6 +8,13 @@ import XCTest
 
 @MainActor
 final class HistoryViewRefreshTests: XCTestCase {
+    func testDuration_rejectsUnrepresentableSecondsWithoutRoundingNormalValuesUp() {
+        XCTAssertEqual(HistoryViewDerivedState.duration(.greatestFiniteMagnitude), "—")
+        XCTAssertEqual(HistoryViewDerivedState.duration(.infinity), "—")
+        XCTAssertEqual(HistoryViewDerivedState.duration(61.9), "1m 1s")
+        XCTAssertEqual(HistoryViewDerivedState.duration(0), "0s")
+    }
+
     func testPublishedPayloadRefreshesSameIDDuringWillSetWithoutUnrelatedRebuilds() {
         let original = item(text: "before")
         let replacement = item(id: original.id, text: "after change")

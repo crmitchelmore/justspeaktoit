@@ -52,9 +52,8 @@ public struct DesktopHistoryInsights: Equatable, Sendable {
 public enum DesktopHistoryFormat {
     /// "—" when nothing was recorded, otherwise minutes and seconds, "07m 05s".
     public static func totalDuration(_ interval: TimeInterval) -> String {
-        guard interval.isFinite, interval > 0 else { return "—" }
-        let seconds = Int(interval)
-        return String(format: "%02dm %02ds", seconds / 60, seconds % 60)
+        guard interval > 0, let seconds = Int(exactly: interval.rounded(.towardZero)) else { return "—" }
+        return String(format: "%02lldm %02ds", Int64(seconds / 60), seconds % 60)
     }
 
     /// "—" when nothing was spent, otherwise the shared History cost format,
@@ -66,13 +65,12 @@ public enum DesktopHistoryFormat {
 
     /// A recording's audio length with hundredths, "07.24" or "01:07.24".
     public static func audioLength(_ interval: TimeInterval) -> String {
-        guard interval.isFinite, interval > 0 else { return "—" }
-        let hundredths = Int((interval * 100).rounded())
+        guard interval > 0, let hundredths = Int(exactly: (interval * 100).rounded()) else { return "—" }
         let minutes = hundredths / 6000
         let seconds = (hundredths / 100) % 60
         let fraction = hundredths % 100
         return minutes > 0
-            ? String(format: "%02d:%02d.%02d", minutes, seconds, fraction)
+            ? String(format: "%02lld:%02d.%02d", Int64(minutes), seconds, fraction)
             : String(format: "%02d.%02d", seconds, fraction)
     }
 

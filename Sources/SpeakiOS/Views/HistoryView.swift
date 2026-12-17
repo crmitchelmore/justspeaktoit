@@ -282,8 +282,8 @@ public struct HistoryView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: density.isCompact ? 8 : 24) {
                 statBadge(value: "\(statistics.totalSessions)", label: "Sessions")
-                statBadge(value: formatDuration(statistics.averageSessionLength), label: "Average")
-                statBadge(value: formatDuration(statistics.cumulativeRecordingDuration), label: "Total Time")
+                statBadge(value: HistoryViewDerivedState.duration(statistics.averageSessionLength), label: "Average")
+                statBadge(value: HistoryViewDerivedState.duration(statistics.cumulativeRecordingDuration), label: "Total Time")
                 statBadge(value: "\(statistics.totalWords)", label: "Words")
                 statBadge(value: "\(statistics.sessionsWithErrors)", label: "Errors")
             }
@@ -350,14 +350,6 @@ public struct HistoryView: View {
         dateRangeEnabled = false
     }
 
-    private func formatDuration(_ seconds: TimeInterval) -> String {
-        let minutes = Int(seconds) / 60
-        let secs = Int(seconds) % 60
-        if minutes > 0 {
-            return "\(minutes)m \(secs)s"
-        }
-        return "\(secs)s"
-    }
 }
 
 #Preview {

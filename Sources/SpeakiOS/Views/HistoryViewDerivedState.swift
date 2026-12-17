@@ -36,6 +36,11 @@ struct HistoryViewDerivedState {
     let statistics: HistoryPresentationStatistics
     let availableModels: [String]
 
+    static func duration(_ interval: TimeInterval) -> String {
+        guard interval >= 0, let seconds = Int(exactly: interval.rounded(.towardZero)) else { return "—" }
+        return seconds >= 60 ? "\(seconds / 60)m \(seconds % 60)s" : "\(seconds)s"
+    }
+
     init(items: [iOSHistoryItem], query: HistorySearchQuery) {
         let newItems = query.isActive ? items.filter { query.matches($0.presentationItem) } : items
         filteredItems = newItems

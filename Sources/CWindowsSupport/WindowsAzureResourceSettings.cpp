@@ -1,5 +1,6 @@
 #include "include/CWindowsSupport.h"
 #include "WindowsSupportInternal.hpp"
+#include "WindowsWindowAboutPage.hpp"
 #include "WindowsWindowChrome.hpp"
 #include <mutex>
 #include <vector>
@@ -10,7 +11,7 @@
 // shows the host's reason. Credentials never pass through this dialog.
 
 namespace {
-enum Control { introID = 1000, endpointLabelID, endpointID, noteID, problemID };
+enum Control { introID = 1000, endpointLabelID, endpointID, noteID, problemID, azureGuideID };
 constexpr DWORD windowStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
 constexpr DWORD windowExStyle = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
 constexpr int minimumClientWidth = 560, minimumClientHeight = 330;
@@ -33,6 +34,7 @@ struct Dialog {
 };
 
 using jsti::chrome::scale;
+using jsti_window::aboutState;
 
 void layout(HWND window) {
     RECT bounds{};
@@ -47,6 +49,7 @@ void layout(HWND window) {
     move(problemID, margin, at(124), width, at(40));
     const int top = static_cast<int>(bounds.bottom) - margin - button;
     move(noteID, margin, at(168), width, std::max(at(44), top - gap - at(168)));
+    move(azureGuideID, margin, top, std::min(at(260), width - 2 * buttonWidth - 2 * gap), button);
     move(IDOK, static_cast<int>(bounds.right) - margin - 2 * buttonWidth - gap, top, buttonWidth, button);
     move(IDCANCEL, static_cast<int>(bounds.right) - margin - buttonWidth, top, buttonWidth, button);
 }
@@ -70,6 +73,7 @@ bool createControls(HWND window, Dialog &dialog) {
         add(L"STATIC", L"For example https://your-resource.services.ai.azure.com. The key stays in Windows "
             L"Credential Manager as key:region. Recorded audio also uses this endpoint, or your region when it "
             L"is empty. Available models depend on the resource’s region and tier.", SS_LEFT, noteID) &&
+        add(L"BUTTON", aboutState().azureGuide.title.c_str(), BS_PUSHBUTTON | WS_TABSTOP, azureGuideID) &&
         add(L"BUTTON", L"&Apply", BS_DEFPUSHBUTTON | WS_GROUP | WS_TABSTOP, IDOK) &&
         add(L"BUTTON", L"Cancel", BS_PUSHBUTTON | WS_TABSTOP, IDCANCEL);
     if (!okay) return false;
@@ -127,6 +131,14 @@ constexpr jsti::chrome::DialogFrame dialogFrame{
 bool handle(HWND window, Dialog &dialog, UINT message, WPARAM wparam, LPARAM, LRESULT &) {
     switch (message) {
     case WM_COMMAND:
+        if (LOWORD(wparam) == azureGuideID && HIWORD(wparam) == BN_CLICKED) {
+            if (!aboutState().azureGuide.open(window)) {
+                const wchar_t *problem = L"Could not open the guide. Check your default browser settings.";
+                SetDlgItemTextW(window, problemID, problem);
+                jsti::accessibility::announce(window, problem, true);
+            }
+            return true;
+        }
         return jsti::chrome::dialogCommand(window, dialog, wparam, apply, close);
     }
     return false;
@@ -223,7 +235,11 @@ bool jsti_azure_resource_settings_self_test(HWND owner, std::string &error) {
                 error = jsti::systemError("Creating the Azure resource fixture");
             } else {
                 std::wstring expectedSaved;
-                const bool shown = jsti::wide(saved, expectedSaved) && controlText(window, endpointID) == expectedSaved;
+                const auto &guide = aboutState().azureGuide;
+                const bool shown = jsti::wide(saved, expectedSaved) && controlText(window, endpointID) == expectedSaved &&
+                    !guide.title.empty() && controlText(window, azureGuideID) == guide.title &&
+                    (GetWindowLongPtrW(GetDlgItem(window, azureGuideID), GWL_STYLE) & WS_TABSTOP) &&
+                    guide.url == L"https://justspeaktoit.com/mai";
                 SetDlgItemTextW(window, endpointID, L"https://refused.example");
                 SendMessageW(window, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), 0);
                 std::wstring reason;
@@ -248,7 +264,7 @@ bool jsti_azure_resource_settings_self_test(HWND owner, std::string &error) {
                 }
                 passed = shown && refused && closed && remembered && applied.calls == 2;
                 if (!passed) {
-                    error = "The Azure resource dialog did not show, refuse, apply or cancel its endpoint as expected.";
+                    error = "The Azure resource dialog failed its guide button, endpoint, Apply or Cancel check.";
                 }
             }
         }

@@ -553,3 +553,14 @@ int32_t jsti_window_configure_tip_links(const JSTIAboutLink *links, size_t count
     if (links == NULL || count == 0 || count > 4 || !about_links_valid(links, count)) return -1;
     return post(tip_links_apply, about_information_new(NULL, links, count), about_information_free);
 }
+
+static void azure_guide_apply(gpointer pointer) {
+    AboutInformation *guide = pointer;
+    models_set_azure_guide(link_button(guide->titles[0], guide->urls[0]));
+}
+
+int32_t jsti_window_configure_azure_guide(const char *title, const char *url) {
+    const JSTIAboutLink guide = {title, url};
+    if (!about_links_valid(&guide, 1)) return -1;
+    return post(azure_guide_apply, about_information_new(NULL, &guide, 1), about_information_free);
+}

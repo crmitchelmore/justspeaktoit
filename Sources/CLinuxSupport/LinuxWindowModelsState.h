@@ -19,6 +19,7 @@ typedef struct ModelsPage {
     AdwPasswordEntryRow *key_row;
     /* Shown while an Azure model is selected: live routes need the endpoint. */
     AdwEntryRow *azure_row;
+    GtkWidget *azure_guide_box;
     GtkStringList *microphone_names;
     GPtrArray *microphone_ids;
     AdwComboRow *microphone_row;

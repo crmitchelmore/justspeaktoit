@@ -181,6 +181,15 @@ final class DesktopSettingsSearchTests: XCTestCase {
         }
     }
 
+    func testAzureSetupGuideSearchOpensTranscriptionOnBothDesktops() throws {
+        for platform: SettingsSearchPlatforms in [.windows, .linux] {
+            let session = DesktopSettingsSearchSession(platform: platform)
+            let results = session.results(for: "MAI setup guide")
+            let row = try XCTUnwrap(results.firstIndex { $0.title == "Model" })
+            XCTAssertEqual(try XCTUnwrap(session.choose(row)).destination, .transcription)
+        }
+    }
+
     func testDesktopPagesHaveRootsAndTargets() {
         let roots = DesktopSettingsSearch.entries(for: .windows).filter(\.isSectionRoot)
         XCTAssertFalse(roots.isEmpty)

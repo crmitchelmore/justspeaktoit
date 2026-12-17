@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { QA_URL } from '../scripts/alpha-testing-notes-lib.mjs';
 import { catalogueItems, loadCatalogue, parseResults } from './qa/manual-checks.mjs';
 import { renderQaPage } from './qa/render.mjs';
 import { formatResultsIssue, newIssueUrl, restoreCurrentAnswers } from './qa/results-format.mjs';
@@ -66,7 +67,7 @@ test('a submitted page produces an issue the workflow accepts', () => {
     : index % 2 ? { id: item.id, result: 'fail', note: `Line one\nline \`two\` for ${item.id}` } : { id: item.id, result: 'pass' }));
   const issue = formatResultsIssue({ catalogue: catalogue.hash, results, items, date: '2026-11-04' });
   assert.match(issue.title, /^Manual QA results 2026-11-04 \(/);
-  assert.ok(issue.body.startsWith('Submitted from https://just-speak-to-it.thinkplay.chatgpt.site/qa.'));
+  assert.ok(issue.body.startsWith(`Submitted from ${QA_URL}.`), 'QA results link back to the checklist in Alpha notes');
   const parsed = parseResults(issue.body, catalogue);
   const available = results.filter(entry => !items[entry.id].testflightBuild).length;
   assert.equal(parsed.results.length, available);

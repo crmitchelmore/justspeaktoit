@@ -70,7 +70,7 @@ extension SettingsSearchCatalog {
             keywords: [
                 "transcription model", "model picker", "provider", "api key for the selected provider",
                 "browse openrouter models", "openrouter models", "model browser", "model pricing",
-                "zero listed prices"
+                "zero listed prices", AzureSpeechSetupGuide.linkTitle, "azure setup guide", "mai setup guide"
             ],
             settingKeys: ["liveTranscriptionModel", "batchTranscriptionModel", "transcriptionMode"],
             platforms: [.windows, .linux]

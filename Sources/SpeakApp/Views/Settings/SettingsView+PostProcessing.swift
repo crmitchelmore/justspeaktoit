@@ -31,7 +31,8 @@ extension SettingsView {
 
           CleanupPromptEditor(
             prompt: settingsBinding(\AppSettings.postProcessingSystemPrompt),
-            model: settings.postProcessingModel
+            model: settings.postProcessingModel,
+            preview: systemPromptPreview
           )
 
           if hidesModelSelection {
@@ -89,53 +90,6 @@ extension SettingsView {
               .font(.caption)
               .foregroundStyle(.secondary)
               .padding(.leading, 28)
-
-          }
-
-          Divider()
-
-          VStack(alignment: .leading, spacing: 8) {
-            Button {
-              showSystemPromptPreview.toggle()
-            } label: {
-              HStack {
-                Image(systemName: showSystemPromptPreview ? "eye.slash" : "eye")
-                Text(showSystemPromptPreview ? "Hide Current Prompt" : "Show Current Prompt")
-              }
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("postProcessingPromptPreviewToggle")
-
-            if showSystemPromptPreview {
-              VStack(alignment: .leading, spacing: 8) {
-                Text("Current System Prompt Preview")
-                  .font(.caption.bold())
-                  .foregroundStyle(.secondary)
-
-                ScrollView {
-                  Text(systemPromptPreview)
-                    .font(.caption.monospaced())
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                }
-                .scrollIndicators(.visible)
-                .frame(minHeight: 200, maxHeight: 420)
-                .background(
-                  RoundedRectangle(cornerRadius: 8)
-                    .fill(Color.brandAccentWarm.opacity(0.05))
-                )
-                .overlay(
-                  RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.brandAccentWarm.opacity(0.2), lineWidth: 1)
-                    .allowsHitTesting(false)
-                )
-
-                Text("Scroll to view the full prompt.")
-                  .font(.caption)
-                  .foregroundStyle(.secondary)
-              }
-            }
           }
         }
       }

@@ -28,6 +28,14 @@ public enum TranscriptCleanupPolicy {
     - Apply supplied language and lexicon context only when it does not change meaning.
     """
 
+    /// Heading and caption shared by every platform's read-only prompt preview, which sits
+    /// directly below the editable cleanup prompt.
+    public static let previewTitle = "Final prompt preview (read-only)"
+    public static let previewExplanation = """
+    Built from your cleanup prompt above (or the built-in instructions when it is blank), \
+    plus any output language, personal lexicon and context parts. Edit the prompt above, not this preview.
+    """
+
     /// The last section of a prompt built on the built-in instructions.
     static let builtInPromptClosing =
         "The hard constraints are always authoritative. Return only the cleaned transcript text."

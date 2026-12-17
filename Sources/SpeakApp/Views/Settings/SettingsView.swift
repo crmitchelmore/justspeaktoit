@@ -23,7 +23,6 @@ struct SettingsView: View, AppSettingsBindingProviding, LocalModelRowPresenting 
   @State private var didResolveAPIKeyStorage = false
   @State private var missingTranscriptionAPIKeyAlert: MissingLiveAPIKeyAlert?
   @State private var settingsSearchHighlightID: String?
-  @State var showSystemPromptPreview = false
   @State var showingConfigTransfer = false
   @State var showingReleaseNotes = false
   /// Tracks the newest starter-preset download so a stale one cannot activate.

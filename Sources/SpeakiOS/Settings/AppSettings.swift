@@ -255,9 +255,7 @@ public final class AppSettings: ObservableObject {
     }
 
     /// Device-local metadata discovery; intentionally outside automatic settings transfer.
-    @Published public var cleanupModelDiscoveryEnabled: Bool {
-        didSet { defaults.set(cleanupModelDiscoveryEnabled, forKey: Shared.cleanupModelDiscoveryEnabled.iOS.key) }
-    }
+    @Published public var cleanupModelDiscoveryEnabled: Bool { didSet { persistCleanupModelDiscovery() } }
 
     @Published public var postProcessingModel: String {
         didSet {
@@ -265,6 +263,9 @@ public final class AppSettings: ObservableObject {
             publishKeyboardProfileSelection()
         }
     }
+
+    /// Custom cleanup instructions; blank uses the built-in policy. Same key as macOS.
+    @Published public var postProcessingSystemPrompt: String { didSet { persistPostProcessingSystemPrompt() } }
 
     @Published public var autoPostProcess: Bool {
         didSet { defaults.set(autoPostProcess, forKey: DefaultsKey.autoPostProcess.rawValue) }
@@ -335,6 +336,7 @@ public final class AppSettings: ObservableObject {
         self.postProcessingEnabled = Shared.postProcessingEnabled.iOS.value(in: defaults)
         self.cleanupModelDiscoveryEnabled = Shared.cleanupModelDiscoveryEnabled.iOS.value(in: defaults)
         self.postProcessingModel = Self.storedPostProcessingModel(in: defaults)
+        self.postProcessingSystemPrompt = Self.storedPostProcessingSystemPrompt(in: defaults)
         self.autoPostProcess = defaults.bool(forKey: DefaultsKey.autoPostProcess.rawValue)
         self.autoCorrectionsEnabled = Self.storedAutoCorrectionsEnabled(in: defaults)
         self.autoCorrectionsPromotionThreshold = Self.storedAutoCorrectionsPromotionThreshold(in: defaults)

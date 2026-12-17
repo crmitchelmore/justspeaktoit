@@ -67,6 +67,18 @@ extension AppSettings {
     }
 
     /// The normalised cleanup model when this build can run it, else the catalogue default.
+    func persistPostProcessingSystemPrompt() {
+        defaults.set(postProcessingSystemPrompt, forKey: DefaultsKey.postProcessingSystemPrompt.rawValue)
+    }
+
+    func persistCleanupModelDiscovery() {
+        defaults.set(cleanupModelDiscoveryEnabled, forKey: Shared.cleanupModelDiscoveryEnabled.iOS.key)
+    }
+
+    nonisolated public static func storedPostProcessingSystemPrompt(in defaults: UserDefaults = .standard) -> String {
+        defaults.string(forKey: DefaultsKey.postProcessingSystemPrompt.rawValue) ?? ""
+    }
+
     static func storedPostProcessingModel(in defaults: UserDefaults) -> String {
         let normalizedPostModel = Shared.postProcessingModel.iOS.value(in: defaults)
         return (Self.postProcessingModels.contains { $0.id == normalizedPostModel }

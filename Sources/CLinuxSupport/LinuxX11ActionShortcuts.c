@@ -195,7 +195,15 @@ void jsti_x11_action_shortcuts_stop(JSTIX11ActionShortcuts *state) {
         if (result < 0) { close(state->wake[1]); state->wake[1] = -1; }
         g_thread_join(state->thread);
     }
-    if (state->display != NULL) XCloseDisplay(state->display);
+    if (state->display != NULL) {
+        /* The dictation connection may claim these keys next. Do not rely
+         * on the server noticing this client's disconnect first. */
+        for (size_t index = 0; index < state->count; ++index)
+            if (state->slots[index].registered)
+                jsti_x11_release_grab(state->display, &state->slots[index].grab);
+        XSync(state->display, False);
+        XCloseDisplay(state->display);
+    }
     for (size_t index = 0; index < G_N_ELEMENTS(state->wake); ++index)
         if (state->wake[index] >= 0) close(state->wake[index]);
     g_free(state);

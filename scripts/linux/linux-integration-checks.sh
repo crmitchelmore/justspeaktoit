@@ -156,6 +156,9 @@ wait_for_grab "$work/grab-ready.removed"
 xdotool key ctrl+alt+j ctrl+alt+space
 wait "$grab"
 
+step "X11 shortcut transfer (swap additional dictation and global action keys on import)"
+timeout 40 "$binary" --integration-test x11-hotkey-transfer
+
 step "X11 shortcut lock states (extra Shift refused, CapsLock/NumLock preserved)"
 JSTI_TEST_READY_FILE="$work/lock-ready" timeout 150 "$binary" --integration-test x11-hotkey-locks & lock_grab=$!
 lock_grab_index=${#pids[@]}

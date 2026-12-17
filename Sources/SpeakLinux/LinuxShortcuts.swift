@@ -10,13 +10,18 @@ import CLinuxSupport
 final class LinuxShortcuts: @unchecked Sendable {
     static let primary = DesktopShortcutLinuxChord(keysym: 0x20, modifiers: 0x4 | 0x8)
     private let lock = NSLock()
-    private let worker = DesktopShortcutRegistrationQueue(label: "jsti.linux-dictation-keys")
+    private let worker = DesktopShortcutRegistrationQueue(label: "jsti.linux-shortcuts")
+    let actions: LinuxGlobalActionShortcuts
     private let lifetime = DesktopShortcutListenerLifetime()
     private var listener: NativeCallbackContext<LinuxShortcutCallback>?
     private var chords = [primary]
-    private var notes: [DesktopShortcutLinuxChord: String] = [:]
+    private var notes: [DesktopShortcutLinuxChord: String]?
     private var currentHint = "Checking the desktop for a global shortcut…"
     var hint: String { lock.withLock { currentHint } }
+
+    init() {
+        actions = LinuxGlobalActionShortcuts(worker: worker)
+    }
 
     static var toggleCommand: String {
         let environment = ProcessInfo.processInfo.environment
@@ -30,15 +35,21 @@ final class LinuxShortcuts: @unchecked Sendable {
         let keys = saved.rows.map { $0.registration?.linuxDictationChord }
         let requested = [Self.primary] + keys.compactMap { $0 }
         return lock.withLock {
-            if chords != requested {
+            let changed = chords != requested
+            if changed {
                 chords = requested
-                notes = [:]
-                if let listener { register(requested, listener: listener, holder: holder) }
+                notes = nil
+            }
+            // An import can swap two grabs. Retire changed actions first; the
+            // dictation result refresh below admits their replacements.
+            actions.configure(saved.actions, dictationReady: notes != nil, holder: holder)
+            if changed, let listener {
+                register(requested, listener: listener, holder: holder)
             }
             var result: [Int: String] = [:]
             for (index, key) in keys.enumerated() where saved.rows[index].registration != nil {
                 if let key {
-                    result[index] = notes[key] ?? "Checking shortcut availability…"
+                    result[index] = notes?[key] ?? "Checking shortcut availability…"
                 } else {
                     result[index] = "No matching Linux key."
                 }
@@ -63,7 +74,10 @@ final class LinuxShortcuts: @unchecked Sendable {
     }
 
     /// Never block GTK, the settings queue or shutdown on a portal dialog.
-    func stop() { lifetime.stop() }
+    func stop() {
+        actions.stop()
+        lifetime.stop()
+    }
 
     private func register(
         _ keys: [DesktopShortcutLinuxChord], listener: NativeCallbackContext<LinuxShortcutCallback>,
@@ -83,7 +97,6 @@ final class LinuxShortcuts: @unchecked Sendable {
                     holder.enqueueSettings {
                         guard self.lifetime.acceptsCallbacks,
                               self.lock.withLock({ self.chords == keys }) else { return }
-                        holder.globalActionShortcuts.start(holder)
                         let options = await holder.controller.textOutputOptions()
                         LinuxWindow.textOutput(options, hint: result.hint)
                         do {

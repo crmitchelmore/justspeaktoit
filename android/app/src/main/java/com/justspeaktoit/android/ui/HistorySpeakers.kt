@@ -55,7 +55,7 @@ internal fun HistorySpeakers(
         }
     }
     renaming?.let { label ->
-        SpeakerNameDialog(label, recentNames.filter { it !in speakers }, onDismiss = { renaming = null }) { name ->
+        SpeakerNameDialog(label, speakers, recentNames.filter { it !in speakers }, onDismiss = { renaming = null }) { name ->
             renaming = null
             onRename(label, name)
         }
@@ -66,12 +66,14 @@ internal fun HistorySpeakers(
 @Composable
 private fun SpeakerNameDialog(
     label: String,
+    speakers: List<String>,
     recentNames: List<String>,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
     var name by rememberSaveable(label) { mutableStateOf(label) }
     val valid = SpeakerTranscript.validName(name)
+    val merging = SpeakerTranscript.wouldMerge(label, name, speakers)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.history_speaker_rename_title, label)) },
@@ -85,8 +87,14 @@ private fun SpeakerNameDialog(
                     singleLine = true,
                     modifier = Modifier.testTag(AutomationIds.HISTORY_SPEAKER_NAME),
                 )
+                if (merging) {
+                    Text(stringResource(R.string.history_speaker_merge_warning, valid.orEmpty()))
+                }
                 TextButton(
-                    onClick = { onSave(SpeakerTranscript.YOU_NAME) },
+                    onClick = {
+                        val you = SpeakerTranscript.YOU_NAME
+                        if (SpeakerTranscript.wouldMerge(label, you, speakers)) name = you else onSave(you)
+                    },
                     enabled = label != SpeakerTranscript.YOU_NAME,
                     modifier = Modifier.testTag(AutomationIds.HISTORY_SPEAKER_YOU),
                 ) { Text(stringResource(R.string.history_speaker_you)) }
@@ -109,7 +117,7 @@ private fun SpeakerNameDialog(
                 onClick = { valid?.let(onSave) },
                 enabled = valid != null && valid != label,
                 modifier = Modifier.testTag(AutomationIds.HISTORY_SPEAKER_SAVE),
-            ) { Text(stringResource(R.string.action_save)) }
+            ) { Text(stringResource(if (merging) R.string.history_speaker_merge else R.string.action_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )

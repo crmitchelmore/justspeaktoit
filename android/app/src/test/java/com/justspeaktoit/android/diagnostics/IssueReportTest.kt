@@ -83,6 +83,24 @@ class IssueReportTest {
     }
 
     @Test
+    fun testTruncation_onlyCountsIncludedOverflowInTheFrozenDraft() {
+        val facts = IssueFacts(
+            recordedModels = List(10) { ModelSelection.Unavailable },
+            failures = List(9) { IssueFailure() },
+        )
+        val full = IssueReport.build(facts)
+        assertEquals(IssueReport.Truncation(2, 1), full.truncation)
+        assertTrue(full.json.contains("\"recordedModels\" : 2"))
+        assertTrue(full.json.contains("\"failures\" : 1"))
+        val partial = IssueReport.build(facts, setOf(IssueReport.Section.Models))
+        assertEquals(IssueReport.Truncation(0, 1), partial.truncation)
+        assertTrue(partial.json.contains("\"recordedModels\" : 0"))
+        assertEquals(IssueReport.Truncation(), IssueReport.build(facts, IssueReport.Section.entries.toSet()).truncation)
+        val atLimit = facts.copy(recordedModels = facts.recordedModels.take(8), failures = facts.failures.take(8))
+        assertEquals(IssueReport.Truncation(), IssueReport.build(atLimit).truncation)
+    }
+
+    @Test
     fun testBuild_settingsReportHasNoContext() {
         val json = IssueReport.build(IssueFacts.forSettings(environment)).json
         assertTrue(json.contains("\"contextState\" : \"missingLegacyContext\""))

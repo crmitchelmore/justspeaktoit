@@ -102,6 +102,7 @@ final class DesktopHostConfigurationTests: XCTestCase {
         XCTAssertEqual(settings.model, model)
         XCTAssertNil(settings.automationEnabled)
         XCTAssertTrue(FakeLog.shared.allStatuses.last?.contains("Preserved but not applied") == true)
+        XCTAssertTrue(FakeLog.shared.allStatuses.last?.contains(ConfigTransferPresentation.sharingNotice) == true)
         let exported = directory.appendingPathComponent("export.json")
         try await controller.exportConfiguration(path: exported.path)
         let result = try JSONDecoder().decode([String: AnyCodable].self, from: Data(contentsOf: exported))

@@ -120,6 +120,35 @@ static void on_issue_report(GtkButton *button, gpointer data) {
 
 static gboolean speaker_name_valid(const char *name);
 
+static void confirm_speaker_merge(AdwMessageDialog *dialog, const char *response, gpointer data) {
+    if (g_strcmp0(response, "merge") == 0) emit(JSTI_EVENT_HISTORY_RENAME_SPEAKER, data, 0);
+    gtk_window_destroy(GTK_WINDOW(dialog));
+}
+
+static void rename_or_confirm_merge(GtkDropDown *choice, const char *id, const char *label, const char *name) {
+    g_autofree gchar *trimmed = g_strstrip(g_strdup(name));
+    g_autofree gchar *normalized = g_utf8_normalize(trimmed, -1, G_NORMALIZE_NFC);
+    g_autofree gchar *text = g_strdup_printf("%s\n%s\n%s", id, label, trimmed);
+    GtkStringList *labels = GTK_STRING_LIST(gtk_drop_down_get_model(choice));
+    const char *other;
+    for (guint i = 0; (other = gtk_string_list_get_string(labels, i)) != NULL; i++) {
+        if (g_strcmp0(other, label) == 0) continue;
+        g_autofree gchar *candidate = g_utf8_normalize(other, -1, G_NORMALIZE_NFC);
+        if (g_strcmp0(candidate, normalized) != 0) continue;
+        g_autofree gchar *warning = g_strdup_printf(
+            "Both speakers will be called “%s”. If only one speaker remains, you can no longer rename them.", trimmed);
+        GtkWidget *dialog = adw_message_dialog_new(ui.window, "Merge speakers?", warning);
+        adw_message_dialog_add_responses(ADW_MESSAGE_DIALOG(dialog), "cancel", "Cancel", "merge", "Merge", NULL);
+        adw_message_dialog_set_close_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
+        adw_message_dialog_set_default_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
+        g_signal_connect(dialog, "response", G_CALLBACK(confirm_speaker_merge), text);
+        g_object_set_data_full(G_OBJECT(dialog), "jsti-speaker-merge", g_steal_pointer(&text), g_free);
+        gtk_window_present(GTK_WINDOW(dialog));
+        return;
+    }
+    emit(JSTI_EVENT_HISTORY_RENAME_SPEAKER, text, 0);
+}
+
 static void speakers_response(AdwMessageDialog *dialog, const char *response, gpointer data) {
     (void)data;
     GtkDropDown *choice = g_object_get_data(G_OBJECT(dialog), "jsti-speaker-choice");
@@ -129,9 +158,7 @@ static void speakers_response(AdwMessageDialog *dialog, const char *response, gp
     const char *name = g_strcmp0(response, "you") == 0 ? "You" : gtk_editable_get_text(entry);
     gboolean save = g_strcmp0(response, "save") == 0 && speaker_name_valid(name);
     if (label != NULL && (g_strcmp0(response, "you") == 0 || save)) {
-        gchar *text = g_strdup_printf("%s\n%s\n%s", id, gtk_string_object_get_string(label), name);
-        emit(JSTI_EVENT_HISTORY_RENAME_SPEAKER, text, 0);
-        g_free(text);
+        rename_or_confirm_merge(choice, id, gtk_string_object_get_string(label), name);
     }
     gtk_window_destroy(GTK_WINDOW(dialog));
 }

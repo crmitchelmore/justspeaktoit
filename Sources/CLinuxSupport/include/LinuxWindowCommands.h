@@ -20,7 +20,7 @@ typedef struct JSTISettingsSearchResult {
 /* Replaces the settings search results, in order: UTF-8, at most 50 rows of at
  * most 4096 bytes per string. Copied before return and applied in call order
  * with the window's other setters. Thread safe; -1 for invalid input. */
-int32_t jsti_window_set_settings_search_results(const JSTISettingsSearchResult *results, size_t count);
+int32_t jsti_window_set_settings_search_results(const JSTISettingsSearchResult *results, size_t count, const char *hint);
 /* Scrolls to, focuses and briefly highlights configuration row `index` (the
  * jsti_window_set_configuration field index). It does not change the page:
  * call jsti_window_show_page first. Rows hidden on this session (overlay-only

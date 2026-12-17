@@ -48,7 +48,8 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
         cancelAccountVoiceWork()
         presentVoiceAccountProviders()
         if proposed.provider.isStudio {
-            presentVoiceDiscovery("Test the studio connection or Refresh to list voices from its configured server.",
+            presentVoiceDiscovery("Test connection uses the saved key if available. Remote studios require one. "
+                + "Refresh lists voices from the configured server.",
                 loading: voiceAccountWorkIsPending)
             return
         }

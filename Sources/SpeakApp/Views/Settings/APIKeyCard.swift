@@ -299,7 +299,8 @@ private extension APIKeyCard {
 
   private var removeKeyDialogMessage: String {
     "Speak forgets this key and deletes it from your Keychain. "
-      + "Features that need it stop working until you paste it again."
+      + "Features that need it stop working until you paste it again. "
+      + APIKeyGuidance.removalGuide
   }
 
   private func statusBadge(isStored: Bool, color: Color) -> some View {

@@ -272,6 +272,17 @@ final class IOSIssueReportFlowTests: XCTestCase {
 
 @MainActor
 extension IOSIssueReportFlowTests {
+    func testModelOverflowCountsDistinctUsagesAndDisappearsOnRemoval() throws {
+        let usages = (0..<9).map { ApplicationModelUsage(modelIdentifier: "private/\($0)", phase: .postProcessing) }
+        let item = iOSHistoryItem(transcription: "private", model: "private/0", duration: 1, wordCount: 1)
+            .withSessionDetails(modelUsages: usages, phaseTimestamps: nil, trigger: nil)
+        let snapshot = IOSIssueReporter.snapshot(for: item)
+        XCTAssertEqual((try object(snapshot.full)["recordedModels"] as? [Any])?.count, 8)
+        XCTAssertEqual(snapshot.full.omissionSummary, "Omitted for length: 1 model.")
+        XCTAssertFalse(snapshot.full.body.contains("private/"))
+        XCTAssertEqual(snapshot.withoutDetails.omissionSummary, "You removed diagnostics from this draft.")
+    }
+
     func testSessionTimelineIsReportedAsRelativeDurationsWithoutTranscriptOrTimestamps() throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let item = try XCTUnwrap(iOSHistoryItem.recordedTranscript(

@@ -17,23 +17,52 @@ struct HistorySpeakersMenu: View {
         ScrollView(.horizontal, showsIndicators: false) { chips }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("historySpeakers-\(itemID)")
-            .alert("Name speaker", isPresented: Binding(
+            .sheet(isPresented: Binding(
                 get: { renaming != nil }, set: { if !$0 { renaming = nil } }
             )) {
-                TextField("Name", text: $name)
-                    .accessibilityIdentifier("historySpeakerNameField")
-                Button("Save") {
-                    if let label = renaming, let valid = SpeakerTranscript.validName(name), valid != label {
-                        onRename(label, valid)
-                    }
-                    renaming = nil
+                if let label = renaming {
+                    editor(for: label)
+                        .presentationDetents([.medium, .large])
                 }
-                .accessibilityIdentifier("historySpeakerNameSave")
-                Button("Cancel", role: .cancel) { renaming = nil }
-                    .accessibilityIdentifier("historySpeakerNameCancel")
-            } message: {
-                Text("Replaces \(renaming ?? "the label") in this transcript and syncs to your other devices.")
             }
+    }
+
+    private func editor(for label: String) -> some View {
+        let valid = SpeakerTranscript.validName(name)
+        let warning = SpeakerTranscript.mergeWarning(for: label, proposedName: name, speakers: speakers)
+        return NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $name)
+                        .accessibilityIdentifier("historySpeakerNameField")
+                } footer: {
+                    if valid == nil {
+                        Text(SpeakerTranscript.nameGuidance)
+                    } else if let warning {
+                        Text(warning)
+                    } else {
+                        Text("Replaces \(label) in this transcript and syncs to your other devices.")
+                    }
+                }
+            }
+            .navigationTitle("Name speaker")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(warning == nil ? "Save" : "Merge") {
+                        guard let valid, valid != label else { return }
+                        onRename(label, valid)
+                        renaming = nil
+                    }
+                    .disabled(valid == nil || valid == label)
+                    .accessibilityIdentifier("historySpeakerNameSave")
+                }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel) { renaming = nil }
+                        .accessibilityIdentifier("historySpeakerNameCancel")
+                }
+            }
+        }
     }
 
     private var chips: some View {
@@ -49,7 +78,13 @@ struct HistorySpeakersMenu: View {
                     }
                     .accessibilityIdentifier("historySpeakerRename-\(index)")
                     Button("Mark as \(SpeakerTranscript.youName)") {
-                        onRename(label, SpeakerTranscript.youName)
+                        let you = SpeakerTranscript.youName
+                        if SpeakerTranscript.mergeWarning(for: label, proposedName: you, speakers: speakers) != nil {
+                            name = you
+                            renaming = label
+                        } else {
+                            onRename(label, you)
+                        }
                     }
                     .disabled(label == SpeakerTranscript.youName)
                     .accessibilityIdentifier("historySpeakerYou-\(index)")

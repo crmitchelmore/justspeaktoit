@@ -65,7 +65,7 @@ class SharedAudioImporterTest {
         val error = assertThrows(CloudException::class.java) {
             runBlocking { slow.import("audio/wav", target, { null }, { endless }) }
         }
-        assertEquals(DictationFailure.AudioTooLarge, error.failure)
+        assertEquals(DictationFailure.SharedAudioTooLarge, error.failure)
     }
 
     @Test

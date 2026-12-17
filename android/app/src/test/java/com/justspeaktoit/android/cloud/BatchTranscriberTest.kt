@@ -186,7 +186,7 @@ class BatchTranscriberTest {
         val error = assertThrows(CloudException::class.java) {
             reson8.transcribe(model("reson8/rumble-2"), "k", audio, null, CallHandle(), wav, emptyList())
         }
-        assertEquals(DictationFailure.AudioTooLarge, error.failure)
+        assertEquals(DictationFailure.UploadOver25MiB, error.failure)
         assertTrue(sent.isEmpty())
     }
 
@@ -297,7 +297,7 @@ class BatchTranscriberTest {
         val error = assertThrows(CloudException::class.java) {
             transcriber(emptyList()).transcribe(live, "k", audio, null, CallHandle(), wav, emptyList())
         }
-        assertEquals(DictationFailure.AudioTooLarge, error.failure)
+        assertEquals(DictationFailure.UploadOver25MiB, error.failure)
     }
 
     @Test
@@ -306,7 +306,17 @@ class BatchTranscriberTest {
         val error = assertThrows(CloudException::class.java) {
             transcriber(emptyList()).transcribe(model("smallest/pulse-pro"), "k", audio, null, CallHandle(), wav, emptyList())
         }
-        assertEquals(DictationFailure.AudioTooLarge, error.failure)
+        assertEquals(DictationFailure.UploadOver25MiB, error.failure)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun testXai_reportsItsDecimalUploadLimitNotTheSharedFileLimit() {
+        RandomAccessFile(audio, "rw").use { it.setLength(500_000_001L) }
+        val error = assertThrows(CloudException::class.java) {
+            transcriber(emptyList()).transcribe(model("xai/speech-to-text"), "k", audio, null, CallHandle(), wav, emptyList())
+        }
+        assertEquals(DictationFailure.UploadOver500MB, error.failure)
         assertTrue(sent.isEmpty())
     }
 

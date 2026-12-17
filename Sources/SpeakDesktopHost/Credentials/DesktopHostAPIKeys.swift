@@ -204,7 +204,8 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
         apiKeyCheckFailures.remove(identifier)
         await apiKeyChanged(identifier)
         guard !closed, !Task.isCancelled else { return Self.apiKeysWriteFinishedMessage }
-        return report("\(entry.label) key removed from \(Platform.credentialStoreName).")
+        let removed = "\(entry.label) key removed from \(Platform.credentialStoreName)."
+        return report("\(removed) \(APIKeyGuidance.removalAdvice)")
     }
 
     /// Checks the typed key, or the saved key when nothing is typed. Network
@@ -215,9 +216,9 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
         guard let entry = Self.apiKeyCatalogEntries().first(where: { $0.identifier == identifier }) else {
             return APIKeyEntryError.unknownProvider.localizedDescription
         }
-        var key = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        let checksSavedKey = key.isEmpty
-        if key.isEmpty {
+        let target = APIKeyTestTarget(typed: typed)
+        let key: String
+        if target == .saved {
             let effects = effects
             do {
                 key = try await Task.detached { try effects.apiKey(name: identifier) }.value
@@ -228,13 +229,17 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
                 return "No \(entry.label) key is saved. Paste one to check it."
             }
         } else {
-            do { key = try APIKeyCatalog.sanitizedKey(key) } catch { return error.localizedDescription }
+            do {
+                key = try APIKeyCatalog.sanitizedKey(typed)
+            } catch {
+                return target.result(error.localizedDescription)
+            }
         }
         guard !Task.isCancelled else { return Self.apiKeysCancelledMessage }
         let result = await checkAPIKey(key, identifier: identifier)
         guard !Task.isCancelled else { return Self.apiKeysCancelledMessage }
-        if checksSavedKey { recordSavedKeyCheck(result, identifier: identifier) }
-        return Self.message(result)
+        if target == .saved { recordSavedKeyCheck(result, identifier: identifier) }
+        return target.result(Self.message(result))
     }
 
     /// Only a check of the saved key decides whether that key shows under Errors.

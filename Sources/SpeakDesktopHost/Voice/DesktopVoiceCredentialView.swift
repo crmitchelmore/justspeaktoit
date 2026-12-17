@@ -49,7 +49,8 @@ package struct DesktopVoiceCredentialOutcome: Sendable {
         switch result {
         case .success:
             success = 1
-            message = removing ? "The saved provider key was removed." : "The provider key was saved."
+            message = removing ? "The saved provider key was removed. \(APIKeyGuidance.removalAdvice)"
+                : "The provider key was saved."
         case .failure(let error):
             success = 0
             message = error.localizedDescription

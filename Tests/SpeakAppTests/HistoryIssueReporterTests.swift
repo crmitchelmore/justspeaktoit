@@ -136,6 +136,18 @@ final class HistoryIssueReporterTests: XCTestCase {
     XCTAssertEqual(HistoryIssueReporter.timeline(for: item).first?.stage, .finalization)
   }
 
+  func testLegacyModels_countOverflowBeforeProjectionAndHideItOnRemoval() throws {
+    let item = makeSuccessfulItem(models: (0..<11).map { "private/model-\($0)" })
+    let report = HistoryIssueReporter.report(for: item)
+    let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: report.jsonData) as? [String: Any])
+    XCTAssertEqual((payload["recordedModels"] as? [Any])?.count, 8)
+    XCTAssertEqual((payload["truncated"] as? [String: Int])?["recordedModels"], 3)
+    XCTAssertEqual(report.omissionSummary, "Omitted for length: 3 models.")
+    XCTAssertFalse(report.body.contains("private/model"))
+    let removed = HistoryIssueReporter.report(for: item, includeDiagnostics: false)
+    XCTAssertEqual(removed.omissionSummary, "You removed diagnostics from this draft.")
+  }
+
   private func makeSuccessfulItem(models: [String], live: Bool = false) -> HistoryItem {
     let start = Date(timeIntervalSince1970: 1_717_171_717)
     return HistoryItem(

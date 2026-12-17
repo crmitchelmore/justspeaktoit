@@ -13,6 +13,29 @@ final class DesktopSonioxTests: XCTestCase {
         super.tearDown()
     }
 
+    func testBlankSpeakerTurnsDoNotTriggerOrPolluteLabelling() {
+        let multipart = DesktopMultipartFixture()
+        defer { multipart.remove() }
+        let client = makeClient(multipart)
+        func result(_ tokens: [SonioxTranscriptToken]) -> TranscriptionResult {
+            client.buildTranscriptionResult(
+                transcript: .init(id: "job", text: "Hi.", tokens: tokens),
+                transcription: .init(
+                    id: "job", status: "completed", audioDurationMs: 3, errorType: nil, errorMessage: nil
+                ),
+                model: model
+            )
+        }
+        let solo: [SonioxTranscriptToken] = [
+            .init(text: "Hi", startMs: 0, endMs: 1, confidence: 1, speaker: "1", language: nil),
+            .init(text: " ", startMs: 1, endMs: 2, confidence: 1, speaker: "2", language: nil)
+        ]
+        XCTAssertEqual(result(solo).text, "Hi.")
+        let pair = result(solo + [.init(text: "Hey", startMs: 2, endMs: 3, confidence: 1, speaker: "3", language: nil)])
+        XCTAssertEqual(pair.text, "Speaker 1: Hi\nSpeaker 3: Hey")
+        XCTAssertEqual(pair.segments.map(\.text), ["Speaker 1: Hi", "Speaker 3: Hey"])
+    }
+
     func testSharedRouteUploadsWAVCreatesCanonicalJobAndDeletesBothResources() async throws {
         let multipart = DesktopMultipartFixture()
         defer { multipart.remove() }

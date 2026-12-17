@@ -54,7 +54,9 @@ history because request headers/bodies can contain credentials.
 Device identities, sync cursors, caches, telemetry queues, purchase receipts,
 installation markers, staged incomplete captures, and executable runtimes are
 not migrated. Derived speech insights are rebuilt from history. macOS permission
-grants must be obtained on the destination Mac.
+grants must be obtained on the destination Mac. Permissions to share data with
+AI providers stay on each device. After importing settings or API keys, the
+destination may ask again before sending data to a provider.
 
 ## Import preview and conflicts
 

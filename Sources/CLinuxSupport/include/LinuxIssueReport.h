@@ -18,7 +18,7 @@ JSTIIssueReport *jsti_issue_report_create(void);
 void jsti_issue_report_destroy(JSTIIssueReport *report);
 int32_t jsti_issue_report_present(JSTIIssueReport *report, const char *ticket,
     const char *title, const char *body, const char *json, int32_t included,
-    int32_t exporting, int32_t opening, int32_t can_open, const char *status);
+    int32_t exporting, int32_t opening, int32_t can_open, const char *status, const char *omissions);
 void jsti_issue_report_dismiss(JSTIIssueReport *report);
 void jsti_issue_report_cancel_operations(JSTIIssueReport *report);
 void jsti_issue_report_cancel_request(JSTIIssueReport *report, const char *request);

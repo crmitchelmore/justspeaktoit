@@ -38,20 +38,24 @@ public struct ModulateTranscriptionFeatures: Equatable, Sendable {
 
   public func formattedTranscript(from utterances: [ModulateBatchUtterance], fallbackText: String) -> String {
     guard shouldLabelSpeakers(in: utterances) else { return fallbackText }
-    return utterances.map { "Speaker \($0.speaker): \($0.text)" }.joined(separator: "\n")
+    return utterances.compactMap { utterance in
+      utterance.text.allSatisfy(\.isWhitespace) ? nil : "Speaker \(utterance.speaker): \(utterance.text)"
+    }.joined(separator: "\n")
   }
 
   public func segmentText(
     for utterance: ModulateBatchUtterance, within utterances: [ModulateBatchUtterance]
   ) -> String {
-    if shouldLabelSpeakers(in: utterances) && utterance.speaker > 0 {
+    if utterance.speaker > 0, !utterance.text.allSatisfy(\.isWhitespace), shouldLabelSpeakers(in: utterances) {
       return "Speaker \(utterance.speaker): \(utterance.text)"
     }
     return utterance.text
   }
 
   private func shouldLabelSpeakers(in utterances: [ModulateBatchUtterance]) -> Bool {
-    speakerDiarization && Set(utterances.map(\.speaker)).count > 1
+    guard speakerDiarization,
+          let first = utterances.first(where: { !$0.text.allSatisfy(\.isWhitespace) }) else { return false }
+    return utterances.contains { $0.speaker != first.speaker && !$0.text.allSatisfy(\.isWhitespace) }
   }
 
   private func boolString(_ value: Bool) -> String {

@@ -40,9 +40,9 @@ extension DesktopHostPlatform {
 }
 
 extension DesktopHostController {
-    /// Names from the newest 200 records, offered by Name speakers.
+    /// Names from History, newest first, offered by Name speakers.
     func publishSpeakerNames() {
-        let recent = history.values.sorted { $0.createdAt > $1.createdAt }.prefix(200).map(\.transcriptSpeakers)
-        Platform.historySpeakerNames(SpeakerNameMemory.recentNames(from: Array(recent)))
+        let newest = history.values.sorted { $0.createdAt > $1.createdAt }
+        Platform.historySpeakerNames(SpeakerNameMemory.recentNames(from: newest.lazy.map(\.transcriptSpeakers)))
     }
 }

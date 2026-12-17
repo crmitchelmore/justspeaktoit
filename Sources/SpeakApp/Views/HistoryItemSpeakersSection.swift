@@ -5,6 +5,8 @@ import SwiftUI
 /// replaces the label in the saved transcript, so it syncs and shows everywhere.
 struct HistoryItemSpeakersSection: View {
     @EnvironmentObject private var environment: AppEnvironment
+    /// Observed so the Recent menu follows renames and deletions elsewhere in History.
+    @EnvironmentObject private var history: HistoryManager
     let item: HistoryItem
 
     var body: some View {
@@ -12,7 +14,7 @@ struct HistoryItemSpeakersSection: View {
         if !speakers.isEmpty {
             // Names from recent History, so a regular colleague is one click away.
             let recent = SpeakerNameMemory.recentNames(
-                from: environment.history.allItems.prefix(200).map(\.transcriptSpeakers)
+                from: history.allItems.lazy.map(\.transcriptSpeakers)
             ).filter { !speakers.contains($0) }
             VStack(alignment: .leading, spacing: 8) {
                 Label("Speakers", systemImage: "person.2.wave.2")
@@ -55,14 +57,15 @@ private struct SpeakerNameField: View {
                 .speakTooltip("Label this speaker as you.")
             if !recentNames.isEmpty {
                 Menu("Recent") {
-                    ForEach(recentNames, id: \.self) { recent in
+                    ForEach(Array(recentNames.enumerated()), id: \.element) { offset, recent in
                         Button(recent) { name = recent; commit() }
+                            .accessibilityIdentifier("history.speakers.recent.\(index).\(offset)")
                     }
                 }
                 .controlSize(.small)
                 .fixedSize()
                 .accessibilityLabel("Recent names for \(label)")
-                .accessibilityIdentifier("history.speakers.recent.\(index)")
+                .accessibilityIdentifier("history.speakers.recentMenu.\(index)")
                 .speakTooltip("Use a name from earlier recordings.")
             }
         }

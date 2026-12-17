@@ -139,7 +139,10 @@ static void speakers_response(AdwMessageDialog *dialog, const char *response, gp
 /* SpeakerTranscript.validName: trimmed, 1 to 40 characters, no colon or line break. */
 static gboolean speaker_name_valid(const char *name) {
     gchar *trimmed = g_strstrip(g_strdup(name != NULL ? name : ""));
-    glong length = g_utf8_strlen(trimmed, -1);
+    /* Composed, so an accented letter counts once, close to Swift's Character count. */
+    gchar *composed = g_utf8_normalize(trimmed, -1, G_NORMALIZE_NFC);
+    glong length = composed != NULL ? g_utf8_strlen(composed, -1) : 0;
+    g_free(composed);
     gboolean valid = length > 0 && length <= 40 && strpbrk(trimmed, ":\r\n\v\f") == NULL &&
         strstr(trimmed, "\xc2\x85") == NULL && strstr(trimmed, "\xe2\x80\xa8") == NULL &&
         strstr(trimmed, "\xe2\x80\xa9") == NULL;
@@ -169,7 +172,7 @@ static void on_name_speakers(GtkButton *button, gpointer data) {
     GtkWidget *choice = gtk_drop_down_new_from_strings((const char *const *)labels);
     jsti_accessible_set_name(choice, "Speaker");
     GtkWidget *entry = gtk_entry_new();
-    gtk_entry_set_max_length(GTK_ENTRY(entry), 40);
+    gtk_entry_set_max_length(GTK_ENTRY(entry), 160);
     gtk_entry_set_placeholder_text(GTK_ENTRY(entry), "Name");
     gtk_accessible_update_property(GTK_ACCESSIBLE(entry), GTK_ACCESSIBLE_PROPERTY_LABEL, "Speaker name", -1);
     gtk_box_append(GTK_BOX(box), choice);

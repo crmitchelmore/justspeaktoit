@@ -160,7 +160,10 @@ extension HistoryRecord {
 public enum SpeakerNameMemory {
     /// Distinct names from `speakerLists` (each a transcript's speakers, newest
     /// transcript first), most recent first, without `Speaker N` labels or **You**.
-    public static func recentNames(from speakerLists: [[String]], limit: Int = 8) -> [String] {
+    /// A lazy sequence is read only until `limit` names are found.
+    public static func recentNames<Lists: Sequence>(
+        from speakerLists: Lists, limit: Int = 8
+    ) -> [String] where Lists.Element == [String] {
         var names: [String] = []
         for name in speakerLists.joined()
         where !SpeakerTranscript.isProviderLabel(name) && name != SpeakerTranscript.youName

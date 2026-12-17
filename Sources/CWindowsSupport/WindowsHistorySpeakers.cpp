@@ -94,7 +94,7 @@ bool speakersCreateControls(HWND window, Dialog &dialog) {
         SendDlgItemMessageW(window, speakerID, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
     }
     SendDlgItemMessageW(window, speakerID, CB_SETCURSEL, 0, 0);
-    SendDlgItemMessageW(window, nameID, CB_LIMITTEXT, maximumNameLength, 0);
+    SendDlgItemMessageW(window, nameID, CB_LIMITTEXT, 4 * maximumNameLength, 0);
     // Names from recent History: pick one or type a new name.
     for (const auto &name : dialog.config.recentNames) {
         const auto &labels = dialog.config.labels;
@@ -126,7 +126,13 @@ std::wstring validName(const std::wstring &name) {
     const size_t first = name.find_first_not_of(L" \t");
     if (first == std::wstring::npos) return L"";
     const std::wstring trimmed = name.substr(first, name.find_last_not_of(L" \t") - first + 1);
-    if (trimmed.size() > static_cast<size_t>(maximumNameLength) || trimmed.find_first_of(L":\r\n\u000B\u000C\u0085\u2028\u2029") !=
+    // Characters as Swift counts them, roughly: no low surrogates or combining marks.
+    size_t characters = 0;
+    for (wchar_t unit : trimmed) {
+        if ((unit >= 0xDC00 && unit <= 0xDFFF) || (unit >= 0x0300 && unit <= 0x036F)) continue;
+        ++characters;
+    }
+    if (characters > static_cast<size_t>(maximumNameLength) || trimmed.find_first_of(L":\r\n\u000B\u000C\u0085\u2028\u2029") !=
         std::wstring::npos) return L"";
     return trimmed;
 }

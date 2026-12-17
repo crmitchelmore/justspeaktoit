@@ -25,7 +25,7 @@ public struct HistoryView: View {
 
     /// Names from recent History, offered when naming a speaker (`SpeakerNameMemory`).
     private var recentSpeakerNames: [String] {
-        SpeakerNameMemory.recentNames(from: historyManager.items.prefix(200).map(\.transcriptSpeakers))
+        SpeakerNameMemory.recentNames(from: historyManager.items.lazy.map(\.transcriptSpeakers))
     }
     @State private var filteredItems: [iOSHistoryItem] = []
     /// Rows are built a page at a time; filtering still covers all history.

@@ -123,6 +123,6 @@ private fun entrySpeakers(entry: HistoryEntry): List<String> = SpeakerTranscript
 
 /** Names given in recent History (`SpeakerNameMemory` in SpeakCore), newest first, without labels or You. */
 internal fun recentSpeakerNames(entries: List<HistoryEntry>, limit: Int = 8): List<String> =
-    entries.asSequence().take(200).flatMap { entrySpeakers(it).asSequence() }
+    entries.asSequence().flatMap { entrySpeakers(it).asSequence() }
         .filter { !SpeakerTranscript.isProviderLabel(it) && it != SpeakerTranscript.YOU_NAME }
         .distinct().take(limit).toList()

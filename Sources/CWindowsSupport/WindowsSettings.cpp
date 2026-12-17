@@ -188,6 +188,7 @@ bool selectLocation(HWND window, SettingsDialog &dialog, int selected, bool choo
 void refreshFont(HWND window, SettingsDialog &dialog) { jsti::chrome::refreshDialogFont(window, dialog.controls, dialog.font); }
 
 bool createControls(HWND window, SettingsDialog &dialog) {
+    dialog.config.prompt = jsti::editLines(dialog.config.prompt);
     auto add = [&](const wchar_t *kind, const wchar_t *text, DWORD style, int id) {
         HWND control = CreateWindowExW(wcscmp(kind, L"EDIT") == 0 ? WS_EX_CLIENTEDGE : 0, kind, text,
             WS_CHILD | WS_VISIBLE | style, 0, 0, 10, 10, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
@@ -262,15 +263,17 @@ void apply(HWND window, SettingsDialog &dialog) {
         SetDlgItemTextW(window, warningID, L"Choose a post-processing model before applying settings.");
         return;
     }
-    const std::string prompt = jsti::utf8(controlText(window, promptID));
+    const auto draft = controlText(window, promptID);
+    const std::string prompt = jsti::utf8(draft);
     std::wstring secret = location == 1 ? controlText(window, keyID) : std::wstring();
     std::string key = jsti::utf8(secret);
     SetDlgItemTextW(window, keyID, L"");
     if (dialog.config.callback) {
         const int directives = SendDlgItemMessageW(window, directivesID, BM_GETCHECK, 0, 0) == BST_CHECKED ? 1 : 0;
         const int tags = SendDlgItemMessageW(window, tagsID, BM_GETCHECK, 0, 0) == BST_CHECKED ? 1 : 0;
+        // A previous Apply may still be saving when this dialog opens.
         dialog.config.callback(enabled, static_cast<int>(selected), directives, tags,
-            prompt.c_str(), key.c_str(), dialog.config.context);
+            draft == dialog.config.prompt ? nullptr : prompt.c_str(), key.c_str(), dialog.config.context);
     }
     if (!secret.empty()) SecureZeroMemory(&secret[0], secret.size() * sizeof(wchar_t));
     if (!key.empty()) SecureZeroMemory(&key[0], key.size());
@@ -479,13 +482,13 @@ static bool localCleanupSourcesSelfTest(HWND owner, std::string &error) {
     dialog.config.rememberedRemoteIndex = 1;
     dialog.config.includeDirectives = false; dialog.config.includeTags = true;
     dialog.config.localNotice = L"Built-in rules ignore custom instructions and context.";
-    dialog.config.prompt = L"One stop after each word.\r\nExact second line.";
+    dialog.config.prompt = L"One stop after each word.\nExact second line.";
     dialog.config.callback = [](int enabled, int selected, int directives, int tags,
                                 const char *prompt, const char *key, void *context) {
         auto &result = *static_cast<Applied *>(context);
         ++result.calls;
         result.matches = enabled == 1 && selected == 4 && directives == 0 && tags == 1
-            && std::string(prompt) == "One stop after each word.\r\nExact second line." && std::string(key).empty();
+            && prompt == nullptr && std::string(key).empty();
     };
     dialog.config.context = &applied;
     HWND window = createDialog(owner, dialog);
@@ -520,7 +523,9 @@ static bool localCleanupSourcesSelfTest(HWND owner, std::string &error) {
     SendDlgItemMessageW(window, locationID, CB_SETCURSEL, 0, 0);
     SendMessageW(window, WM_COMMAND, MAKEWPARAM(locationID, CBN_SELCHANGE), 0);
     okay = okay && SendDlgItemMessageW(window, modelID, CB_GETCURSEL, 0, 0) == 2 &&
-        IsWindowEnabled(GetDlgItem(window, promptID)) && controlText(window, keyID).empty();
+        IsWindowEnabled(GetDlgItem(window, promptID)) &&
+        controlText(window, promptID) == L"One stop after each word.\r\nExact second line." &&
+        controlText(window, keyID).empty();
     SendMessageW(window, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), 0);
     if (IsWindow(window)) DestroyWindow(window);
     if (!okay || applied.calls != 1 || !applied.matches) {
@@ -555,7 +560,7 @@ bool jsti_settings_self_test(HWND owner, std::string &error) {
                                const char *prompt, const char *key, void *context) {
         auto &result = *static_cast<Applied *>(context);
         result.calls++;
-        result.matches = enabled == 1 && selected == 1 && std::string(prompt) == "Keep caf\xc3\xa9.\r\nDo not add words." &&
+        result.matches = enabled == 1 && selected == 1 && prompt && std::string(prompt) == "Keep caf\xc3\xa9.\r\nDo not add words." &&
             std::string(key) == "synthetic-test-key" && directives == 0 && tags == 1;
     };
     dialog.config.context = &applied;
@@ -607,8 +612,7 @@ bool jsti_settings_self_test(HWND owner, std::string &error) {
                                const char *prompt, const char *key, void *context) {
         auto &result = *static_cast<Applied *>(context);
         result.calls++;
-        result.matches = enabled == 1 && selected == 2 &&
-            std::string(prompt) == "Keep my remote instructions." && std::string(key).empty() &&
+        result.matches = enabled == 1 && selected == 2 && prompt == nullptr && std::string(key).empty() &&
             directives == 1 && tags == 1;
     };
     window = createDialog(owner, dialog);
@@ -630,6 +634,20 @@ bool jsti_settings_self_test(HWND owner, std::string &error) {
     if (!localControls || applied.calls != 1 || !applied.matches) {
         error = "Local cleanup controls or canonical callback selection leaked a remote key.";
         return false;
+    }
+    dialog.controls.clear();
+    dialog.config.callback = [](int, int, int, int, const char *prompt, const char *, void *context) {
+        auto &result = *static_cast<Applied *>(context);
+        result.calls++;
+        result.matches = prompt && !*prompt;
+    };
+    window = createDialog(owner, dialog);
+    if (!window) { error = jsti::systemError("Creating prompt clear fixture"); return false; }
+    SetDlgItemTextW(window, promptID, L"");
+    SendMessageW(window, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), 0);
+    if (IsWindow(window)) DestroyWindow(window);
+    if (applied.calls != 2 || !applied.matches) {
+        error = "Clearing the local rules prompt was mistaken for an unchanged draft."; return false;
     }
     dialog.controls.clear();
     window = createDialog(owner, dialog);

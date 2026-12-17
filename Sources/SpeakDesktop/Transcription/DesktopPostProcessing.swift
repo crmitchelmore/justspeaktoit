@@ -69,13 +69,15 @@ public enum DesktopPostProcessing {
 
     public static func nativeFields(_ encoded: String) throws -> NativeFields {
         let fields = encoded.components(separatedBy: "\t")
-        guard fields.count == 4, let prompt = fields[0].removingPercentEncoding,
+        guard fields.count == 4 || fields.count == 5,
+              let prompt = fields[0].removingPercentEncoding,
               let key = fields[1].removingPercentEncoding,
-              ["0", "1"].contains(fields[2]), ["0", "1"].contains(fields[3]) else {
+              fields.dropFirst(2).allSatisfy({ $0 == "0" || $0 == "1" }) else {
             throw DesktopPostProcessingError.invalidEditor
         }
+        // The original four-field payload always submitted a prompt edit.
         return NativeFields(
-            prompt: prompt, key: key,
+            prompt: prompt, promptEdited: fields.count == 4 || fields[4] == "1", key: key,
             includeLexiconDirectives: fields[2] == "1", includeContextTags: fields[3] == "1"
         )
     }

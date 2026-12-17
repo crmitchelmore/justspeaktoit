@@ -61,11 +61,10 @@ func postProcessingEvent(
         WindowsNative.update("Could not save post-processing settings: invalid model selection.")
         return
     }
-    let prompt = prompt.map(String.init(cString:)) ?? ""
-    let key = newKey.map(String.init(cString:)) ?? ""
     let fields = DesktopPostProcessing.NativeFields(
-        prompt: prompt, key: key, includeLexiconDirectives: includeDirectives != 0,
-        includeContextTags: includeTags != 0
+        prompt: prompt.map(String.init(cString:)) ?? "", promptEdited: prompt != nil,
+        key: newKey.map(String.init(cString:)) ?? "",
+        includeLexiconDirectives: includeDirectives != 0, includeContextTags: includeTags != 0
     )
     holder.enqueueSettings {
         await holder.controller.applyPostProcessingFromEditor(

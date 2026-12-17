@@ -84,7 +84,7 @@ gboolean post_processing_self_test(void) {
     gtk_text_buffer_set_text(editor, fixture.prompt, -1);
     on_polish_apply(NULL, NULL);
     okay = okay && observed.event == JSTI_EVENT_POST_PROCESSING && observed.index == 1 &&
-        g_strcmp0(observed.text, "Keep%20remote%20instructions.\tsynthetic-key\t0\t1") == 0;
+        g_strcmp0(observed.text, "Keep%20remote%20instructions.\tsynthetic-key\t0\t1\t1") == 0;
     observed.event = 0;
     adw_combo_row_set_selected(polish_page()->polish_location_row, 0);
     okay = okay && observed.event == 0 &&
@@ -99,12 +99,15 @@ gboolean post_processing_self_test(void) {
     gtk_text_buffer_set_text(editor, "Edited under rules.", -1);
     on_polish_apply(NULL, NULL);
     okay = okay && observed.index == 2 &&
-        g_strcmp0(observed.text, "Edited%20under%20rules.\t\t0\t1") == 0;
+        g_strcmp0(observed.text, "Edited%20under%20rules.\t\t0\t1\t1") == 0;
+    gtk_text_buffer_set_text(editor, "", -1);
     adw_switch_row_set_active(polish_page()->polish_row, FALSE);
     on_polish_apply(NULL, NULL);
-    okay = okay && observed.index == -3;
+    okay = okay && observed.index == -3 && g_strcmp0(observed.text, "\t\t0\t1\t1") == 0;
     fixture.selected = 2;
     polish_apply(&fixture);
+    on_polish_apply(NULL, NULL);
+    okay = okay && observed.index == 2 && g_strcmp0(observed.text, "Keep%20remote%20instructions.\t\t0\t1\t0") == 0;
     adw_combo_row_set_selected(polish_page()->polish_location_row, 1);
     row = adw_combo_row_get_selected(polish_page()->polish_model_row);
     okay = okay && row < polish_page()->polish_slots->len && g_array_index(polish_page()->polish_slots, gint32, row) == 1;
@@ -189,7 +192,7 @@ int32_t local_cleanup_sources_self_test(char *error, size_t capacity) {
     observed.event = 0;
     on_polish_apply(NULL, NULL);
     okay = okay && observed.event == JSTI_EVENT_POST_PROCESSING && observed.index == 4
-        && g_strcmp0(observed.text, "One%20stop%20after%20each%20word.%0AExact%09second%20line.\t\t0\t1") == 0;
+        && g_strcmp0(observed.text, "One%20stop%20after%20each%20word.%0AExact%09second%20line.\t\t0\t1\t0") == 0;
     if (!okay && failure_stage == NULL) failure_stage = "local callback and private key filtering";
     observed.event = 0;
     adw_combo_row_set_selected(polish_page()->polish_location_row, 1);
@@ -219,7 +222,7 @@ int32_t local_cleanup_sources_self_test(char *error, size_t capacity) {
     if (!okay && failure_stage == NULL) failure_stage = "downloaded local controls and context";
     on_polish_apply(NULL, NULL);
     okay = okay && observed.index == 3 &&
-        g_strcmp0(observed.text, "One%20stop%20after%20each%20word.%0AExact%09second%20line.\t\t0\t1") == 0;
+        g_strcmp0(observed.text, "One%20stop%20after%20each%20word.%0AExact%09second%20line.\t\t0\t1\t0") == 0;
     if (!okay && failure_stage == NULL) failure_stage = "downloaded local callback";
     okay = remote_without_memory_stays_unselected(&fixture) && okay;
     if (!okay && failure_stage == NULL) failure_stage = "unavailable remote stays unselected";

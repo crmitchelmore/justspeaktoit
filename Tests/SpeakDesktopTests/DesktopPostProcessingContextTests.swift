@@ -135,10 +135,13 @@ final class DesktopPostProcessingContextTests: XCTestCase {
         let encoded = DesktopVocabularyWire.encode([prompt, "synthetic-key", "0", "1"])
         let fields = try DesktopPostProcessing.nativeFields(encoded)
         XCTAssertEqual(fields.prompt, prompt)
+        XCTAssertTrue(fields.promptEdited)
         XCTAssertEqual(fields.key, "synthetic-key")
         XCTAssertFalse(fields.includeLexiconDirectives)
         XCTAssertTrue(fields.includeContextTags)
-        for invalid in ["prompt\tkey\tfalse\t1", "prompt\tkey\t0\t2", "prompt\tkey", "%ZZ\t\t1\t1"] {
+        XCTAssertFalse(try DesktopPostProcessing.nativeFields(encoded + "\t0").promptEdited)
+        XCTAssertTrue(try DesktopPostProcessing.nativeFields("\t\t0\t1\t1").promptEdited)
+        for invalid in ["prompt\tkey\tfalse\t1", "prompt\tkey\t0\t2", "prompt\tkey", "%ZZ\t\t1\t1", encoded + "\t2"] {
             XCTAssertThrowsError(try DesktopPostProcessing.nativeFields(invalid))
         }
     }

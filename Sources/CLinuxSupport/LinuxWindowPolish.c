@@ -190,9 +190,11 @@ void on_polish_apply(GtkButton *button, gpointer data) {
     g_free(raw_prompt);
     gchar *key = g_uri_escape_string(location == 1
         ? gtk_editable_get_text(GTK_EDITABLE(polish_page()->polish_key_row)) : "", NULL, TRUE);
-    gchar *text = g_strdup_printf("%s\t%s\t%d\t%d", prompt, key,
+    GtkTextBuffer *editor = gtk_text_view_get_buffer(polish_page()->polish_prompt_row);
+    gchar *text = g_strdup_printf("%s\t%s\t%d\t%d\t%d", prompt, key,
         adw_switch_row_get_active(polish_page()->polish_directives_row) ? 1 : 0,
-        adw_switch_row_get_active(polish_page()->polish_tags_row) ? 1 : 0);
+        adw_switch_row_get_active(polish_page()->polish_tags_row) ? 1 : 0,
+        gtk_text_buffer_get_modified(editor) ? 1 : 0);
     emit(JSTI_EVENT_POST_PROCESSING, text, index);
     g_free(text);
     g_free(prompt);
@@ -345,8 +347,9 @@ void polish_apply(gpointer pointer) {
     adw_switch_row_set_active(polish_page()->polish_row, polish->enabled);
     adw_switch_row_set_active(polish_page()->polish_directives_row, polish->include_directives);
     adw_switch_row_set_active(polish_page()->polish_tags_row, polish->include_tags);
-    gtk_text_buffer_set_text(gtk_text_view_get_buffer(polish_page()->polish_prompt_row),
-        polish->prompt != NULL ? polish->prompt : "", -1);
+    GtkTextBuffer *editor = gtk_text_view_get_buffer(polish_page()->polish_prompt_row);
+    gtk_text_buffer_set_text(editor, polish->prompt != NULL ? polish->prompt : "", -1);
+    gtk_text_buffer_set_modified(editor, FALSE);
     ui.suppress = suppressed;
     update_prompt_preview();
 }

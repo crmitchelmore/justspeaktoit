@@ -43,6 +43,25 @@ final class DesktopHostLocalRulesTests: XCTestCase {
         return probe
     }
 
+    func testModeOnlyApplyFromAnOlderEditorKeepsTheLatestPrompt() async throws {
+        let stale = try DesktopPostProcessing.nativeFields("Earlier\t\t0\t1\t0")
+        let blank = try DesktopPostProcessing.nativeFields("\t\t0\t1\t0")
+        await controller.savePostProcessing(
+            enabled: true, modelIdentifier: ModelCatalog.defaultPostProcessingModel,
+            prompt: "New instructions.", key: ""
+        )
+        for fields in [stale, blank] {
+            await controller.applyPostProcessingFromEditor(enabled: true, modelIdentifier: rules, fields: fields) {}
+            let saved = await controller.postProcessingOptions()
+            XCTAssertEqual(saved.mode, .local)
+            XCTAssertEqual(saved.customPrompt, "New instructions.")
+        }
+        let cleared = try DesktopPostProcessing.nativeFields("\t\t0\t1\t1")
+        await controller.applyPostProcessingFromEditor(enabled: true, modelIdentifier: rules, fields: cleared) {}
+        let saved = await controller.postProcessingOptions()
+        XCTAssertNil(saved.customPrompt)
+    }
+
     func testLocalApplySavesPromptEditsAcrossRestartWithoutSavingAKey() async throws {
         let remote = try XCTUnwrap(DesktopPostProcessing.remoteModels.last?.id)
         await controller.savePostProcessing(

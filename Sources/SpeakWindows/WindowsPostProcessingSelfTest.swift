@@ -24,6 +24,7 @@ enum WindowsPostProcessingSelfTest {
         try await checkTypedAndBlankKeys(PostProcessingBench.make(root, "Keys"), identifier: identifier)
         try await checkChoicesLandOnCurrentSettings(PostProcessingBench.make(root, "Current"))
         try await checkAppliesKeepTheirOrder(PostProcessingBench.make(root, "Order"))
+        try await checkModeOnlyApplyKeepsPendingPrompt(PostProcessingBench.make(root, "Reopened"))
         try await checkFailedSavesChangeNoChoice(PostProcessingBench.make(root, "Failures"))
         try await checkClosingDuringTheKeySave(PostProcessingBench.make(root, "Closing"))
         try await checkLocalRulesDoNotSaveKeys(PostProcessingBench.make(root, "Local"))
@@ -95,6 +96,18 @@ enum WindowsPostProcessingSelfTest {
         try require(options.mode == .disabled && options.customPrompt == "Later.", "the later Apply did not decide")
         try require(bench.hook.savedValues == ["synthetic-earlier-key"], "the earlier Apply's key was not saved")
         await bench.close()
+    }
+
+    private static func checkModeOnlyApplyKeepsPendingPrompt(_ bench: PostProcessingBench) async throws {
+        try await bench.holdNextKeySave { bench.apply(enabled: true, prompt: "Pending.", key: "synthetic-key") }
+        try bench.applyLocal(enabled: true, prompt: nil, key: "")
+        await bench.holder.finishSettings()
+        bench.hook.gate.open()
+        await bench.settle()
+        await bench.close()
+        let saved = try await bench.reopen()
+        try require(saved.postProcessing.mode == .local, "the mode-only Apply was lost")
+        try require(saved.postProcessing.customPrompt == "Pending.", "an untouched dialog erased a pending edit")
     }
 
     private static func checkFailedSavesChangeNoChoice(_ bench: PostProcessingBench) async throws {
@@ -179,7 +192,7 @@ private final class PostProcessingBench: @unchecked Sendable {
         }
     }
 
-    func applyLocal(enabled: Bool, prompt: String, key: String) throws {
+    func applyLocal(enabled: Bool, prompt: String?, key: String) throws {
         let models = DesktopPostProcessing.nativeModels()
         guard let index = models.firstIndex(where: {
             $0.id == LocalPostProcessingModel.builtInRulesModelID
@@ -191,13 +204,14 @@ private final class PostProcessingBench: @unchecked Sendable {
             holder.postProcessingPicker.modelIdentifier(forSelection: index) == builtInRulesModelID,
             "the native picker snapshot lost the local rules identifier"
         )
-        prompt.withCString { prompt in
+        func submit(_ prompt: UnsafePointer<CChar>?) {
             key.withCString { key in
                 postProcessingEvent(
                     enabled ? 1 : 0, Int32(index), 0, 1, prompt, key, holder.callbackContext
                 )
             }
         }
+        if let prompt { prompt.withCString { submit($0) } } else { submit(nil) }
     }
 
     /// Runs `start`, then returns once its key save is held at the hook.

@@ -26,6 +26,7 @@ public struct HistoryView: View {
     /// Rows are built a page at a time; filtering still covers all history.
     @State private var pageWindow = HistoryPageWindow()
     @State private var statistics = HistoryPresentationStatistics(items: [])
+    @State private var sessionCount = ""
     @State private var availableModels: [String] = []
     @State private var derivedStateReady = false
 
@@ -87,7 +88,7 @@ public struct HistoryView: View {
                     }
                     .tint(Color(uiColor: .label))
                     .accessibilityLabel("Filter history")
-                    .accessibilityValue(hasActiveFilters ? "Filters active" : "No filters")
+                    .accessibilityValue(filterKey.filterSummary)
                     .accessibilityIdentifier("historyFilterButton")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -281,9 +282,11 @@ public struct HistoryView: View {
     private var statsHeader: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: density.isCompact ? 8 : 24) {
-                statBadge(value: "\(statistics.totalSessions)", label: "Sessions")
-                statBadge(value: formatDuration(statistics.averageSessionLength), label: "Average")
-                statBadge(value: formatDuration(statistics.cumulativeRecordingDuration), label: "Total Time")
+                statBadge(value: sessionCount, label: "Sessions")
+                statBadge(value: HistoryViewDerivedState.duration(statistics.averageSessionLength), label: "Average")
+                statBadge(
+                    value: HistoryViewDerivedState.duration(statistics.cumulativeRecordingDuration), label: "Total Time"
+                )
                 statBadge(value: "\(statistics.totalWords)", label: "Words")
                 statBadge(value: "\(statistics.sessionsWithErrors)", label: "Errors")
             }
@@ -335,6 +338,7 @@ public struct HistoryView: View {
         let state = HistoryViewDerivedState(items: items, query: filterKey.query())
         filteredItems = state.filteredItems
         statistics = state.statistics
+        sessionCount = state.sessionCount
         availableModels = state.availableModels
         derivedStateReady = true
     }
@@ -350,14 +354,6 @@ public struct HistoryView: View {
         dateRangeEnabled = false
     }
 
-    private func formatDuration(_ seconds: TimeInterval) -> String {
-        let minutes = Int(seconds) / 60
-        let secs = Int(seconds) % 60
-        if minutes > 0 {
-            return "\(minutes)m \(secs)s"
-        }
-        return "\(secs)s"
-    }
 }
 
 #Preview {

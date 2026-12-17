@@ -27,7 +27,7 @@ package enum DesktopHostConfigurationEditorEvent: Sendable {
                 throw DesktopConfigurationError.invalidField("Recovered keyword selection")
             }
             try DesktopConfiguration.validateEntries(Array(entries.dropLast()))
-        } else if !(action == 1 || action == 2) || entries.count != 1 {
+        } else if !(action == 1 || action == 2 || (7...9).contains(action)) || entries.count != 1 {
             throw DesktopConfigurationError.invalidField("Configuration action")
         }
         self = .action(action, entries, id)
@@ -41,6 +41,8 @@ package struct DesktopHostConfigurationEditorSnapshot: Sendable {
     package let qualityTitle: String
     package let qualityEnabled: Bool
     let basis: DesktopHostConfigurationEditorBasis
+    /// Names any custom start/stop cue, since the editor has no separate row for them.
+    package var recordingSoundProfileTitle = "Recording sound profile"
     package var id: String { basis.id.uuidString }
     var notice: String? { basis.notice }
 }
@@ -98,7 +100,8 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
         return DesktopHostConfigurationEditorSnapshot(
             preferences: snapshot.preferences, entries: entries,
             languageTitle: snapshot.languageTitle, qualityTitle: snapshot.qualityTitle,
-            qualityEnabled: snapshot.qualityEnabled, basis: basis
+            qualityEnabled: snapshot.qualityEnabled, basis: basis,
+            recordingSoundProfileTitle: recordingSoundProfileTitle
         )
     }
 }
@@ -122,6 +125,8 @@ extension DesktopHostController {
             try await previewRecordingFeedback(
                 action == 4 ? .start : .stop, configurationEntries: values, editorID: editorID
             )
+        case 7, 8: try await importCustomRecordingSound(action == 7 ? .start : .stop, path: values[0])
+        case 9: try await resetCustomRecordingSounds()
         default: throw DesktopConfigurationError.invalidField("Configuration action")
         }
     }

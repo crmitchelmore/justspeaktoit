@@ -29,6 +29,7 @@ struct PersonalCorrectionsPreviewSection: View {
         Text("Transformed")
           .font(.caption.bold())
         Text(preview.transformedText)
+          .textSelection(.enabled)
           .padding(density.isCompact ? 5 : 12)
           .frame(maxWidth: .infinity, alignment: .leading)
           .background(

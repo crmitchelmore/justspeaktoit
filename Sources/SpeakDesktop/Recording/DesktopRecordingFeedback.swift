@@ -5,11 +5,14 @@ public struct DesktopRecordingFeedbackPreferences: Equatable, Sendable {
     public let enabled: Bool
     public let profile: RecordingFeedbackProfile
     public let volume: Float
+    /// The user's own cues from `CustomRecordingSoundStore`, replacing the profile's file per cue.
+    public let overrides: [RecordingFeedbackSound: URL]
 
     public init(
         enabled: Bool = RecordingFeedbackDefaults.enabled,
         profile: RecordingFeedbackProfile = RecordingFeedbackDefaults.profile,
-        volume: Float = Float(RecordingFeedbackDefaults.volume)
+        volume: Float = Float(RecordingFeedbackDefaults.volume),
+        overrides: [RecordingFeedbackSound: URL] = [:]
     ) throws {
         guard volume.isFinite, (0...1).contains(volume) else {
             throw DesktopRecordingFeedbackError.invalidVolume
@@ -17,6 +20,7 @@ public struct DesktopRecordingFeedbackPreferences: Equatable, Sendable {
         self.enabled = enabled
         self.profile = profile
         self.volume = volume
+        self.overrides = overrides
     }
 }
 
@@ -32,6 +36,22 @@ public protocol DesktopRecordingFeedbackOutput: Sendable {
 public protocol DesktopRecordingFeedbackLoader: Sendable {
     /// Cancellation must abandon decoding and release any partially prepared output.
     func prepare(profile: RecordingFeedbackProfile) async throws -> any DesktopRecordingFeedbackOutput
+    /// As `prepare(profile:)`, with each overridden cue read from its local file instead.
+    func prepare(
+        profile: RecordingFeedbackProfile, overrides: [RecordingFeedbackSound: URL]
+    ) async throws -> any DesktopRecordingFeedbackOutput
+    /// Decodes a candidate custom cue with the native decoder, without opening an endpoint.
+    func validateCustomSound(at url: URL) async throws
+}
+
+extension DesktopRecordingFeedbackLoader {
+    public func prepare(
+        profile: RecordingFeedbackProfile, overrides: [RecordingFeedbackSound: URL]
+    ) async throws -> any DesktopRecordingFeedbackOutput {
+        try await prepare(profile: profile)
+    }
+
+    public func validateCustomSound(at url: URL) async throws {}
 }
 
 /// No cue waits for decoding: a late preload must never beep into a newer recording.
@@ -57,7 +77,8 @@ public actor DesktopRecordingFeedback {
     public func configure(_ preferences: DesktopRecordingFeedbackPreferences) {
         guard !closed else { return }
         previewRevision = UUID()
-        let replace = self.preferences?.profile != preferences.profile || !preferences.enabled
+        let replace = self.preferences?.profile != preferences.profile
+            || self.preferences?.overrides != preferences.overrides || !preferences.enabled
         self.preferences = preferences
         if replace { discardPreparationAndOutput() }
         if preferences.enabled { prepareIfNeeded() }
@@ -148,11 +169,12 @@ public actor DesktopRecordingFeedback {
     private func prepareIfNeeded() {
         guard output == nil, preparation == nil, let preferences else { return }
         let profile = preferences.profile
+        let overrides = preferences.overrides
         let loader = loader
         let expected = generation
         preparation = Task {
             do {
-                let prepared = try await loader.prepare(profile: profile)
+                let prepared = try await loader.prepare(profile: profile, overrides: overrides)
                 if closed || generation != expected {
                     prepared.stop()
                     await closeOutput(prepared)

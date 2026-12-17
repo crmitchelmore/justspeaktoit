@@ -2,7 +2,7 @@ import Foundation
 
 /// The cloud catalogue the Android app offers, as JSON, so Android never keeps its own copy of
 /// model identifiers, names, wire fields, the cleanup and voice-edit prompts or the dictation profile
-/// format.
+/// format, or the ordered rules and style presets for spoken formatting.
 ///
 /// Android uploads finished recordings over plain HTTPS to OpenAI, Reson8, every provider whose
 /// shared batch client iOS calls (`BatchTranscriptionRouting.iosSharedClientProviderIDs`), the
@@ -101,7 +101,9 @@ public enum CloudCatalogAndroidExport {
             uniquingKeysWith: { first, _ in first }
         )
     }
+}
 
+extension CloudCatalogAndroidExport {
     private struct Provider: Encodable {
         let id, credentialId: String
         /// Native text providers only: the cleanup endpoint, which Android's transport must match.
@@ -176,7 +178,7 @@ public enum CloudCatalogAndroidExport {
     /// The **Browse OpenRouter models…** browser's shared copy and cleanup rows.
     private struct OpenRouterBrowser: Encodable {
         let browseButtonTitle, cleanupTitle, cleanupIntro, searchPlaceholder, allProvidersTitle: String
-        let zeroPricesTitle, pricingCaveat, pricingUnlisted: String
+        let zeroPricesTitle, pricingCaveat, pricingUnlisted, listedPricesNote: String
         let useTitle, selectedTitle, routeNote: String
         let cleanupModels: [BrowserModel]
         let transcriptionTitle, transcriptionIntro, transcriptionUseTitle, transcriptionSelectedTitle: String
@@ -200,6 +202,7 @@ public enum CloudCatalogAndroidExport {
         let cleanupModelSuccessors: [String: String]
         /// `TranscriptionLanguageCatalog.options`; the first is Automatic.
         let languages: [Language]
+        let spokenFormatting: SpokenFormatting
         let keywordPrompt: KeywordPrompt
         let profiles: Profiles
         let openRouterBrowser: OpenRouterBrowser
@@ -224,6 +227,7 @@ public enum CloudCatalogAndroidExport {
             cleanupModels: cleanupModels.map(exportedCleanup),
             cleanupModelSuccessors: cleanupModelSuccessors,
             languages: TranscriptionLanguageCatalog.options.map { Language(id: $0.id, displayName: $0.displayName) },
+            spokenFormatting: SpokenFormatting(),
             keywordPrompt: KeywordPrompt(
                 maximumBytes: TranscriptionKeywordPolicy.promptMaximumCharacters,
                 maximumTerms: TranscriptionKeywordPolicy.promptMaximumTerms
@@ -319,8 +323,8 @@ public enum CloudCatalogAndroidExport {
             browseButtonTitle: Browser.browseButtonTitle, cleanupTitle: Browser.title(for: .cleanup),
             cleanupIntro: Browser.intro(for: .cleanup), searchPlaceholder: Browser.searchPlaceholder,
             allProvidersTitle: Browser.allProvidersTitle, zeroPricesTitle: Browser.zeroPricesTitle,
-            pricingCaveat: Browser.pricingCaveat,
-            pricingUnlisted: Browser.pricingUnlisted,
+            pricingCaveat: Browser.pricingCaveat, pricingUnlisted: Browser.pricingUnlisted,
+            listedPricesNote: Browser.listedPricesNote,
             useTitle: Browser.actionTitle(for: .cleanup, selected: false),
             selectedTitle: Browser.actionTitle(for: .cleanup, selected: true),
             routeNote: Browser.routeNote(for: .cleanup),

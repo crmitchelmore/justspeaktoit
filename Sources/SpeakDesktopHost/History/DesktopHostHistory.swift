@@ -27,12 +27,18 @@ extension DesktopHostController {
 
     /// The native list scrolled to its end: show the next page of matches.
     package func loadMoreHistory() {
-        guard !closed, historyPage.loadMore(total: visibleHistory().count) else { return }
-        refreshHistory()
+        guard !closed else { return }
+        let visible = visibleHistory()
+        guard historyPage.loadMore(total: visible.count) else { return }
+        refreshHistory(visible: visible, selectRecord: false)
     }
 
     package func refreshHistory(selectRecord: Bool = false) {
         guard !closed else { return }
+        refreshHistory(visible: visibleHistory(), selectRecord: selectRecord)
+    }
+
+    private func refreshHistory(visible: [DesktopRecordingStore.Record], selectRecord: Bool) {
         Platform.historyManagement(identifiers: history.keys.sorted { $0.uuidString < $1.uuidString })
         Platform.historyFilters(
             models: historyFilterModels(), selection: historyFilterDraft
@@ -40,7 +46,6 @@ extension DesktopHostController {
         paletteHistory.items = CommandPaletteHistoryItem.newest(history.values) { record in
             historySearchText[record.id] ?? DesktopHistorySearch.searchText(for: record)
         }
-        let visible = visibleHistory()
         Platform.historyInsights(
             all: DesktopHistoryInsights(records: history.values), visible: DesktopHistoryInsights(records: visible)
         )
@@ -83,7 +88,7 @@ extension DesktopHostController {
         if selectedHistoryID != id { stopReadAloud() }
         selectedHistoryID = id
         transcript = record.text(for: .processed) ?? ""
-        let status = record.failure ?? record.postProcessingFailure.map { "Post-processing failed: \($0)" }
+        let status = record.historyFailureCaption
             ?? (record.hasTranscriptVariants
                 ? "Saved transcript. Transcript version switches between the processed and original text."
                 : "Saved transcript. Retry uses this recording’s original model.")

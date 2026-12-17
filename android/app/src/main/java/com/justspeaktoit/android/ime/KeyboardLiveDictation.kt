@@ -18,6 +18,7 @@ import com.justspeaktoit.android.dictation.SessionRequests
 import com.justspeaktoit.android.dictation.SessionSettings
 import com.justspeaktoit.android.dictation.SessionState
 import com.justspeaktoit.android.dictation.SilenceSettings
+import com.justspeaktoit.android.dictation.SpokenFormatting
 import com.justspeaktoit.android.dictation.SpeechEngine
 import com.justspeaktoit.android.history.Retention
 import com.justspeaktoit.android.resources.SystemResourceRegistry
@@ -57,6 +58,7 @@ internal class KeyboardLiveDictation(
     interruptions: AudioInterruptions = NoAudioInterruptions,
     private val finishTimeoutMs: Long = KeyboardPolicy.FINISH_TIMEOUT_MS,
     downloaded: DownloadedTranscription = DownloadedTranscription.Unavailable,
+    formatting: () -> SpokenFormatting = { SpokenFormatting() },
 ) {
     /** True from [start] until the session ends, so a late update from an abandoned one is ignored. */
     private var running = false
@@ -80,6 +82,7 @@ internal class KeyboardLiveDictation(
             override val keepAudioOnCancel: Boolean get() = false
             override val cleanupModel get() = null
             override val corrections: List<CorrectionRule> get() = corrections()
+            override val spokenFormatting get() = formatting()
             override val silence: SilenceSettings get() = silence()
         },
         publish = ::onSession,

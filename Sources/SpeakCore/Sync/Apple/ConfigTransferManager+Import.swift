@@ -3,6 +3,17 @@ import Foundation
 // MARK: - Transactional import (issue #699)
 
 extension ConfigTransferManager {
+    package static func importSummary(for payload: ConfigTransferPayload) -> String {
+        var fields: [String] = []
+        if !payload.secrets.isEmpty {
+            fields.append(payload.secrets.count == 1 ? "1 API key" : "\(payload.secrets.count) API keys")
+        }
+        if payload.settings["selectedModel"] != nil { fields.append("live model") }
+        if payload.settings[transcriptionKeywordsKey] != nil { fields.append("transcription keywords") }
+        guard !fields.isEmpty else { return "No supported settings or API keys were found." }
+        return "Import \(fields.formatted(.list(type: .and)))?"
+    }
+
     /// Applies an imported payload transactionally.
     ///
     /// Before any mutation the payload is validated against the bounded

@@ -1,4 +1,6 @@
 #if os(iOS)
+import ActivityKit
+import Combine
 import SpeakCore
 import UIKit
 
@@ -18,6 +20,8 @@ struct RecordingServiceActivity {
     var hasActiveResultSurface: (UUID) -> Bool = { _ in false }
     var reportCodedError: ((String, String) -> Void)?
     var endFailedActivity: ((String, String) -> Void)?
+    var running: Published<Bool>.Publisher?
+    var isStillActive: (@MainActor () -> Bool)?
 
     func retireFailedActivity(_ failure: CaptureStartFailurePresentation) {
         if let endFailedActivity {
@@ -72,7 +76,12 @@ struct RecordingServiceActivity {
             },
             hasActiveResultSurface: { manager.hasActiveResult(surfaceOwnerID: $0) },
             reportCodedError: { manager.reportError($0, failureCode: $1) },
-            endFailedActivity: { manager.endActivity(errorMessage: $0, failureCode: $1) }
+            endFailedActivity: { manager.endActivity(errorMessage: $0, failureCode: $1) },
+            running: manager.$isActivityRunning,
+            isStillActive: {
+                // ActivityKit can change the state before the manager's observer runs.
+                manager.currentActivity.map { $0.activityState == .active } ?? manager.isActivityRunning
+            }
         )
     }
 }

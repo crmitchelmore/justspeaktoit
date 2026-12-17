@@ -40,7 +40,7 @@ final class WindowsCommandPalette {
         switch target {
         case .setting(let setting):
             // Windows shows Corrections and Pronunciation as sidebar pages of their own.
-            _ = jsti_window_show_page(DesktopNativePage(setting.destination).rawValue)
+            guard WindowsHostPlatform.showPalettePage(DesktopNativePage(setting.destination)) else { return }
             if let field = setting.fieldIndex { _ = jsti_window_reveal_configuration_field(field) }
         case .action(let action):
             let run = WindowsActionShortcutRun(action)
@@ -48,7 +48,7 @@ final class WindowsCommandPalette {
                 WindowsNative.update("\(action.displayName) is not available right now.")
             }
         case .history(let identifier):
-            _ = jsti_window_show_page(DesktopNativePage.history.rawValue)
+            guard WindowsHostPlatform.showPalettePage(.history) else { return }
             holder.submitHistoryPlayback(.reveal(identifier))
         }
     }

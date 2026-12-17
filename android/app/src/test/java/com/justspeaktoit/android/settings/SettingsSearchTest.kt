@@ -1,6 +1,7 @@
 package com.justspeaktoit.android.settings
 
 import java.io.File
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,12 +19,33 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun titleHitStillScoresRemainingKeywords() {
+        val hit = index.search("TRANSCRIPTS -- grammar").first()
+        assertEquals("android.cleanup", hit.entry.id)
+        assertEquals("grammar", hit.matchedKeyword)
+        assertEquals(170, hit.score)
+        assertTrue(index.completions("post / pro").contains("post-processing"))
+        assertFalse(index.search("transcripts zzqxv").any { it.entry.id == "android.cleanup" })
+    }
+
+    @Test
     fun keywordsSynonymsAndInflectionsFindIntent() {
         assertEquals("android.keepAudio", index.search("keep audio").first().entry.id)
         assertEquals("android.keepAudio", index.search("discard recording").first().entry.id)
         assertEquals("android.keepAudio", index.search("cancelled").first().entry.id)
         assertTrue(index.search("polish").any { it.entry.id == "android.cleanup" })
         assertTrue(index.search("token").any { it.entry.id == "android.apiKeys" })
+    }
+
+    @Test
+    fun vocabularySynonymsAndStopWordsComeFromTheCatalogue() {
+        assertEquals("android.personalCorrections", index.search("how do I spell my glossary").first().entry.id)
+        assertEquals("android.personalCorrections", index.search("wordlist").first().entry.id)
+        val catalogue = JSONObject(SettingsSearchAsset.read())
+        catalogue.getJSONArray("stopWords").put("zzqxv")
+        val modified = SettingsSearchIndex.fromCatalogueJson(catalogue.toString())
+        assertTrue(index.search("zzqxv wordlist").isEmpty())
+        assertEquals("android.personalCorrections", modified.search("zzqxv wordlist").first().entry.id)
     }
 
     @Test
@@ -62,6 +84,10 @@ class SettingsSearchTest {
     fun editDistance() {
         assertTrue(SettingsSearchIndex.isWithin(1, "colour", "color"))
         assertFalse(SettingsSearchIndex.isWithin(1, "colour", "clr"))
+        assertTrue(SettingsSearchIndex.isWithin(2, "microphnoe", "microphone"))
+        assertFalse(SettingsSearchIndex.isWithin(1, "microphnoe", "microphone"))
+        assertFalse(SettingsSearchIndex.isWithin(1, "a🐈", "a"))
+        assertTrue(SettingsSearchIndex.isWithin(1, "a", ""))
     }
 }
 

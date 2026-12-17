@@ -48,6 +48,7 @@ import com.justspeaktoit.android.dictation.DownloadedTranscription
 import com.justspeaktoit.android.dictation.RecognitionMode
 import com.justspeaktoit.android.dictation.RecognizerAvailability
 import com.justspeaktoit.android.dictation.SessionRequests
+import com.justspeaktoit.android.dictation.SpokenFormatting
 import com.justspeaktoit.android.local.AndroidLocalModels
 import com.justspeaktoit.android.local.LocalCleanupPrompt
 import com.justspeaktoit.android.local.PinnedModel
@@ -116,6 +117,7 @@ class DictationKeyboardService : InputMethodService() {
     /** Main-thread scope for the live Cloud session; cancelled with the keyboard. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var liveDictation: KeyboardLiveDictation? = null
+    private var sessionFormatting = SpokenFormatting()
 
     /** Bumped whenever the editor changes, so a pending start cannot reach a different field. */
     private var inputGeneration = 0L
@@ -603,6 +605,7 @@ class DictationKeyboardService : InputMethodService() {
             disclosing = false
             disclosingForEdit = false
             ownsComposing = false
+            sessionFormatting = current.spokenFormatting
             // Insert after any selection instead of replacing it.
             if (edit == null && selectionStart != selectionEnd && selectionEnd >= 0) {
                 currentInputConnection?.setSelection(selectionEnd, selectionEnd)
@@ -669,6 +672,7 @@ class DictationKeyboardService : InputMethodService() {
             scope = scope,
             cacheDir = dir,
             corrections = { AppPreferences(this).corrections },
+            formatting = { sessionFormatting },
             silence = { AppPreferences(this).silence },
             onState = ::onLiveState,
             interruptions = AndroidAudioInterruptions(this),
@@ -676,7 +680,7 @@ class DictationKeyboardService : InputMethodService() {
         ).also { liveDictation = it }
     }
 
-    /** The live Cloud session's state; personal corrections are already applied to its final text. */
+    /** Live Cloud and downloaded sessions already formatted and corrected their final text. */
     private fun onLiveState(next: DictationState) {
         state = next
         applyState(corrected = true)
@@ -746,7 +750,7 @@ class DictationKeyboardService : InputMethodService() {
                 val transcript = if (corrected) {
                     s.transcript
                 } else {
-                    PersonalCorrections.apply(s.transcript, AppPreferences(this).corrections)
+                    sessionFormatting.finalText(s.transcript, AppPreferences(this).corrections)
                 }
                 val cleanupModel = keyboardCleanupModel()
                 when {
@@ -770,9 +774,23 @@ class DictationKeyboardService : InputMethodService() {
         if (ownsComposing) ic.setComposingText("", 1)
         editorShowedComposing = false
         ownsComposing = false
-        val text = KeyboardPolicy.textToCommit(transcript, ic.getTextBeforeCursor(1, 0))
+        val text = textForInsertion(ic, transcript)
+        if (text.isEmpty()) return
         ic.commitText(text, 1)
         corrections.inserted(text, currentInputEditorInfo)
+    }
+
+    private fun textForInsertion(ic: android.view.inputmethod.InputConnection, transcript: String): String {
+        val info = currentInputEditorInfo
+        if (!sessionFormatting.enabled || info == null || !KeyboardPolicy.allowsLearning(info.inputType, info.imeOptions)) {
+            return KeyboardPolicy.textToCommit(transcript, ic.getTextBeforeCursor(1, 0))
+        }
+        // Use a short prefix locally only, after removing provisional text. Never send field context to cleanup.
+        return KeyboardPolicy.formattedTextToCommit(transcript, ic.getTextBeforeCursor(32, 0)) { word ->
+            val prefs = AppPreferences(this)
+            prefs.corrections.any { it.writeAs.substringBefore(' ') == word } ||
+                prefs.pronunciations.orEmpty().any { !it.isRegex && it.word.substringBefore(' ') == word }
+        }
     }
 
     /** The downloaded cleanup model for keyboard dictation, by the app's rule; null runs no cleanup. */
@@ -807,7 +825,7 @@ class DictationKeyboardService : InputMethodService() {
         if (ownsComposing) ic.setComposingText("", 1)
         // The editor's report of that empty region must not count as the composing text being ended.
         editorShowedComposing = false
-        val shown = KeyboardPolicy.textToCommit(transcript, ic.getTextBeforeCursor(1, 0))
+        val shown = textForInsertion(ic, transcript)
         ic.setComposingText(shown, 1)
         ownsComposing = true
         val run = CleanupRun(inputGeneration, name, shown)

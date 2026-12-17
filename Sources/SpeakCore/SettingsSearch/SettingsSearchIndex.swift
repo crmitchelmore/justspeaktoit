@@ -14,8 +14,7 @@ public struct SettingsSearchResult: Hashable, Sendable {
 public struct SettingsSearchIndex: Sendable {
     private struct Document: Sendable {
         let entry: SettingsSearchEntry
-        let title: String
-        let titleWords: [String]
+        let title: Phrase
         let keywords: [Phrase]
         let sectionWords: [String]
         let summaryWords: [String]
@@ -26,6 +25,12 @@ public struct SettingsSearchIndex: Sendable {
         let original: String
         let normalized: String
         let words: [String]
+
+        init(_ original: String) {
+            self.original = original
+            words = SettingsSearchIndex.words(original)
+            normalized = words.joined(separator: " ")
+        }
     }
 
     private struct TokenMatch {
@@ -41,11 +46,8 @@ public struct SettingsSearchIndex: Sendable {
         let documents = entries.map { entry in
             Document(
                 entry: entry,
-                title: Self.normalize(entry.title),
-                titleWords: Self.words(entry.title),
-                keywords: entry.keywords.map {
-                    Phrase(original: $0, normalized: Self.normalize($0), words: Self.words($0))
-                },
+                title: Phrase(entry.title),
+                keywords: entry.keywords.map(Phrase.init),
                 sectionWords: Self.words(entry.section.title),
                 summaryWords: Self.words(entry.summary),
                 settingKeys: entry.settingKeys.map { $0.lowercased() }
@@ -62,8 +64,8 @@ public struct SettingsSearchIndex: Sendable {
     /// Ranked results. Every query word must match the entry's title, keywords,
     /// page, summary or setting name, directly, through a synonym or with a typo.
     public func search(_ query: String, limit: Int = 25) -> [SettingsSearchResult] {
-        let normalizedQuery = Self.normalize(query)
-        let allTokens = normalizedQuery.split(separator: " ").map(String.init)
+        let allTokens = Self.words(query)
+        let normalizedQuery = allTokens.joined(separator: " ")
         let meaningful = allTokens.filter { !Self.stopWords.contains($0) }
         let tokens = meaningful.isEmpty ? allTokens : meaningful
         guard !tokens.isEmpty else { return [] }
@@ -85,7 +87,8 @@ public struct SettingsSearchIndex: Sendable {
         guard !normalizedQuery.isEmpty else { return [] }
         var seen = Set<String>()
         var ranked: [(phrase: String, rank: Int)] = []
-        func consider(_ phrase: String, normalized: String, isTitle: Bool) {
+        func consider(_ phrase: Phrase, isTitle: Bool) {
+            let normalized = phrase.normalized
             guard normalized != normalizedQuery, !seen.contains(normalized) else { return }
             let rank: Int
             if normalized.hasPrefix(normalizedQuery) {
@@ -96,12 +99,12 @@ public struct SettingsSearchIndex: Sendable {
                 return
             }
             seen.insert(normalized)
-            ranked.append((phrase, rank * 1_000 + normalized.count))
+            ranked.append((phrase.original, rank * 1_000 + normalized.count))
         }
         for document in documents {
-            consider(document.entry.title, normalized: document.title, isTitle: true)
+            consider(document.title, isTitle: true)
             for keyword in document.keywords {
-                consider(keyword.original, normalized: keyword.normalized, isTitle: false)
+                consider(keyword, isTitle: false)
             }
         }
         return ranked
@@ -121,9 +124,9 @@ public struct SettingsSearchIndex: Sendable {
             if keyword == nil { keyword = match.keyword }
         }
 
-        if document.title == query {
+        if document.title.normalized == query {
             total += 300
-        } else if document.title.hasPrefix(query) {
+        } else if document.title.normalized.hasPrefix(query) {
             total += 150
         }
         if let phrase = document.keywords.first(where: { $0.normalized == query }) {
@@ -143,6 +146,7 @@ public struct SettingsSearchIndex: Sendable {
 
     private func bestMatch(for token: String, in document: Document) -> TokenMatch? {
         var best = directMatch(for: token, in: document)
+        if best?.score == 100 { return best }
         for synonym in SettingsSearchSynonyms.alternatives(for: token) {
             guard var match = directMatch(for: synonym, in: document) else { continue }
             match.score = match.score * 4 / 5
@@ -159,16 +163,16 @@ public struct SettingsSearchIndex: Sendable {
             if score > (best?.score ?? 0) { best = TokenMatch(score: score, keyword: keyword, hitTitle: hitTitle) }
         }
         let allowsInfix = token.count >= 3
-        for word in document.titleWords {
+        for word in document.title.words {
             if word == token {
-                offer(100, hitTitle: true)
+                return TokenMatch(score: 100, keyword: nil, hitTitle: true)
             } else if word.hasPrefix(token) {
                 offer(80, hitTitle: true)
             } else if Self.extends(token, word) {
                 offer(60, hitTitle: true)
             }
         }
-        if allowsInfix, document.title.contains(token) { offer(40, hitTitle: true) }
+        if allowsInfix, document.title.normalized.contains(token) { offer(40, hitTitle: true) }
         for keyword in document.keywords {
             for word in keyword.words {
                 if word == token {
@@ -186,7 +190,7 @@ public struct SettingsSearchIndex: Sendable {
         if token.count >= 4, document.settingKeys.contains(where: { $0.contains(token) }) { offer(15) }
         if best == nil, token.count >= 4 {
             let tolerance = token.count >= 8 ? 2 : 1
-            if document.titleWords.contains(where: { Self.isWithin(tolerance, token, $0) }) {
+            if document.title.words.contains(where: { Self.isWithin(tolerance, token, $0) }) {
                 offer(12, hitTitle: true)
             } else if let keyword = document.keywords.first(where: { phrase in
                 phrase.words.contains { Self.isWithin(tolerance, token, $0) }
@@ -197,7 +201,7 @@ public struct SettingsSearchIndex: Sendable {
         return best
     }
 
-    private static let stopWords: Set<String> = [
+    static let stopWords: Set<String> = [
         "a", "an", "and", "the", "to", "of", "for", "in", "on", "is", "my", "i", "when", "with", "how", "do", "it"
     ]
 
@@ -232,8 +236,9 @@ public struct SettingsSearchIndex: Sendable {
         let right = Array(rhs)
         guard abs(left.count - right.count) <= tolerance else { return false }
         var previous = Array(0...right.count)
+        var current = Array(repeating: 0, count: right.count + 1)
         for (row, leftCharacter) in left.enumerated() {
-            var current = [row + 1] + Array(repeating: 0, count: right.count)
+            current[0] = row + 1
             var rowMinimum = current[0]
             for (column, rightCharacter) in right.enumerated() {
                 let substitution = previous[column] + (leftCharacter == rightCharacter ? 0 : 1)
@@ -241,7 +246,7 @@ public struct SettingsSearchIndex: Sendable {
                 rowMinimum = min(rowMinimum, current[column + 1])
             }
             if rowMinimum > tolerance { return false }
-            previous = current
+            swap(&previous, &current)
         }
         return previous[right.count] <= tolerance
     }
@@ -275,7 +280,7 @@ enum SettingsSearchSynonyms {
         ["streaming", "live", "realtime"],
         ["model", "engine", "provider"],
         ["llm", "gpt", "openrouter"],
-        ["vocabulary", "keyterms", "keywords", "jargon", "terms"]
+        ["vocabulary", "keyterms", "keywords", "jargon", "terms", "glossary", "wordlist"]
     ]
 
     private static let lookup: [String: [String]] = {

@@ -42,6 +42,14 @@ final class DesktopHistoryPresentationTests: XCTestCase {
         XCTAssertEqual(DesktopHistoryInsights.empty.averageSessionLength, 0)
     }
 
+    func testDuration_rejectsOutOfRangeSecondsAndScaledHundredths() {
+        for value in [Double.nan, .infinity, .greatestFiniteMagnitude, Double(Int.max)] {
+            XCTAssertEqual(DesktopHistoryFormat.totalDuration(value), "—")
+            XCTAssertEqual(DesktopHistoryFormat.audioLength(value), "—")
+        }
+        XCTAssertEqual(DesktopHistoryFormat.audioLength(Double(Int.max) / 50), "—")
+    }
+
     func testFormat_matchesTheMacDashboardHeaderAndRows() {
         XCTAssertEqual(DesktopHistoryFormat.totalDuration(0), "—")
         XCTAssertEqual(DesktopHistoryFormat.totalDuration(956), "15m 56s")

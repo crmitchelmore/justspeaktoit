@@ -165,6 +165,21 @@ final class DesktopHostAutomationTests: XCTestCase {
         let idleStop = await AutomationCommandDispatcher.response(to: .init(command: .stopDictation), host: controller)
         XCTAssertEqual(idleStop.error?.code, .notRecording)
     }
+}
+
+extension DesktopHostAutomationTests {
+    func testLimitedHistory_MatchesWindowOrderForTiedTimestamps() async {
+        let timestamp = Date()
+        for _ in 0..<12 {
+            let id = UUID()
+            await controller.indexHistory(DesktopRecordingStore.Record(
+                id: id, audioFilename: id.uuidString + ".wav", modelIdentifier: "test", createdAt: timestamp
+            ))
+        }
+        let visible = await controller.visibleHistory().prefix(5).map(\.id.uuidString)
+        let entries = await controller.automationHistory(limit: 5)
+        XCTAssertEqual(entries.map(\.id), visible)
+    }
 
     func testSystemCapture_RecordsSourceAndPreservesMicrophoneChoice() async throws {
         let original = await controller.selectedMicrophone()

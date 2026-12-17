@@ -81,6 +81,15 @@ extension SettingsSearchCatalog {
             settingKeys: ["pronunciationDictionary"], platforms: .android
         ),
         SettingsSearchEntry(
+            id: "android.spokenFormatting", title: "Spoken punctuation and lists", section: .transcription,
+            systemImage: "textformat",
+            summary: "Choose a dictation style for the app and keyboard. Runs on this phone before cleanup.",
+            keywords: ["dictation style", "spoken formatting", "email", "handles", "bullets", "new line"]
+                + DictationStylePreset.allCases.map(\.displayName),
+            settingKeys: [ApplicationPreferenceKey.spokenFormattingEnabled.rawValue,
+                          ApplicationPreferenceKey.dictationStylePreset.rawValue], platforms: .android
+        ),
+        SettingsSearchEntry(
             id: "android.cleanup", title: "Clean up transcripts", section: .postProcessing,
             systemImage: "wand.and.stars",
             summary: "Send the final transcript to the chosen cleanup model to fix punctuation and filler words.",
@@ -140,8 +149,11 @@ extension SettingsSearchCatalog {
         SettingsSearchEntry(
             id: "android.recordingSounds", title: "Recording sounds", section: .general,
             systemImage: "speaker.wave.2",
-            summary: "Start and stop sounds, their profile and volume.",
-            keywords: ["play start/stop sounds", "sound profile", "chime", "beep", "volume", "mute sounds"],
+            summary: "Start and stop sounds, their profile and volume, or your own custom sounds.",
+            keywords: [
+                "play start/stop sounds", "sound profile", "chime", "beep", "volume", "mute sounds",
+                "custom sound", "own sound", "choose sound file"
+            ],
             settingKeys: ["recordingSoundsEnabled", "recordingSoundProfile", "recordingSoundVolume"],
             platforms: .android
         ),
@@ -327,11 +339,13 @@ public enum SettingsSearchAndroidExport {
         }
         struct Document: Encodable {
             let version: Int
+            let stopWords: [String]
             let synonyms: [[String]]
             let entries: [Entry]
         }
         let document = Document(
-            version: 1,
+            version: 2,
+            stopWords: SettingsSearchIndex.stopWords.sorted(),
             synonyms: SettingsSearchSynonyms.groups,
             entries: SettingsSearchCatalog.entries(for: .android).map {
                 Entry(

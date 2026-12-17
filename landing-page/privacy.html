@@ -23,15 +23,20 @@
   <main id="main">
     <p class="eyebrow">Privacy Policy</p>
     <h1>Your words stay under your control.</h1>
-    <p>Last updated: 16 November 2026</p>
+    <p>Last updated: 17 December 2026</p>
 
     <section class="summary" aria-label="Privacy summary">
       <p><strong>JustSpeakToIt does not sell your data, show ads, or track you across apps and websites.</strong> Local transcription can stay on your device. Cloud features are optional and send only the data needed to the service you choose.</p>
     </section>
 
     <h2>Recordings and transcripts</h2>
-    <p>JustSpeakToIt accesses the microphone only when you start a recording or a hands-free feature that clearly indicates it is listening. Apple Speech can process speech on-device where supported. Recordings and transcripts may be stored locally in History until you delete them.</p>
-    <p>When you are signed in to iCloud, History, including transcript text, syncs automatically to your private iCloud account so it can appear on your other Apple devices. On Mac, model-comparison results sync the same way. You can turn iCloud sync off in the app's settings to keep this data on your device; turning it off does not remove anything already in iCloud. App settings are not synced through iCloud. Apple processes that data under its own privacy policy.</p>
+    <p>JustSpeakToIt accesses the microphone only when you start a recording or a hands-free feature that clearly indicates it is listening. History can keep recordings and transcripts on your device.</p>
+    <p>On Mac, live Apple Speech can send audio to Apple’s servers when on-device recognition is unavailable. This applies to the legacy recogniser (SFSpeechRecognizer) and to SpeechAnalyzer when it falls back to that recogniser. On iPhone and iPad, live Apple Speech requires on-device recognition even during fallback.</p>
+
+    <h2>iCloud History sync</h2>
+    <p>History sync can send original and cleaned transcript text, the model, duration and other details such as word count to your private iCloud account, but not recordings. On Mac, model-comparison results can also sync. App settings do not sync through iCloud. Apple processes the synced data under its privacy policy.</p>
+    <p>On Mac, iPhone and iPad, History sync is on by default where supported when you are signed in to iCloud. Turn it off in Settings to stop syncing on that device. Existing iCloud copies remain, and deleting local History while sync is off does not delete them. Turning sync back on uploads History saved while it was off.</p>
+    <p>On Android, Windows and Linux, History sync is optional. Sign in with your Apple Account in the browser from the app’s sync settings to connect. Builds without the required iCloud configuration show sync as unavailable.</p>
 
     <h2>Optional cloud services</h2>
     <p>When you choose a cloud transcription, post-processing, or text-to-speech service, the app sends the audio, text, or prompt needed to perform that feature directly to the provider you configured. This may include providers such as Deepgram, ElevenLabs, Meta Model API, or OpenAI. Their handling of that data is governed by their privacy policies and your account settings.</p>
@@ -39,20 +44,26 @@
     <p>If you explicitly configure the optional Azure loopback proxy, transcription audio first goes to that separate process on your own Mac, which forwards it to Azure using your Azure CLI sign-in. This is a user-operated relay, not a JustSpeakToIt service. Plaintext loopback assumes a trusted machine: it does not authenticate the local server, so do not use it on an untrusted host.</p>
 
     <h2>API keys and credentials</h2>
-    <p>Provider API keys are stored in Apple Keychain. When you use a cloud service, the app sends that provider its key with each request to authenticate it. If you turn on key sync, supported credentials are encrypted on your device with your sync passphrase before being written to your private CloudKit database. We do not receive or sell your keys.</p>
+    <p>On Mac, iPhone and iPad, provider API keys are stored in Apple Keychain. On Apple builds that offer encrypted key sync, you can choose to encrypt supported keys on your device with a sync passphrase before saving them to your private CloudKit database. The direct-download Mac app keeps keys in the local Keychain.</p>
+    <p>The app sends each provider its own key to authenticate requests. Opening API Keys on Mac, iPhone, iPad, Windows or Linux, or Settings on Android, can automatically contact supported providers to check balances using your saved keys. These account checks send no recordings or transcripts. We do not receive or sell your keys.</p>
 
     <h2>Android</h2>
-    <p>The Android app has no account or iCloud sync. Speech is recognised on your phone, or by your phone's speech service, which may send audio to its provider under that provider's policy. Cloud transcription and cleanup send audio or transcript text directly to the provider you choose, such as OpenAI, Groq or OpenRouter, using your key. Keys are encrypted with a key held in the Android Keystore. History stays on your phone and is excluded from Android backup and device transfer. On supported phones you can choose Gemini Nano for cleanup instead, which runs on the phone through Android's AICore, so the transcript stays on the phone. When the app checks for, downloads or uses Gemini Nano, Google's ML Kit sends Google diagnostic and usage data, such as the device model, app version, identifiers, input and output sizes and error codes, but not the transcript.</p>
+    <p>Speech is recognised on your phone, or by your phone's speech service, which may send audio to its provider under that provider's policy. Cloud transcription and cleanup send audio or transcript text directly to the provider you choose, such as OpenAI, Groq or OpenRouter, using your key. Keys are encrypted with a key held in the Android Keystore.</p>
+    <p>Android backup and device transfer exclude History, recordings and provider keys. The one exception to the app’s backup exclusion is the iCloud sign-in token. An end-to-end encrypted cloud backup or a direct device transfer can restore that token so sync can resume on a new phone. Signing out removes the token and its local backup copy, not your History.</p>
+    <p>On supported phones you can choose Gemini Nano for cleanup instead, which runs on the phone through Android's AICore, so the transcript stays on the phone. When the app checks for, downloads or uses Gemini Nano, Google's ML Kit sends Google diagnostic and usage data, such as the device model, app version, identifiers, input and output sizes and error codes, but not the transcript.</p>
     <p>Two choices on Android are off until you turn them on, when the app first asks or later in Settings: optional product analytics, described below, and crash reports. Crash reports go to Sentry in the EU only from release builds and contain the error, stack trace, app version, device model, OS version and app lifecycle steps. They carry no installation identifier, transcripts, recordings, prompts or API keys. Turning crash reports off stops them and deletes any that have not been sent. Optional tips are one-time Google Play purchases handled by Google Play under its own privacy policy; we receive no payment details, and tips unlock nothing.</p>
 
     <h2>Windows and Linux</h2>
+    <p>The app saves keys in Windows Credential Manager or the Linux desktop keyring (Secret Service). If you opt in to API key import, your sync passphrase unlocks an encrypted copy from iCloud. This is a one-way import, not two-way key sync. Changing or deleting a local key does not update the copy in iCloud or on your Apple devices, or revoke the key with its provider.</p>
     <p>Two choices in the Windows and Linux apps' Settings are off until you turn them on: optional product analytics, described below, and crash reports. Crash reports go to Sentry in the EU only from release builds, when the app stops on an error it cannot recover from or finds that its previous session did not close cleanly. A report contains the error type, a shortened error message with quoted text, web addresses, keys, email addresses, identifiers and home-folder names removed, the app version, operating system version and processor type. It carries no installation identifier, transcripts, recordings, prompts, API keys or file names. A report that cannot be sent is dropped, not stored. Both choices stay on that computer: importing settings from another device never turns them on.</p>
 
     <h2>Clipboard and sharing</h2>
     <p>The app writes a transcript to the system clipboard only when you copy it or select an after-recording action that copies it. Clipboard contents may then be available to the operating system and other apps according to your device settings. Sharing or sending a transcript is always initiated by you or by an automation you configured.</p>
+    <p>When you send a selected transcript from iPhone, iPad or Android to a paired Mac, Windows or Linux computer, the text, model and duration can travel over your local network. The connection is encrypted end to end. The receiver pastes the text at its cursor. This sends one transcript, not the recording, and does not turn on History sync.</p>
 
     <h2>Diagnostics</h2>
-    <p>Release builds of the Mac and iOS apps send crash reports, sampled performance diagnostics, diagnostic breadcrumbs, and release-health sessions to Sentry in the EU so we can find and fix reliability problems. Sentry associates these reports with a random installation identifier, not a name or email address. This is installation-linked diagnostic data, not advertising or cross-app tracking. We configure diagnostics to avoid collecting transcript contents, recordings, and API keys. This collection is separate from the optional product-analytics choice below.</p>
+    <p>On Mac, iPhone and iPad, Sentry starts only after you agree to send crash reports and diagnostics on that device. Turning this off in Settings stops collection and deletes unsent reports.</p>
+    <p>With your consent, release builds of the Mac and iOS apps send crash reports, sampled performance diagnostics, diagnostic breadcrumbs, and release-health sessions to Sentry in the EU so we can find and fix reliability problems. Sentry associates these reports with a random installation identifier, not a name or email address. This is installation-linked diagnostic data, not advertising or cross-app tracking. We configure diagnostics to avoid collecting transcript contents, recordings, and API keys. This collection is separate from the optional product-analytics choice below.</p>
 
     <h2>Optional product analytics</h2>
     <p>The direct-download Mac app, the Android app, and the Windows and Linux apps may ask you to opt in to pseudonymous product analytics hosted by PostHog EU Cloud in Frankfurt. No product-analytics events are sent until you choose to share. Declining does not affect the app, and you can withdraw consent at any time in Settings.</p>
@@ -76,8 +87,31 @@
     <ul>
       <li>Turning product analytics off deletes the installation's random analytics identifier and any events not yet sent.</li>
       <li>Turning crash reports off deletes any reports not yet sent.</li>
-      <li>Clearing History, or uninstalling the app, deletes recordings and transcripts stored on the device.</li>
     </ul>
+    <table>
+      <caption>What clearing History removes</caption>
+      <thead>
+        <tr><th scope="col">Copy</th><th scope="col">What happens</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Device History</th>
+          <td>Clearing removes entries from the list. On iPhone and iPad, Clear All removes all transcriptions. On Android, choosing Keep recordings also keeps the entries that hold those recordings.</td>
+        </tr>
+        <tr>
+          <th scope="row">Kept recordings</th>
+          <td>On Mac, Windows and Linux you can clear the list without deleting the audio. Choose the option to delete recordings too if you want to remove the app’s saved files.</td>
+        </tr>
+        <tr>
+          <th scope="row">Cloud copies</th>
+          <td>With sync on, deleting a synced entry can also remove its text from iCloud and other synced devices. Turning off sync, signing out or uninstalling does not erase iCloud copies.</td>
+        </tr>
+        <tr>
+          <th scope="row">Exported archives</th>
+          <td>Delete exported ZIPs separately wherever you saved or shared them. Anyone with a ZIP can read the included transcripts and play included recordings, even if you left out API keys.</td>
+        </tr>
+      </tbody>
+    </table>
     <p>Raw product events are otherwise deleted after no more than 12 months. Data held by a cloud provider you chose is governed by that provider's own policy.</p>
 
     <h2>Children</h2>

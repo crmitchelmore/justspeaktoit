@@ -9,8 +9,9 @@ Speak is designed with privacy in mind. This document explains what data is coll
 ### What is captured?
 - **Microphone audio** is captured while recording or live transcription is active, including recordings started by shortcuts
 - Recordings may be retained locally for History, retry and export; cancellation retention depends on your settings
-- Apple Speech processes microphone audio on-device when the device and selected language support it. Its fallback can
-  use Apple's speech-recognition servers. If you separately enable cloud post-processing or voice output, transcript or
+- On Mac, live Apple Speech can use Apple's servers if the legacy recogniser cannot run on-device, including
+  when SpeechAnalyzer falls back to it. On iPhone and iPad, live Apple Speech requires on-device recognition
+  even for the fallback. If you separately enable cloud post-processing or voice output, transcript or
   assistant-response text is also sent to that feature's selected provider — see
   [Voice Output](#voice-output-text-to-speech) for every provider that can receive spoken text.
 
@@ -18,7 +19,7 @@ Speak is designed with privacy in mind. This document explains what data is coll
 
 | Provider | Data Location | Processing |
 |----------|---------------|------------|
-| Apple Speech | Device or Apple cloud | Audio is transcribed on-device when supported; otherwise Apple's speech service may process it |
+| Apple Speech | Device; possible Apple cloud fallback on Mac | Live recognition on iPhone and iPad is on-device only |
 | Deepgram | Cloud | Audio streamed to Deepgram for transcription |
 | Cartesia | Cloud | Audio streamed to Cartesia for transcription |
 | Gladia | Cloud | Audio streamed to Gladia for transcription |
@@ -79,31 +80,42 @@ down the screen are reference material describing what the app *can* use, not wh
 ## API Keys
 
 ### Storage
-- API keys are stored in the **iOS/macOS Keychain**, Apple's secure credential storage
-- Keys are encrypted at rest and protected by your device passcode/biometrics
+- On iOS and macOS, API keys are stored in **Apple Keychain**. Windows uses **Credential Manager**,
+  Linux uses the **Secret Service** desktop keyring and Android encrypts keys with an Android Keystore key.
 - When you use a cloud provider, its key is sent to that provider with each request to authenticate it
 - Optional **Encrypted API-Key Sync** (iOS and Mac App Store builds) encrypts supported keys on the device with your
   sync passphrase before saving them to your private CloudKit database. The passphrase is never uploaded. Keys do not
   sync through iCloud Keychain, and direct-download Mac builds keep keys in the local Keychain only.
+- On Windows and Linux, optional key import uses that passphrase to unlock a copy from iCloud. It is read-only:
+  editing or deleting a key locally does not change the Apple devices' keys. To revoke a key, use the provider's account page.
 
 ### What we never do
 - We never transmit your API keys to our servers
-- We never log or store API keys in plaintext
+- We never log API keys. If you choose to include keys in a [migration ZIP](data-migration.md), they are
+  readable by anyone with that file.
 - We never share your credentials with anyone other than the provider each key belongs to
 
 ## Network Activity
 
 ### When does Speak connect to the internet?
-- **Apple Speech**: For language-model download when needed, and for recognition when on-device processing is unavailable
+- **Apple Speech**: For language-model downloads and, on Mac, for live recognition if the legacy recogniser needs Apple's servers
 - **Cloud transcription providers**: When actively transcribing with a cloud model
-- **Send to Mac**: On iOS, only when you pair with a Mac or send it a transcript, over your local network to that Mac
-- **iCloud History**: History, including raw and cleaned-up transcript text, syncs to your private CloudKit database
+- **[Provider balances](provider-balances.md)**: Opening API Keys on macOS, iOS, Windows or Linux, or Settings on
+  Android, can automatically check supported accounts with their saved keys. No recordings or transcripts are sent.
+- **Phone-to-desktop sends**: iPhone, iPad and Android use your local network to discover and pair with a receiver
+  on Mac, Windows or Linux. Sending one selected transcript does not enable continuous History sync.
+- **iCloud History on Apple devices**: History, including raw and cleaned-up transcript text, syncs to your private CloudKit database
   automatically when the device is signed in to iCloud (macOS builds without iCloud support do not sync). It is on by
   default and can be turned off per device: on iOS in Settings → Sync → iCloud History Sync, and on Mac in Settings →
   General → iCloud Sync, which also covers Compare Models results. Off means nothing is uploaded, downloaded or deleted
   in iCloud; History already there stays, and turning sync back on uploads what was saved while it was off. Compare
   Models adds its results to History (and so to iCloud History) only when its Save results to History switch is on;
   it is off by default.
+- **iCloud History on Android, Windows and Linux**: In configured builds you can sign in through Apple's browser
+  sign-in page to sync original and cleaned transcripts, model, duration and other details. Recordings do not sync.
+  Without configuration, sync shows as unavailable. Android backup and device transfer exclude History and provider
+  keys. Only the iCloud sign-in token can be restored, through end-to-end encrypted cloud backup or direct transfer.
+  Signing out removes the token and its local backup copy, leaving History on the device.
 - **Encrypted API-Key Sync**: Only after you turn it on with a sync passphrase (iOS and Mac App Store builds)
 
 ### What is sent to cloud providers?
@@ -136,14 +148,16 @@ When using Alibaba Model Studio:
 
 ## Local Network (Send to Mac)
 
+On iPhone, iPad or Android, pair with the six-digit code shown by the desktop receiver.
+Each send delivers the selected transcript and details such as the model and duration,
+not audio, to that paired Mac, Windows or Linux computer. The connection is encrypted
+end to end over your local network, without a relay server. The receiver pastes the
+text at its cursor. Pairing does not automatically send future transcripts.
+
 The iOS app asks for Local Network access when you open Settings → Sync & Transfer →
-Send to Mac, to find Macs running the Send to Mac receiver. Pairing uses the six-digit
-code the Mac shows; the Mac then issues a device credential, which the iOS app
-keeps in its Keychain in an item that neither iCloud key sync nor the
-configuration QR code carries. A transcript you send goes, end-to-end encrypted,
-over your local network to that Mac only, and is pasted at its cursor; nothing
-is sent through a server. QR configuration transfer does not require Bonjour
-discovery.
+Send to Mac to discover receivers. It keeps the pairing credential in a Keychain item
+that neither iCloud key sync nor the configuration QR code carries. QR configuration
+transfer does not require Bonjour discovery.
 
 ## Data You Can Delete
 
@@ -155,10 +169,14 @@ Settings → API Keys → Clear each key individually
 - macOS: Settings → Send to Mac → regenerate the pairing code (revokes every device credential)
 
 ### Clear all app data
-Delete local History and recordings in the app and remove provider keys from
-Settings. Uninstalling removes sandbox files, but Keychain credentials and
-previously synced iCloud History may remain. Disabling iCloud sync does not
-delete data already stored in iCloud.
+Remove provider keys in Settings. Uninstalling alone may leave credentials, iCloud History and exported files behind.
+
+| Copy | What clearing History does |
+|---|---|
+| Device History | Removes entries. On iPhone and iPad, Clear All removes all transcriptions. On Android, Keep recordings retains entries that hold audio. |
+| Kept recordings | Mac, Windows and Linux let you clear the list without deleting audio. Select the option to delete recordings too to remove the app's saved files. |
+| Cloud copies | With sync on, deletions can propagate to iCloud and other devices. Switching sync off or signing out does not erase iCloud copies. |
+| Exported archives | Unaffected. Delete exported ZIPs separately, including copies you shared or backed up. |
 
 ## Analytics & Telemetry
 

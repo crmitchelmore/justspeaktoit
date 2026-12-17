@@ -1,4 +1,5 @@
 #if os(iOS)
+import Combine
 import Foundation
 import UIKit
 import SpeakCore
@@ -121,6 +122,7 @@ public final class TranscriptionRecordingService: ObservableObject {
     let settings: AppSettings
     let focusOverride: @MainActor (CaptureRunParameters) async throws -> FocusCaptureOverride
     let activityManager: RecordingServiceActivity
+    var requiredActivityObservation: AnyCancellable?
     let sharedState: SharedTranscriptionState
     let historyManager: iOSHistoryManager
     let foregroundOwnership: ForegroundRecordingOwnership
@@ -347,7 +349,6 @@ public final class TranscriptionRecordingService: ObservableObject {
         partialText = ""
         wordCount = 0
         sharedState.clearRecordingState()
-        activityManager.endActivity()
         // A cancelled capture completes empty for its own run, so a waiter
         // returns nothing rather than an earlier capture's transcript.
         completeRun(with: "")
@@ -363,6 +364,8 @@ public final class TranscriptionRecordingService: ObservableObject {
     }
 
     private func finishCancellation() {
+        // A shared client's audio session can outlive its tap while it drains.
+        activityManager.endActivity()
         lifecycle.finishStopping()
         state = lifecycle.state
     }

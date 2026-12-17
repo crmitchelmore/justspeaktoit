@@ -1,4 +1,5 @@
 import Foundation
+import SpeakDesktop
 
 /// Native window calls whose C signatures are identical on Windows and Linux.
 /// Each host fills these tables from its own C module (`CWindowsSupport` or
@@ -15,6 +16,8 @@ package struct DesktopNativeWindowCalls: Sendable {
     package var cleanupPreview: @Sendable (CString, UInt64) -> Int32
     package var endCleanupPreview: @Sendable (UInt64) -> Void
     package var setHistoryManagement: @Sendable (CString) -> Int32
+    package var setHistoryFilters: @Sendable ([String], DesktopHistoryFilter) -> Bool
+    package var showPage: @Sendable (Int32) -> Int32
     package var setHUDLayout: HUDLayout
     package var setRawConfiguration: RawConfiguration
 
@@ -23,6 +26,8 @@ package struct DesktopNativeWindowCalls: Sendable {
         cleanupPreview: @escaping @Sendable (CString, UInt64) -> Int32,
         endCleanupPreview: @escaping @Sendable (UInt64) -> Void,
         setHistoryManagement: @escaping @Sendable (CString) -> Int32,
+        setHistoryFilters: @escaping @Sendable ([String], DesktopHistoryFilter) -> Bool,
+        showPage: @escaping @Sendable (Int32) -> Int32,
         setHUDLayout: @escaping HUDLayout,
         setRawConfiguration: @escaping RawConfiguration
     ) {
@@ -30,6 +35,8 @@ package struct DesktopNativeWindowCalls: Sendable {
         self.cleanupPreview = cleanupPreview
         self.endCleanupPreview = endCleanupPreview
         self.setHistoryManagement = setHistoryManagement
+        self.setHistoryFilters = setHistoryFilters
+        self.showPage = showPage
         self.setHUDLayout = setHUDLayout
         self.setRawConfiguration = setRawConfiguration
     }

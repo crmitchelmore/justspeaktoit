@@ -50,6 +50,22 @@ final class CLIBehaviourTests: XCTestCase {
         XCTAssertTrue(client.sentRequests.isEmpty)
     }
 
+    func testAwait_namesOnlyTheInvalidOptionWithoutEchoingItsValue() throws {
+        let client = StubAutomationClient(result: AutomationResult())
+        let capture = ["await", "--capture-id", UUID().uuidString]
+        for (prefix, flag, value) in [
+            (["await"], "--capture-id", "private-capture"),
+            (capture, "--since-id", "private-cursor"),
+            (capture, "--timeout", "999999")
+        ] {
+            let output = try self.output(self.runner(client).run(arguments: prefix + [flag, value]))
+            XCTAssertEqual(output.exitCode, CLIExitCode.usage)
+            XCTAssertTrue(output.stderr.hasPrefix("error: \(flag) "))
+            XCTAssertFalse(output.stderr.contains(value))
+        }
+        XCTAssertTrue(client.sentRequests.isEmpty)
+    }
+
     func testHistory_lastAndJSON_matchesIssueInvocation() throws {
         let plan = try XCTUnwrap(self.plan(from: ["history", "--last", "5", "--json"]))
         XCTAssertEqual(plan.command, .history)

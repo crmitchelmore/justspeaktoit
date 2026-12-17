@@ -77,7 +77,7 @@ struct MicrophonePicker: View {
             "Recording follows the system route: a connected headset or Bluetooth microphone, "
                 + "otherwise the built-in one."
         case .selected:
-            "Used whenever it's connected. If it disconnects, recording falls back to the system default."
+            "Preferred when connected. The system may choose another input. If disconnected, the system default is used."
         case .unavailable:
             "**Your chosen microphone isn't connected.** Recording uses the system default until it's back."
         }

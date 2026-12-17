@@ -202,12 +202,15 @@
         <div>
           <div class="terminal">
             <div class="terminal-bar"><i></i><i></i><i></i><span>Terminal</span></div>
-            <pre><code><span class="c"># Transcribe an audio file to the clipboard</span>
+            <pre><code><span class="c"># Print a transcript to the terminal</span>
+<span class="p">$</span> <span class="o">speak transcribe memo.m4a</span>
+
+<span class="c"># Or copy it to the clipboard (macOS only)</span>
 <span class="p">$</span> <span class="o">speak transcribe memo.m4a | pbcopy</span>
 
-<span class="c"># Dictate a commit message</span>
+<span class="c"># Dictate a message, then review it before use</span>
 <span class="p">$</span> <span class="o">speak listen</span>
-<span class="p">$</span> <span class="o">git commit -m "$(speak stop)"</span>
+<span class="p">$</span> <span class="o">speak stop</span>
 
 <span class="c"># Register the MCP server for Claude Code</span>
 <span class="p">$</span> <span class="o">claude mcp add justspeaktoit -- speak mcp</span></code></pre>

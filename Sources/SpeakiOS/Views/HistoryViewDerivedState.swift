@@ -17,6 +17,18 @@ struct HistoryViewFilterKey: Equatable {
         errorsOnly || selectedModel != nil || dateRangeEnabled
     }
 
+    var filterSummary: String {
+        var parts: [String] = []
+        if let selectedModel { parts.append(ModelCatalog.friendlyName(for: selectedModel)) }
+        if errorsOnly { parts.append("Errors only") }
+        if dateRangeEnabled {
+            let from = startDate.formatted(date: .abbreviated, time: .omitted)
+            let through = max(startDate, endDate).formatted(date: .abbreviated, time: .omitted)
+            parts.append(from == through ? from : "\(from) through \(through)")
+        }
+        return parts.isEmpty ? "No filters" : parts.joined(separator: ", ")
+    }
+
     /// The shared query, with dates expanded to whole local days by the shared day policy.
     func query(calendar: Calendar = .current) -> HistorySearchQuery {
         HistorySearchQuery(
@@ -34,15 +46,21 @@ struct HistoryViewFilterKey: Equatable {
 struct HistoryViewDerivedState {
     let filteredItems: [iOSHistoryItem]
     let statistics: HistoryPresentationStatistics
+    let sessionCount: String
     let availableModels: [String]
 
+    static func duration(_ interval: TimeInterval) -> String {
+        guard interval >= 0, let seconds = Int(exactly: interval.rounded(.towardZero)) else { return "—" }
+        return seconds >= 60 ? "\(seconds / 60)m \(seconds % 60)s" : "\(seconds)s"
+    }
+
     init(items: [iOSHistoryItem], query: HistorySearchQuery) {
-        let newItems = items.filter { query.matches($0.presentationItem) }
+        let newItems = query.isActive ? items.filter { query.matches($0.presentationItem) } : items
         filteredItems = newItems
+        sessionCount = query.isActive ? "\(newItems.count) of \(items.count)" : "\(items.count)"
         statistics = HistoryPresentationStatistics(items: newItems.map(\.presentationItem))
-        availableModels = Array(Set(items.map(\.model))).sorted {
-            ModelCatalog.friendlyName(for: $0) < ModelCatalog.friendlyName(for: $1)
-        }
+        availableModels = Set(items.map(\.model)).map { (id: $0, name: ModelCatalog.friendlyName(for: $0)) }
+            .sorted { $0.name < $1.name }.map(\.id)
     }
 }
 

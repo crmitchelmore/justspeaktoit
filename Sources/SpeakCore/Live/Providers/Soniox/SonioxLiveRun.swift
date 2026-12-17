@@ -56,6 +56,8 @@ final class SonioxLiveRun: @unchecked Sendable {
 
     var waiters: [CheckedContinuation<String?, Never>] = []
     var onTranscript: ((String, Bool) -> Void)?
+    /// Speaker-labelled text, kept only when the client labels speakers.
+    let speakerTurns = LiveSpeakerTurns()
     var onError: ((Error) -> Void)?
 
     init(sampleRate: Int) {

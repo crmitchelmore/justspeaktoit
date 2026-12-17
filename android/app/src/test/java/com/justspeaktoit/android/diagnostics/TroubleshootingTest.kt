@@ -129,6 +129,7 @@ class TroubleshootingTest {
         assertEquals(TroubleshootingSeverity.Ok, present?.severity)
         assertEquals(TroubleshootingSeverity.Issue, bad?.severity)
         assertNotEquals(present?.title, bad?.title)
+        assertEquals(listOf(TroubleshootingFix.OpenApiKeys, TroubleshootingFix.OpenTranscriptionSettings), bad?.fixes)
     }
 
     @Test

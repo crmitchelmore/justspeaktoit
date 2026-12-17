@@ -375,7 +375,10 @@
         "chime",
         "beep",
         "volume",
-        "mute sounds"
+        "mute sounds",
+        "custom sound",
+        "own sound",
+        "choose sound file"
       ],
       "section" : "general",
       "sectionTitle" : "General",
@@ -384,7 +387,7 @@
         "recordingSoundProfile",
         "recordingSoundVolume"
       ],
-      "summary" : "Start and stop sounds, their profile and volume.",
+      "summary" : "Start and stop sounds, their profile and volume, or your own custom sounds.",
       "title" : "Recording sounds"
     },
     {
@@ -776,6 +779,25 @@
       "title" : "Report an issue"
     }
   ],
+  "stopWords" : [
+    "a",
+    "an",
+    "and",
+    "do",
+    "for",
+    "how",
+    "i",
+    "in",
+    "is",
+    "it",
+    "my",
+    "of",
+    "on",
+    "the",
+    "to",
+    "when",
+    "with"
+  ],
   "synonyms" : [
     [
       "cancel",
@@ -918,8 +940,10 @@
       "keyterms",
       "keywords",
       "jargon",
-      "terms"
+      "terms",
+      "glossary",
+      "wordlist"
     ]
   ],
-  "version" : 1
+  "version" : 2
 }

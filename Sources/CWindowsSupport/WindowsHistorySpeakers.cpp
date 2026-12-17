@@ -33,7 +33,7 @@ struct Dialog {
 
 using jsti::chrome::scale;
 
-void layout(HWND window) {
+void speakersLayout(HWND window) {
     RECT bounds{};
     GetClientRect(window, &bounds);
     auto at = [&](int value) { return scale(window, value); };
@@ -53,9 +53,9 @@ void layout(HWND window) {
     move(IDCANCEL, right - buttonWidth, top, buttonWidth, button);
 }
 
-void refreshFont(HWND window, Dialog &dialog) { jsti::chrome::refreshDialogFont(window, dialog.controls, dialog.font); }
+void speakersRefreshFont(HWND window, Dialog &dialog) { jsti::chrome::refreshDialogFont(window, dialog.controls, dialog.font); }
 
-bool createControls(HWND window, Dialog &dialog) {
+bool speakersCreateControls(HWND window, Dialog &dialog) {
     auto add = [&](const wchar_t *kind, const wchar_t *text, DWORD style, int id) {
         HWND control = CreateWindowExW(wcscmp(kind, L"EDIT") == 0 ? WS_EX_CLIENTEDGE : 0, kind, text,
             WS_CHILD | WS_VISIBLE | style, 0, 0, 10, 10, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
@@ -80,12 +80,12 @@ bool createControls(HWND window, Dialog &dialog) {
     }
     SendDlgItemMessageW(window, speakerID, CB_SETCURSEL, 0, 0);
     SendDlgItemMessageW(window, nameID, EM_LIMITTEXT, maximumNameLength, 0);
-    refreshFont(window, dialog);
-    layout(window);
+    speakersRefreshFont(window, dialog);
+    speakersLayout(window);
     return true;
 }
 
-std::wstring controlText(HWND window, int id) {
+std::wstring speakersControlText(HWND window, int id) {
     const HWND control = GetDlgItem(window, id);
     const int length = GetWindowTextLengthW(control);
     std::wstring text(static_cast<size_t>(length) + 1, 0);
@@ -127,7 +127,7 @@ void submit(HWND window, Dialog &dialog, const std::wstring &entered) {
     if (dialog.owner) emit(dialog.owner, JSTI_EVENT_HISTORY_RENAME_SPEAKER, text.c_str());
 }
 
-void apply(HWND window, Dialog &dialog) { submit(window, dialog, controlText(window, nameID)); }
+void apply(HWND window, Dialog &dialog) { submit(window, dialog, speakersControlText(window, nameID)); }
 
 constexpr jsti::chrome::DialogFrame dialogFrame{
     minimumClientWidth, minimumClientHeight, windowStyle, windowExStyle, nameID, IDOK};
@@ -141,9 +141,10 @@ bool handle(HWND window, Dialog &dialog, UINT message, WPARAM wparam, LPARAM, LR
     return jsti::chrome::dialogCommand(window, dialog, wparam, apply, close);
 }
 
-const jsti::chrome::DialogProcedure<Dialog> dialogParts{dialogFrame, layout, refreshFont, createControls, close, handle};
+const jsti::chrome::DialogProcedure<Dialog> dialogParts{
+    dialogFrame, speakersLayout, speakersRefreshFont, speakersCreateControls, close, handle};
 
-LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+LRESULT CALLBACK speakersProcedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     return jsti::chrome::dialogProcedure(dialogParts, window, message, wparam, lparam);
 }
 } // namespace
@@ -161,7 +162,7 @@ void jsti_show_history_speakers(HWND owner, const std::string &record) {
         dialog.config = speakers;
     }
     dialog.owner = owner;
-    HWND window = jsti::chrome::createOwnedDialog(owner, L"JustSpeakToItHistorySpeakers", procedure,
+    HWND window = jsti::chrome::createOwnedDialog(owner, L"JustSpeakToItHistorySpeakers", speakersProcedure,
         L"Name speakers — Just Speak to It", 500, 310, windowStyle, windowExStyle, &dialog);
     if (!window) {
         jsti_window_update(jsti::systemError("Opening Name speakers").c_str(), nullptr, -1);

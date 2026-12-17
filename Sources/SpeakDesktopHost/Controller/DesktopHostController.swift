@@ -191,6 +191,11 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
     /// installed by preparePlayback once this actor exists.
     package let playback = Platform.makePlayback()
     var recordingFeedback: DesktopRecordingFeedback?
+    /// The user's own start/stop cues; device-local, never in settings or exports.
+    /// Each access rescans the small folder, so every reader sees the latest import.
+    package nonisolated var customRecordingSounds: CustomRecordingSoundStore {
+        CustomRecordingSoundStore(directory: directory.appendingPathComponent("RecordingSounds", isDirectory: true))
+    }
     var recordingFeedbackPreview: Task<Void, Never>?
     package var comparisons: DesktopComparisonStore?
     var comparisonSync: DesktopHostComparisonSyncHooks?

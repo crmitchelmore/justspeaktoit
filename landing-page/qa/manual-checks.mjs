@@ -234,23 +234,27 @@ export function parseResults(body, catalogue) {
   if (data.format !== RESULTS_FORMAT) throw new Error(`Unsupported results format ${JSON.stringify(data.format)}`);
   if (typeof data.catalogue !== 'string' || !/^[a-f0-9]{12}$/.test(data.catalogue)) throw new Error('Invalid catalogue hash');
   if (!Array.isArray(data.results)) throw new Error('No results were submitted');
-  // Compact links list passes and skips as space-separated ids (older links used
-  // arrays); expand them to ordinary entries.
+  const items = catalogueItems(catalogue);
+  // Older links contain arrays or space-separated full IDs. Only strings
+  // can repeat a known prefix, and each list starts with a full ID.
   const listed = ['pass', 'skip'].flatMap(kind => {
     if (data[kind] === undefined) return [];
-    const ids = typeof data[kind] === 'string' ? data[kind].split(' ') : data[kind];
+    const compact = typeof data[kind] === 'string';
+    const ids = compact ? data[kind].split(' ') : data[kind];
     if (!Array.isArray(ids) || !ids.length || ids.includes('')) fail(kind, 'expected a non-empty list of ids');
-    return ids.map((id, index) => {
-      if (typeof id !== 'string') fail(`${kind}[${index}]`, 'expected an id');
-      const versioned = /^([^@]+)@([0-9.]+)\+([0-9.]+)$/.exec(id);
-      return versioned
-        ? { id: versioned[1], observedBuild: `${versioned[2]} (${versioned[3]})`, result: kind }
-        : { id, result: kind };
+    let prefix = '';
+    return ids.map((token, index) => {
+      if (typeof token !== 'string') fail(`${kind}[${index}]`, 'expected an id');
+      const versioned = /^([^@]+)@([0-9.]+)\+([0-9.]+)$/.exec(token);
+      const name = versioned ? versioned[1] : token;
+      const id = compact && name.startsWith('-') ? prefix + name : name;
+      if (!Object.hasOwn(items, id)) fail(`${kind}[${index}]`, `unknown id ${JSON.stringify(id)}`);
+      prefix = id.split('-', 1)[0];
+      return versioned ? { id, observedBuild: `${versioned[2]} (${versioned[3]})`, result: kind } : { id, result: kind };
     });
   });
   const submitted = [...data.results, ...listed];
   if (!submitted.length) throw new Error('No results were submitted');
-  const items = catalogueItems(catalogue);
   const seen = new Set();
   const outdated = [];
   const results = submitted.map((entry, index) => {

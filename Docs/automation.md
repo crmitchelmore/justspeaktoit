@@ -39,9 +39,10 @@ speak status --json
 speak await --capture-id <capture-uuid> --timeout 60 --json
 ```
 
-On macOS 14.2+, `speak listen --source mic|system|both` (and MCP `start_dictation`
-with `source`) captures microphone audio (default), system audio via CoreAudio
-Process Tap (`system`), or a mix of both (`both`). Active `status --json` replies
+`speak listen --source mic|system|both` (and MCP `start_dictation` with `source`)
+captures microphone audio (default), system audio (`system`), or a mix of both (`both`).
+System and mixed capture use CoreAudio Process Tap on macOS 14.2+, WASAPI loopback
+on Windows and the default output monitor on Linux. Active `status --json` replies
 include additive `source` and `liveText` fields while streaming; `stop`, `await`,
 and `history` entries include `source` without breaking `schemaVersion: 1`.
 
@@ -350,7 +351,7 @@ bundle; the universal (Intel-compatible) legacy download still does, at
 ```text
 speak transcribe <file> [--json] [--timeout <seconds>]
 speak await --capture-id <uuid> [--since-id <uuid>] [--timeout <seconds>] [--json]
-speak listen [--json]
+speak listen [--source mic|system|both] [--json]
 speak stop [--json]
 speak history [--last <n>] [--json]
 speak say [<text>... | -f <file> | -] [-o <file>] [--play] [--json] [--timeout <seconds>]
@@ -384,7 +385,8 @@ or Homebrew CLI without them answers `Unknown command "say"`.
   - `--model <id>` — a model (`openai/tts-1-hd` or `tts-1-hd`); alone it uses
     the selected voice if it offers that model, else the first voice that does.
   - `--voice <id|name>` — a voice ID or display name (`openai/alloy`, `Daniel`).
-    `--voice system` forces the on-device voice.
+    `--voice system` selects the on-device voice where available. Run `speak voices`
+    to see the choices on this host.
   - `--speed <n>` (1 is normal; on the system voice the scale is not linear,
     so 1.25 is roughly 1.7× and 2 roughly 3.5× normal), `--pitch <semitones>` (whole numbers, −12 to
     12), `--quality standard|high|highest` and `--language <id>` (`automatic`
@@ -406,6 +408,8 @@ or Homebrew CLI without them answers `Unknown command "say"`.
   models `say` can use, marking the app's voice `*` and each voice's default
   model. `--json` returns `data.voices` with `id`, `name`, `provider`,
   `providerName`, `models`, `model`, `selected` and `onDevice`.
+- **Deadline**: `--timeout` covers synthesis and playback. The default is 600
+  seconds. Values must be positive; the app caps longer requests at 3600 seconds.
 - **Output**: with no `-o`, the speech plays aloud and the command returns when
   it finishes. `-o <file>` writes `.wav`, `.mp3` or `.m4a` (chosen by the
   extension) without playing; add `--play` to do both. An existing file is
@@ -424,18 +428,24 @@ or Homebrew CLI without them answers `Unknown command "say"`.
 
 ### Recipes
 
-Transcribe a voice memo and copy it to the clipboard:
+Print a voice memo's transcript to standard output:
+
+```bash
+speak transcribe memo.m4a
+```
+
+Or copy it to the clipboard (macOS only):
 
 ```bash
 speak transcribe ~/Downloads/memo.m4a | pbcopy
 ```
 
-Dictate a commit message:
+Dictate a commit message and review the transcript before using it:
 
 ```bash
 speak listen
 # ... talk ...
-git commit -m "$(speak stop)"
+speak stop
 ```
 
 Pull the last five transcriptions as JSON:
@@ -538,9 +548,9 @@ of the client's PATH (replace `<you>` with your user name, or use
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
-| `transcribe_file` | `path` (required), `timeout_seconds` | Transcript text |
+| `transcribe_file` | `path` (required, 1–4096 characters), `timeout_seconds` | Transcript text |
 | `get_history` | `limit` (1–200, default 10) | Recent transcriptions, newest first |
-| `start_dictation` | — | Confirmation once the session is live |
+| `start_dictation` | Optional `source`: `mic` (default), `system` or `both` (system and mixed capture on macOS 14.2+, Windows and Linux) | Confirmation once the session is live |
 | `stop_dictation` | — | Transcript of the finished session |
 | `status` | — | App state and active local capture identity, when present |
 | `await_transcript` | `capture_id` (required), `since_id`, `timeout_seconds` (>0–600; default 60) | Exact successful local capture and frozen History entry |
@@ -548,6 +558,12 @@ of the client's PATH (replace `<you>` with your user name, or use
 | `list_voices` | `provider` | Providers, voices and models `speak_text` can use, marking the app's voice |
 | `get_configuration` | `keys`, `prefix` | Current settings, their schema (type, default, allowed values or range, platforms) and which API keys are stored |
 | `set_configuration` | `changes` (required object), `dry_run` | What changed or would change, ignored keys and warnings |
+
+For `transcribe_file`, provide the absolute path to a local audio file. The app
+checks the file size before dispatch and accepts up to 512 MiB (536870912 bytes);
+the provider may impose a lower limit. For both `transcribe_file` and `speak_text`,
+`timeout_seconds` must be positive. The app caps values above 3600 rather than
+rejecting them.
 
 Every tool also returns `structuredContent` with the same fields as the CLI's
 `--json` `data` object.

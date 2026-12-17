@@ -149,8 +149,11 @@ extension SettingsSearchCatalog {
         SettingsSearchEntry(
             id: "android.recordingSounds", title: "Recording sounds", section: .general,
             systemImage: "speaker.wave.2",
-            summary: "Start and stop sounds, their profile and volume.",
-            keywords: ["play start/stop sounds", "sound profile", "chime", "beep", "volume", "mute sounds"],
+            summary: "Start and stop sounds, their profile and volume, or your own custom sounds.",
+            keywords: [
+                "play start/stop sounds", "sound profile", "chime", "beep", "volume", "mute sounds",
+                "custom sound", "own sound", "choose sound file"
+            ],
             settingKeys: ["recordingSoundsEnabled", "recordingSoundProfile", "recordingSoundVolume"],
             platforms: .android
         ),
@@ -336,11 +339,13 @@ public enum SettingsSearchAndroidExport {
         }
         struct Document: Encodable {
             let version: Int
+            let stopWords: [String]
             let synonyms: [[String]]
             let entries: [Entry]
         }
         let document = Document(
-            version: 1,
+            version: 2,
+            stopWords: SettingsSearchIndex.stopWords.sorted(),
             synonyms: SettingsSearchSynonyms.groups,
             entries: SettingsSearchCatalog.entries(for: .android).map {
                 Entry(

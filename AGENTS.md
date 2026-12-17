@@ -248,6 +248,20 @@ public final class iOSLiveTranscriber: ObservableObject { ... }
   catalogue as unknown. The currently guarded paths are listed in
   [Docs/speech-model-upgrades-2026-11.md](Docs/speech-model-upgrades-2026-11.md).
 
+### Shared HTTP clients
+
+When reading a response body from a provider, proxy or other remote peer, use
+[`BoundedHTTPExchange.perform(_:session:limit:deadline:)`](Sources/SpeakCore/Support/BoundedHTTPExchange.swift)
+with an explicit byte limit and a `Duration` for the whole exchange. Map
+`.responseTooLarge` and `.timedOut` to user-facing errors. Plain
+`session.data(for:)` leaves the body unbounded, and `timeoutInterval` limits
+idle time, not total time. Requests that discard the body (`let (_, response)`)
+are exempt.
+
+### iOS History
+
+Before reading or conditionally rewriting History rows, see [iOS History persistence](Docs/ios-history-persistence.md): `items` is a UI snapshot.
+
 ## Apple documentation (Sosumi)
 
 Apple Developer documentation needs JavaScript, so agents can't read
@@ -585,6 +599,15 @@ curl -s -X PUT -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" -H "Content-Type: a
 - New secrets belong in an environment with a `main`-only deployment branch policy (as `sentry`, `windows-signing` and `microsoft-store` do), read only by the job that needs them. The Apple signing, notarisation, App Store and Sparkle secrets used by the release workflows are still repository secrets pending migration; do not add more.
 - `issue_comment` / `pull_request_review_comment` / `workflow_run` jobs that hold secrets must gate on `author_association` or `head_repository.full_name == github.repository` before running.
 - Pin third-party actions to a full commit SHA with a version comment, and pin every action in a job that holds an environment secret; self-hosted runners are only for `main` pushes and schedules (routed automatically and re-checked by each runner's admission hook) and owner-approved same-repo PR head SHAs; they never run secret-bearing, release or publication jobs. See [Docs/native-runner-pool.md](Docs/native-runner-pool.md).
+
+### Workflow run steps
+
+GitHub Actions enables errexit for Bash `run:` steps (`shell: bash` runs
+`bash --noprofile --norc -eo pipefail {0}`). `set -uo pipefail` leaves `-e`
+on. To collect results after a command fails, use `status=0; cmd || status=$?`
+as in [ci-macos-debug.yml](.github/workflows/ci-macos-debug.yml), or scope
+`set +e` to that command alone. Keep artefact collection and result writes
+fatal, then exit non-zero if any captured command failed.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:ca08a54f -->
 ## Beads Issue Tracker

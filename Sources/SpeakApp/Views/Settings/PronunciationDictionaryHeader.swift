@@ -147,6 +147,9 @@ struct PronunciationCategoryTabs: View {
     @Binding var selectedCategory: PronunciationEntry.Category?
 
     var body: some View {
+        let counts = entries.reduce(into: [String: Int]()) { counts, entry in
+            if let category = entry.category { counts[category, default: 0] += 1 }
+        }
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 CategoryTab(
@@ -158,8 +161,7 @@ struct PronunciationCategoryTabs: View {
                 }
 
                 ForEach(PronunciationEntry.Category.allCases) { category in
-                    let count = entries.filter { $0.category == category.rawValue }.count
-                    if count > 0 {
+                    if let count = counts[category.rawValue] {
                         CategoryTab(
                             title: category.rawValue,
                             count: count,

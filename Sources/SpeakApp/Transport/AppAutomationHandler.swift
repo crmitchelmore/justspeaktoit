@@ -168,7 +168,7 @@ final class AppAutomationHandler: AutomationCommandHandling, AutomationSpeechHos
         default:
             // Delivery can still be in flight. Only this session's own item counts —
             // the newest history entry may belong to an earlier session.
-            let item = self.history.allItems.first { $0.id == sessionID }
+            let item = self.history.item(id: sessionID)
             var result = AutomationResult(
                 text: item.map(Self.transcript(of:)) ?? "",
                 model: item?.modelUsages.first?.modelIdentifier ?? item?.modelsUsed.first,

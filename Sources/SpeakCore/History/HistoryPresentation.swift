@@ -68,6 +68,10 @@ public struct HistorySearchQuery: Equatable, Sendable {
 
     public static let none = HistorySearchQuery()
 
+    public var isActive: Bool {
+        searchText?.isEmpty == false || !modelIdentifiers.isEmpty || includeErrorsOnly || dateRange != nil
+    }
+
     /// Expands two user-selected dates into an inclusive, daylight-saving-safe day range.
     public static func normalizedDayRange(
         from startDate: Date,
@@ -76,12 +80,15 @@ public struct HistorySearchQuery: Equatable, Sendable {
     ) -> ClosedRange<Date> {
         let lower = calendar.startOfDay(for: startDate)
         let endStart = calendar.startOfDay(for: max(startDate, endDate))
-        let upper = calendar.date(byAdding: DateComponents(day: 1, second: -1), to: endStart) ?? endStart
-        return lower...upper
+        guard let nextDay = calendar.dateInterval(of: .day, for: endStart)?.end else { return lower...endStart }
+        return lower...Date(timeIntervalSinceReferenceDate: nextDay.timeIntervalSinceReferenceDate.nextDown)
     }
 
     /// Returns whether an entry satisfies every active search and filter constraint.
     public func matches(_ item: HistoryPresentationItem) -> Bool {
+        if includeErrorsOnly, item.errorCount == 0 { return false }
+        if let dateRange, !dateRange.contains(item.createdAt) { return false }
+
         if let term = searchText, !term.isEmpty {
             let transcriptMatches = item.rawTranscription?.lowercased().contains(term) == true
                 || item.processedTranscription?.lowercased().contains(term) == true
@@ -98,8 +105,6 @@ public struct HistorySearchQuery: Equatable, Sendable {
             guard !requested.isDisjoint(with: actual) else { return false }
         }
 
-        if includeErrorsOnly, item.errorCount == 0 { return false }
-        if let dateRange, !dateRange.contains(item.createdAt) { return false }
         return true
     }
 }

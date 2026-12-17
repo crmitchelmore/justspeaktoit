@@ -152,7 +152,7 @@ struct HistoryItemRow: View {
             Label("\(item.wordCount)", systemImage: "text.word.spacing")
                 .accessibilityLabel("\(item.wordCount) words")
 
-            Text(formatDuration(item.duration))
+            Text(HistoryViewDerivedState.duration(item.duration))
         }
         .font(density.isCompact ? .caption2 : .caption)
         .foregroundStyle(.secondary)
@@ -282,14 +282,6 @@ struct HistoryItemRow: View {
         }
     }
 
-    private func formatDuration(_ seconds: TimeInterval) -> String {
-        let mins = Int(seconds) / 60
-        let secs = Int(seconds) % 60
-        if mins > 0 {
-            return "\(mins)m \(secs)s"
-        }
-        return "\(secs)s"
-    }
 }
 
 /// The collapsible "Session details" rows for one History entry.

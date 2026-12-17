@@ -58,10 +58,12 @@ struct OpenRouterModelBrowser<Item: Identifiable, Header: View, Detail: View>: V
     }
 
     private var content: some View {
-        VStack(spacing: 0) {
+        let matches = filter.matcher()
+        let filtered = items.filter { matches(searchText($0), provider($0), hasZeroPrices($0)) }
+        return VStack(spacing: 0) {
             controls.padding()
             List {
-                statusRows
+                statusRows(shown: filtered.count)
                 ForEach(filtered) { item in
                     NavigationLink {
                         detail(item)
@@ -97,12 +99,6 @@ struct OpenRouterModelBrowser<Item: Identifiable, Header: View, Detail: View>: V
         .task { await refresh(false) }
     }
 
-    private var filtered: [Item] {
-        items.filter { item in
-            filter.matches(searchText: searchText(item), provider: provider(item), hasZeroPrices: hasZeroPrices(item))
-        }
-    }
-
     private var providers: [String] {
         Array(Set(items.map(provider))).sorted()
     }
@@ -111,23 +107,26 @@ struct OpenRouterModelBrowser<Item: Identifiable, Header: View, Detail: View>: V
         VStack(alignment: .leading, spacing: 10) {
             Text(intro).font(.caption).foregroundStyle(.secondary)
             header()
-            TextField("Search models", text: $filter.query)
+            TextField(OpenRouterModelBrowserCatalog.searchPlaceholder, text: $filter.query)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("openRouterBrowser.search")
             HStack {
                 Picker("Provider", selection: $filter.provider) {
-                    Text("All providers").tag("")
+                    Text(OpenRouterModelBrowserCatalog.allProvidersTitle).tag("")
                     ForEach(providers, id: \.self) { Text($0).tag($0) }
                 }
                 .accessibilityIdentifier("openRouterBrowser.provider")
-                Toggle("Zero listed prices", isOn: $filter.freeOnly)
+                Toggle(OpenRouterModelBrowserCatalog.zeroPricesTitle, isOn: $filter.freeOnly)
                     .accessibilityIdentifier("openRouterBrowser.zeroPrices")
             }
         }
     }
 
     @ViewBuilder
-    private var statusRows: some View {
+    private func statusRows(shown: Int) -> some View {
+        Text("\(shown) of \(items.count) models")
+            .font(.caption)
+            .accessibilityIdentifier("openRouterBrowser.count")
         if status.isRefreshing { ProgressView("Refreshing models…") }
         if let error = status.errorMessage { Text(error).foregroundStyle(.orange) }
         if let updated = status.lastUpdated {
@@ -139,9 +138,13 @@ struct OpenRouterModelBrowser<Item: Identifiable, Header: View, Detail: View>: V
                   systemImage: "exclamationmark.triangle")
                 .font(.caption).foregroundStyle(.orange)
         }
-        if !status.isRefreshing, filtered.isEmpty {
-            Text("No matching models. Change the filters or refresh the catalogue.")
+        if !status.isRefreshing, shown == 0 {
+            Text(OpenRouterModelBrowserCatalog.emptyResults)
                 .foregroundStyle(.secondary)
+            if filter != OpenRouterBrowserFilter() {
+                Button("Clear filters") { filter = OpenRouterBrowserFilter() }
+                    .accessibilityIdentifier("openRouterBrowser.clearFilters")
+            }
         }
     }
 }

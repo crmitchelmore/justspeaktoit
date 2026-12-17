@@ -110,11 +110,13 @@ public enum DesktopLiveTranscription {
                 makeConnection: makeConnection
             )
         case .deepgram:
-            return DeepgramLiveClient(
+            let client = DeepgramLiveClient(
                 apiKey: apiKey, model: route.apiModelName, language: hint, sampleRate: route.sampleRate,
                 keywords: options.keywords,
                 makeConnection: makeConnection
             )
+            client.labelsSpeakers = options.labelsSpeakers
+            return client
         case .assemblyai:
             return AssemblyAILiveClient(
                 apiKey: apiKey, speechModel: route.apiModelName, sampleRate: route.sampleRate,
@@ -131,22 +133,26 @@ public enum DesktopLiveTranscription {
                 sampleRate: route.sampleRate, makeConnection: makeConnection
             )
         case .speechmatics:
-            return SpeechmaticsLiveClient(
+            let client = SpeechmaticsLiveClient(
                 apiKey: apiKey, model: route.apiModelName, language: hint, sampleRate: route.sampleRate,
                 keywords: options.keywords,
                 makeConnection: makeConnection
             )
+            client.labelsSpeakers = options.labelsSpeakers
+            return client
         case .elevenlabs:
             return ElevenLabsLiveClient(
                 apiKey: apiKey, modelID: route.apiModelName, language: hint,
                 sampleRate: route.sampleRate, keywords: options.keywords, makeConnection: makeConnection
             )
         case .soniox:
-            return SonioxLiveClient(
+            let client = SonioxLiveClient(
                 apiKey: apiKey, model: route.apiModelName, language: hint, sampleRate: route.sampleRate,
                 keywords: options.keywords,
                 makeConnection: makeConnection
             )
+            client.labelsSpeakers = options.labelsSpeakers
+            return client
         case .mistral:
             // Voxtral detects the spoken language itself and its session has
             // no language field, so a saved selection is never sent.

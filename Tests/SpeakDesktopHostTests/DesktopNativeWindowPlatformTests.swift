@@ -47,6 +47,25 @@ final class DesktopNativeWindowPlatformTests: XCTestCase {
             "History management could not be refreshed. Saved recordings remain on disk."
         ])
     }
+}
+
+extension DesktopNativeWindowPlatformTests {
+    func testPaletteAndFilters_reportWindowRefusalsAndRejectNavigation() {
+        let log = NativeWindowLog.shared
+        XCTAssertTrue(NativeTestPlatform.showPalettePage(.history))
+        NativeTestPlatform.historyFilters(models: ["test"], selection: .init(errorsOnly: true))
+        XCTAssertEqual(log.recorded.last, "historyFilters|1|true")
+        XCTAssertEqual(log.statusLines, [])
+
+        log.refuses = true
+        XCTAssertFalse(NativeTestPlatform.showPalettePage(.history))
+        XCTAssertFalse(NativeTestPlatform.showPalettePage(.general))
+        NativeTestPlatform.historyFilters(models: [], selection: .none)
+        XCTAssertEqual(log.statusLines, [
+            "History could not be opened.", "The requested settings page could not be opened.",
+            "Could not update History filter controls."
+        ])
+    }
 
     func testCleanupPreviewRefusal_namesTheHost() {
         NativeWindowLog.shared.refuses = true

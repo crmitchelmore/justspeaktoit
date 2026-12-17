@@ -372,6 +372,7 @@ abstract class GenerateCloudCatalog : DefaultTask() {
             |    const val OPENROUTER_ALL_PROVIDERS = ${lit(browser["allProvidersTitle"])}
             |    const val OPENROUTER_ZERO_PRICES = ${lit(browser["zeroPricesTitle"])}
             |    const val OPENROUTER_PRICING_CAVEAT = ${lit(browser["pricingCaveat"])}
+            |    const val OPENROUTER_LISTED_PRICES_NOTE = ${lit(browser["listedPricesNote"])}
             |    const val OPENROUTER_PRICING_UNLISTED = ${lit(browser["pricingUnlisted"])}
             |    const val OPENROUTER_CLEANUP_USE = ${lit(browser["useTitle"])}
             |    const val OPENROUTER_CLEANUP_SELECTED = ${lit(browser["selectedTitle"])}

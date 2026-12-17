@@ -241,10 +241,16 @@ private struct MigrationScopeView: View {
     private var through: Date {
         scope.end.flatMap { Calendar.current.date(byAdding: .day, value: -1, to: $0) } ?? Date()
     }
+    private var scopeSummary: String {
+        if let selected = scope.selectedIDs {
+            let count = items.count { selected.contains($0.id.uuidString) }
+            return "Selected entries (\(count))"
+        }
+        return selection == "dates" ? "Date range" : "All entries"
+    }
+
     var body: some View {
-        DisclosureGroup(
-            "\(title): \(selection == "all" ? "All entries" : selection == "dates" ? "Date range" : "Selected entries")"
-        ) {
+        DisclosureGroup("\(title): \(scopeSummary)") {
             Picker("Include", selection: Binding(get: { selection }, set: { updateScope($0) })) {
                 Text("All").tag("all")
                 Text("Date range").tag("dates")

@@ -81,14 +81,14 @@ void on_configuration_apply(GtkButton *button, gpointer data) {
 static void configuration_file_chosen(GObject *source, GAsyncResult *result, gpointer data) {
     gint32 action = GPOINTER_TO_INT(data);
     GError *error = NULL;
-    GFile *file = action == 1 ? gtk_file_dialog_open_finish(GTK_FILE_DIALOG(source), result, &error)
+    GFile *file = action != 2 ? gtk_file_dialog_open_finish(GTK_FILE_DIALOG(source), result, &error)
                              : gtk_file_dialog_save_finish(GTK_FILE_DIALOG(source), result, &error);
     if (file != NULL) {
         gchar *path = g_file_get_path(file);
         if (path != NULL) {
             const char *values[] = {path};
             configuration_submit(action, values, 1);
-        } else configuration_problem("Choose a local configuration file.");
+        } else configuration_problem("Choose a local file.");
         g_free(path);
         g_object_unref(file);
     } else if (error != NULL && !g_error_matches(error, GTK_DIALOG_ERROR, GTK_DIALOG_ERROR_DISMISSED)) {
@@ -100,12 +100,41 @@ static void configuration_file_chosen(GObject *source, GAsyncResult *result, gpo
 static void on_configuration_file(GtkButton *button, gpointer data) {
     (void)button;
     gint32 action = GPOINTER_TO_INT(data);
+    if (action >= 7 && ui.state != JSTI_STATE_IDLE) {
+        configuration_problem("Finish dictation before changing recording sounds.");
+        return;
+    }
     GtkFileDialog *dialog = gtk_file_dialog_new();
+    if (action == 7 || action == 8) {
+        gtk_file_dialog_set_title(dialog, action == 7 ? "Choose a start sound" : "Choose a stop sound");
+        GtkFileFilter *wav = gtk_file_filter_new();
+        gtk_file_filter_set_name(wav, "WAV audio (*.wav)");
+        gtk_file_filter_add_suffix(wav, "wav");
+        GListStore *filters = g_list_store_new(GTK_TYPE_FILE_FILTER);
+        g_list_store_append(filters, wav);
+        gtk_file_dialog_set_filters(dialog, G_LIST_MODEL(filters));
+        gtk_file_dialog_set_default_filter(dialog, wav);
+        g_object_unref(filters);
+        g_object_unref(wav);
+        gtk_file_dialog_open(dialog, ui.window, NULL, configuration_file_chosen, data);
+        g_object_unref(dialog);
+        return;
+    }
     gtk_file_dialog_set_title(dialog, action == 1 ? "Import portable preferences" : "Export portable preferences");
     if (action == 2) gtk_file_dialog_set_initial_name(dialog, "Dictation-preferences.json");
     if (action == 1) gtk_file_dialog_open(dialog, ui.window, NULL, configuration_file_chosen, data);
     else gtk_file_dialog_save(dialog, ui.window, NULL, configuration_file_chosen, data);
     g_object_unref(dialog);
+}
+
+static void on_configuration_reset_sounds(GtkButton *button, gpointer data) {
+    (void)button; (void)data;
+    if (ui.state != JSTI_STATE_IDLE) {
+        configuration_problem("Finish dictation before changing recording sounds.");
+        return;
+    }
+    const char *values[] = {""};
+    configuration_submit(9, values, 1);
 }
 
 static void configuration_update_free(gpointer data) {
@@ -212,6 +241,26 @@ static void configuration_apply(gpointer data) {
         gtk_box_append(GTK_BOX(sound_previews), preview_start);
         gtk_box_append(GTK_BOX(sound_previews), preview_stop);
         adw_preferences_group_add(ADW_PREFERENCES_GROUP(groups[0]), sound_previews);
+        /* Matches CustomRecordingSoundPolicy.guidance(for: .linux); a portable test checks it. */
+        GtkWidget *custom_guidance = gtk_label_new(
+            "Use a WAV file up to 2 seconds and 1 MB; under 1 second works best. "
+            "Trim leading silence and normalise the volume first. "
+            "Custom sounds stay on this device and aren't synced.");
+        gtk_label_set_wrap(GTK_LABEL(custom_guidance), TRUE);
+        gtk_label_set_xalign(GTK_LABEL(custom_guidance), 0);
+        gtk_widget_add_css_class(custom_guidance, "dim-label");
+        adw_preferences_group_add(ADW_PREFERENCES_GROUP(groups[0]), custom_guidance);
+        GtkWidget *custom_sounds = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *custom_start = gtk_button_new_with_label("Custom start sound...");
+        GtkWidget *custom_stop = gtk_button_new_with_label("Custom stop sound...");
+        GtkWidget *custom_reset = gtk_button_new_with_label("Use bundled sounds");
+        g_signal_connect(custom_start, "clicked", G_CALLBACK(on_configuration_file), GINT_TO_POINTER(7));
+        g_signal_connect(custom_stop, "clicked", G_CALLBACK(on_configuration_file), GINT_TO_POINTER(8));
+        g_signal_connect(custom_reset, "clicked", G_CALLBACK(on_configuration_reset_sounds), NULL);
+        gtk_box_append(GTK_BOX(custom_sounds), custom_start);
+        gtk_box_append(GTK_BOX(custom_sounds), custom_stop);
+        gtk_box_append(GTK_BOX(custom_sounds), custom_reset);
+        adw_preferences_group_add(ADW_PREFERENCES_GROUP(groups[0]), custom_sounds);
         configuration.recovery_group = group("Recovered keyword edits");
         adw_preferences_group_set_description(ADW_PREFERENCES_GROUP(configuration.recovery_group),
             "A deliberate clear remains active. Restore only the edit you choose; it is added to your current list.");

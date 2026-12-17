@@ -13,6 +13,8 @@ final class DeepgramLiveRun: @unchecked Sendable {
     var closeSent = false
     let sendBudget: StreamingAudioSendBudget
     var accumulated = TranscriptAccumulator(shape: .standaloneSegments)
+    /// Speaker-labelled text, kept only when the client labels speakers.
+    let speakerTurns = LiveSpeakerTurns()
     /// Flux only: the latest interim text of the turn still open. `CloseStream`
     /// never emits `EndOfTurn`, so Deepgram documents this as the final text.
     var openFluxTurn: String?

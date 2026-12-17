@@ -33,7 +33,7 @@ class CustomRecordingSoundPolicyTest {
             { CustomRecordingSoundPolicy.validate("wav", 1_000, 500, 6) } to "mono or stereo",
         )
         for ((call, expected) in refused) {
-            val error = assertThrows(CustomSoundException::class.java) { call() }
+            val error = assertThrows(CustomSoundException::class.java) { val _ = call() }
             assertTrue(error.message.orEmpty(), error.message.orEmpty().contains(expected))
         }
     }

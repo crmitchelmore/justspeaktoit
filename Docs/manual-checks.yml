@@ -3600,6 +3600,19 @@ sessions:
           - "Search Settings for withdraw consent and choose the result."
         expected: "Before anything is recorded the question names each provider, what it gets and its privacy policy, and Narrator reads each by name. Not now and Escape record and send nothing. After Allow, dictation works and the question never shows again for that provider. Withdraw removes it from the list, announces the change and the next start asks again. The search result opens About."
         final_gate: true
+      - id: "windows-mai-guide"
+        issues:
+          - 1999
+        title: "Open the Azure and MAI guide from the Windows resource dialog"
+        minutes: 2
+        core: false
+        build: "Windows Alpha with the #1999 setup guide button"
+        steps:
+          - "Search Settings for MAI setup guide. Choose Model, then Azure Speech resource\u2026."
+          - "Type example.invalid in Resource endpoint without pressing Apply. With Narrator on, Tab to How to set up Azure and MAI and press Space."
+          - "Return to the dialog, choose Cancel, then reopen it."
+        expected: "Narrator names the button. The browser opens justspeaktoit.com/mai without any endpoint text, the dialog stays open and Cancel leaves the saved endpoint unchanged."
+        final_gate: false
       - id: "windows-local-voice-studio"
         issues:
           - 1823
@@ -3940,6 +3953,19 @@ sessions:
           - "Search Settings for withdraw consent and choose the result."
         expected: "Before anything is recorded the question names each provider, what it gets and its privacy policy, and Orca reads each by name. Not now and Escape record and send nothing. After Allow, dictation works and the question never shows again for that provider. Withdraw removes it from the list, announces the change and the next start asks again. The search result opens About."
         final_gate: true
+      - id: "linux-mai-guide"
+        issues:
+          - 1999
+        title: "Open the Azure and MAI guide from the Linux model picker"
+        minutes: 2
+        core: false
+        build: "Linux Alpha with the #1999 setup guide button"
+        steps:
+          - "Search Settings for MAI setup guide. Choose Model, then select an Azure model under Remote \u203a Batch."
+          - "With Orca on, Tab to How to set up Azure and MAI below the resource endpoint and press Space."
+          - "Return to Transcription, select an Azure model under Streaming, then select a non-Azure model."
+        expected: "Orca names the button. It opens justspeaktoit.com/mai without a key or endpoint. The button and endpoint appear together for Azure models and disappear together for other models."
+        final_gate: false
       - id: "linux-local-voice-studio"
         issues:
           - 1823

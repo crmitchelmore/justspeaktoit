@@ -50,7 +50,7 @@ export function formatResultsIssue({ catalogue, results, items, date, compact = 
   const summary = [`${count('pass')} pass`, `${count('fail')} fail`, `${count('skip')} skip`];
   if (decisions) summary.push(`${decisions} decision${decisions === 1 ? '' : 's'}`);
   const title = `Manual QA results ${date} (${summary.join(', ')})`;
-  const lines = ['Submitted from https://just-speak-to-it.thinkplay.chatgpt.site/qa.', ''];
+  const lines = ['Submitted from https://justspeaktoit.com/qa.', ''];
   for (const entry of results) {
     const item = items[entry.id] || {};
     const reference = item.issues?.length ? ` (${item.issues.map(issue => `#${issue}`).join(', ')})` : '';

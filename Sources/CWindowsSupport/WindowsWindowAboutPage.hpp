@@ -1,17 +1,20 @@
-// About page state, owned by WindowsWindowAbout.cpp. Other window files read it
-// through aboutState(); only jsti_window_configure_about and
-// jsti_window_configure_tip_links write it, before the window runs.
+// About details and host-supplied web links, immutable while the window runs.
 #pragma once
 
-#include "WindowsWindowInternal.hpp"
+#include "WindowsSupportInternal.hpp"
+#include <vector>
 
 namespace jsti_window {
 
-struct AboutLink { std::wstring title, url; };
+struct AboutLink {
+    std::wstring title, url;
+    bool open(HWND owner) const;
+};
 struct AboutPageState {
     std::wstring aboutDetails = L"Build metadata has not been supplied by this host.";
     std::vector<AboutLink> aboutLinks;
     std::vector<AboutLink> tipLinks;
+    AboutLink azureGuide;
 };
 
 const AboutPageState &aboutState();

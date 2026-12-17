@@ -670,8 +670,10 @@ converter, retaining the original in History and removing private temporary WAV
 output afterwards. The converter uses installed Windows codecs; it does not
 promise support for every Ogg, Opus or WebM encoding. Native Windows decode/cancellation tests passed; run 35725040396 also decoded generated AAC/M4A and MP3 fixtures, checked their non-silent signal and retained originals.
 Other compressed formats and physical-device acceptance remain pending. Canonical recordings bypass decoding after a 44-byte header probe. Azure keys accept `key:region` (a raw key defaults to eastus);
-Settings → Azure Speech resource… saves the resource endpoint (as `azureSpeechResourceEndpoint`,
-the Apple apps' key), which recorded audio uses when set. Mistral, Soniox and Rev.ai stream multipart bodies
+Transcription → Azure Speech resource… saves the resource endpoint (as `azureSpeechResourceEndpoint`,
+the Apple apps' key), which recorded audio uses when set. **How to set up Azure and MAI**
+opens the [setup guide](azure-speech.md#quick-setup) without applying or sharing
+the draft endpoint. Mistral, Soniox and Rev.ai stream multipart bodies
 from temporary files, using a native protected ACL for the current Windows user
 and SYSTEM. Creation refuses existing files and reparse-point paths; completed,
 failed and cancelled uploads remove their staging files. Soniox removes accepted

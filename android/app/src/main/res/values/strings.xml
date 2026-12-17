@@ -30,6 +30,7 @@
     <string name="action_stop">Stop dictation</string>
     <string name="action_start_hands_free">Start hands-free listening</string>
     <string name="action_turn_off_hands_free">Turn off hands-free</string>
+    <string name="record_low_input">Microphone input is very low.</string>
     <string name="hands_free_ready">Hands-free is on. Tap the microphone and speak whenever you are ready.</string>
     <string name="hands_free_listening">Listening for speech. Recording starts when you speak.</string>
     <string name="hands_free_recording">Recording. It stops when you go quiet, then listens again.</string>

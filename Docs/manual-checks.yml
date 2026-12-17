@@ -2204,6 +2204,20 @@ sessions:
           - "Reconnect the headset and reopen Settings > Microphone."
         expected: "Each dictation transcribes the voice from the chosen microphone. While the headset is disconnected, Settings and the dictation screen say the chosen microphone isn't connected and the dictation still records from the phone. After reconnecting, the headset is selected again with no warning. Ending a Bluetooth dictation returns call and media audio to normal."
         final_gate: false
+      - id: "android-steady-recording-indicator"
+        issues:
+          - 1592
+        title: "Android recording stays visible without pulsing"
+        minutes: 3
+        core: false
+        build: "Android Alpha with a steady recording ring, a quiet room and a local recording model"
+        steps:
+          - "Enable Remove animations and TalkBack in Android accessibility settings."
+          - "With silence auto-stop off, start recording and stay quiet for four seconds."
+          - "Speak, use Stop and check the recording announcement and controls."
+          - "Turn Remove animations off and record again."
+        expected: "The ring stays still with animations off. Sustained low input shows a warning that clears on speech. Stop stays accessible, state changes are announced and the ring follows speech again with animations on."
+        final_gate: false
       - id: "android-live-notification-preview"
         issues:
           - 1592

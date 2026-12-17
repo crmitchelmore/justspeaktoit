@@ -110,7 +110,7 @@ The flags live in `Project.swift`; release selection is in
 | F22 | Voice edit of selected text | Yes | Yes | Yes | Limited | Yes | | Linux: external editable AT-SPI fields with session selection access only. Android: from the dictation keyboard. |
 | F23 | Hands-free and silence auto-stop | Yes | Yes | Yes | Yes | Yes | | Android: silence auto-stop in Cloud and Downloaded modes. Hands-free in Cloud mode. |
 | F24 | Insert text into other apps | Yes | Limited | Yes | Limited | Yes | | |
-| F25 | Recording HUD / live text overlay | Yes | Yes | Yes | Yes | Partial | #1592 | Android shows phase, Stop and the latest live text in the ongoing notification. Physical notification-shade verification is pending. |
+| F25 | Recording HUD / live text overlay | Yes | Yes | Yes | Yes | Partial | #1592 | Android keeps the recorder steady with system animations off, and shows phase, Stop and live text in the ongoing notification. Physical notification-shade verification is pending. |
 | F26 | Menu bar / tray presence | Yes | N/A | Yes | Yes | N/A | | |
 | F27 | Resources-in-use status | Yes | Yes | Yes | Yes | Yes | | |
 | F28 | Report an issue with diagnostics | Yes | Yes | Yes | Yes | Yes | | |
@@ -366,6 +366,7 @@ The flags live in `Project.swift`; release selection is in
 - **Excluded:** none
 - **Gaps:** Android #1592: verify partial text, retractions and Stop in the notification shade on a handset.
 - **How:** Show recording state, level and live text while capturing, and dismiss with the session. iOS uses a Live Activity; Android an ongoing microphone foreground-service notification.
+- With Android's Remove animations on, the in-app recording ring stays still. Three seconds of very low input while listening shows a polite warning; pausing, finishing or higher input clears it.
 - Windows and X11 show system and mixed capture in a compact top-right indicator with the source, elapsed time and a Stop button bound to that recording. Live words stay in the app. On Wayland, the dashboard and automation provide recording status and Stop.
 - **Refs:** `Sources/SpeakApp/HUD/HUDManager.swift`, `Sources/SpeakDesktopHost/Output/DesktopHostHUD.swift`, `Sources/CWindowsSupport/WindowsHUD.cpp`, `Sources/CLinuxSupport/LinuxHUD.c`
 - **Sunset:** none

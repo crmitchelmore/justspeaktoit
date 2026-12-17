@@ -79,16 +79,19 @@ down the screen are reference material describing what the app *can* use, not wh
 ## API Keys
 
 ### Storage
-- API keys are stored in the **iOS/macOS Keychain**, Apple's secure credential storage
-- Keys are encrypted at rest and protected by your device passcode/biometrics
+- On iOS and macOS, API keys are stored in **Apple Keychain**. Windows uses **Credential Manager**,
+  Linux uses the **Secret Service** desktop keyring and Android encrypts keys with an Android Keystore key.
 - When you use a cloud provider, its key is sent to that provider with each request to authenticate it
 - Optional **Encrypted API-Key Sync** (iOS and Mac App Store builds) encrypts supported keys on the device with your
   sync passphrase before saving them to your private CloudKit database. The passphrase is never uploaded. Keys do not
   sync through iCloud Keychain, and direct-download Mac builds keep keys in the local Keychain only.
+- On Windows and Linux, optional key import uses that passphrase to unlock a copy from iCloud. It is read-only:
+  editing or deleting a key locally does not change the Apple devices' keys. To revoke a key, use the provider's account page.
 
 ### What we never do
 - We never transmit your API keys to our servers
-- We never log or store API keys in plaintext
+- We never log API keys. If you choose to include keys in a [migration ZIP](data-migration.md), they are
+  readable by anyone with that file.
 - We never share your credentials with anyone other than the provider each key belongs to
 
 ## Network Activity
@@ -96,6 +99,8 @@ down the screen are reference material describing what the app *can* use, not wh
 ### When does Speak connect to the internet?
 - **Apple Speech**: For language-model download when needed, and for recognition when on-device processing is unavailable
 - **Cloud transcription providers**: When actively transcribing with a cloud model
+- **[Provider balances](provider-balances.md)**: Opening API Keys on macOS, iOS, Windows or Linux, or Settings on
+  Android, can automatically check supported accounts with their saved keys. No recordings or transcripts are sent.
 - **Send to Mac**: On iOS, only when you pair with a Mac or send it a transcript, over your local network to that Mac
 - **iCloud History**: History, including raw and cleaned-up transcript text, syncs to your private CloudKit database
   automatically when the device is signed in to iCloud (macOS builds without iCloud support do not sync). It is on by

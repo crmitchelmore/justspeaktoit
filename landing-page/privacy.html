@@ -23,7 +23,7 @@
   <main id="main">
     <p class="eyebrow">Privacy Policy</p>
     <h1>Your words stay under your control.</h1>
-    <p>Last updated: 16 November 2026</p>
+    <p>Last updated: 17 December 2026</p>
 
     <section class="summary" aria-label="Privacy summary">
       <p><strong>JustSpeakToIt does not sell your data, show ads, or track you across apps and websites.</strong> Local transcription can stay on your device. Cloud features are optional and send only the data needed to the service you choose.</p>
@@ -39,13 +39,15 @@
     <p>If you explicitly configure the optional Azure loopback proxy, transcription audio first goes to that separate process on your own Mac, which forwards it to Azure using your Azure CLI sign-in. This is a user-operated relay, not a JustSpeakToIt service. Plaintext loopback assumes a trusted machine: it does not authenticate the local server, so do not use it on an untrusted host.</p>
 
     <h2>API keys and credentials</h2>
-    <p>Provider API keys are stored in Apple Keychain. When you use a cloud service, the app sends that provider its key with each request to authenticate it. If you turn on key sync, supported credentials are encrypted on your device with your sync passphrase before being written to your private CloudKit database. We do not receive or sell your keys.</p>
+    <p>On Mac, iPhone and iPad, provider API keys are stored in Apple Keychain. On Apple builds that offer encrypted key sync, you can choose to encrypt supported keys on your device with a sync passphrase before saving them to your private CloudKit database. The direct-download Mac app keeps keys in the local Keychain.</p>
+    <p>The app sends each provider its own key to authenticate requests. Opening API Keys on Mac, iPhone, iPad, Windows or Linux, or Settings on Android, can automatically contact supported providers to check balances using your saved keys. These account checks send no recordings or transcripts. We do not receive or sell your keys.</p>
 
     <h2>Android</h2>
     <p>The Android app has no account or iCloud sync. Speech is recognised on your phone, or by your phone's speech service, which may send audio to its provider under that provider's policy. Cloud transcription and cleanup send audio or transcript text directly to the provider you choose, such as OpenAI, Groq or OpenRouter, using your key. Keys are encrypted with a key held in the Android Keystore. History stays on your phone and is excluded from Android backup and device transfer. On supported phones you can choose Gemini Nano for cleanup instead, which runs on the phone through Android's AICore, so the transcript stays on the phone. When the app checks for, downloads or uses Gemini Nano, Google's ML Kit sends Google diagnostic and usage data, such as the device model, app version, identifiers, input and output sizes and error codes, but not the transcript.</p>
     <p>Two choices on Android are off until you turn them on, when the app first asks or later in Settings: optional product analytics, described below, and crash reports. Crash reports go to Sentry in the EU only from release builds and contain the error, stack trace, app version, device model, OS version and app lifecycle steps. They carry no installation identifier, transcripts, recordings, prompts or API keys. Turning crash reports off stops them and deletes any that have not been sent. Optional tips are one-time Google Play purchases handled by Google Play under its own privacy policy; we receive no payment details, and tips unlock nothing.</p>
 
     <h2>Windows and Linux</h2>
+    <p>The app saves keys in Windows Credential Manager or the Linux desktop keyring (Secret Service). If you opt in to API key import, your sync passphrase unlocks an encrypted copy from iCloud. This is a one-way import, not two-way key sync. Changing or deleting a local key does not update the copy in iCloud or on your Apple devices, or revoke the key with its provider.</p>
     <p>Two choices in the Windows and Linux apps' Settings are off until you turn them on: optional product analytics, described below, and crash reports. Crash reports go to Sentry in the EU only from release builds, when the app stops on an error it cannot recover from or finds that its previous session did not close cleanly. A report contains the error type, a shortened error message with quoted text, web addresses, keys, email addresses, identifiers and home-folder names removed, the app version, operating system version and processor type. It carries no installation identifier, transcripts, recordings, prompts, API keys or file names. A report that cannot be sent is dropped, not stored. Both choices stay on that computer: importing settings from another device never turns them on.</p>
 
     <h2>Clipboard and sharing</h2>

@@ -2,6 +2,7 @@ package com.justspeaktoit.android.transfer
 
 import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudProvider
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.corrections.CorrectionRule
 import com.justspeaktoit.android.corrections.PersonalCorrections
 import com.justspeaktoit.android.dictation.DictationLanguages
@@ -34,6 +35,8 @@ data class ImportPreview(
     val notices: List<String>,
     /** API keys the import can add or replace; only applied when the user opts in. */
     val credentials: Int,
+    /** Null unless this archive offers to switch an enabled local History off. */
+    val turnOffHistory: Boolean? = null,
 ) {
     val hasChanges: Boolean get() = credentials > 0 || categories.any { it.added + it.updated > 0 }
 }
@@ -45,6 +48,8 @@ internal data class Assign<T>(val value: T)
 internal data class SettingsChange(
     val keepAudioOnCancel: Boolean? = null,
     val cleanupEnabled: Boolean? = null,
+    val spokenFormattingEnabled: Boolean? = null,
+    val dictationStyle: DictationStylePreset? = null,
     val languageId: String? = null,
     val cleanupModelId: String? = null,
     /** A downloaded cleanup model, or null to use [cleanupModelId]'s cloud model. */
@@ -73,6 +78,7 @@ internal data class ImportPlan(
     val audio: Map<String, File>,
     val credentials: Map<String, String>,
     val staged: Collection<File>,
+    val keepingHistory: ImportPlan? = null,
 )
 
 /**
@@ -91,12 +97,13 @@ internal object ConfigImporter {
         pronunciationDefaults: List<PronunciationEntry> = emptyList(),
         /** The downloaded cleanup models this phone has a pin for; another `local/` cleanup model is skipped. */
         localCleanupIds: Set<String> = emptySet(),
+        keepLocalHistory: Boolean = false,
     ): ImportPlan {
         val notices = contents.notices.toMutableList()
         val previews = mutableListOf<CategoryPreview>()
         val planner = Planner(contents, notices)
 
-        val settings = planner.settings(prefs, previews, localCleanupIds)
+        val settings = planner.settings(prefs, previews, localCleanupIds, keepLocalHistory)
         val profiles = planner.profiles(prefs.profiles, previews)
         val activeProfile = planner.activeProfile(contents.androidSettings, profiles ?: prefs.profiles, prefs.activeProfileId)
         val vocabulary = planner.vocabulary(prefs.corrections, prefs.pronunciations ?: pronunciationDefaults, previews)
@@ -110,7 +117,8 @@ internal object ConfigImporter {
             val index = previews.indexOfFirst { it.category == TransferCategory.Settings }
             if (index >= 0) previews[index] = previews[index].let { it.copy(updated = it.updated + 1) }
         }
-        if (settings.retention == Retention.Off && prefs.retention != Retention.Off && history.isNotEmpty()) {
+        val turnsOff = settings.retention == Retention.Off && prefs.retention != Retention.Off
+        if (turnsOff && history.isNotEmpty()) {
             notices += "History is off in this export; applying it deletes the History on this phone."
         }
         val preview = ImportPreview(
@@ -118,6 +126,7 @@ internal object ConfigImporter {
             categories = previews.sortedBy { it.category.ordinal },
             notices = notices,
             credentials = credentials.size,
+            turnOffHistory = if (turnsOff || keepLocalHistory) turnsOff else null,
         )
         return ImportPlan(
             preview = preview,
@@ -129,6 +138,12 @@ internal object ConfigImporter {
             audio = historyPlan.audio,
             credentials = credentials,
             staged = contents.files.values,
+            // Both previews use the same snapshot and staged files. Only the selected plan is applied.
+            keepingHistory = if (turnsOff) {
+                plan(contents, prefs, history, savedSecrets, nowMs, pronunciationDefaults, localCleanupIds, keepLocalHistory = true)
+            } else {
+                null
+            },
         )
     }
 
@@ -199,6 +214,7 @@ internal object ConfigImporter {
             prefs: DictationPreferences,
             previews: MutableList<CategoryPreview>,
             localCleanupIds: Set<String>,
+            keepLocalHistory: Boolean,
         ): SettingsChange {
             val category = TransferCategory.Settings
             val all = records(category) ?: return SettingsChange()
@@ -227,6 +243,14 @@ internal object ConfigImporter {
                     SharedSettings.CLEANUP_ENABLED -> (value as? Boolean)?.let {
                         counted(it == prefs.cleanupEnabled)
                         change = change.copy(cleanupEnabled = it)
+                    } ?: rejected(record.id)
+                    SharedSettings.SPOKEN_FORMATTING -> (value as? Boolean)?.let {
+                        counted(it == prefs.spokenFormatting.enabled)
+                        change = change.copy(spokenFormattingEnabled = it)
+                    } ?: rejected(record.id)
+                    SharedSettings.DICTATION_STYLE -> DictationStylePreset.entries.firstOrNull { it.id == value }?.let {
+                        counted(it == prefs.spokenFormatting.style)
+                        change = change.copy(dictationStyle = it)
                     } ?: rejected(record.id)
                     SharedSettings.LANGUAGE -> SharedSettings.language(value)?.let {
                         counted(it == DictationLanguages.normalized(prefs.languageId))
@@ -265,7 +289,9 @@ internal object ConfigImporter {
                 }
                 if (android.has(AndroidSettings.RETENTION)) {
                     val retention = Retention.entries.firstOrNull { it.name == android.opt(AndroidSettings.RETENTION) }
-                    if (retention != null) {
+                    if (retention == Retention.Off && keepLocalHistory) {
+                        skipped++
+                    } else if (retention != null) {
                         counted(retention == prefs.retention)
                         change = change.copy(retention = retention)
                     } else {

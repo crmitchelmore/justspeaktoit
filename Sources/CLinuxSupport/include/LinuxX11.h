@@ -18,14 +18,21 @@ int32_t jsti_x11_active_window(
  * still the active window. */
 int32_t jsti_x11_paste(uint64_t window, int32_t shift, char *error, size_t error_capacity);
 
+/* Both dictation backends accept the primary first, then additional keys.
+ * Each row reports its assignment or refusal; release detail with jsti_free.
+ * The callback receives first press (1), last release (0) or cancellation (-1).
+ * Serialize registration and stop off the callback thread; reuse the same
+ * callback and context for the lifetime of the listener. */
+typedef struct JSTIDictationShortcut {
+    uint32_t keysym, modifiers;
+    int32_t assigned;
+    char *detail;
+} JSTIDictationShortcut;
 typedef void (*jsti_hotkey_fn)(int32_t pressed, void *context);
-/* Grabs `keysym` with `modifiers` (the low eight X11 modifier bits) on the root
- * window from a dedicated thread and reports presses and releases. Requires a
- * non-null callback. Lock-only slots are discovered at registration, never
- * guessed from Mod2/Mod5; mixed or explicitly required slots are not ignored.
- * Runtime keyboard remapping still requires restarting the listener. */
+/* Lock-only slots are discovered at registration, never guessed from
+ * Mod2/Mod5; mixed or explicitly required slots are not ignored. */
 int32_t jsti_x11_hotkey_start(
-    uint32_t keysym, uint32_t modifiers, jsti_hotkey_fn callback, void *context, char *error, size_t error_capacity);
+    JSTIDictationShortcut *rows, size_t count, jsti_hotkey_fn callback, void *context, char *error, size_t error_capacity);
 void jsti_x11_hotkey_stop(void);
 
 /* Separate action group: never replaces the dictation listener. Each row needs

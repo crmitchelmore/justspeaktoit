@@ -38,10 +38,10 @@ provider, compiler or native/runtime language acceptance.
 Linux now has a separate native action group for enabled canonical global
 bindings whose routes actually exist: recording toggle, clipboard speech,
 Paste Last History and consented selected-text speech. Dictation registers
-first; its single-hotkey/portal API and press/release contract stay unchanged.
+first, with one press/release stream for the primary and additional hotkeys.
 The group uses the shared catalogue, bindings and presets, not another
 platform-owned action list. Wayland still uses desktop keyboard commands and
-the existing single dictation portal; it gains no automatic action group.
+the GlobalShortcuts portal for dictation; it gains no automatic action group.
 
 Keyboard rows show per-action registration or refusal, including native grabs
 owned elsewhere and physical aliases. Ctrl+Alt+Space is reserved; new X11
@@ -1148,7 +1148,7 @@ editable fields and additional modifiers alone and refuse unavailable, hidden or
 disabled rows. Windows also gives a configured global dictation Ctrl+number
 chord priority and suppresses the conflicting sidebar hint. GTK handles keys in
 the bubbling phase; the focused widget gets the first opportunity. Linux's
-existing X11 dictation chord is Ctrl+Alt+Space. Wayland/compositor global
+primary X11 dictation chord is Ctrl+Alt+Space. Wayland/compositor global
 reservations remain outside this app's authority and can intercept local keys;
 no portal permissions or global shortcut behavior are changed.
 
@@ -2760,6 +2760,8 @@ replacement/nearest implemented surface; they do not assert hidden support.
 | livePolishTailWindowChars | Preserved, inactive / Preserved, inactive | Mac stores but does not consume it in LivePolishManager; full-transcript cleaning, no inert native control |
 | skipPostProcessingWithLivePolish | Source only / Source only | Skips ordinary processing only after successful authoritative-final cleanup; raw/failure metadata retained; NOT_RUN |
 | voiceCommandsEnabled | Implemented, native acceptance pending / Implemented, native acceptance pending | General toggle; canonical expansion before vocabulary and optional polish |
+| spokenFormattingEnabled | Implemented, native acceptance pending / Implemented, native acceptance pending | Transcription → Spoken punctuation and lists. Off by default. Format completed microphone dictation before corrections and polish, not clipboard text, imports or system audio. |
+| dictationStylePreset | Implemented, native acceptance pending / Implemented, native acceptance pending | Transcription → Dictation style. SpeakCore's Verbatim, Casual, Polished (default) and Notes when spoken formatting is on. |
 | streamingInsertionEnabled | Persisted only / Persisted only | Mac allowlist is TextEdit and Notes; desktop inserts final text once |
 | clipboardInsertionTriggers | Implemented, native acceptance pending / Implemented, native acceptance pending | General trigger entry; bounded native snapshot, canonical matching, no History re-expansion |
 | enableSendToMac | Partial / Partial | iCloud web History sync is not Send-to-Mac transport/pairing |
@@ -2782,6 +2784,7 @@ replacement/nearest implemented surface; they do not assert hidden support.
 | modulatePIIPhiTagging | Live/batch source wired; unqualified / Same | Native default/on/off choice, strict transfer/restart and captured live/batch provider flags; absent stays off. Native/provider acceptance pending. |
 | accessibilityInsertionMode | Equivalent / Missing | Output; Windows cursor/replace-field; Linux paste cannot claim AX replace-all equivalence |
 | selectedHotKey | Equivalent / Partial | Shortcuts; Windows Ctrl/Alt native key; Linux desktop/portal-owned binding, never Mac Fn key translation |
+| additionalTranscriptionHotKeys | Equivalent / Limited | Keyboard → Additional Transcription Hotkeys. Ordered bindings share the primary's gesture and timing. Windows and X11 register available chords; Wayland requires GlobalShortcuts and reports desktop assignments. Mac Fn and Control entries are preserved, not remapped. |
 | customShortcutBindings | Complete source mapping; unqualified / Partial native source | Windows Keyboard **Action shortcuts** dialog: all 27 actions source-wired; presets, Reset, duplicate/dictation refusal and RegisterHotKey failure reporting. Voice editing additionally requires an editable UIA selection and a rewrite API key. Linux projects all 27 action destinations and edits saved bindings with presets/reset; eligible X11 global actions use a separate native group with per-row refusals. Selected-text speech and voice editing need session access and an external editable AT-SPI field. Wayland automatic action registration remains open. Native/physical acceptance pending. |
 | paidAccessRoutingEnabled | Apple-specific / Apple-specific | BYOK desktop providers; no paid-access entitlement/routing journey. Retained opaque through import/export |
 | simpleModelChoices | Missing / Missing | Native catalogue picker without simplified paid-model chooser |
@@ -3185,8 +3188,8 @@ consented external AT-SPI path described above. The Permissions action
 opens its own Linux-specific recovery guidance, not an unrelated page.
 Enabled eligible global bindings now register on X11 with explicit per-row
 status; unsupported bindings stay saved and visibly unregistered, never
-silently downgraded to local shortcuts. The existing single X11 /
-Wayland-portal dictation shortcut is unchanged. Wayland multi-action automatic
+silently downgraded to local shortcuts. The X11 and Wayland dictation
+listeners handle the primary and additional keys. Wayland multi-action automatic
 registration remains build-out work. Because this is only
 partial application of `customShortcutBindings`, migration continues to
 preserve the whole value rather than claiming full Linux coverage.
@@ -3196,7 +3199,7 @@ native key capture, Clear, Enabled and Work in other apps switches. It uses the
 same canonical presets and reset defaults as macOS/Windows. Global switches
 explain X11 availability and the Wayland desktop-settings fallback. The shared editor
 validation refuses newly introduced duplicates, unmodified typing keys and
-local/global collisions with Linux's separate Ctrl+Alt+Space dictation shortcut;
+local/global collisions with Ctrl+Alt+Space and additional dictation hotkeys;
 sidebar collisions and shared reserved-key policy produce visible warnings.
 Restoring canonical defaults explicitly permits the default Space/Escape media
 keys without permitting arbitrary unmodified typing keys.

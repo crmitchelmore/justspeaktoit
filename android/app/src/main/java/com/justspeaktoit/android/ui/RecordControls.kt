@@ -16,8 +16,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
@@ -35,10 +38,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.justspeaktoit.android.R
+import com.justspeaktoit.android.dictation.DictationState
 import com.justspeaktoit.android.dictation.DictationUiState
 import com.justspeaktoit.android.dictation.HandsFreeStatus
 import com.justspeaktoit.android.ui.theme.BrandAccentDeep
 import com.justspeaktoit.android.ui.theme.BrandAccentWarm
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -48,6 +53,7 @@ import kotlinx.coroutines.flow.StateFlow
 @Composable
 internal fun RecordControls(state: DictationUiState, level: StateFlow<Float>, actions: DictationActions) {
     val active = state.dictation.isActive
+    val steady = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f
     val listening = state.handsFreeArmed && !active
     val enabled = active || listening || state.canStart
     val description = stringResource(
@@ -65,7 +71,16 @@ internal fun RecordControls(state: DictationUiState, level: StateFlow<Float>, ac
     }
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(132.dp)) {
-            if (active) LevelHalo(level)
+            if (active) {
+                val scale = if (steady) 1.2f else animatedLevel(level)
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .scale(scale)
+                        .clip(CircleShape)
+                        .background(BrandAccentWarm.copy(alpha = 0.3f)),
+                )
+            }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -96,6 +111,7 @@ internal fun RecordControls(state: DictationUiState, level: StateFlow<Float>, ac
         }
         Spacer(Modifier.height(4.dp))
         if (active) {
+            if (steady && state.dictation is DictationState.Listening && !state.paused) LowInputWarning(level)
             TextButton(onClick = actions.onCancel, modifier = Modifier.testTag(AutomationIds.CANCEL)) {
                 Text(stringResource(R.string.action_cancel))
             }
@@ -133,16 +149,29 @@ private fun HandsFreeLine(status: HandsFreeStatus, onTurnOff: () -> Unit) {
 }
 
 @Composable
-private fun LevelHalo(level: StateFlow<Float>) {
+private fun LowInputWarning(level: StateFlow<Float>) {
+    val rms by level.collectAsStateWithLifecycle()
+    val quiet = rms <= -1f
+    val sustained by produceState(false, quiet) {
+        value = false
+        if (quiet) {
+            delay(3_000)
+            value = true
+        }
+    }
+    if (quiet && sustained) {
+        Text(
+            stringResource(R.string.record_low_input),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+@Composable
+private fun animatedLevel(level: StateFlow<Float>): Float {
     val rms by level.collectAsStateWithLifecycle()
     // Recognisers report roughly -2..10 dB; map that onto a gentle 1.0..1.35 scale.
     val target = 1f + ((rms + 2f) / 12f).coerceIn(0f, 1f) * 0.35f
     val scale by animateFloatAsState(target, label = "level")
-    Box(
-        modifier = Modifier
-            .size(96.dp)
-            .scale(scale)
-            .clip(CircleShape)
-            .background(BrandAccentWarm.copy(alpha = 0.3f)),
-    )
+    return scale
 }

@@ -1413,6 +1413,175 @@
       "id" : "anthropic"
     }
   ],
+  "spokenFormatting" : {
+    "attachingPunctuation" : "!\"'),.:;?]}’”…",
+    "bulletPattern" : "(?i)(?:^|\\s+)(?:next\\s+bullet|bullet\\s+point)\\s+",
+    "casualLimit" : 100,
+    "closingWrappers" : "\"')]’”",
+    "defaultStyle" : "polished",
+    "dotPattern" : "\\s+dot\\s+",
+    "emailPattern" : "(?i)\\b([a-z0-9_]+(?:\\s+dot\\s+[a-z0-9_]+)*)\\s+at\\s+([a-z0-9-]+(?:\\s+dot\\s+[a-z0-9-]+)*)\\s+dot\\s+(com|org|net|io|co|uk|dev|ai|app|edu|gov|me|ca|de|fr|au)\\b",
+    "enabled" : false,
+    "handlePattern" : "(?i)\\bat\\s+sign\\s+([a-z0-9_.-]+)\\b",
+    "notesPattern" : "(?m)^[-*]\\s+",
+    "numberGuards" : [
+      "(?i)\\bnumber\\s+(?:one|1)\\b",
+      "(?i)\\bnumber\\s+(?:two|2)\\b"
+    ],
+    "numberedItems" : [
+      [
+        "(?i)(?:^|\\s+)number\\s+(?:one|1)[\\s,:-]+",
+        "\n1. "
+      ],
+      [
+        "(?i)(?:^|\\s+)number\\s+(?:two|2)[\\s,:-]+",
+        "\n2. "
+      ],
+      [
+        "(?i)(?:^|\\s+)number\\s+(?:three|3)[\\s,:-]+",
+        "\n3. "
+      ],
+      [
+        "(?i)(?:^|\\s+)number\\s+(?:four|4)[\\s,:-]+",
+        "\n4. "
+      ],
+      [
+        "(?i)(?:^|\\s+)number\\s+(?:five|5)[\\s,:-]+",
+        "\n5. "
+      ],
+      [
+        "(?i)(?:^|\\s+)number\\s+(?:six|6)[\\s,:-]+",
+        "\n6. "
+      ],
+      [
+        "(?i)(?:^|\\s+)number\\s+(?:seven|7)[\\s,:-]+",
+        "\n7. "
+      ],
+      [
+        "(?i)(?:^|\\s+)number\\s+(?:eight|8)[\\s,:-]+",
+        "\n8. "
+      ],
+      [
+        "(?i)(?:^|\\s+)number\\s+(?:nine|9)[\\s,:-]+",
+        "\n9. "
+      ],
+      [
+        "(?i)(?:^|\\s+)number\\s+(?:ten|10)[\\s,:-]+",
+        "\n10. "
+      ]
+    ],
+    "openingWrappers" : "\"'(-[{–—‘“•",
+    "pronouns" : [
+      "I",
+      "I'd",
+      "I'll",
+      "I'm",
+      "I've",
+      "I’d",
+      "I’ll",
+      "I’m",
+      "I’ve"
+    ],
+    "punctuation" : [
+      [
+        "(?i)\\s*\\bnew\\s+paragraph\\b\\s*",
+        "\n\n"
+      ],
+      [
+        "(?i)\\s*\\b(?:new|next)\\s+line\\b\\s*",
+        "\n"
+      ],
+      [
+        "(?i)\\s*\\bquestion\\s+mark\\b",
+        "?"
+      ],
+      [
+        "(?i)\\s*\\bexclamation\\s+(?:mark|point)\\b",
+        "!"
+      ],
+      [
+        "(?i)\\s*\\bsemi\\s*-?\\s*colon\\b",
+        ";"
+      ],
+      [
+        "(?i)\\s*\\bellipsis\\b",
+        "..."
+      ],
+      [
+        "(?i)\\s*\\bdot\\s+dot\\s+dot\\b",
+        "..."
+      ],
+      [
+        "(?i)\\s*\\bem\\s+dash\\b\\s*",
+        " — "
+      ],
+      [
+        "(?i)\\bopen\\s+parenthesis\\s+",
+        "("
+      ],
+      [
+        "(?i)\\s+\\bclose\\s+parenthesis\\b",
+        ")"
+      ],
+      [
+        "(?i)\\bopen\\s+quote\\s+",
+        "\""
+      ],
+      [
+        "(?i)\\s+\\bclose\\s+quote\\b",
+        "\""
+      ],
+      [
+        "(?i)(?<!\\ba\\s)(?<!\\bthe\\s)\\bcomma\\b",
+        ","
+      ],
+      [
+        "(?i)(?<!\\ba\\s)(?<!\\bthe\\s)(?<!\\bgrace\\s)(?<!\\btrial\\s)(?<!\\bwaiting\\s)(?<!\\btime\\s)\\b(?:full\\s+stop|period)\\b(?!\\s+of\\b)",
+        "."
+      ]
+    ],
+    "sentenceEndings" : "\n\r!.?…",
+    "spacing" : [
+      [
+        " {2,}",
+        " "
+      ],
+      [
+        " +([.,!?;:])",
+        "$1"
+      ],
+      [
+        "([,!?;:])([A-Za-z])",
+        "$1 $2"
+      ],
+      [
+        " *\\n *",
+        "\n"
+      ]
+    ],
+    "styles" : [
+      {
+        "displayName" : "Verbatim",
+        "id" : "verbatim",
+        "summary" : "Keep spoken wording and punctuation as transcribed."
+      },
+      {
+        "displayName" : "Casual",
+        "id" : "casual",
+        "summary" : "Natural messaging style without a stiff trailing period on short messages."
+      },
+      {
+        "displayName" : "Polished",
+        "id" : "polished",
+        "summary" : "Clean punctuation, capitalization, and spacing for email and docs."
+      },
+      {
+        "displayName" : "Notes",
+        "id" : "notes",
+        "summary" : "Format spoken items and line breaks cleanly for quick notes."
+      }
+    ]
+  },
   "transcriptionModels" : [
     {
       "apiName" : "gpt-transcribe",

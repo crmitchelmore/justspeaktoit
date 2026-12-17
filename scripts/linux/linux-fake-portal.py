@@ -120,18 +120,26 @@ def handle(connection, sender, _path, interface, method, params, invocation):
             session, shortcuts, _parent, options = args
             request = sender_path(sender, options["handle_token"])
             invocation.return_value(GLib.Variant("(o)", (request,)))
-            bound = [(identifier, {"description": GLib.Variant("s", props["description"]),
-                                   "trigger_description": GLib.Variant("s", "Ctrl+Alt+Space")})
-                     for identifier, props in shortcuts]
+            by_trigger = {props["preferred_trigger"]: identifier for identifier, props in shortcuts}
+            if set(by_trigger) != {"CTRL+ALT+space", "F24", "F21"} or by_trigger["CTRL+ALT+space"] != "toggle-dictation":
+                log["errors"].append(f"unexpected dictation shortcut group {by_trigger}")
+            primary, extra, refused = (by_trigger[key] for key in ("CTRL+ALT+space", "F24", "F21"))
+            bound = [(identifier, {"trigger_description": GLib.Variant("s", trigger)})
+                     for identifier, trigger in ((extra, "Ctrl+F24"), (primary, "Ctrl+Alt+Space"))]
             respond(connection, request, {"shortcuts": GLib.Variant("a(sa{sv})", bound)})
-            identifier = shortcuts[0][0]
 
-            def press(signal_name):
+            def press(signal_name, identifier):
                 connection.emit_signal(None, PATH, "org.freedesktop.portal.GlobalShortcuts", signal_name,
                                        GLib.Variant("(osta{sv})", (session, identifier, 1, {})))
                 return False
-            GLib.timeout_add(120, press, "Activated")
-            GLib.timeout_add(180, press, "Deactivated")
+            GLib.timeout_add(100, press, "Activated", refused)
+            GLib.timeout_add(120, press, "Activated", primary)
+            GLib.timeout_add(140, press, "Activated", extra)
+            GLib.timeout_add(160, press, "Activated", extra)
+            GLib.timeout_add(180, press, "Deactivated", primary)
+            GLib.timeout_add(200, press, "Deactivated", extra)
+            GLib.timeout_add(220, press, "Activated", extra)
+            GLib.timeout_add(240, press, "Deactivated", extra)
         elif method == "SelectDevices":
             session, options = args
             if options.get("types") != 1 or options.get("persist_mode") != 2:

@@ -17,6 +17,21 @@ class KeyboardPolicyTest {
     private val text = InputType.TYPE_CLASS_TEXT
 
     @Test
+    fun testFormattedInsertion_usesSentenceContextAndPreservesNamesAndInitials() {
+        fun insert(value: String, before: String?) =
+            KeyboardPolicy.formattedTextToCommit(value, before) { it == "London" }
+        assertEquals(" the park", insert("The park", "Meet at"))
+        assertEquals("about this", insert("About this", "Think "))
+        assertEquals(" London tomorrow", insert("London tomorrow", "Fly to"))
+        for (word in listOf("I", "I’ll", "GitHub", "API", "B")) assertEquals(word, insert(word, "say "))
+        assertEquals("Next", insert("Next", "He said \"Done.\" "))
+        assertEquals(" Next", insert("Next", "He said \"Done.\""))
+        assertEquals("Next", insert("Next", "line\n"))
+        assertEquals("Next", insert("Next", null))
+        assertEquals(", right?", insert(", right?", "Okay"))
+    }
+
+    @Test
     fun testPasswordFields_disableDictation() {
         assertFalse(KeyboardPolicy.allowsDictation(text or InputType.TYPE_TEXT_VARIATION_PASSWORD))
         assertFalse(KeyboardPolicy.allowsDictation(text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD))

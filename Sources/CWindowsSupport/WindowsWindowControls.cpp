@@ -175,6 +175,7 @@ bool createControls(HWND window) {
         add(L"STATIC", L"", 0, shortcutValueID) &&
         add(L"BUTTON", L"Change &keyboard shortcut…", BS_PUSHBUTTON | WS_TABSTOP, shortcutID) &&
         add(L"BUTTON", L"&Action shortcuts…", BS_PUSHBUTTON | WS_TABSTOP, actionShortcutsID) &&
+        add(L"BUTTON", L"Additional &Transcription Hotkeys…", BS_PUSHBUTTON | WS_TABSTOP, transcriptionHotKeysID) &&
         add(L"STATIC", L"&Transcription model", 0, 90) &&
         add(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, modelID) &&
         add(L"BUTTON", L"Configure &post-processing…", BS_PUSHBUTTON | WS_TABSTOP, processingID) &&
@@ -265,6 +266,7 @@ bool createControls(HWND window) {
     EnableWindow(GetDlgItem(window, processingID), jsti_postprocessing_available());
     EnableWindow(GetDlgItem(window, textOutputID), jsti_text_output_available());
     EnableWindow(GetDlgItem(window, shortcutID), jsti_hotkey_available());
+    EnableWindow(GetDlgItem(window, transcriptionHotKeysID), jsti_hotkey_available());
     EnableWindow(GetDlgItem(window, actionShortcutsID), jsti_action_shortcuts_available());
     std::wstring modelStatus;
     bool refreshing;
@@ -441,6 +443,7 @@ void applyUpdate(HWND window) {
     EnableWindow(GetDlgItem(window, processingID), recording == 0 && jsti_postprocessing_available());
     EnableWindow(GetDlgItem(window, textOutputID), recording == 0 && jsti_text_output_available());
     EnableWindow(GetDlgItem(window, shortcutID), recording == 0 && jsti_hotkey_available());
+    EnableWindow(GetDlgItem(window, transcriptionHotKeysID), recording == 0 && jsti_hotkey_available());
     EnableWindow(GetDlgItem(window, actionShortcutsID), recording == 0 && jsti_action_shortcuts_available());
     updateSettingsButtons(window, recording);
     {

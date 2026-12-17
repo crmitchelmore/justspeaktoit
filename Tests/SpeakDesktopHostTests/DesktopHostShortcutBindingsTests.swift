@@ -45,6 +45,87 @@ final class DesktopHostShortcutBindingsTests: XCTestCase {
         XCTAssertEqual(imported, changed)
     }
 
+    func testAdditionalHotKeys_EditRemoveRestartAndTransferWithoutReplacingOtherShortcuts() async throws {
+        try await controller.saveShortcutBindings(.init(preset: .essentials))
+        let initial = await controller.transcriptionHotKeys
+        XCTAssertTrue(initial.rows.isEmpty)
+        let add = try initial.editing(index: -1, modifiers: 3, virtualKey: 0x4A)
+        try await controller.saveTranscriptionHotKeys(add, replacing: initial)
+        let first = await controller.transcriptionHotKeys
+        let second = try first.editing(index: -1, modifiers: 0, virtualKey: 0x87)
+        try await controller.saveTranscriptionHotKeys(second, replacing: first)
+        let both = await controller.transcriptionHotKeys
+        XCTAssertEqual(both.rows.map(\.title), ["Ctrl+Alt+J", "F24"])
+        let edit = try both.editing(index: 0, modifiers: 2, virtualKey: 0x84)
+        try await controller.saveTranscriptionHotKeys(edit, replacing: both)
+        let edited = await controller.transcriptionHotKeys
+        XCTAssertEqual(edited.rows.map(\.title), ["Ctrl+F21", "F24"])
+        let removal = try edited.editing(index: 1, modifiers: 0, virtualKey: 0)
+        try await controller.saveTranscriptionHotKeys(removal, replacing: edited)
+        await controller.close()
+        controller = try DesktopHostController<FakePlatform>.consented(
+            directory: directory, effects: SyntheticEffects())
+        let restored = await controller.transcriptionHotKeys
+        XCTAssertEqual(restored.rows.map(\.title), ["Ctrl+F21"])
+        XCTAssertEqual(restored.actions, initial.actions)
+        XCTAssertThrowsError(try restored.editing(index: -1, modifiers: 3, virtualKey: 0x20))
+
+        let file = directory.appendingPathComponent("additional.json")
+        try await controller.exportConfiguration(path: file.path)
+        let clear = try restored.editing(index: 0, modifiers: 0, virtualKey: 0)
+        try await controller.saveTranscriptionHotKeys(clear, replacing: restored)
+        try await controller.importConfiguration(path: file.path)
+        let imported = await controller.transcriptionHotKeys
+        XCTAssertEqual(imported, restored)
+    }
+
+    func testAdditionalHotKeys_ProjectMacKeysAndPreserveUnsupportedRows() throws {
+        let saved = try JSONDecoder().decode(AnyCodable.self, from: Data("""
+        [{"fnKey":{}},{"custom":{"keyCode":38,"modifiers":8}},{"custom":{"keyCode":38,"modifiers":3}},
+         {"hid":{"usage":115,"modifiers":0}},{"custom":{"keyCode":38,"modifiers":3}}]
+        """.utf8))
+        let config = try DesktopConfiguration(values: [DesktopTranscriptionHotKeys.preferenceKey: saved])
+        let list = DesktopTranscriptionHotKeys(configuration: config, primary: .defaultDictation)
+        XCTAssertEqual(list.rows.compactMap(\.registration).map(\.displayName), ["Ctrl+Alt+J", "F24"])
+        let linux = list.rows.compactMap { $0.registration?.linuxDictationChord?.displayName }
+        XCTAssertEqual(linux, ["Ctrl+Alt+J", "F24"])
+        XCTAssertTrue(list.rows.filter { $0.registration == nil }.allSatisfy { $0.refusal != nil })
+        let updated = try list.editing(index: 3, modifiers: 5, virtualKey: 0x84)
+        guard case .array(var expected) = saved.storage else { return XCTFail("Missing saved bindings") }
+        expected[3] = .object(["hid": .object(["usage": .int(112), "modifiers": .int(6)])])
+        XCTAssertEqual(updated.storage, .array(expected))
+    }
+
+    func testAdditionalHotKeys_RejectConflictsTypingKeysAndStaleEdits() async throws {
+        let initial = await controller.transcriptionHotKeys
+        XCTAssertThrowsError(try initial.editing(index: -1, modifiers: 0, virtualKey: 0x4A))
+        XCTAssertThrowsError(try initial.editing(index: -1, modifiers: 4, virtualKey: 0x4A))
+        XCTAssertThrowsError(try initial.editing(index: -1, modifiers: 2, virtualKey: 0x44)) { error in
+            XCTAssertTrue(error.localizedDescription.contains(DesktopShortcutAction.openDashboard.displayName))
+        }
+        let add = try initial.editing(index: -1, modifiers: 3, virtualKey: 0x4A)
+        try await controller.saveTranscriptionHotKeys(add, replacing: initial)
+        let saved = await controller.transcriptionHotKeys
+        XCTAssertThrowsError(try saved.editing(index: -1, modifiers: 3, virtualKey: 0x4A))
+        XCTAssertEqual(try saved.editing(index: 0, modifiers: 3, virtualKey: 0x4A), add)
+        do {
+            try await controller.saveTranscriptionHotKeys(add, replacing: initial)
+            XCTFail("Accepted a stale draft")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Saved shortcuts changed"))
+        }
+        var actions = saved.actions
+        actions[.showHistory] = DesktopShortcutBinding(keyCode: 38, modifiers: [.command, .option], isGlobal: false)
+        do {
+            try await controller.saveShortcutBindings(actions)
+            XCTFail("An action took over a transcription shortcut")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("Ctrl+Alt+J"))
+        }
+        let unchanged = await controller.transcriptionHotKeys
+        XCTAssertEqual(unchanged, saved)
+    }
+
     func testHostWithoutShortcutsReportsBindingsAsPreserved() async throws {
         XCTAssertTrue(FakePlatform.shortcutConfigurationKeys.isEmpty)
         let file = directory.appendingPathComponent("import.json")

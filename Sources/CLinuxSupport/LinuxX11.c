@@ -8,6 +8,7 @@
 #include <X11/Xutil.h>
 #include <X11/extensions/XTest.h>
 #include <X11/keysym.h>
+#include <errno.h>
 #include <poll.h>
 #include <string.h>
 #include <unistd.h>
@@ -221,46 +222,75 @@ static gboolean hotkey_modifiers_match(unsigned int state, unsigned int required
 typedef struct HotKeyThread {
     GThread *thread;
     int wake[2];
-    uint32_t keysym;
-    uint32_t modifiers;
     jsti_hotkey_fn callback;
     void *context;
     Display *display;
-    KeyCode code;
-    HotKeyMasks masks;
+    GArray *grabs;
+    gboolean primary, held[256], overlapping;
+    guint held_count;
 } HotKeyThread;
 
 static GMutex hotkey_lock;
 static HotKeyThread *hotkey;
 
+static void release_hotkey(HotKeyThread *state, unsigned int code) {
+    if (!state->held[code]) return;
+    state->held[code] = FALSE;
+    if (--state->held_count == 0) {
+        state->overlapping = FALSE;
+        state->callback(0, state->context);
+    }
+}
+
+static void hotkey_event(HotKeyThread *state, const XKeyEvent *key) {
+    unsigned int code = key->keycode;
+    if (key->send_event || code >= G_N_ELEMENTS(state->held)) return;
+    if (key->type == KeyRelease) {
+        release_hotkey(state, code);
+        return;
+    }
+    if (key->type != KeyPress || state->held[code]) return;
+    for (guint i = 0; i < state->grabs->len; ++i) {
+        if (!jsti_x11_grab_matches(&g_array_index(state->grabs, JSTIX11Grab, i), code, key->state)) continue;
+        state->held[code] = TRUE;
+        if (++state->held_count == 1) state->callback(1, state->context);
+        else state->overlapping = TRUE;
+        break;
+    }
+}
+
+/* The passive grab ends when its initiating key goes up. A second key's
+ * release may then be delivered to the focused app instead of the root. */
+static void check_overlapping_keys(HotKeyThread *state) {
+    char keys[32];
+    XQueryKeymap(state->display, keys);
+    for (guint code = 0; code < G_N_ELEMENTS(state->held); ++code)
+        if (state->held[code] && !(keys[code / 8] & (1 << (code % 8)))) release_hotkey(state, code);
+}
+
 static gpointer hotkey_run(gpointer data) {
     HotKeyThread *state = data;
     Display *display = state->display;
-    Window root = DefaultRootWindow(display);
     Bool supported = False;
     XkbSetDetectableAutoRepeat(display, True, &supported);
-    gboolean pressed = FALSE;
     struct pollfd descriptors[2] = { { ConnectionNumber(display), POLLIN, 0 }, { state->wake[0], POLLIN, 0 } };
     for (;;) {
         while (XPending(display) > 0) {
             XEvent event;
             XNextEvent(display, &event);
-            if (event.type == KeyPress && event.xkey.keycode == state->code && !pressed &&
-                hotkey_modifiers_match(event.xkey.state, state->modifiers, state->masks.ignored)) {
-                pressed = TRUE;
-                state->callback(1, state->context);
-            } else if (event.type == KeyRelease && event.xkey.keycode == state->code && pressed) {
-                pressed = FALSE;
-                state->callback(0, state->context);
+            if (!supported && event.type == KeyRelease && XPending(display)) {
+                XEvent next;
+                XPeekEvent(display, &next);
+                if (next.type == KeyPress && next.xkey.keycode == event.xkey.keycode &&
+                    next.xkey.time == event.xkey.time) continue;
             }
+            if (event.type == KeyPress || event.type == KeyRelease) hotkey_event(state, &event.xkey);
         }
-        if (poll(descriptors, 2, -1) < 0) continue;
-        if (descriptors[1].revents & POLLIN) break;
+        int result = poll(descriptors, 2, state->overlapping ? 15 : -1);
+        if (result < 0 && errno == EINTR) continue;
+        if (result < 0 || descriptors[1].revents || (descriptors[0].revents & (POLLERR | POLLHUP | POLLNVAL))) break;
+        if (result == 0) check_overlapping_keys(state);
     }
-    for (guint index = 0; index < state->masks.count; index++) {
-        XUngrabKey(display, state->code, state->modifiers | state->masks.values[index], root);
-    }
-    XSync(display, False);
     return NULL;
 }
 
@@ -335,23 +365,11 @@ gboolean jsti_x11_grab_matches(const JSTIX11Grab *grab, unsigned int code, unsig
     return code == grab->code && hotkey_modifiers_match(modifiers, grab->modifiers, grab->masks.ignored);
 }
 
-int32_t jsti_x11_hotkey_start(
-    uint32_t keysym, uint32_t modifiers, jsti_hotkey_fn callback, void *context, char *error, size_t capacity) {
-    if (keysym == NoSymbol || (modifiers & ~0xffu) != 0 || callback == NULL) {
-        jsti_set_error(error, capacity, "The shortcut key, callback or modifier bits are invalid.");
-        return -1;
-    }
-    jsti_x11_hotkey_stop();
+static HotKeyThread *new_hotkey_listener(char *error, size_t capacity) {
     Display *display = XOpenDisplay(NULL);
     if (display == NULL) {
         jsti_set_error(error, capacity, "The X server is unavailable.");
-        return -1;
-    }
-    JSTIX11Grab grab;
-    if (!jsti_x11_prepare_grab(display, keysym, modifiers, &grab, error, capacity) ||
-        !jsti_x11_register_grab(display, &grab, error, capacity)) {
-        XCloseDisplay(display);
-        return -1;
+        return NULL;
     }
     XSelectInput(display, DefaultRootWindow(display), KeyPressMask | KeyReleaseMask);
     HotKeyThread *state = g_new0(HotKeyThread, 1);
@@ -359,17 +377,70 @@ int32_t jsti_x11_hotkey_start(
         XCloseDisplay(display);
         g_free(state);
         jsti_set_error(error, capacity, "Could not start the shortcut listener.");
+        return NULL;
+    }
+    state->display = display;
+    state->grabs = g_array_new(FALSE, FALSE, sizeof(JSTIX11Grab));
+    return state;
+}
+
+static void pause_hotkey(HotKeyThread *state) {
+    if (state->thread == NULL) return;
+    char byte = 1;
+    ssize_t sent;
+    do { sent = write(state->wake[1], &byte, 1); } while (sent < 0 && errno == EINTR);
+    g_thread_join(state->thread);
+    if (sent == 1) {
+        ssize_t received;
+        do { received = read(state->wake[0], &byte, 1); } while (received < 0 && errno == EINTR);
+    }
+    state->thread = NULL;
+}
+
+static void add_hotkey(HotKeyThread *state, JSTIDictationShortcut *row) {
+    JSTIX11Grab grab;
+    char error[256] = { 0 };
+    if (!jsti_x11_prepare_grab(state->display, row->keysym, row->modifiers, &grab, error, sizeof error)) {
+        row->detail = g_strdup(error);
+        return;
+    }
+    for (guint i = 0; i < state->grabs->len; ++i) {
+        if (jsti_x11_grabs_overlap(&g_array_index(state->grabs, JSTIX11Grab, i), &grab)) {
+            row->detail = g_strdup("An earlier hotkey uses this physical shortcut.");
+            return;
+        }
+    }
+    if (!jsti_x11_register_grab(state->display, &grab, error, sizeof error)) {
+        row->detail = g_strdup(error);
+        return;
+    }
+    g_array_append_val(state->grabs, grab);
+    row->assigned = 1;
+}
+
+int32_t jsti_x11_hotkey_start(
+    JSTIDictationShortcut *rows, size_t count, jsti_hotkey_fn callback, void *context, char *error, size_t capacity) {
+    if (!rows || !count || !callback) {
+        jsti_set_error(error, capacity, "The dictation shortcut group is invalid.");
         return -1;
     }
-    state->keysym = keysym;
-    state->modifiers = modifiers;
+    g_mutex_lock(&hotkey_lock);
+    if (!hotkey) hotkey = new_hotkey_listener(error, capacity);
+    HotKeyThread *state = hotkey;
+    if (!state) { g_mutex_unlock(&hotkey_lock); return -1; }
+    /* Keep the primary grab and connection alive through edits. Only one
+     * thread uses the display at a time; X queues presses while we update. */
+    pause_hotkey(state);
+    guint keep = state->primary ? 1 : 0;
+    for (guint i = keep; i < state->grabs->len; ++i)
+        jsti_x11_release_grab(state->display, &g_array_index(state->grabs, JSTIX11Grab, i));
+    g_array_set_size(state->grabs, keep);
+    if (keep) rows[0].assigned = 1;
+    for (size_t i = keep; i < count; ++i) add_hotkey(state, rows + i);
+    state->primary = rows[0].assigned != 0;
     state->callback = callback;
     state->context = context;
-    state->display = display;
-    state->code = grab.code;
-    state->masks = grab.masks;
-    g_mutex_lock(&hotkey_lock);
-    hotkey = state;
+    XSync(state->display, False);
     state->thread = g_thread_new("jsti-x11-hotkey", hotkey_run, state);
     g_mutex_unlock(&hotkey_lock);
     return 0;
@@ -381,10 +452,9 @@ void jsti_x11_hotkey_stop(void) {
     hotkey = NULL;
     g_mutex_unlock(&hotkey_lock);
     if (state == NULL) return;
-    char byte = 1;
-    if (write(state->wake[1], &byte, 1) < 0) { /* the thread still exits on close */ }
-    g_thread_join(state->thread);
+    pause_hotkey(state);
     XCloseDisplay(state->display);
+    g_array_unref(state->grabs);
     close(state->wake[0]);
     close(state->wake[1]);
     g_free(state);

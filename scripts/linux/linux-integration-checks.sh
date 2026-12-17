@@ -138,9 +138,22 @@ unset WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=x11 DISPLAY="$display" GDK_BACKEND=x11 GSK_RENDERER=cairo GTK_A11Y=none NO_AT_BRIDGE=1 LANG=C.UTF-8 LC_ALL=C.UTF-8
 openbox >/dev/null 2>&1 & pids+=($!)
 sleep 0.5
-JSTI_TEST_READY_FILE="$work/grab-ready" "$binary" --integration-test x11-hotkey & grab=$!
-for _ in $(seq 1 100); do [ -e "$work/grab-ready" ] && break; sleep 0.05; done
-xdotool key ctrl+alt+space
+step "X11 additional dictation keys (overlap and removal)"
+wait_for_grab() {
+    for _ in $(seq 1 150); do [ -e "$1" ] && return 0; sleep 0.05; done
+    echo "The X11 listener never delivered $1." >&2
+    return 1
+}
+JSTI_TEST_READY_FILE="$work/grab-ready" timeout 40 "$binary" --integration-test x11-hotkey & grab=$!
+wait_for_grab "$work/grab-ready"
+xdotool keydown ctrl keydown alt keydown space keydown j keyup space
+: >"$work/grab-ready.held"
+wait_for_grab "$work/grab-ready.ack"
+xdotool keyup j keyup alt keyup ctrl
+sleep 0.1
+xdotool key ctrl+alt+j
+wait_for_grab "$work/grab-ready.removed"
+xdotool key ctrl+alt+j ctrl+alt+space
 wait "$grab"
 
 step "X11 shortcut lock states (extra Shift refused, CapsLock/NumLock preserved)"

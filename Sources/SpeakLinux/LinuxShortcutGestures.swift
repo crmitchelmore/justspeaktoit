@@ -54,6 +54,10 @@ final class LinuxShortcutGestures: @unchecked Sendable {
         }
     }
 
+    func cancel() {
+        queue.async { [self] in submit(machine.reset()) }
+    }
+
     /// `target` and `textOutput` are captured by the caller at the press.
     func keyDown(
         target: LinuxInsertionTarget?, textOutput: Task<LinuxTextOutputOptions, Never>,

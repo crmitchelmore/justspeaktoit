@@ -16,6 +16,7 @@ import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudClient
 import com.justspeaktoit.android.cloud.CloudModel
 import com.justspeaktoit.android.cloud.CloudSharedDataKind
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.cloud.CloudSharingConsent
 import com.justspeaktoit.android.cloud.CloudSharingRequest
 import com.justspeaktoit.android.cloud.CloudProvider
@@ -230,6 +231,7 @@ class DictationViewModel internal constructor(
             keyboardLiveCloudEnabled = prefs.keyboardLiveCloudEnabled,
             keepRecordings = prefs.keepRecordings,
             corrections = prefs.corrections,
+            spokenFormatting = prefs.spokenFormatting,
             pronunciations = prefs.pronunciations ?: pronunciationDefaults,
             readAloudVoice = VoiceSelection.parse(prefs.readAloudVoice).encoded,
             learnCorrections = prefs.learnCorrections,
@@ -375,6 +377,7 @@ class DictationViewModel internal constructor(
             override val localCleanupModelId: String? get() = _state.value.sessionDownloadedCleanupModelId
             override val cleanupPrompt: String? get() = _state.value.sessionCleanupPrompt
             override val corrections: List<CorrectionRule> get() = _state.value.corrections
+            override val spokenFormatting get() = _state.value.spokenFormatting
             // A hands-free recording always ends on silence, after the user's silence duration.
             override val silence: SilenceSettings
                 get() = _state.value.silence.let { if (handsFree.startingUtterance) it.copy(enabled = true) else it }
@@ -569,6 +572,11 @@ class DictationViewModel internal constructor(
     fun setCorrections(rules: List<CorrectionRule>) {
         prefs.corrections = rules
         _state.update { it.copy(corrections = rules) }
+    }
+
+    fun setSpokenFormatting(formatting: SpokenFormatting) {
+        prefs.spokenFormatting = formatting
+        _state.update { it.copy(spokenFormatting = formatting) }
     }
 
     /** Saves the whole pronunciation dictionary; read aloud uses it from the next reading. */
@@ -796,6 +804,11 @@ class DictationViewModel internal constructor(
                 "preferredLocale" -> chooseLanguage(value as String)
                 "personal_corrections" ->
                     setCorrections(RawConfigurationValues.corrections(value as Map<*, *>, _state.value.corrections))
+                "spokenFormattingEnabled" ->
+                    setSpokenFormatting(_state.value.spokenFormatting.copy(enabled = value as Boolean))
+                "dictationStylePreset" -> setSpokenFormatting(
+                    _state.value.spokenFormatting.copy(style = DictationStylePreset.entries.first { it.id == value }),
+                )
                 "cleanup_enabled" -> setCleanupEnabled(value as Boolean)
                 "cleanup_model" -> chooseCleanupModel(CloudCatalog.cleanupModel(value as String))
                 "cleanupModelDiscoveryEnabled" -> setCleanupModelDiscovery(value as Boolean)
@@ -1123,6 +1136,7 @@ class DictationViewModel internal constructor(
     }
 
     fun setRetention(retention: Retention) {
+        if (pendingImport != null) dismissConfigurationImport()
         prefs.retention = retention
         _state.update { it.copy(retention = retention) }
         historyOwner.refresh(retention, capture::recoverable)
@@ -1261,9 +1275,12 @@ class DictationViewModel internal constructor(
                     language,
                     current.corrections,
                     current.keepRecordings,
+                    current.spokenFormatting,
                 )
             } else {
-                historyRetry.transcribe(entry, model, language, current.corrections, current.keepRecordings)
+                historyRetry.transcribe(
+                    entry, model, language, current.corrections, current.keepRecordings, current.spokenFormatting,
+                )
             }
             val retention = _state.value.retention
             // Cleared with the updated entry, so Transcribe never reappears on the stale one.
@@ -1278,6 +1295,12 @@ class DictationViewModel internal constructor(
     fun setExportCredentials(enabled: Boolean) = updateTransfer { it.copy(exportCredentials = enabled) }
 
     fun setImportCredentials(enabled: Boolean) = updateTransfer { it.copy(importCredentials = enabled) }
+
+    fun setImportTurnOffHistory(enabled: Boolean) {
+        val plan = pendingImport ?: return
+        val keep = plan.keepingHistory ?: return
+        updateTransfer { it.copy(preview = if (enabled) plan.preview else keep.preview) }
+    }
 
     /**
      * Writes the configuration archive to the stream [open] returns. If the export does not finish,
@@ -1345,8 +1368,8 @@ class DictationViewModel internal constructor(
                     null
                 }
             }
-            if (plan != null && edits != pronunciationEdits) {
-                // The dictionary changed while the archive was read, so this plan is already stale.
+            if (plan != null && (edits != pronunciationEdits || current.retention != _state.value.retention)) {
+                // The dictionary or retention changed while the archive was read.
                 updateTransfer { it.copy(busy = false) }
                 withContext(transferIo) { transferFiles.clear() }
                 return@launch
@@ -1355,7 +1378,7 @@ class DictationViewModel internal constructor(
             updateTransfer {
                 it.copy(
                     busy = false,
-                    preview = plan?.preview,
+                    preview = plan?.keepingHistory?.preview ?: plan?.preview,
                     outcome = if (plan == null) TransferOutcome.Unreadable else null,
                     detail = detail,
                 )
@@ -1365,9 +1388,15 @@ class DictationViewModel internal constructor(
 
     /** Applies the previewed import all or nothing. Refused while dictating, so a session keeps its settings. */
     fun applyConfigurationImport() {
-        val plan = pendingImport ?: return
+        val pending = pendingImport ?: return
         val current = _state.value
         if (current.transfer.busy || current.dictation.isActive) return
+        val plan = when (current.transfer.preview) {
+            null -> return
+            pending.preview -> pending
+            pending.keepingHistory?.preview -> pending.keepingHistory
+            else -> return
+        }
         pendingImport = null
         val includeCredentials = current.transfer.importCredentials
         val previousRetention = prefs.retention
@@ -1403,6 +1432,7 @@ class DictationViewModel internal constructor(
                 retention = prefs.retention,
                 keepAudioOnCancel = prefs.keepAudioOnCancel,
                 corrections = prefs.corrections,
+                spokenFormatting = prefs.spokenFormatting,
                 pronunciations = prefs.pronunciations ?: pronunciationDefaults,
                 cleanupPrompt = prefs.cleanupPrompt,
                 profiles = prefs.profiles,

@@ -17,9 +17,9 @@ int jsti_sha256_update(JSTISHA256 *hasher, const void *bytes, size_t count, char
 int jsti_sha256_finish(JSTISHA256 *hasher, char *hex, size_t hex_capacity, char *error, size_t error_capacity);
 void jsti_sha256_destroy(JSTISHA256 *hasher);
 
-/* On-device transcription through whisper.cpp, loaded at run time.
+/* On-device transcription through whisper.cpp and transcribe.cpp, loaded at run time.
  *
- * open loads whisper.dll (and the ggml DLLs beside it) from an absolute
+ * open loads whisper.dll, parakeet.dll, jsti_cohere.dll and their ggml DLLs from an absolute
  * directory with a restricted search path, checks the exact pinned
  * whisper.cpp version and registers ggml's dynamic backends from that
  * directory only: every CPU variant and, when allow_gpu is 1 and the system
@@ -53,17 +53,18 @@ enum JSTIWhisperResult {
 };
 /* Transcribes 16 kHz mono float samples with the model at model_path (UTF-8,
  * absolute; read through a wide-character path), whose pinned SHA-256 is the
- * 64 hex digits model_sha256. Loading hashes every byte as it hands it to
- * whisper.cpp, through one open file, and a model whose bytes do not match is
+ * 64 hex digits model_sha256. Loading hashes every byte through one open file
+ * (locked until Cohere's eager load completes). A model whose bytes do not match is
  * freed unused with JSTI_WHISPER_MODEL_MISMATCH, so no byte that was not
  * verified is ever recognised with. The loaded model is cached for later calls
- * with the same path and digest and released when another model is used or
+ * with the same path, digest and decoder and released when another model is used or
  * release_model is called. Calls are serialised. language is a Whisper code
  * such as "en", or NULL/empty to detect it; an unknown code detects it.
+ * Parakeet (decoder 1) ignores the hint; Cohere (decoder 2) requires a supported code.
  * On success *text receives a heap UTF-8 string owned by the caller (free with
  * jsti_whisper_free_text). Returns a JSTIWhisperResult. */
 int jsti_whisper_transcribe(JSTIWhisperRuntime *runtime, const char *model_path, const char *model_sha256,
-                            const float *samples, size_t sample_count, const char *language, int threads,
+                            int decoder, const float *samples, size_t sample_count, const char *language, int threads,
                             JSTIWhisperJob *job, char **text, char *error, size_t error_capacity);
 void jsti_whisper_free_text(char *text);
 /* Frees the cached model, waiting for a running transcription to finish. */

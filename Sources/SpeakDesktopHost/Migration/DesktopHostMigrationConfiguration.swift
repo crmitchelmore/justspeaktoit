@@ -142,9 +142,10 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
         let destination = directory.appendingPathComponent("LocalModels").path
         return try models.installed.sorted().compactMap { id in
             guard id.hasPrefix("local/"), !id.contains("..") else { return nil }
+            let pin = WhisperCppModels.model(forCatalogueID: id)
             let reference = DesktopHostModelReference(
-                id: id, name: models.available[id] ?? id, source: WhisperCppModels.repository,
-                destination: destination, family: "whisper"
+                id: id, name: models.available[id] ?? id, source: pin?.repository ?? WhisperCppModels.repository,
+                destination: destination, family: pin?.decoder.family ?? "whisper"
             )
             return DataMigrationRecord(id: id, kind: "modelReference", value: try DataMigrationCoding.value(reference))
         }

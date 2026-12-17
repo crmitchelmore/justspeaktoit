@@ -10,7 +10,11 @@ container previously provided Swift 6.3.3; the build log records the actual
 compiler used. No signing or publication is performed.
 
 The manifest includes whisper.cpp 1.9.4 at the same commit as the native desktop
-runtime pin, with baseline CPU dispatch and a separately loaded Vulkan backend.
+runtime pin. Both `libwhisper.so.1` and `libparakeet.so.1` must be regular
+files. Both use baseline CPU dispatch; only Whisper uses the optional Vulkan backend.
+The CPU-only `libjsti_cohere.so` is built separately from the pinned transcribe.cpp
+0.6.0 archive fetched by Flatpak. Its patched ggml is private; the build verifies
+and installs the licence and third-party notices. No weights are bundled.
 The runtime lives under `/app/lib/justspeaktoit`, configured through the manifest's
 `JSTI_WHISPER_RUNTIME_DIRECTORY`, and its MIT license is installed. Existing
 network, graphics, audio, X11/Wayland and panel permissions are unchanged.

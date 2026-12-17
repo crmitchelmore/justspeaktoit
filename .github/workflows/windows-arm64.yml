@@ -17,6 +17,7 @@ on:
       - Sources/SpeakCore/**
       - Sources/SpeakDesktop/**
       - Sources/CLlamaCpp/**
+      - Sources/CLocalASR/**
       - Sources/CMigrationArchive/**
       - Sources/CRecordingFileSupport/**
       - Sources/SpeakDesktopHost/**
@@ -50,6 +51,12 @@ on:
   # No pull_request trigger: pull requests merge on their pre-pr record and
   # main verifies every change after the merge (ci.yml, auto-revert.yml).
   workflow_dispatch:
+    inputs:
+      qualify_batch_asr:
+        description: Transcribe the pinned speech fixture with Parakeet TDT v2/v3 and Cohere (2.9 GB download).
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -295,6 +302,23 @@ jobs:
             --stderr windows-arm64-local-transcription-errors.log --expect-output 'Local transcription self-test passed' `
             -- $exe --local-transcription-self-test $env:JSTI_WHISPER_TEST_AUDIO --expect $pins.whisperCpp.fixture.expectedPhrase
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify Parakeet TDT and Cohere on the native CPU
+        if: ${{ !cancelled() && steps.production.outcome == 'success' && inputs.qualify_batch_asr }}
+        timeout-minutes: 20
+        env:
+          # The verifier echoes UTF-8 diagnostics from Cohere to a redirected Windows console.
+          PYTHONIOENCODING: utf-8
+        run: |
+          $exe = (Resolve-Path windows-arm64-app/SpeakWindows.exe).Path
+          foreach ($model in @('parakeet-tdt-v2', 'parakeet-tdt-v3', 'cohere-transcribe-03-2026')) {
+            $log = "windows-arm64-local-transcription-$model"
+            python -B scripts/windows-bundle/verify-native-execution.py --architecture arm64 --evidence $env:NATIVE_EVIDENCE `
+              run --label $model --timeout 600 --stdout "$log.log" --stderr "$log-errors.log" `
+              --expect-output 'Local transcription self-test passed' -- $exe --local-transcription-self-test `
+              $env:JSTI_WHISPER_TEST_AUDIO --model "local/fluidaudio/$model" --language en --expect 'ask not what your country can do for you'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Stage developer executable with provenance
         id: developer-stage

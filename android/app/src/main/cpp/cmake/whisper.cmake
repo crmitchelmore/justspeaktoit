@@ -27,12 +27,14 @@ endif()
 function(jsti_add_whisper)
     add_library(jsti_whisper STATIC
         "${whispercpp_SOURCE_DIR}/src/whisper.cpp"
+        "${whispercpp_SOURCE_DIR}/src/parakeet.cpp"
         # A no-op stub off Apple Silicon, but whisper.cpp calls into it.
         "${whispercpp_SOURCE_DIR}/src/aneforge/whisper-aneforge.cpp")
     target_include_directories(jsti_whisper
         PUBLIC "${whispercpp_SOURCE_DIR}/include"
         PRIVATE "${whispercpp_SOURCE_DIR}/src")
-    target_compile_definitions(jsti_whisper PRIVATE WHISPER_VERSION="${JSTI_WHISPER_CPP_VERSION}")
+    target_compile_definitions(jsti_whisper PRIVATE
+        WHISPER_VERSION="${JSTI_WHISPER_CPP_VERSION}" PARAKEET_VERSION="${JSTI_WHISPER_CPP_VERSION}")
     target_compile_options(jsti_whisper PRIVATE ${JSTI_RUNTIME_COMPILE_OPTIONS} -w)
     target_link_libraries(jsti_whisper PUBLIC ggml)
 endfunction()

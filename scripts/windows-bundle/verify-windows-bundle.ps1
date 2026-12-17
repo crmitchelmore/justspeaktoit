@@ -442,7 +442,7 @@ try {
     if ($LocalTranscriptionAudio) {
         try {
             # The runtime is loaded at run time, so the static-import check above
-            # cannot see it: require whisper.dll, ggml and a CPU backend from the bundle.
+            # cannot see it: require both decoders, ggml and a CPU backend from the bundle.
             Remove-Item Env:JSTI_WHISPER_RUNTIME_DIRECTORY -ErrorAction SilentlyContinue
             $env:JSTI_LOCAL_MODEL_DIRECTORY = $LocalModelDirectory
             $env:JSTI_WHISPER_CPU_ONLY = '1'
@@ -451,7 +451,7 @@ try {
             if (-not (Select-String -LiteralPath (Join-Path $evidenceDirectory 'bundle-local-transcription.log') -Pattern 'Local transcription self-test passed' -Quiet)) {
                 throw 'Bundled on-device transcription success marker missing.'
             }
-            $runtimeModules = @('whisper.dll', 'ggml.dll', 'ggml-base.dll')
+            $runtimeModules = @('whisper.dll', 'parakeet.dll', 'jsti_cohere.dll', 'ggml.dll', 'ggml-base.dll')
             $absent = @($runtimeModules | Where-Object { $name = $_; -not @($run.modulesFromBundle | Where-Object { $_ -ieq $name }).Count })
             # x64 ships ggml-cpu-<variant>.dll; ARM64 ships a single ggml-cpu.dll.
             if (-not @($run.modulesFromBundle | Where-Object { $_ -like 'ggml-cpu*.dll' }).Count) { $absent += 'a ggml-cpu backend' }

@@ -46,7 +46,6 @@ import com.justspeaktoit.android.local.AndroidLocalModels
 import com.justspeaktoit.android.local.CleanupModelsState
 import com.justspeaktoit.android.local.LocalModelSetup
 import com.justspeaktoit.android.local.LocalModelsState
-import com.justspeaktoit.android.local.ModelInstallState
 import com.justspeaktoit.android.readaloud.PronunciationDictionary
 import com.justspeaktoit.android.readaloud.PronunciationEntry
 import com.justspeaktoit.android.readaloud.VoiceSelection
@@ -150,7 +149,7 @@ class DictationViewModel internal constructor(
     private val pronunciationDefaults: List<PronunciationEntry> = emptyList(),
     // Gemini Nano through ML Kit for on-device cleanup; null leaves it unavailable (tests pass a fake).
     private val geminiNano: GeminiNanoModel? = null,
-    // Downloaded Whisper (#1658) and cleanup (#1660) models; null leaves both out of the app.
+    // Downloaded transcription and cleanup models; null leaves both out of the app.
     localModelSetup: LocalModelSetup? = null,
 ) : ViewModel(AutoCloseable { scope.cancel() }) {
     /** Hands-free dictation (#1632): its recordings take their audio from its microphone, pre-roll first. */
@@ -177,11 +176,11 @@ class DictationViewModel internal constructor(
 
     /** Transcribes with a downloaded model; never substitutes another engine. */
     private val downloaded = localModelSetup?.let { setup ->
-        DownloadedTranscription({ id -> localModels?.installedFile(id) }, setup.transcriber)
+        DownloadedTranscription({ id -> localModels?.installedModel(id) }, setup.transcriber)
     } ?: DownloadedTranscription.Unavailable
     private val localTranscriber = localModelSetup?.transcriber
 
-    /** Downloaded cleanup models (#1660), stored apart from the Whisper models. */
+    /** Downloaded cleanup models (#1660), stored apart from transcription models. */
     private val cleanupSetup = localModelSetup?.cleanup
     private val cleanupModels = localModelSetup?.cleanupManager(scope, io)
 
@@ -212,7 +211,7 @@ class DictationViewModel internal constructor(
                 val local = _state.value.localModels
                 RecognizerAvailability.downloadedStatus(
                     local.runtimeAvailable,
-                    local.models.any { item -> item.model.catalogId == id && item.state == ModelInstallState.Installed },
+                    id != null && id in local.installedIds,
                 )
             }
         },
@@ -1351,6 +1350,7 @@ class DictationViewModel internal constructor(
                         System.currentTimeMillis(),
                         pronunciationDefaults,
                         localCleanupIds = cleanupSetup?.names?.keys.orEmpty(),
+                        localTranscriptionIds = _state.value.localModels.names.keys,
                     )
                 } catch (e: ConfigArchiveException) {
                     detail = e.message

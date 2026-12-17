@@ -860,13 +860,16 @@ formats, provenance, persistence and the **unexecuted** regression/native-contro
 evidence boundary. The earlier pinned-model receipts below do not qualify imports.
 
 Linux transcribes recordings and imported files on this computer with the same
-whisper.cpp 1.9.4 runtime and pinned GGML models as Windows
+whisper.cpp 1.9.4 and transcribe.cpp 0.6.0 runtimes and pinned weights as Windows
 ([windows-development.md](windows-development.md#on-device-transcription)).
 
-- **Catalogue.** `LocalModelHostSupport.linux` runs whisper.cpp's GGML backend,
-  so Linux projects exactly the shared catalogue entries Windows does (Whisper
-  Tiny, Base, Small and Large v3 Turbo, under their canonical
-  `local/whisperkit/...` identifiers). `LocalModelHostSupportTests` and
+- **Catalogue.** `LocalModelHostSupport.linux` supports the same backends and
+  entries as Windows: Whisper Tiny, Base, Small and Large v3 Turbo under
+  `local/whisperkit/...`, Parakeet TDT v2 and v3 and Cohere Transcribe 03-2026
+  under `local/fluidaudio/...`. Parakeet and Cohere use the CPU in batch mode only,
+  with the same bounded windows, language policy
+  and [attributed conversions](windows-development.md#on-device-transcription)
+  as Windows and Android. `LocalModelHostSupportTests` and
   `DesktopLocalTranscriptionTests` fail if the two hosts ever differ.
 - **Shared workflow.** Downloads, verification, readiness, recognition and
   removal ownership moved from the Windows host into `SpeakDesktopHost`
@@ -889,14 +892,19 @@ whisper.cpp 1.9.4 runtime and pinned GGML models as Windows
   refused without being read. Cancelling stops a load within 1 MiB and
   caches nothing. At most four readers live at once, so readers left blocked
   by a source that never resumes cannot pile up: a load is refused until
-  their reads return.
-- **Runtime.** `LinuxWhisper.c` opens `libggml-base.so.0`, `libggml.so.0` and
-  `libwhisper.so.1` by absolute path, in dependency order, from the executable's
+  their reads return. For Cohere's path-only API the reader copies bytes to
+  an anonymous `memfd` while hashing, seals it after verification and hands
+  `/proc/self/fd/<fd>` to the loader. The cached mapping never depends on a
+  second read of the download path.
+- **Runtime.** `LinuxWhisper.c` opens `libggml-base.so.0`, `libggml.so.0`,
+  `libwhisper.so.1` and `libparakeet.so.1` by absolute path, in dependency order, from the executable's
   directory or `JSTI_WHISPER_RUNTIME_DIRECTORY`, so their sonames resolve to
   those copies and neither `LD_LIBRARY_PATH` nor the system is searched (the
   libraries carry no RPATH or RUNPATH). The directory and libraries must not be
-  links or writable by other users. It refuses any `whisper_version()` other
-  than 1.9.4 (the headers vendored for Windows are shared, not copied), then
+  links or writable by other users. Both decoders must report version
+  1.9.4 (the headers vendored for Windows are shared, not copied). A separate
+  `libjsti_cohere.so` exposes the versioned `jsti_cohere_v1` API and keeps
+  transcribe.cpp's patched ggml private. The loader then
   registers the best-scoring `libggml-cpu-*.so` variant and, with the GPU choice
   on and `libggml-vulkan.so` present, Vulkan. It picks those files itself:
   ggml's own loader would also load whatever `GGML_BACKEND_PATH` names. At
@@ -928,7 +936,9 @@ pin (tag, commit, licence and JFK fixture digests) from
 pin, and takes the Linux CMake switches from
 `scripts/linux-local-runtime/dependencies.json`: shared libraries,
 `GGML_BACKEND_DL` with every x86-64 CPU variant, OpenMP and native tuning off,
-no RPATH. It refuses any library that is not an x86-64 shared object, carries
+no RPATH. A second CMake build uses `Sources/CLocalASR/Cohere/pin.json` to
+verify the transcribe.cpp archive and notices and build its CPU module.
+The builder refuses any library that is not an x86-64 shared object, carries
 a search path or needs anything but the C and C++ runtimes and its own
 libraries, and writes `runtime/`, `fixtures/jfk.wav` and `runtime-manifest.json`
 (sizes, SHA-256, sonames, needed libraries, compiler).
@@ -940,6 +950,14 @@ python3 scripts/linux-local-runtime/build-whisper-runtime.py \
 export JSTI_WHISPER_RUNTIME_DIRECTORY=/tmp/whisper-runtime/runtime
 .build/debug/SpeakLinux --local-transcription-self-test \
   /tmp/whisper-runtime/fixtures/jfk.wav --expect 'ask not what your country can do for you'
+for version in v2 v3; do
+  .build/debug/SpeakLinux --local-transcription-self-test \
+    /tmp/whisper-runtime/fixtures/jfk.wav --model "local/fluidaudio/parakeet-tdt-$version" \
+    --expect 'ask not what your country can do for you'
+done
+.build/debug/SpeakLinux --local-transcription-self-test \
+  /tmp/whisper-runtime/fixtures/jfk.wav --model local/fluidaudio/cohere-transcribe-03-2026 \
+  --language en --expect 'ask not what your country can do for you'
 ```
 
 In a 4-vCPU container shared with other builds, the tiny model transcribed the
@@ -948,7 +966,7 @@ benchmark. `--vulkan` adds `libggml-vulkan.so` (it needs `libvulkan-dev` and
 `glslc`, and uses the system's `libvulkan.so.1`); it has not been built or run.
 Only x86-64 is pinned.
 
-The Flatpak manifest includes pinned whisper.cpp 1.9.4 and CPU variants plus
+The Flatpak manifest includes the pinned Cohere module, whisper.cpp 1.9.4 and CPU variants plus
 the optional Vulkan backend, installed in `/app/lib/justspeaktoit`. The manifest
 sets `JSTI_WHISPER_RUNTIME_DIRECTORY` to that app-owned path; native builds
 retain their executable-directory default. Models download into the sandbox

@@ -23,6 +23,8 @@ from bundle_test_fixtures import (  # noqa: E402,F401
     MACHINES,
     MIGRATION,
     PE,
+    TRANSCRIBE_NOTICES,
+    use_transcribe_notices,
     write_local_runtime,
 )
 from pe_test_fixtures import build_pe  # noqa: E402
@@ -30,6 +32,7 @@ from pe_test_fixtures import build_pe  # noqa: E402
 
 class AssemblyTests(unittest.TestCase):
     def setUp(self, architecture="x64"):
+        use_transcribe_notices(self)
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         root = pathlib.Path(self.directory.name)
@@ -201,7 +204,10 @@ class AssemblyTests(unittest.TestCase):
                                  manifest["dependencies"]["bundled"][name.lower()]["importedBy"]))
         self.assertIn("concrt140.dll", entries)
         self.assertIn("licenses/LICENSE-whisper.cpp.txt", entries)
+        self.assertEqual(entries["licenses/LICENSE-transcribe.cpp.txt"], TRANSCRIBE_NOTICES)
         notices = entries["THIRD-PARTY-NOTICES.txt"].decode()
+        self.assertIn("transcribe.cpp " + local["manifest"]["transcribeCpp"]["version"], notices)
+        self.assertNotIn("jsti_cohere.dll", next(line for line in notices.splitlines() if line.startswith("whisper.cpp ")))
         self.assertIn("whisper.cpp " + LOCAL_PINS["whisperCpp"]["version"], notices)
         self.assertIn("vulkan-1.dll is not redistributed", notices)
         self.assertEqual(manifest["sources"]["localInferenceRuntime"]["commit"], LOCAL_PINS["whisperCpp"]["commit"])

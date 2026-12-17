@@ -34,9 +34,10 @@ import com.justspeaktoit.android.local.LocalModelItem
 import com.justspeaktoit.android.local.LocalModelsState
 import com.justspeaktoit.android.local.ModelInstallState
 import com.justspeaktoit.android.local.PinnedModel
+import com.justspeaktoit.android.local.WhisperModel
 
 /**
- * Downloaded Whisper models: size, download state and progress, and Download, Cancel, Remove and Use.
+ * Downloaded transcription models: size, download state and progress, and Download, Cancel, Remove and Use.
  * Downloads use Wi-Fi unless mobile data is allowed. Choosing Downloaded on the dictation screen uses
  * the model picked here.
  */
@@ -154,7 +155,7 @@ internal fun DownloadedCleanupPickerRows(choices: DownloadedCleanupChoices) {
         PickerNote(stringResource(R.string.settings_downloaded_cleanup_unavailable))
         return
     }
-    val installed = local.models.filter { it.state == ModelInstallState.Installed }
+    val installed = local.models.filter { it.usable }
     if (installed.isEmpty()) {
         PickerNote(stringResource(R.string.cleanup_picker_downloaded_none))
         return
@@ -205,7 +206,7 @@ internal class DownloadedModelActions(
 )
 
 /**
- * One pinned model (Whisper or cleanup): its name, size and state, download progress, and Use, Download,
+ * One pinned model (transcription or cleanup): its name, size and state, download progress, and Use, Download,
  * Cancel and Remove. Tags are keyed by the catalogue ID, which is unique across both lists.
  */
 @Composable
@@ -228,12 +229,12 @@ internal fun DownloadedModelRow(
                 .testTag(AutomationIds.downloadedModelUse(id))
                 .selectable(
                     selected = selected,
-                    enabled = installed && !sessionActive,
+                    enabled = item.usable && !sessionActive,
                     role = Role.RadioButton,
                     onClick = { actions.use(id) },
                 ),
         ) {
-            RadioButton(selected = selected, onClick = null, enabled = installed && !sessionActive)
+            RadioButton(selected = selected, onClick = null, enabled = item.usable && !sessionActive)
             Column(modifier = Modifier.padding(start = 8.dp)) {
                 Text(stringResource(R.string.settings_downloaded_model_name, item.model.displayName, size))
                 Text(
@@ -241,10 +242,14 @@ internal fun DownloadedModelRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val model = item.model
+                if (model is WhisperModel && model.decoder != WhisperModel.Decoder.Whisper) {
+                    Text(model.provenance, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
         Text(
-            stateText(state, item.model.bytes),
+            if (item.fitsDevice) stateText(state, item.model.bytes) else stringResource(R.string.settings_downloaded_memory_limit),
             style = MaterialTheme.typography.bodySmall,
             color = if (state is ModelInstallState.Failed) {
                 MaterialTheme.colorScheme.error

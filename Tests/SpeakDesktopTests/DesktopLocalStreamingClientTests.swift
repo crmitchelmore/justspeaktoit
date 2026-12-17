@@ -92,7 +92,7 @@ final class DesktopLocalStreamingClientTests: XCTestCase {
             XCTAssertFalse(options.isEmpty)
             XCTAssertEqual(
                 options.map(\.id),
-                DesktopLocalTranscription.models(host: host).map {
+                DesktopLocalTranscription.models(host: host).filter { $0.decoder == .whisper }.map {
                     LocalModelIdentity.whisperLiveModelID(forBatchModelID: $0.catalogueID)
                 }
             )

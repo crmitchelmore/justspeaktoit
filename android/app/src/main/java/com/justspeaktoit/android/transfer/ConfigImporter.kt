@@ -94,12 +94,13 @@ internal object ConfigImporter {
         pronunciationDefaults: List<PronunciationEntry> = emptyList(),
         /** The downloaded cleanup models this phone has a pin for; another `local/` cleanup model is skipped. */
         localCleanupIds: Set<String> = emptySet(),
+        localTranscriptionIds: Set<String> = emptySet(),
     ): ImportPlan {
         val notices = contents.notices.toMutableList()
         val previews = mutableListOf<CategoryPreview>()
         val planner = Planner(contents, notices)
 
-        val settings = planner.settings(prefs, previews, localCleanupIds)
+        val settings = planner.settings(prefs, previews, localCleanupIds, localTranscriptionIds)
         val profiles = planner.profiles(prefs.profiles, previews)
         val activeProfile = planner.activeProfile(contents.androidSettings, profiles ?: prefs.profiles, prefs.activeProfileId)
         val vocabulary = planner.vocabulary(prefs.corrections, prefs.pronunciations ?: pronunciationDefaults, previews)
@@ -202,6 +203,7 @@ internal object ConfigImporter {
             prefs: DictationPreferences,
             previews: MutableList<CategoryPreview>,
             localCleanupIds: Set<String>,
+            localTranscriptionIds: Set<String>,
         ): SettingsChange {
             val category = TransferCategory.Settings
             val all = records(category) ?: return SettingsChange()
@@ -294,7 +296,7 @@ internal object ConfigImporter {
                     }
                 }
                 if (android.has(AndroidSettings.DOWNLOADED_MODEL)) {
-                    val model = AndroidSettings.downloadedModel(android.opt(AndroidSettings.DOWNLOADED_MODEL))
+                    val model = AndroidSettings.downloadedModel(android.opt(AndroidSettings.DOWNLOADED_MODEL), localTranscriptionIds)
                     if (model != null) {
                         counted(model.value == prefs.downloadedTranscriptionModel)
                         change = change.copy(downloadedModelId = model)

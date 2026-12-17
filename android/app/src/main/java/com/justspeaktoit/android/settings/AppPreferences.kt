@@ -78,7 +78,7 @@ interface DictationPreferences {
     /** Wallpaper (Material You) colours instead of the brand palette; Android 12 and later only. */
     var dynamicColor: Boolean
 
-    /** The `local/whisperkit/...` model Downloaded mode uses; null until one is chosen. */
+    /** The pinned transcription model Downloaded mode uses; null until one is chosen. */
     var downloadedTranscriptionModel: String?
 
     /** Whether models may download over a metered connection; off means Wi-Fi (unmetered) only. */

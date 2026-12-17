@@ -15,6 +15,7 @@ on:
       - Sources/SpeakCore/**
       - Sources/SpeakDesktop/**
       - Sources/CLlamaCpp/**
+      - Sources/CLocalASR/**
       - Sources/CMigrationArchive/**
       - Sources/CRecordingFileSupport/**
       - Sources/SpeakDesktopHost/**

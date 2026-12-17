@@ -250,7 +250,10 @@
         "local/whisperkit/tiny",
         "local/whisperkit/base",
         "local/whisperkit/small",
-        "local/whisperkit/large-v3-turbo"
+        "local/whisperkit/large-v3-turbo",
+        "local/fluidaudio/parakeet-tdt-v2",
+        "local/fluidaudio/parakeet-tdt-v3",
+        "local/fluidaudio/cohere-transcribe-03-2026"
       ],
       "default" : null,
       "description" : "Downloaded Whisper model used in Downloaded mode; null until one is chosen.",

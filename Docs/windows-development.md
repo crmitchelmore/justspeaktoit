@@ -1556,7 +1556,7 @@ but must not be presented as the identical Apple-only engine or service.
 | Global shortcut | Configurable Ctrl/Alt combination with conflict refusal, and all four activation styles: press-to-toggle natively; hold, double-tap and both through the shared SpeakCore gesture machine and session policy. Local Windows cross-compilation and portable gesture/policy tests pass; the native dialog, registration and release polling are covered by the window smoke test with fake registration and key state | Windows CI for this revision, physical keyboard acceptance of hold/double-tap timing, user-adjustable timing, the macOS host adopting the shared machine (it keeps its own `GestureDetector`), hands-free arming and Escape cancel |
 | Action shortcuts | Source only: the Mac's 27 individual action shortcuts from the shared catalogue, stored under `customShortcutBindings`; the Keyboard page's Action shortcuts dialog with presets, Reset, conflict refusal and RegisterHotKey failure reporting. Record, Play/Pause and Stop speech, 13 page actions (Data & Migration shows General) the API Keys, Permissions and Compare models windows, Quick Voice 1-3 and Paste Last History Item run; Start/Stop Recording and Paste Last History Item can work in other apps. See [settings coverage](desktop-settings-parity.md#individual-action-shortcuts) | Compilation, native smoke tests and physical keyboard acceptance; the 4 Mac-only actions (selected-text and clipboard speech, Troubleshooting, voice edit); sidebar Ctrl+number chords shadow most page defaults; Linux registration |
 | Text output | Captured-field insertion: native Edit/RichEdit caret/selection replacement, UI Automation Value pattern for empty or fully selected fields, guarded history-excluded paste with clipboard restore and read-back verification, field-identity and password/read-only/elevation refusal; native Text output dialog for Smart, direct-only and clipboard-only output, replace-field and clipboard restoration; each recording keeps the choice read at its Record event; clipboard-only output also copies in-app recordings as an ordinary copy | Windows CI and physical keyboard/screen reader/DPI acceptance of the dialog, physical browser/Electron/Office/XAML acceptance, undo and voice edit. Streaming insertion is stored only: the Mac streams only into TextEdit and Notes, so Windows inserts final text once. Pasting fresh iPhone/Watch transcripts at the cursor is source-wired through synced History, limited as described in that section |
-| On-device transcription | Local batch recording and file import through a run-time loaded whisper.cpp 1.9.4 (best CPU variant, or Vulkan on any vendor's GPU when a driver is present). Four canonical Whisper entries (tiny, base, small, large-v3-turbo) are projected from the shared catalogue with pinned GGML files, sizes and SHA-256; the native Local models dialog downloads (resumable, atomic, verified), cancels, removes and sets the GPU choice. Source picker: Remote or Local, then Batch or Live; Local Live (source only) streams the same pinned downloads in process with VAD-bounded windows re-recognised as interim text and committed as finals. Runtime DLLs are built from the pinned commit in CI and shipped in the bundle and MSIX with licence and provenance; the native job and the self-contained bundle transcribe the JFK sample with the tiny model | Windows CI receipt for this revision, a compiled and device receipt for Local Live (Hugging Face imports stay batch only), Hugging Face import and local post-processing receipts (both source only), real Vulkan hardware (the runners have no GPU), and CPU/GPU throughput and memory on physical PCs |
+| On-device transcription | Local batch recording and file import through whisper.cpp 1.9.4 (Whisper on CPU or Vulkan, Parakeet TDT v2/v3 on CPU) and transcribe.cpp 0.6.0 (Cohere 2B on CPU). Local models downloads, resumes, verifies, cancels and removes the shared pins. Local Live streams only the four pinned Whisper downloads in process. CI builds the runtime DLLs for the bundle and MSIX with licences and provenance. | Windows CI receipt for this revision, a compiled and device receipt for Local Live (Hugging Face imports stay batch only), Hugging Face import and local post-processing receipts (both source only), real Vulkan hardware (the runners have no GPU), and CPU/GPU throughput and memory on physical PCs |
 | Post-processing | Separate Remote and Local choices: shared OpenRouter execution, built-in rules, and downloaded/imported local LLMs. Rendered model identifiers remain stable across native callbacks. Downloaded LLMs use the exact custom system prompt, output language and selected lexicon/context switches; built-in rules retain but do not apply those dormant controls. Local routes never use remote credentials or fall back to a cloud model. Original and processed text remain separate; empty transcripts stay empty | Combined-source compilation and regression gates, final-head Windows/Linux native UI and Apple compatibility, real OpenRouter receipts, provisioned local-runtime/model inference and cancellation/memory/performance acceptance and remaining Apple settings parity |
 | Auto-Clean / Live Polish | Source-only shared per-recording latest-wins engine and native Transcription fields. Instant adds no cleanup work; capability-gated Auto-Clean captures configuration/model/key, updates in-app/HUD preview and finalizes from authoritative text after voice commands/vocabulary. Raw text and polish metadata remain separate; skip-ordinary applies only after actual success. Imported choices require local Apply; inactive tail-window value is preserved | Compilation, lint and automated/native fixtures pass at the current checkpoint; physical Windows/Linux/macOS acceptance, provider and downloaded-runtime inference/cancellation/performance receipts remain; safe live external insertion remains separate and unimplemented |
 | Personal vocabulary | Native Corrections/Pronunciation editors; shared durable CRUD, order, validation and preview; stored-candidate review/promotion/dismissal/removal/clear; canonical correction matching before post-processing in recording/import/retry/live completion; separately retained provider/corrected/processed text and applied/suggested snapshots; native History correction results; xAI/Azure batch and xAI/AssemblyAI live keyword hints | Final-head native/Apple CI and physical editing/recording/speech acceptance; OS-wide safe edit observation |
@@ -1588,8 +1588,8 @@ and separate verified Download in the native Local models dialog. See
 formats, provenance, persistence and the **unexecuted** regression/native-control
 evidence boundary. The earlier pinned-model receipts below do not qualify imports.
 
-Windows transcribes recordings and imported files without a network connection
-through [whisper.cpp](https://github.com/ggml-org/whisper.cpp) 1.9.4. It is
+Windows transcribes recordings and imported files without a network connection.
+Whisper and Parakeet use [whisper.cpp](https://github.com/ggml-org/whisper.cpp) 1.9.4. It is
 the runtime most Windows desktop speech apps already ship: it underpins
 [Buzz](https://github.com/chidiwilliams/buzz),
 [Vibe](https://github.com/thewh1teagle/vibe) and
@@ -1610,6 +1610,23 @@ reused; its sherpa and bzip2 path is not.
   SHA-256, licence and provenance. `LocalModelHostSupport.windows` projects the
   shared catalogue through that backend, so Windows lists only models it can
   run; distilled entries are excluded because no pinned GGML conversion exists.
+  The same pin list also maps `local/fluidaudio/parakeet-tdt-v2` (English)
+  and `local/fluidaudio/parakeet-tdt-v3` (multilingual) to Q8_0 weights.
+  These IDs identify the checkpoints, not the runtime: only Apple uses
+  FluidAudio. Windows, Linux and Android use whisper.cpp's Parakeet decoder
+  on the CPU after Stop. Local Live remains Whisper only.
+  The conversions of NVIDIA's [v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)
+  and [v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) are licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the pins name
+  [JoaoZaokk's v2 conversion](https://huggingface.co/JoaoZaokk/parakeet-tdt-0.6b-v2-ggml)
+  and [ggml-org's v3 conversion](https://huggingface.co/ggml-org/parakeet-GGUF).
+  `local/fluidaudio/cohere-transcribe-03-2026` uses [the Q4_K_M conversion](https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf)
+  of Cohere Labs' Apache-2.0 2B model. The CPU-only transcribe.cpp module
+  uses the selected language when supported, otherwise English, as on Apple.
+  Both batch decoders use `Sources/CLocalASR/LocalASR.h` to split recordings
+  near pauses at up to 30 seconds and check cancellation during and between windows.
+  The optional `qualify_batch_asr` input to `windows.yml` and `windows-arm64.yml`
+  runs `--local-transcription-self-test` on all three pins, in addition to Whisper Tiny.
 - **Download.** `LocalModelInstaller` (SpeakDesktop) downloads with HTTP Range
   into a `.partial` file, resumes after a dropped connection, hashes the whole
   file with CNG, then renames it atomically and writes a receipt. A tampered or
@@ -1622,14 +1639,20 @@ reused; its sherpa and bzip2 path is not.
   own (`WindowsModelStream.cpp`), never while the runtime holds its lock, so a
   read that stalls (a network share, a pipe) cannot keep a cancelled
   recording, or the next one, waiting; a character device is refused without
-  being read. Cancelling stops a load within 1 MiB and caches nothing. At most
+  being read. Cancelling stops the stream within 1 MiB and caches nothing. At most
   four readers live at once, so readers left blocked by a source that never
   resumes cannot pile up: a load is refused until their reads return.
+  Cohere's loader takes a path, not a stream. Before hashing, the reader pins the
+  local file against writes and deletion. After verification it passes the
+  resolved volume path to the eager loader with memory mapping off. The pin
+  closes after loading, so removal still works while the weights are cached.
   Models live in `%LOCALAPPDATA%\JustSpeakToIt\LocalModels` with the owner-only ACL.
-- **Runtime.** `WindowsWhisper.cpp` loads `whisper.dll` from the application
-  directory with a restricted search path, refuses any `whisper_version()` other
-  than the pinned one, and registers ggml backends from that directory only.
-  With the GPU choice on, ggml picks Vulkan when `vulkan-1.dll` and a device are
+- **Runtime.** `WindowsWhisper.cpp` loads `whisper.dll` and `parakeet.dll` from
+  the application directory with a restricted search path, checks both library
+  versions against the pin, and registers ggml backends from that directory only.
+  It also checks `jsti_cohere.dll` through its single `jsti_cohere_v1` entry point.
+  This module keeps transcribe.cpp's patched ggml private.
+  For Whisper with GPU enabled, ggml picks Vulkan when `vulkan-1.dll` and a device are
   present, otherwise the best CPU variant. Models stay loaded between
   recordings; cancelling a recording aborts inference.
 - **Removal.** `LocalModelOwnership` (SpeakDesktop) refuses to remove a model
@@ -1643,7 +1666,7 @@ reused; its sherpa and bzip2 path is not.
   Deleting first is safe: the runtime closes a model's file once it is loaded.
   The controller side of downloads, readiness, recognition and removal lives
   in `SpeakDesktopHost` (`DesktopHostLocalModelManagement.swift`), shared with
-  Linux; `WindowsLocalModels.swift` supplies CNG, `whisper.dll` and the dialog.
+  Linux; `WindowsLocalModels.swift` supplies CNG, the runtime and the dialog.
 - **Controls.** The window's Source picker chooses Remote or Local above Batch or
   Live; Remote Batch, Remote Live, Local Batch and Local Live keep separate
   saved models. Local Live (source only, unqualified) streams a pinned

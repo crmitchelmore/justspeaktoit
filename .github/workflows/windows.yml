@@ -10,6 +10,11 @@ on:
     - cron: '23 3 * * *'
   workflow_dispatch:
     inputs:
+      qualify_batch_asr:
+        description: Transcribe the pinned speech fixture with Parakeet TDT v2/v3 and Cohere (2.9 GB download).
+        required: false
+        type: boolean
+        default: false
       owned_capture_diagnostics:
         description: >-
           Manual opt-in only: capture isolated DesktopHostOwnedRecordingTests
@@ -293,6 +298,19 @@ jobs:
           & (Join-Path $bin.Trim() 'SpeakWindows.exe') --local-transcription-self-test $env:JSTI_WHISPER_TEST_AUDIO `
             --expect 'ask not what your country can do for you' 2>&1 | Tee-Object -FilePath windows-local-transcription.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify Parakeet TDT and Cohere on the CPU
+        if: ${{ !cancelled() && steps.native-build.outcome == 'success' && inputs.qualify_batch_asr }}
+        timeout-minutes: 20
+        run: |
+          $bin = swift build --configuration release --show-bin-path
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($model in @('parakeet-tdt-v2', 'parakeet-tdt-v3', 'cohere-transcribe-03-2026')) {
+            & (Join-Path $bin.Trim() 'SpeakWindows.exe') --local-transcription-self-test $env:JSTI_WHISPER_TEST_AUDIO `
+              --model "local/fluidaudio/$model" --language en --expect 'ask not what your country can do for you' `
+              2>&1 | Tee-Object -Append -FilePath windows-local-transcription.log
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
       - name: Stage developer executable with provenance
         id: developer-stage

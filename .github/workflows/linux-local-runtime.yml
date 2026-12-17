@@ -54,9 +54,9 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: local-runtime-output
-          key: whisper-runtime-linux-x86_64-${{ hashFiles('scripts/linux-local-runtime/dependencies.json', 'scripts/linux-local-runtime/build-whisper-runtime.py', 'scripts/windows-local-runtime/dependencies.json', 'scripts/windows-local-runtime/build-whisper-runtime.py') }}
+          key: whisper-runtime-linux-x86_64-${{ hashFiles('scripts/linux-local-runtime/dependencies.json', 'scripts/linux-local-runtime/build-whisper-runtime.py', 'scripts/windows-local-runtime/dependencies.json', 'scripts/windows-local-runtime/build-whisper-runtime.py', 'Sources/CLocalASR/**') }}
 
-      - name: Build whisper.cpp from the pinned commit
+      - name: Build Whisper, Parakeet and Cohere from pinned sources
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           python3 -B scripts/linux-local-runtime/build-whisper-runtime.py \

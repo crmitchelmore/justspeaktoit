@@ -2131,6 +2131,20 @@ sessions:
           - "Tap Use the built-in prompt."
         expected: "The preview starts with your instruction as you type, and returns to the built-in instructions after the reset."
         final_gate: false
+      - id: "android-downloaded-batch-asr"
+        issues:
+          - 1961
+        title: "Transcribe offline with Parakeet and Cohere in the Android app"
+        minutes: 8
+        core: false
+        build: "Android Alpha with 5 GiB of reported memory for Parakeet or a 64-bit phone with 7 GiB for Cohere"
+        steps:
+          - "In Downloaded models, download Parakeet TDT v2 and v3 over Wi-Fi, plus Cohere 2B if offered. Choose v2, select Downloaded mode, turn off cleanup and go offline."
+          - "Dictate English for over 30 seconds, pausing briefly between sentences. Check History. Switch to v3 and repeat in another supported language if possible."
+          - "If available, select Cohere, set English or Spanish explicitly and dictate in that language. Cancel a longer transcription and try again."
+          - "Open the keyboard in a blank note and check which engine it names. Remove the downloads when finished."
+        expected: "Each completed recording includes the first and last words. History names the chosen model. The keyboard loads neither Parakeet nor Cohere. Note phone, RAM, time after Stop and any memory warnings."
+        final_gate: false
       - id: "android-spoken-formatting"
         issues:
           - 1961
@@ -3285,6 +3299,19 @@ sessions:
           - "Pick a model without Speakers and record system audio again. Then dictate with the microphone using the Speakers model."
         expected: "The first transcript has Speaker 1/Speaker 2 lines. The second recording's status line and History notes say the model can't tell speakers apart. Microphone dictation has no speaker labels."
         final_gate: false
+      - id: "windows-downloaded-batch-asr"
+        issues:
+          - 1961
+        title: "Use Parakeet and Cohere offline on Windows"
+        minutes: 7
+        core: false
+        build: "Windows Alpha with Parakeet TDT and Cohere 2B in Local models"
+        steps:
+          - "Download Parakeet TDT v2 and v3 and Cohere 2B. Turn off polish and networking. Choose Local, Batch, then v2."
+          - "Dictate in English for over 30 seconds, then switch to v3 and retry with a second recording."
+          - "Select Cohere and dictate in a supported language you set explicitly. Check History and the Local Live picker. Remove the downloads while idle."
+        expected: "All recordings finish after Stop with the first and last words present. History names the right model, none of these models appears under Live, and all can be removed without restarting."
+        final_gate: false
       - id: "windows-spoken-formatting"
         issues:
           - 1961
@@ -3592,6 +3619,19 @@ sessions:
           - "Open the recording in History and check the transcript lines."
           - "Pick a model without Speakers and record system audio again. Then dictate with the microphone using the Speakers model."
         expected: "The first transcript has Speaker 1/Speaker 2 lines. The second recording's status line and History notes say the model can't tell speakers apart. Microphone dictation has no speaker labels."
+        final_gate: false
+      - id: "linux-downloaded-batch-asr"
+        issues:
+          - 1961
+        title: "Switch between Parakeet, Cohere and Whisper offline on Linux"
+        minutes: 7
+        core: false
+        build: "Linux Alpha with the bundled Parakeet and Cohere decoders"
+        steps:
+          - "Download Parakeet TDT v2 and v3, Cohere 2B and Whisper Tiny. Turn off polish and networking. Choose Local, Batch, then v2."
+          - "Dictate in English for over 30 seconds. Switch to v3 and import a short recording."
+          - "Choose Cohere and dictate in a supported language you set explicitly. Switch back to Tiny and dictate again. Check History and the Local Live picker."
+        expected: "All four actions finish offline. The long recording includes the first and last sentence. History shows the chosen models. Only Whisper is available in Local Live."
         final_gate: false
       - id: "linux-spoken-formatting"
         issues:

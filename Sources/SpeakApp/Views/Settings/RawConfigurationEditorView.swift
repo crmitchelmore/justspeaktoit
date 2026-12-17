@@ -10,7 +10,9 @@ struct RawConfigurationEditorView: View {
   @EnvironmentObject private var environment: AppEnvironment
   @Environment(\.dismiss) private var dismiss
 
-  @State private var text = ""
+  @State private var draft = SettingsDocumentDraft()
+  @State private var confirmingRevert = false
+  @State private var loading = false
   @State private var errors: [SettingsIssue] = []
   @State private var warnings: [SettingsIssue] = []
   @State private var status: String?
@@ -27,7 +29,7 @@ struct RawConfigurationEditorView: View {
       .font(.callout)
       .foregroundStyle(.secondary)
 
-      TextEditor(text: $text)
+      TextEditor(text: $draft.text)
         .font(.body.monospaced())
         .frame(minHeight: 320)
         .border(Color.secondary.opacity(0.3))
@@ -37,6 +39,18 @@ struct RawConfigurationEditorView: View {
       issueList
 
       HStack {
+        Button("Revert Draft") {
+          if draft.hasUnsavedChanges {
+            confirmingRevert = true
+          } else {
+            Task { await reload(reverting: true) }
+          }
+        }
+        .accessibilityIdentifier("rawConfigurationRevert")
+        .confirmationDialog("Discard unsaved edits?", isPresented: $confirmingRevert, titleVisibility: .visible) {
+          Button("Reload Saved Settings", role: .destructive) { Task { await reload(reverting: true) } }
+            .accessibilityIdentifier("rawConfigurationConfirmRevert")
+        }
         Button("Reset to Defaults") { resetToDefaults() }
           .accessibilityIdentifier("rawConfigurationReset")
           .speakTooltip("Fill the editor with default values. Nothing is saved until you apply.")
@@ -55,9 +69,10 @@ struct RawConfigurationEditorView: View {
           .accessibilityIdentifier("rawConfigurationApply")
       }
     }
+    .disabled(loading)
     .padding(20)
     .frame(minWidth: 640, minHeight: 520)
-    .task { await reload() }
+    .task { if !draft.hasUnsavedChanges { await reload() } }
   }
 
   @ViewBuilder private var issueList: some View {
@@ -97,23 +112,30 @@ struct RawConfigurationEditorView: View {
 
   // MARK: Actions
 
-  private func reload() async {
-    show(await configuration.document())
-  }
-
-  private func show(_ document: SettingsDocument) {
-    guard let data = try? document.encodedJSON(), let json = String(data: data, encoding: .utf8) else { return }
-    text = json
+  private func reload(reverting: Bool = false) async {
+    loading = true
+    defer { loading = false }
+    let saved = await configuration.document()
+    do {
+      try draft.reload(saved)
+      if reverting { report(errors: [], warnings: [], status: "Reloaded saved settings.") }
+    } catch {
+      report(errors: [], warnings: [], status: "Could not reload settings: \(error.localizedDescription)")
+    }
   }
 
   private func resetToDefaults() {
-    show(configuration.defaultsDocument())
-    report(errors: [], warnings: [], status: "Defaults loaded. Apply to save them.")
+    do {
+      draft.text = String(decoding: try configuration.defaultsDocument().encodedJSON(), as: UTF8.self)
+      report(errors: [], warnings: [], status: "Defaults loaded. Apply to save them.")
+    } catch {
+      report(errors: [], warnings: [], status: error.localizedDescription)
+    }
   }
 
   /// Parses and validates the editor's text, reporting every issue.
   private func validate() -> (SettingsDocument, SettingsValidationReport)? {
-    switch SettingsDocument.parse(Data(text.utf8)) {
+    switch SettingsDocument.parse(Data(draft.text.utf8)) {
     case .failure(let error):
       report(errors: error.issues, warnings: [], status: "The configuration is not valid.")
       return nil
@@ -149,7 +171,7 @@ struct RawConfigurationEditorView: View {
     panel.allowsMultipleSelection = false
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
-      text = try String(contentsOf: url, encoding: .utf8)
+      draft.text = try String(contentsOf: url, encoding: .utf8)
       _ = validate()
     } catch {
       report(errors: [], warnings: [], status: "Could not read \(url.lastPathComponent).")
@@ -157,7 +179,7 @@ struct RawConfigurationEditorView: View {
   }
 
   private func exportFile() {
-    guard case .success(let document) = SettingsDocument.parse(Data(text.utf8)) else {
+    guard case .success(let document) = SettingsDocument.parse(Data(draft.text.utf8)) else {
       _ = validate()
       return
     }

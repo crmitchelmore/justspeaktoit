@@ -1,5 +1,20 @@
 import Foundation
 
+/// Imported text and defaults are drafts, not a new baseline for Revert.
+public struct SettingsDocumentDraft: Sendable {
+    public var text = ""
+    private var savedText = ""
+
+    public init() {}
+
+    public var hasUnsavedChanges: Bool { text != savedText }
+
+    public mutating func reload(_ saved: SettingsDocument) throws {
+        savedText = String(decoding: try saved.encodedJSON(), as: UTF8.self)
+        text = savedText
+    }
+}
+
 /// One problem with a raw configuration, at a JSON path such as
 /// `settings.ttsSpeed`.
 public struct SettingsIssue: Codable, Hashable, Sendable {

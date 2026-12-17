@@ -3,6 +3,19 @@ import XCTest
 
 /// The shared raw-configuration schema, document format and validator (#1546).
 final class SettingsConfigurationTests: XCTestCase {
+    func testRevert_discardInvalidDraftAndReadLatestSavedSettings() throws {
+        var draft = SettingsDocumentDraft()
+        try draft.reload(SettingsDocument(settings: ["ttsSpeed": .double(1)]))
+        let original = draft.text
+        draft.text = "{"
+        XCTAssertTrue(draft.hasUnsavedChanges)
+        let latest = SettingsDocument(settings: ["ttsSpeed": .double(1.2)])
+        try draft.reload(latest)
+        XCTAssertFalse(draft.hasUnsavedChanges)
+        XCTAssertNotEqual(draft.text, original)
+        XCTAssertEqual(try SettingsDocument.parse(Data(draft.text.utf8)).get(), latest)
+    }
+
     private typealias JSONValue = AnyCodable.JSONValue
 
     /// Every field's default, as the current value, so read-only fields are satisfied.

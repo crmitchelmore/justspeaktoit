@@ -85,6 +85,9 @@ public struct CLIUsageError: Error, Equatable {
 /// Deliberately dependency-free: the CLI must stay a thin binary that ships in
 /// the app bundle and via Homebrew without adding packages to the app graph.
 public enum CommandLineParser {
+    private static let awaitTimeoutHelp =
+        "--timeout must be positive and at most \(Int(AutomationLimits.maxAwaitTimeout)) seconds."
+
     public static let usage = """
     speak — automation CLI for Just Speak To It
 
@@ -107,9 +110,10 @@ public enum CommandLineParser {
     COMMANDS
       transcribe   Transcribe an audio file with the app's configured provider.
       await        Await one identified active local Mac capture; never starts recording.
+                   \(Self.awaitTimeoutHelp)
       listen       Start a dictation session in the running app.
       stop         Stop the active dictation session and print the transcript.
-      history      Print the most recent transcriptions (default 10).
+      history      Print the most recent transcriptions (default \(AutomationLimits.defaultHistoryLimit)).
       say          Speak text aloud, or save it as audio with -o (.wav, .mp3 or .m4a).
                    Text comes from the arguments, -f <file>, or standard input.
                    Uses the app's Voice settings; each flag overrides one setting
@@ -187,13 +191,18 @@ public enum CommandLineParser {
             }
             var plan = CLIPlan(command: command)
             try self.rejectPositional(&plan, arguments: remaining, allowed: self.options[command] ?? [], verb: verb)
-            if plan.command == .awaitTranscript {
-                do { _ = try plan.request().validated() } catch {
-                    throw CLIUsageError(
-                        message: "await requires a capture UUID, optional History UUID, and timeout > 0 through 600.")
-                }
+            if command == .awaitTranscript, let invalid = plan.request().invalidAwaitArgument {
+                throw CLIUsageError(message: self.awaitError(for: invalid))
             }
             return .run(plan)
+        }
+    }
+
+    private static func awaitError(for argument: AutomationRequest.AwaitArgument) -> String {
+        switch argument {
+        case .captureID: "--capture-id is required and must be a capture UUID."
+        case .sinceID: "--since-id must be a History UUID."
+        case .timeout: self.awaitTimeoutHelp
         }
     }
 

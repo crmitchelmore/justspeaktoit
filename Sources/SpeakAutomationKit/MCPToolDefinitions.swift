@@ -10,7 +10,9 @@ extension MCPRequestHandler {
                 "properties": [
                     "capture_id": ["type": "string", "format": "uuid"],
                     "since_id": ["type": "string", "format": "uuid"],
-                    "timeout_seconds": ["type": "number", "exclusiveMinimum": 0, "maximum": 600]
+                    "timeout_seconds": [
+                        "type": "number", "exclusiveMinimum": 0, "maximum": .double(AutomationLimits.maxAwaitTimeout)
+                    ]
                 ],
                 "required": ["capture_id"]
             ]

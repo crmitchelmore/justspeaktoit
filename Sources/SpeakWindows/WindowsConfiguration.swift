@@ -41,6 +41,9 @@ extension WindowsNative {
         ) {
             throw WindowsNativeError(message: configurationFailure(failed))
         }
+        try DesktopNativeBindings.configureCleanupPromptPreview(
+            outputLanguage: await holder.controller.postProcessingOptions().outputLanguage
+        )
         guard await configureActionShortcuts(holder) else {
             throw WindowsNativeError(message: "Could not configure keyboard shortcuts.")
         }

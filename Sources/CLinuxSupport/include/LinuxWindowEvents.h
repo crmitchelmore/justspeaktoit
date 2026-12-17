@@ -35,7 +35,8 @@ enum {
     JSTI_EVENT_SHORTCUT_STYLE = 32,    /* index: 0 press, 1 hold, 2 double-tap, 3 hold and double-tap */
     /* Apply in Post-processing. index: full-catalog model index, or -1 - index when
      * disabled; text: percent-encoded prompt<TAB>percent-encoded new key<TAB>
-     * directives 0/1<TAB>context tags 0/1. Local sends no key. */
+     * directives 0/1<TAB>context tags 0/1<TAB>prompt edited 0/1.
+     * Only an edited empty prompt clears the saved prompt. Local sends no key. */
     JSTI_EVENT_POST_PROCESSING = 33,
     /* Apply in Azure Speech resource. text: the endpoint as typed ("" clears). */
     JSTI_EVENT_AZURE_RESOURCE = 34,

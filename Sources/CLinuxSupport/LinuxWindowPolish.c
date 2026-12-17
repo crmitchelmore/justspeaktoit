@@ -25,6 +25,42 @@ gchar *polish_prompt_text(void) {
     return gtk_text_buffer_get_text(buffer, &first, &last, FALSE);
 }
 
+static int32_t receive_prompt_preview(const char *text, void *context) {
+    if (text == NULL || !g_utf8_validate(text, -1, NULL)) return -1;
+    gtk_text_buffer_set_text(GTK_TEXT_BUFFER(context), text, -1);
+    return 0;
+}
+
+static void update_prompt_preview(void) {
+    PolishPage *page = polish_page();
+    if (ui.suppress || page->polish_render == NULL) return;
+    GtkTextBuffer *preview = gtk_text_view_get_buffer(page->polish_preview);
+    gint32 selected = polish_selected_model();
+    if (selected < 0) {
+        gtk_text_buffer_set_text(preview, "", -1);
+        return;
+    }
+    gchar *prompt = polish_prompt_text();
+    if (strlen(prompt) > 65535) {
+        gtk_text_buffer_set_text(preview, "Instructions must be at most 65535 UTF-8 bytes.", -1);
+    } else if (page->polish_render(prompt, page->polish_output_language, selected == page->polish_local_index,
+            adw_switch_row_get_active(page->polish_directives_row), adw_switch_row_get_active(page->polish_tags_row),
+            receive_prompt_preview, preview) != 0) {
+        gtk_text_buffer_set_text(preview, "Could not display the cleanup prompt preview.", -1);
+    }
+    g_free(prompt);
+}
+
+static void on_prompt_changed(GtkTextBuffer *buffer, gpointer data) {
+    (void)buffer; (void)data;
+    update_prompt_preview();
+}
+
+static void on_context_changed(GObject *object, GParamSpec *spec, gpointer data) {
+    (void)object; (void)spec; (void)data;
+    update_prompt_preview();
+}
+
 static void polish_update_model_controls(void) {
     guint location = adw_combo_row_get_selected(polish_page()->polish_location_row);
     gint32 selected = polish_selected_model();
@@ -41,7 +77,7 @@ static void polish_update_model_controls(void) {
         : local ? "Runs privately in process. A verified GGUF model and pinned native runtime are required; no cloud or rules fallback."
         : "When enabled, transcript text and custom instructions are sent to OpenRouter. Charges may apply.");
     gtk_widget_set_sensitive(GTK_WIDGET(polish_page()->polish_model_row), location <= 1);
-    gtk_widget_set_sensitive(GTK_WIDGET(polish_page()->polish_prompt_row), instructions);
+    gtk_widget_set_sensitive(GTK_WIDGET(polish_page()->polish_prompt_row), available && location <= 1);
     gtk_widget_set_sensitive(GTK_WIDGET(polish_page()->polish_key_row), available && location == 1);
     gtk_widget_set_sensitive(GTK_WIDGET(polish_page()->polish_directives_row), instructions);
     gtk_widget_set_sensitive(GTK_WIDGET(polish_page()->polish_tags_row), instructions);
@@ -87,6 +123,7 @@ void polish_select_location(gint32 desired, gboolean choose_first) {
     }
     polish_update_model_controls();
     ui.suppress = suppressed;
+    update_prompt_preview();
 }
 
 void on_polish_location(GObject *object, GParamSpec *spec, gpointer data) {
@@ -104,6 +141,7 @@ void on_polish_model(GObject *object, GParamSpec *spec, gpointer data) {
         else polish_page()->polish_remote_selected = selected;
     }
     polish_update_model_controls();
+    update_prompt_preview();
 }
 
 /* A chosen OpenRouter model is a Remote choice; Apply saves it like any other. */
@@ -152,14 +190,59 @@ void on_polish_apply(GtkButton *button, gpointer data) {
     g_free(raw_prompt);
     gchar *key = g_uri_escape_string(location == 1
         ? gtk_editable_get_text(GTK_EDITABLE(polish_page()->polish_key_row)) : "", NULL, TRUE);
-    gchar *text = g_strdup_printf("%s\t%s\t%d\t%d", prompt, key,
+    GtkTextBuffer *editor = gtk_text_view_get_buffer(polish_page()->polish_prompt_row);
+    gchar *text = g_strdup_printf("%s\t%s\t%d\t%d\t%d", prompt, key,
         adw_switch_row_get_active(polish_page()->polish_directives_row) ? 1 : 0,
-        adw_switch_row_get_active(polish_page()->polish_tags_row) ? 1 : 0);
+        adw_switch_row_get_active(polish_page()->polish_tags_row) ? 1 : 0,
+        gtk_text_buffer_get_modified(editor) ? 1 : 0);
     emit(JSTI_EVENT_POST_PROCESSING, text, index);
     g_free(text);
     g_free(prompt);
     g_free(key);
     gtk_editable_set_text(GTK_EDITABLE(polish_page()->polish_key_row), "");
+}
+
+static GtkTextView *polish_text_view(GtkBox *box, const char *name, gboolean editable) {
+    GtkTextView *view = GTK_TEXT_VIEW(gtk_text_view_new());
+    gtk_widget_set_name(GTK_WIDGET(view), name);
+    gtk_text_view_set_editable(view, editable);
+    gtk_text_view_set_accepts_tab(view, FALSE);
+    gtk_text_view_set_wrap_mode(view, GTK_WRAP_WORD_CHAR);
+    gtk_text_view_set_top_margin(view, 10);
+    gtk_text_view_set_bottom_margin(view, 10);
+    gtk_text_view_set_left_margin(view, 10);
+    gtk_text_view_set_right_margin(view, 10);
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(scroll), editable ? 140 : 200);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), GTK_WIDGET(view));
+    gtk_box_append(box, scroll);
+    return view;
+}
+
+static void add_prompt_editor(GtkWidget *polish) {
+    // AdwPreferencesGroup sorts rows above other children. Keep both labels and views together.
+    GtkBox *box = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL, 6));
+    adw_preferences_group_add(ADW_PREFERENCES_GROUP(polish), GTK_WIDGET(box));
+    GtkWidget *prompt_label = gtk_label_new("Custom system instructions (optional)");
+    gtk_label_set_xalign(GTK_LABEL(prompt_label), 0);
+    gtk_box_append(box, prompt_label);
+    PolishPage *page = polish_page();
+    page->polish_prompt_row = polish_text_view(box, "postProcessingSystemPrompt", TRUE);
+    gtk_accessible_update_property(GTK_ACCESSIBLE(page->polish_prompt_row),
+        GTK_ACCESSIBLE_PROPERTY_LABEL, "Custom system instructions", -1);
+    page->polish_preview_heading = GTK_LABEL(gtk_label_new(NULL));
+    gtk_label_set_xalign(page->polish_preview_heading, 0);
+    gtk_widget_add_css_class(GTK_WIDGET(page->polish_preview_heading), "heading");
+    gtk_box_append(box, GTK_WIDGET(page->polish_preview_heading));
+    page->polish_preview = polish_text_view(box, "postProcessingPromptPreview", FALSE);
+    page->polish_preview_explanation = GTK_LABEL(gtk_label_new(NULL));
+    gtk_label_set_xalign(page->polish_preview_explanation, 0);
+    gtk_label_set_wrap(page->polish_preview_explanation, TRUE);
+    gtk_widget_add_css_class(GTK_WIDGET(page->polish_preview_explanation), "dim-label");
+    gtk_box_append(box, GTK_WIDGET(page->polish_preview_explanation));
+    g_signal_connect(gtk_text_view_get_buffer(page->polish_prompt_row), "changed", G_CALLBACK(on_prompt_changed), NULL);
+    g_signal_connect(page->polish_directives_row, "notify::active", G_CALLBACK(on_context_changed), NULL);
+    g_signal_connect(page->polish_tags_row, "notify::active", G_CALLBACK(on_context_changed), NULL);
 }
 
 GtkWidget *build_post_processing(void) {
@@ -212,21 +295,7 @@ GtkWidget *build_post_processing(void) {
     adw_action_row_set_subtitle(ADW_ACTION_ROW(polish_page()->polish_tags_row),
         "Use saved context tags with downloaded or remote language models.");
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(polish), GTK_WIDGET(polish_page()->polish_tags_row));
-    GtkWidget *prompt_label = gtk_label_new("Custom system instructions (optional)");
-    gtk_label_set_xalign(GTK_LABEL(prompt_label), 0);
-    adw_preferences_group_add(ADW_PREFERENCES_GROUP(polish), prompt_label);
-    polish_page()->polish_prompt_row = GTK_TEXT_VIEW(gtk_text_view_new());
-    gtk_text_view_set_wrap_mode(polish_page()->polish_prompt_row, GTK_WRAP_WORD_CHAR);
-    gtk_text_view_set_top_margin(polish_page()->polish_prompt_row, 10);
-    gtk_text_view_set_bottom_margin(polish_page()->polish_prompt_row, 10);
-    gtk_text_view_set_left_margin(polish_page()->polish_prompt_row, 10);
-    gtk_text_view_set_right_margin(polish_page()->polish_prompt_row, 10);
-    gtk_accessible_update_property(GTK_ACCESSIBLE(polish_page()->polish_prompt_row),
-        GTK_ACCESSIBLE_PROPERTY_LABEL, "Custom system instructions", -1);
-    GtkWidget *prompt_scroll = gtk_scrolled_window_new();
-    gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(prompt_scroll), 140);
-    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(prompt_scroll), GTK_WIDGET(polish_page()->polish_prompt_row));
-    adw_preferences_group_add(ADW_PREFERENCES_GROUP(polish), prompt_scroll);
+    add_prompt_editor(polish);
     polish_page()->polish_key_row = ADW_PASSWORD_ENTRY_ROW(adw_password_entry_row_new());
     adw_preferences_row_set_title(ADW_PREFERENCES_ROW(polish_page()->polish_key_row), "New key for the selected model's provider (leave empty to keep)");
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(polish), GTK_WIDGET(polish_page()->polish_key_row));
@@ -278,9 +347,50 @@ void polish_apply(gpointer pointer) {
     adw_switch_row_set_active(polish_page()->polish_row, polish->enabled);
     adw_switch_row_set_active(polish_page()->polish_directives_row, polish->include_directives);
     adw_switch_row_set_active(polish_page()->polish_tags_row, polish->include_tags);
-    gtk_text_buffer_set_text(gtk_text_view_get_buffer(polish_page()->polish_prompt_row),
-        polish->prompt != NULL ? polish->prompt : "", -1);
+    GtkTextBuffer *editor = gtk_text_view_get_buffer(polish_page()->polish_prompt_row);
+    gtk_text_buffer_set_text(editor, polish->prompt != NULL ? polish->prompt : "", -1);
+    gtk_text_buffer_set_modified(editor, FALSE);
     ui.suppress = suppressed;
+    update_prompt_preview();
+}
+
+typedef struct {
+    gchar *title, *explanation, *language;
+    JSTICleanupPromptRender render;
+} PromptPreview;
+
+static void prompt_preview_free(gpointer pointer) {
+    PromptPreview *preview = pointer;
+    g_free(preview->title);
+    g_free(preview->explanation);
+    g_free(preview->language);
+    g_free(preview);
+}
+
+static void prompt_preview_apply(gpointer pointer) {
+    PromptPreview *preview = pointer;
+    PolishPage *page = polish_page();
+    gtk_label_set_text(page->polish_preview_heading, preview->title);
+    gtk_label_set_text(page->polish_preview_explanation, preview->explanation);
+    gtk_accessible_update_property(GTK_ACCESSIBLE(page->polish_preview),
+        GTK_ACCESSIBLE_PROPERTY_LABEL, preview->title, GTK_ACCESSIBLE_PROPERTY_DESCRIPTION, preview->explanation, -1);
+    g_free(page->polish_output_language);
+    page->polish_output_language = g_steal_pointer(&preview->language);
+    page->polish_render = preview->render;
+    update_prompt_preview();
+}
+
+int32_t jsti_window_set_cleanup_prompt_preview(
+    const char *title, const char *explanation, const char *output_language, JSTICleanupPromptRender render) {
+    if (title == NULL || !*title || !g_utf8_validate(title, -1, NULL) ||
+        explanation == NULL || !*explanation || !g_utf8_validate(explanation, -1, NULL) ||
+        output_language == NULL || !g_utf8_validate(output_language, -1, NULL) || render == NULL) return -1;
+    PromptPreview *preview = g_new0(PromptPreview, 1);
+    preview->title = g_strdup(title);
+    preview->explanation = g_strdup(explanation);
+    preview->language = g_strdup(output_language);
+    preview->render = render;
+    return post(prompt_preview_apply, preview, prompt_preview_free);
 }
 
 void cleanup_sources_apply(gpointer pointer) {
@@ -344,6 +454,8 @@ int32_t jsti_window_set_post_processing_enabled(int32_t enabled) {
 
 /* The run is over: the catalogue and choices go with it. */
 void polish_page_close(void) {
+    polish_page()->polish_render = NULL;
+    g_clear_pointer(&polish_page()->polish_output_language, g_free);
     g_clear_pointer(&polish_page()->polish_catalog, g_ptr_array_unref);
     g_clear_pointer(&polish_page()->polish_slots, g_array_unref);
     g_clear_pointer(&polish_page()->polish_local_notice, g_free);

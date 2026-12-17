@@ -23,7 +23,7 @@ extension DesktopHostController {
 
     // swiftlint:disable:next cyclomatic_complexity
     package func savePostProcessing(
-        enabled: Bool, modelIdentifier model: String, prompt: String, key: String,
+        enabled: Bool, modelIdentifier model: String, prompt: String?, key: String,
         includeLexiconDirectives: Bool? = nil, includeContextTags: Bool? = nil
     ) async {
         guard !closed, !Task.isCancelled else { return }
@@ -34,20 +34,21 @@ extension DesktopHostController {
             guard mode != .localLLM || localCleanup != nil else {
                 throw LocalLLMError.runtimeUnavailable("This host has no downloaded-model cleanup adapter.")
             }
-            var options = settings.postProcessing ?? .init()
-            options.mode = enabled ? mode : .disabled
-            options.modelIdentifier = model
-            if let includeLexiconDirectives { options.includeLexiconDirectives = includeLexiconDirectives }
-            if let includeContextTags { options.includeContextTags = includeContextTags }
-            if mode == .remote || mode == .localLLM {
-                options.customPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : prompt
-                if mode == .remote { options.lastRemoteModelIdentifier = model }
-            }
             let typed = key.trimmingCharacters(in: .whitespacesAndNewlines)
             if mode == .remote, !typed.isEmpty {
                 try await savePostProcessingKey(typed, for: model)
                 guard !closed, !Task.isCancelled else { return }
             }
+            var options = settings.postProcessing ?? .init()
+            options.mode = enabled ? mode : .disabled
+            options.modelIdentifier = model
+            if let includeLexiconDirectives { options.includeLexiconDirectives = includeLexiconDirectives }
+            if let includeContextTags { options.includeContextTags = includeContextTags }
+            // A nil prompt keeps the latest instructions; an explicit blank clears them.
+            if let prompt {
+                options.customPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : prompt
+            }
+            if mode == .remote { options.lastRemoteModelIdentifier = model }
             var changed = settings
             changed.postProcessing = options
             if let configuration = changed.configuration {

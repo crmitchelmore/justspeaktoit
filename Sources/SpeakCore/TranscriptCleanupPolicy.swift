@@ -36,6 +36,39 @@ public enum TranscriptCleanupPolicy {
     plus any output language, personal lexicon and context parts. Edit the prompt above, not this preview.
     """
 
+    public static let builtInRulesPreview = """
+    The built-in rules cleaner does not send a prompt.
+
+    It runs deterministic local cleanup rules on the raw transcript. Lexicon directives and context tags apply to \
+    remote models and downloaded local LLMs only.
+    """
+
+    /// A recording's corrections and tags aren't known in Settings. Show where they can enter the real prompt.
+    public static func previewSystemPrompt(
+        customBasePrompt: String, outputLanguage: String?, lexiconRuleCount: Int? = nil,
+        includeLexiconDirectives: Bool, includeContextTags: Bool
+    ) -> String {
+        let example = lexiconRuleCount.map { "[Example: \($0) active correction rules will be inserted here]" }
+            ?? "[Matching correction rules will be inserted here]"
+        return systemPrompt(
+            customBasePrompt: customBasePrompt, outputLanguage: outputLanguage,
+            lexiconDirectives: includeLexiconDirectives ? [example] : [],
+            lexiconContextTags: includeContextTags ? ["[Active context tags will be inserted here]"] : []
+        )
+    }
+
+    public static func previewMessages(systemPrompt: String) -> String {
+        """
+        System prompt:
+
+        \(systemPrompt)
+
+        User message preview:
+
+        \(userMessage(transcript: "{{RAW_TRANSCRIPT}}"))
+        """
+    }
+
     /// The last section of a prompt built on the built-in instructions.
     static let builtInPromptClosing =
         "The hard constraints are always authoritative. Return only the cleaned transcript text."

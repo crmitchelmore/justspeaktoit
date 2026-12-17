@@ -19,7 +19,8 @@ extension DesktopHostController {
         guard !closed, !voiceCredentials.providerEdits.stopped, !Task.isCancelled else { return }
         let operation: @Sendable () async -> Void = {
             await self.savePostProcessing(
-                enabled: enabled, modelIdentifier: modelIdentifier, prompt: fields.prompt, key: fields.key,
+                enabled: enabled, modelIdentifier: modelIdentifier,
+                prompt: fields.promptEdited ? fields.prompt : nil, key: fields.key,
                 includeLexiconDirectives: fields.includeLexiconDirectives,
                 includeContextTags: fields.includeContextTags
             )

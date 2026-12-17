@@ -61,18 +61,6 @@ int unanswered = 0, discard = 0;
 
 using jsti::chrome::scale;
 
-// The EDIT control needs CRLF; the host speaks LF.
-std::wstring editLines(const std::wstring &text) {
-    std::wstring result;
-    result.reserve(text.size() + text.size() / 16);
-    for (wchar_t character : text) {
-        if (character == L'\r') continue;
-        if (character == L'\n') result += L'\r';
-        result += character;
-    }
-    return result;
-}
-
 std::wstring hostLines(std::wstring text) {
     std::wstring result;
     result.reserve(text.size());
@@ -142,11 +130,11 @@ void updateEnabled(HWND window, const Dialog &dialog) {
 
 void show(HWND window, Dialog &dialog, const Outcome &outcome) {
     if (outcome.hasText) {
-        SetDlgItemTextW(window, editorID, editLines(outcome.text).c_str());
+        SetDlgItemTextW(window, editorID, jsti::editLines(outcome.text).c_str());
         dialog.loaded = true;
     }
     SetDlgItemTextW(window, statusID, outcome.status.c_str());
-    SetDlgItemTextW(window, issuesID, editLines(outcome.issues).c_str());
+    SetDlgItemTextW(window, issuesID, jsti::editLines(outcome.issues).c_str());
     layout(window);
     updateEnabled(window, dialog);
     const std::wstring &spoken = outcome.announcement.empty() ? outcome.status : outcome.announcement;

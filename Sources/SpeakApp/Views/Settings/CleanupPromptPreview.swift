@@ -19,25 +19,15 @@ enum CleanupPromptPreview {
     includeContextTags: Bool
   ) -> String {
     if PostProcessingManager.isBuiltInLocalPostProcessingModel(model) {
-      return """
-      The built-in rules cleaner does not send a prompt.
-
-      It runs deterministic local cleanup rules on the raw transcript. Lexicon directives and context tags apply to \
-      remote models and downloaded local LLMs only.
-      """
+      return TranscriptCleanupPolicy.builtInRulesPreview
     }
 
-    let language = PostProcessingPromptBuilder.outputLanguage(outputLanguage) ?? ""
-
-    let effectiveSystemPrompt = TranscriptCleanupPolicy.systemPrompt(
+    let effectiveSystemPrompt = TranscriptCleanupPolicy.previewSystemPrompt(
       customBasePrompt: customPrompt,
-      outputLanguage: language,
-      lexiconDirectives: includeLexiconDirectives
-        ? ["[Example: \(lexiconRuleCount) active correction rules will be inserted here]"]
-        : [],
-      lexiconContextTags: includeContextTags
-        ? ["Tags will be inserted based on active app context"]
-        : []
+      outputLanguage: PostProcessingPromptBuilder.outputLanguage(outputLanguage),
+      lexiconRuleCount: lexiconRuleCount,
+      includeLexiconDirectives: includeLexiconDirectives,
+      includeContextTags: includeContextTags
     )
 
     if PostProcessingManager.isDownloadedLocalPostProcessingModel(model) {
@@ -53,14 +43,6 @@ enum CleanupPromptPreview {
       """
     }
 
-    return """
-    System prompt:
-
-    \(effectiveSystemPrompt)
-
-    User message preview:
-
-    \(TranscriptCleanupPolicy.userMessage(transcript: "{{RAW_TRANSCRIPT}}"))
-    """
+    return TranscriptCleanupPolicy.previewMessages(systemPrompt: effectiveSystemPrompt)
   }
 }

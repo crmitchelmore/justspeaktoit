@@ -10,7 +10,13 @@ bool jsti_show_openrouter_browser(HWND owner, int32_t purpose, int32_t selected,
 namespace {
 enum SettingControl {
     enabledID = 300, modelID, promptID, keyID, warningID, modelLabelID, promptLabelID, keyLabelID,
-    locationLabelID, locationID, directivesID, tagsID, manageID, modeLabelID, browseID
+    locationLabelID, locationID, directivesID, tagsID, manageID, modeLabelID, browseID,
+    previewLabelID, previewID, previewExplanationID
+};
+struct PromptPreview {
+    std::wstring title, explanation;
+    std::string language;
+    JSTICleanupPromptRender render = nullptr;
 };
 struct Configuration {
     std::vector<std::wstring> models;
@@ -28,9 +34,11 @@ struct Configuration {
 };
 std::mutex configurationMutex;
 Configuration configuration;
+PromptPreview previewConfiguration;
 
 struct SettingsDialog {
     Configuration config;
+    PromptPreview preview;
     HFONT font = nullptr;
     std::vector<HWND> controls;
     int remoteSelected = -1;
@@ -38,6 +46,8 @@ struct SettingsDialog {
 };
 
 using jsti::chrome::scale;
+
+std::wstring controlText(HWND window, int id);
 
 size_t remoteBoundary(const Configuration &config) {
     return std::min(config.remoteCount == SIZE_MAX
@@ -48,33 +58,72 @@ size_t remoteBoundary(const Configuration &config) {
 void layout(HWND window) {
     RECT bounds{};
     GetClientRect(window, &bounds);
-    const int margin = scale(window, 20), gap = scale(window, 10), row = scale(window, 32);
+    auto at = [&](int value) { return scale(window, value); };
+    const int margin = at(16), gap = at(8), row = at(32);
     const int width = static_cast<int>(bounds.right) - 2 * margin;
     auto move = [&](int id, int top, int height) { MoveWindow(GetDlgItem(window, id), margin, top, width, height, TRUE); };
-    move(enabledID, margin, row);
-    move(locationLabelID, scale(window, 58), scale(window, 22));
-    move(locationID, scale(window, 84), scale(window, 180));
-    move(modeLabelID, scale(window, 126), scale(window, 22));
-    move(warningID, scale(window, 154), scale(window, 48));
-    move(modelLabelID, scale(window, 210), scale(window, 22));
-    move(modelID, scale(window, 236), scale(window, 260));
+    auto pair = [&](int left, int right, int split, int top, int height) {
+        MoveWindow(GetDlgItem(window, left), margin, top, split, height, TRUE);
+        MoveWindow(GetDlgItem(window, right), margin + split + gap, top, width - split - gap, height, TRUE);
+    };
+    move(enabledID, at(10), row);
+    pair(locationLabelID, modelLabelID, at(150), at(46), at(22));
+    pair(locationID, modelID, at(150), at(70), at(260));
     // Manage (Local) and Browse OpenRouter models (Remote) share a row; one is shown.
-    move(manageID, scale(window, 274), row);
-    move(browseID, scale(window, 274), row);
-    move(directivesID, scale(window, 316), row);
-    move(tagsID, scale(window, 356), row);
-    move(promptLabelID, scale(window, 398), scale(window, 22));
+    move(manageID, at(104), row);
+    move(browseID, at(104), row);
+    move(modeLabelID, at(142), at(22));
+    move(warningID, at(166), at(60));
+    pair(directivesID, tagsID, (width - gap) / 2, at(226), row);
+    move(promptLabelID, at(262), at(22));
     const int bottom = static_cast<int>(bounds.bottom);
-    const int promptHeight = std::max(scale(window, 100), bottom - scale(window, 588));
-    move(promptID, scale(window, 424), promptHeight);
-    const int keyTop = scale(window, 424) + promptHeight + gap;
-    move(keyLabelID, keyTop, scale(window, 22));
-    move(keyID, keyTop + scale(window, 26), row);
-    const int buttonWidth = scale(window, 100);
+    const int keyTop = bottom - margin - 2 * row - gap - at(24);
+    move(keyLabelID, keyTop, at(22));
+    move(keyID, keyTop + at(24), row);
+    const HDC dc = GetDC(window);
+    const int explanationHeight = dc ? jsti::chrome::measure(dc, controlText(window, previewExplanationID),
+        width, jsti::chrome::Font::body, GetDpiForWindow(window)) + at(4) : at(60);
+    if (dc) ReleaseDC(window, dc);
+    const bool remote = SendDlgItemMessageW(window, locationID, CB_GETCURSEL, 0, 0) == 1;
+    const int explanationTop = (remote ? keyTop : bottom - margin - row) - gap - explanationHeight;
+    const int promptTop = at(286);
+    const int textSpace = explanationTop - promptTop - 2 * gap - at(24);
+    const int promptHeight = textSpace * 2 / 5;
+    move(promptID, promptTop, promptHeight);
+    const int titleTop = promptTop + promptHeight + gap;
+    move(previewLabelID, titleTop, at(22));
+    move(previewID, titleTop + at(24), textSpace - promptHeight);
+    move(previewExplanationID, explanationTop, explanationHeight);
+    const int buttonWidth = at(100);
     MoveWindow(GetDlgItem(window, IDOK), static_cast<int>(bounds.right) - margin - 2 * buttonWidth - gap,
         bottom - margin - row, buttonWidth, row, TRUE);
     MoveWindow(GetDlgItem(window, IDCANCEL), static_cast<int>(bounds.right) - margin - buttonWidth,
         bottom - margin - row, buttonWidth, row, TRUE);
+}
+
+int32_t receivePromptPreview(const char *text, void *context) {
+    try {
+        std::wstring preview;
+        if (!jsti::wide(text, preview)) return -1;
+        return SetWindowTextW(static_cast<HWND>(context), jsti::editLines(preview).c_str()) ? 0 : -1;
+    } catch (const std::exception &) { return -1; }
+}
+
+void updatePromptPreview(HWND window, const SettingsDialog &dialog) {
+    const HWND preview = GetDlgItem(window, previewID);
+    if (!preview) return;
+    if (!IsWindowEnabled(GetDlgItem(window, promptID))) {
+        SetWindowTextW(preview, L"");
+        return;
+    }
+    const LRESULT row = SendDlgItemMessageW(window, modelID, CB_GETCURSEL, 0, 0);
+    const LRESULT selected = SendDlgItemMessageW(window, modelID, CB_GETITEMDATA, row, 0);
+    const auto prompt = jsti::utf8(controlText(window, promptID));
+    if (dialog.preview.render(prompt.c_str(), dialog.preview.language.c_str(), selected == dialog.config.localIndex,
+            IsDlgButtonChecked(window, directivesID) == BST_CHECKED, IsDlgButtonChecked(window, tagsID) == BST_CHECKED,
+            receivePromptPreview, preview) != 0) {
+        SetWindowTextW(preview, L"Could not display the cleanup prompt preview.");
+    }
 }
 
 void updateModelControls(HWND window, const SettingsDialog &dialog) {
@@ -98,7 +147,7 @@ void updateModelControls(HWND window, const SettingsDialog &dialog) {
         : local ? L"Downloaded GGUF models run privately in process. A pinned native runtime and verified model are required. No cloud or rules fallback."
         : L"When enabled, transcript text and your prompt are sent to OpenRouter. This step uses your account and may incur charges.");
     EnableWindow(GetDlgItem(window, modelID), location != CB_ERR);
-    EnableWindow(GetDlgItem(window, promptID), instructions);
+    EnableWindow(GetDlgItem(window, promptID), available && (local || location == 1));
     EnableWindow(GetDlgItem(window, keyID), available && location == 1);
     EnableWindow(GetDlgItem(window, directivesID), instructions);
     EnableWindow(GetDlgItem(window, tagsID), instructions);
@@ -107,6 +156,8 @@ void updateModelControls(HWND window, const SettingsDialog &dialog) {
     ShowWindow(GetDlgItem(window, manageID), local ? SW_SHOW : SW_HIDE);
     ShowWindow(GetDlgItem(window, browseID), location == 1 ? SW_SHOW : SW_HIDE);
     if (location != 1) SetDlgItemTextW(window, keyID, L"");
+    updatePromptPreview(window, dialog);
+    layout(window);
 }
 
 bool selectLocation(HWND window, SettingsDialog &dialog, int selected, bool chooseFirst) {
@@ -137,6 +188,7 @@ bool selectLocation(HWND window, SettingsDialog &dialog, int selected, bool choo
 void refreshFont(HWND window, SettingsDialog &dialog) { jsti::chrome::refreshDialogFont(window, dialog.controls, dialog.font); }
 
 bool createControls(HWND window, SettingsDialog &dialog) {
+    dialog.config.prompt = jsti::editLines(dialog.config.prompt);
     auto add = [&](const wchar_t *kind, const wchar_t *text, DWORD style, int id) {
         HWND control = CreateWindowExW(wcscmp(kind, L"EDIT") == 0 ? WS_EX_CLIENTEDGE : 0, kind, text,
             WS_CHILD | WS_VISIBLE | style, 0, 0, 10, 10, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
@@ -157,6 +209,9 @@ bool createControls(HWND window, SettingsDialog &dialog) {
         add(L"BUTTON", L"Include lexicon context &tags", BS_AUTOCHECKBOX | WS_TABSTOP, tagsID) &&
         add(L"STATIC", L"&Instructions for the model", 0, promptLabelID) &&
         add(L"EDIT", dialog.config.prompt.c_str(), ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL | WS_TABSTOP, promptID) &&
+        add(L"STATIC", dialog.preview.title.c_str(), SS_LEFT | SS_NOPREFIX, previewLabelID) &&
+        add(L"EDIT", L"", ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_TABSTOP, previewID) &&
+        add(L"STATIC", dialog.preview.explanation.c_str(), SS_LEFT | SS_NOPREFIX, previewExplanationID) &&
         add(L"STATIC", L"New API &key for the selected model's provider (leave blank to keep the saved key)", 0, keyLabelID) &&
         add(L"EDIT", L"", ES_PASSWORD | ES_AUTOHSCROLL | WS_TABSTOP, keyID) &&
         add(L"BUTTON", L"&Apply", BS_DEFPUSHBUTTON | WS_TABSTOP, IDOK) &&
@@ -208,15 +263,17 @@ void apply(HWND window, SettingsDialog &dialog) {
         SetDlgItemTextW(window, warningID, L"Choose a post-processing model before applying settings.");
         return;
     }
-    const std::string prompt = jsti::utf8(controlText(window, promptID));
+    const auto draft = controlText(window, promptID);
+    const std::string prompt = jsti::utf8(draft);
     std::wstring secret = location == 1 ? controlText(window, keyID) : std::wstring();
     std::string key = jsti::utf8(secret);
     SetDlgItemTextW(window, keyID, L"");
     if (dialog.config.callback) {
         const int directives = SendDlgItemMessageW(window, directivesID, BM_GETCHECK, 0, 0) == BST_CHECKED ? 1 : 0;
         const int tags = SendDlgItemMessageW(window, tagsID, BM_GETCHECK, 0, 0) == BST_CHECKED ? 1 : 0;
+        // A previous Apply may still be saving when this dialog opens.
         dialog.config.callback(enabled, static_cast<int>(selected), directives, tags,
-            prompt.c_str(), key.c_str(), dialog.config.context);
+            draft == dialog.config.prompt ? nullptr : prompt.c_str(), key.c_str(), dialog.config.context);
     }
     if (!secret.empty()) SecureZeroMemory(&secret[0], secret.size() * sizeof(wchar_t));
     if (!key.empty()) SecureZeroMemory(&key[0], key.size());
@@ -239,6 +296,11 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
         refreshFont(window, *dialog); layout(window); return 0;
     }
     case WM_COMMAND:
+        if ((LOWORD(wparam) == promptID && HIWORD(wparam) == EN_CHANGE) ||
+            ((LOWORD(wparam) == directivesID || LOWORD(wparam) == tagsID) && HIWORD(wparam) == BN_CLICKED)) {
+            updatePromptPreview(window, *dialog);
+            return 0;
+        }
         if (LOWORD(wparam) == locationID && HIWORD(wparam) == CBN_SELCHANGE) {
             const bool local = SendDlgItemMessageW(window, locationID, CB_GETCURSEL, 0, 0) == 0;
             if (!selectLocation(window, *dialog, local ? dialog->localSelected : dialog->remoteSelected, false)) {
@@ -306,6 +368,8 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
 }
 
 HWND createDialog(HWND owner, SettingsDialog &dialog) {
+    { std::lock_guard<std::mutex> lock(configurationMutex); dialog.preview = previewConfiguration; }
+    if (!dialog.preview.render) return nullptr;
     const HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSW type{};
     type.lpfnWndProc = procedure;
@@ -394,6 +458,21 @@ int32_t jsti_window_set_cleanup_sources(size_t remoteCount) {
     return 0;
 }
 
+int32_t jsti_window_set_cleanup_prompt_preview(
+    const char *title, const char *explanation, const char *language, JSTICleanupPromptRender render) {
+    if (!language || !render) return -1;
+    try {
+        PromptPreview updated;
+        if (!jsti::wide(title, updated.title) || updated.title.empty() ||
+            !jsti::wide(explanation, updated.explanation) || updated.explanation.empty()) return -1;
+        updated.language = language;
+        updated.render = render;
+        std::lock_guard<std::mutex> lock(configurationMutex);
+        previewConfiguration = std::move(updated);
+        return 0;
+    } catch (const std::exception &) { return -1; }
+}
+
 static bool localCleanupSourcesSelfTest(HWND owner, std::string &error) {
     struct Applied { int calls = 0; bool matches = false; } applied;
     SettingsDialog dialog;
@@ -403,13 +482,13 @@ static bool localCleanupSourcesSelfTest(HWND owner, std::string &error) {
     dialog.config.rememberedRemoteIndex = 1;
     dialog.config.includeDirectives = false; dialog.config.includeTags = true;
     dialog.config.localNotice = L"Built-in rules ignore custom instructions and context.";
-    dialog.config.prompt = L"One stop after each word.\r\nExact second line.";
+    dialog.config.prompt = L"One stop after each word.\nExact second line.";
     dialog.config.callback = [](int enabled, int selected, int directives, int tags,
                                 const char *prompt, const char *key, void *context) {
         auto &result = *static_cast<Applied *>(context);
         ++result.calls;
         result.matches = enabled == 1 && selected == 4 && directives == 0 && tags == 1
-            && std::string(prompt) == "One stop after each word.\r\nExact second line." && std::string(key).empty();
+            && prompt == nullptr && std::string(key).empty();
     };
     dialog.config.context = &applied;
     HWND window = createDialog(owner, dialog);
@@ -418,13 +497,15 @@ static bool localCleanupSourcesSelfTest(HWND owner, std::string &error) {
         && SendDlgItemMessageW(window, modelID, CB_GETCURSEL, 0, 0) == 2
         && SendDlgItemMessageW(window, modelID, CB_GETITEMDATA, 2, 0) == 4
         && IsWindowEnabled(GetDlgItem(window, promptID)) && IsWindowEnabled(GetDlgItem(window, directivesID))
+        && controlText(window, previewID).find(dialog.config.prompt) != std::wstring::npos
         && controlText(window, modeLabelID) == L"Mode: Finished transcript (local, completed-only)"
         && !(GetWindowLongPtrW(GetDlgItem(window, keyID), GWL_STYLE) & WS_VISIBLE)
         && (GetWindowLongPtrW(GetDlgItem(window, manageID), GWL_STYLE) & WS_VISIBLE)
         && !(GetWindowLongPtrW(GetDlgItem(window, browseID), GWL_STYLE) & WS_VISIBLE);
     SendDlgItemMessageW(window, modelID, CB_SETCURSEL, 0, 0);
     SendMessageW(window, WM_COMMAND, MAKEWPARAM(modelID, CBN_SELCHANGE), 0);
-    okay = okay && !IsWindowEnabled(GetDlgItem(window, promptID)) &&
+    okay = okay && IsWindowEnabled(GetDlgItem(window, promptID)) &&
+        controlText(window, previewID).find(L"does not send a prompt") != std::wstring::npos &&
         !IsWindowEnabled(GetDlgItem(window, directivesID)) && !IsWindowEnabled(GetDlgItem(window, tagsID)) &&
         controlText(window, modeLabelID) == L"Mode: Finished transcript (local, completed-only)" &&
         controlText(window, warningID) == dialog.config.localNotice;
@@ -442,7 +523,9 @@ static bool localCleanupSourcesSelfTest(HWND owner, std::string &error) {
     SendDlgItemMessageW(window, locationID, CB_SETCURSEL, 0, 0);
     SendMessageW(window, WM_COMMAND, MAKEWPARAM(locationID, CBN_SELCHANGE), 0);
     okay = okay && SendDlgItemMessageW(window, modelID, CB_GETCURSEL, 0, 0) == 2 &&
-        IsWindowEnabled(GetDlgItem(window, promptID)) && controlText(window, keyID).empty();
+        IsWindowEnabled(GetDlgItem(window, promptID)) &&
+        controlText(window, promptID) == L"One stop after each word.\r\nExact second line." &&
+        controlText(window, keyID).empty();
     SendMessageW(window, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), 0);
     if (IsWindow(window)) DestroyWindow(window);
     if (!okay || applied.calls != 1 || !applied.matches) {
@@ -477,7 +560,7 @@ bool jsti_settings_self_test(HWND owner, std::string &error) {
                                const char *prompt, const char *key, void *context) {
         auto &result = *static_cast<Applied *>(context);
         result.calls++;
-        result.matches = enabled == 1 && selected == 1 && std::string(prompt) == "Keep caf\xc3\xa9.\r\nDo not add words." &&
+        result.matches = enabled == 1 && selected == 1 && prompt && std::string(prompt) == "Keep caf\xc3\xa9.\r\nDo not add words." &&
             std::string(key) == "synthetic-test-key" && directives == 0 && tags == 1;
     };
     dialog.config.context = &applied;
@@ -488,6 +571,32 @@ bool jsti_settings_self_test(HWND owner, std::string &error) {
     SendDlgItemMessageW(window, directivesID, BM_SETCHECK, BST_UNCHECKED, 0);
     SetDlgItemTextW(window, promptID, L"Keep caf\u00e9.\r\nDo not add words.");
     SetDlgItemTextW(window, keyID, L"synthetic-test-key");
+    SendMessageW(window, WM_COMMAND, MAKEWPARAM(promptID, EN_CHANGE), 0);
+    const HWND preview = GetDlgItem(window, previewID);
+    const std::wstring draft = controlText(window, previewID);
+    RECT editorBounds{}, previewBounds{}, keyBounds{};
+    GetWindowRect(GetDlgItem(window, promptID), &editorBounds);
+    GetWindowRect(preview, &previewBounds);
+    GetWindowRect(GetDlgItem(window, keyLabelID), &keyBounds);
+    if (!(GetWindowLongPtrW(preview, GWL_STYLE) & ES_READONLY) || !jsti::chrome::releasesDialogKeys(preview) ||
+        editorBounds.bottom >= previewBounds.top || previewBounds.top >= previewBounds.bottom ||
+        previewBounds.bottom >= keyBounds.top || draft.find(controlText(window, promptID)) == std::wstring::npos ||
+        draft.find(L"synthetic-test-key") != std::wstring::npos ||
+        draft.find(L"Personal lexicon context (") != std::wstring::npos ||
+        draft.find(L"Personal lexicon context tags (") == std::wstring::npos) {
+        DestroyWindow(window);
+        error = "The read-only preview did not show the draft and selected context below the prompt.";
+        return false;
+    }
+    CheckDlgButton(window, tagsID, BST_UNCHECKED);
+    SendMessageW(window, WM_COMMAND, MAKEWPARAM(tagsID, BN_CLICKED), 0);
+    if (controlText(window, previewID).find(L"Personal lexicon context tags (") != std::wstring::npos) {
+        DestroyWindow(window);
+        error = "The cleanup prompt preview ignored the context switch.";
+        return false;
+    }
+    CheckDlgButton(window, tagsID, BST_CHECKED);
+    SendMessageW(window, WM_COMMAND, MAKEWPARAM(tagsID, BN_CLICKED), 0);
     SendMessageW(window, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), 0);
     if (IsWindow(window)) DestroyWindow(window);
     if (applied.calls != 1 || !applied.matches) {
@@ -503,15 +612,16 @@ bool jsti_settings_self_test(HWND owner, std::string &error) {
                                const char *prompt, const char *key, void *context) {
         auto &result = *static_cast<Applied *>(context);
         result.calls++;
-        result.matches = enabled == 1 && selected == 2 &&
-            std::string(prompt) == "Keep my remote instructions." && std::string(key).empty() &&
+        result.matches = enabled == 1 && selected == 2 && prompt == nullptr && std::string(key).empty() &&
             directives == 1 && tags == 1;
     };
     window = createDialog(owner, dialog);
     if (!window) { error = jsti::systemError("Creating local cleanup settings fixture"); return false; }
     const bool localControls = SendDlgItemMessageW(window, locationID, CB_GETCURSEL, 0, 0) == 0 &&
         SendDlgItemMessageW(window, modelID, CB_GETCOUNT, 0, 0) == 1 &&
-        !IsWindowEnabled(GetDlgItem(window, promptID)) && !IsWindowEnabled(GetDlgItem(window, keyID)) &&
+        IsWindowEnabled(GetDlgItem(window, promptID)) && !IsWindowEnabled(GetDlgItem(window, keyID)) &&
+        controlText(window, previewID).find(L"does not send a prompt") != std::wstring::npos &&
+        controlText(window, previewID).find(dialog.config.prompt) == std::wstring::npos &&
         !IsWindowEnabled(GetDlgItem(window, directivesID)) && !IsWindowEnabled(GetDlgItem(window, tagsID)) &&
         controlText(window, directivesID) == L"Include personal lexicon &directives" &&
         controlText(window, tagsID) == L"Include lexicon context &tags" &&
@@ -524,6 +634,20 @@ bool jsti_settings_self_test(HWND owner, std::string &error) {
     if (!localControls || applied.calls != 1 || !applied.matches) {
         error = "Local cleanup controls or canonical callback selection leaked a remote key.";
         return false;
+    }
+    dialog.controls.clear();
+    dialog.config.callback = [](int, int, int, int, const char *prompt, const char *, void *context) {
+        auto &result = *static_cast<Applied *>(context);
+        result.calls++;
+        result.matches = prompt && !*prompt;
+    };
+    window = createDialog(owner, dialog);
+    if (!window) { error = jsti::systemError("Creating prompt clear fixture"); return false; }
+    SetDlgItemTextW(window, promptID, L"");
+    SendMessageW(window, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), 0);
+    if (IsWindow(window)) DestroyWindow(window);
+    if (applied.calls != 2 || !applied.matches) {
+        error = "Clearing the local rules prompt was mistaken for an unchanged draft."; return false;
     }
     dialog.controls.clear();
     window = createDialog(owner, dialog);

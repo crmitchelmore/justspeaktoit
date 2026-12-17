@@ -91,12 +91,23 @@ extension DesktopPostProcessing {
 
     public struct NativeFields: Sendable {
         public let prompt: String
+        package let promptEdited: Bool
         public let key: String
         public let includeLexiconDirectives: Bool
         public let includeContextTags: Bool
 
         public init(prompt: String, key: String, includeLexiconDirectives: Bool, includeContextTags: Bool) {
+            self.init(
+                prompt: prompt, promptEdited: true, key: key,
+                includeLexiconDirectives: includeLexiconDirectives, includeContextTags: includeContextTags
+            )
+        }
+
+        package init(
+            prompt: String, promptEdited: Bool, key: String, includeLexiconDirectives: Bool, includeContextTags: Bool
+        ) {
             self.prompt = prompt
+            self.promptEdited = promptEdited
             self.key = key
             self.includeLexiconDirectives = includeLexiconDirectives
             self.includeContextTags = includeContextTags

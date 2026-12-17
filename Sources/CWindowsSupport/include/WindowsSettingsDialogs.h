@@ -9,7 +9,8 @@ extern "C" {
 #endif
 
 /* Atomic Apply callback from the native settings dialog, on the UI thread.
- * prompt/new_key are borrowed until return. Empty new_key means keep the saved
+ * prompt/new_key are borrowed until return. A null prompt means unchanged;
+ * an empty prompt clears the saved instructions. Empty new_key keeps the
  * credential; no saved credential is read back into the password field. */
 typedef void (*JSTIPostProcessingCallback)(int enabled, int model_index, int include_directives, int include_tags,
                                           const char *prompt,

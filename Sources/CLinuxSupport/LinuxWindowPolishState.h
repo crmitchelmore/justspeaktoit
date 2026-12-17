@@ -20,6 +20,11 @@ typedef struct PolishPage {
     gint32 polish_local_selected;
     gchar *polish_local_notice;
     GtkTextView *polish_prompt_row;
+    GtkLabel *polish_preview_heading;
+    GtkLabel *polish_preview_explanation;
+    GtkTextView *polish_preview;
+    gchar *polish_output_language;
+    JSTICleanupPromptRender polish_render;
     AdwPasswordEntryRow *polish_key_row;
     AdwSwitchRow *polish_directives_row;
     AdwSwitchRow *polish_tags_row;

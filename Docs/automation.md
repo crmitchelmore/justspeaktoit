@@ -424,18 +424,24 @@ or Homebrew CLI without them answers `Unknown command "say"`.
 
 ### Recipes
 
-Transcribe a voice memo and copy it to the clipboard:
+Print a voice memo's transcript to standard output:
+
+```bash
+speak transcribe memo.m4a
+```
+
+Or copy it to the clipboard (macOS only):
 
 ```bash
 speak transcribe ~/Downloads/memo.m4a | pbcopy
 ```
 
-Dictate a commit message:
+Dictate a commit message and review the transcript before using it:
 
 ```bash
 speak listen
 # ... talk ...
-git commit -m "$(speak stop)"
+speak stop
 ```
 
 Pull the last five transcriptions as JSON:

@@ -316,8 +316,9 @@
     <string name="settings_keep_audio_title">Keep audio when a recording is cancelled</string>
     <string name="settings_keep_audio_note">Cancelled cloud recordings stay in History so you can transcribe them later.</string>
     <string name="settings_history_sync_title">History sync</string>
-    <string name="settings_history_sync_note">Sign in with your Apple Account to sync History with Just Speak to It on your Mac, iPhone, iPad, Windows and Linux devices. Nothing is sent until you sign in.</string>
-    <string name="settings_history_sync_audio_note">Only transcripts and their details sync. Recordings stay on this device.</string>
+    <string name="settings_history_sync_note">Sign in with your Apple Account in the browser to sync History across devices. iCloud can receive original and cleaned transcripts, model and duration, but not audio.</string>
+    <string name="settings_history_sync_sign_out_note">Signing out stops sync and removes the saved sign-in token and its local backup copy. History stays on this device; signing back in with the same account resumes sync.</string>
+    <string name="settings_history_sync_restore_note">Android can restore your iCloud sign-in token through an end-to-end encrypted cloud backup or direct device transfer. Neither includes History or provider keys.</string>
     <string name="settings_history_sync_sign_in">Sign in to iCloud</string>
     <string name="settings_history_sync_sign_out">Sign out</string>
     <string name="settings_history_sync_now">Sync now</string>
@@ -327,7 +328,7 @@
     <string name="settings_history_sync_signing_in">Signing in… Finish in your browser, then come back to the app.</string>
     <string name="settings_history_sync_syncing">Syncing with iCloud…</string>
     <string name="settings_history_sync_waiting">Signed in. History syncs shortly.</string>
-    <string name="settings_history_sync_synced_at">Synced with iCloud on %1$s</string>
+    <string name="settings_history_sync_synced_at">Last successful iCloud sync: %1$s</string>
     <string name="history_sync_problem_sign_in_not_offered">iCloud did not offer a sign-in page. Try again later.</string>
     <string name="history_sync_problem_untrusted_page">iCloud sent a sign-in page that is not from Apple, so it was not opened.</string>
     <string name="history_sync_problem_sign_in_timed_out">Sign-in took too long. Try again.</string>

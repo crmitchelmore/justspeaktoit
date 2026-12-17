@@ -142,14 +142,8 @@ extension HistoryRecord {
         let polished = postProcessedTranscription.map { SpeakerTranscript.renaming(label, to: name, in: $0) }
         guard raw != rawTranscription || polished != postProcessedTranscription else { return nil }
         return Self(
-            id: id, createdAt: createdAt, updatedAt: updatedAt, modelsUsed: modelsUsed, modelUsages: modelUsages,
-            rawTranscription: raw, postProcessedTranscription: polished, recordingDuration: recordingDuration,
-            cost: cost, audioFileURL: audioFileURL, networkExchanges: networkExchanges, events: events,
-            phaseTimestamps: phaseTimestamps, trigger: trigger, personalCorrections: personalCorrections,
-            errors: errors, source: source, postProcessingPrompt: postProcessingPrompt,
-            diagnosticContext: diagnosticContext, latency: latency, desktopHistory: desktopHistory,
-            model: model, wordCount: wordCount, originPlatform: originPlatform, errorMessage: errorMessage,
-            requestContext: requestContext, requestFailure: requestFailure, captureSource: captureSource
+            copying: self, rawTranscription: raw, postProcessedTranscription: polished,
+            errorMessage: errorMessage, updatedAt: updatedAt
         )
     }
 }

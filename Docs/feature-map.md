@@ -97,7 +97,7 @@ The flags live in `Project.swift`; release selection is in
 | F09 | Custom cleanup prompt | Yes | Yes | Yes | Yes | Yes | | |
 | F10 | Browse OpenRouter models picker | Yes | Yes | Yes | Yes | Yes | | Batch and cleanup only; no streaming. Windows and Linux also keep OpenRouter routes in the picker. Apple and Android can clear empty searches. |
 | F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | Linux uses exact executable paths on X11 and manual selection on Wayland. iOS and Android cannot see the frontmost app. |
-| F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections restore the stored spelling's case. The iOS keyboard, Windows, Linux and Android also offer four spoken formatting styles. |
+| F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections restore the stored spelling's case. The iOS keyboard, Windows, Linux and Android also offer four spoken formatting styles. Mac caches only active pronunciation patterns. |
 | F13 | Transcription language selection | Yes | Yes | Yes | Yes | Yes | | |
 | F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | Search ignores case and surrounding whitespace. iOS keeps History in the recorder toolbar and Settings in the sidebar. |
 | F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Includes the entire final local day. Android filters by Cloud model or recognition mode. |
@@ -253,6 +253,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
+- The Mac app drops obsolete compiled expressions on dictionary edits, replacement imports and migration reloads. Other manager callers keep their existing cache policy.
 - **How:** Vocabulary biases recognition (sent as the provider's keyterms or prompt when its catalogue entry accepts one); corrections rewrite final text, and an automatic correction also restores the stored spelling's case when the recogniser already writes the word ("kubernetes" → "Kubernetes"). Limits come from `TranscriptionKeywordPolicy`.
   On Windows, Linux and Android, turn on **Spoken punctuation and lists** and choose **Dictation style** (#1961). Like the iOS keyboard, all four styles interpret English punctuation, lists, addresses and handles locally. Verbatim and Polished keep the resulting punctuation; Casual drops the final period of a short, single sentence; Notes also turns leading Markdown list markers into bullets. Turn formatting off to keep command words literal.
   The switch starts off on these three platforms. Microphone dictation uses the choices at Record on the final text only, before corrections and optional cleanup. Retrying a recording uses the current choices. Never format live previews, clipboard contents, system audio or imported audio. `Sources/SpeakCore/PostProcessing/SpokenTextFormatter.swift` supplies the rules to `Sources/SpeakDesktopHost/Transcription/DesktopHostVoiceCommands.swift` and, via `cloud_catalog.json`, to `android/app/src/main/java/com/justspeaktoit/android/dictation/SpokenTextFormatter.kt`.

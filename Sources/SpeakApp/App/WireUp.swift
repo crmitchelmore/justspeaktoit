@@ -253,7 +253,7 @@ enum WireUp {
     )
     let personalLexiconStore = PersonalLexiconStore(fileManager: fileManager)
     let personalLexicon = PersonalLexiconService(store: personalLexiconStore)
-    let pronunciationManager = PronunciationManager(defaults: defaults)
+    let pronunciationManager = PronunciationManager(defaults: defaults, retention: .activeDictionary)
     let postProcessing = PostProcessingManager(
       client: routedClient, settings: settings, personalLexicon: personalLexicon
     )

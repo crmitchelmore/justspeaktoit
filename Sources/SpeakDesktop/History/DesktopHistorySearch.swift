@@ -61,10 +61,12 @@ public enum DesktopHistorySearch {
     public static func availableModels(
         in records: [DesktopRecordingStore.Record], including identifiers: Set<String> = []
     ) -> [String] {
-        Set(records.flatMap { modelIdentifiers(for: $0) }).union(identifiers)
-            .map { (id: $0, name: fold(modelDisplayName(for: $0))) }
-            .sorted { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
-            .map(\.id)
+        let unique = Set(records.flatMap { modelIdentifiers(for: $0) }).union(identifiers)
+        let keys = unique.map { (id: $0, name: fold(modelDisplayName(for: $0))) }
+        return keys.sorted { lhs, rhs in
+            if lhs.name == rhs.name { return lhs.id < rhs.id }
+            return lhs.name < rhs.name
+        }.map(\.id)
     }
 
     /// Search retains desktop Unicode/profile matching; the remaining criteria

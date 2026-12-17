@@ -54,6 +54,19 @@ public enum DesktopPostProcessing {
         "Local cleanup runs offline. Built-in rules ignore custom instructions, output language and lexicon context. "
         + "Your remote instructions and context switches are kept. No API key or runtime installation is needed."
 
+    /// Both desktop LLM routes use the same system and user messages, even for downloaded models.
+    package static func promptPreview(
+        prompt: String, outputLanguage: String?, builtInRules: Bool,
+        includeLexiconDirectives: Bool, includeContextTags: Bool
+    ) -> String {
+        if builtInRules { return TranscriptCleanupPolicy.builtInRulesPreview }
+        let system = TranscriptCleanupPolicy.previewSystemPrompt(
+            customBasePrompt: prompt, outputLanguage: outputLanguage,
+            includeLexiconDirectives: includeLexiconDirectives, includeContextTags: includeContextTags
+        )
+        return TranscriptCleanupPolicy.previewMessages(systemPrompt: system)
+    }
+
     public static func nativeFields(_ encoded: String) throws -> NativeFields {
         let fields = encoded.components(separatedBy: "\t")
         guard fields.count == 4, let prompt = fields[0].removingPercentEncoding,

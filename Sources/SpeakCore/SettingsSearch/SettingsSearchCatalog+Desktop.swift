@@ -98,14 +98,16 @@ extension SettingsSearchCatalog {
         ),
         SettingsSearchEntry(
             id: "desktop.cleanup", title: "Clean-up", section: .postProcessing, systemImage: "wand.and.stars",
-            summary: "Turn post-processing on and choose a local or remote model and prompt.",
+            summary: "Choose a local or remote model, edit the cleanup prompt and preview the final instructions.",
             keywords: [
                 "enable post-processing", "polish", "llm", "openrouter", "model source", "local", "remote",
-                "instructions", "prompt", "lexicon directives", "browse openrouter models", "openrouter models",
+                "instructions", TranscriptCleanupPolicy.previewTitle, "lexicon directives", "context tags",
+                "browse openrouter models", "openrouter models",
                 "model browser", "model pricing", "zero listed prices"
             ],
             settingKeys: [
-                "postProcessingEnabled", "postProcessingModel", "postProcessingIncludeLexiconDirectives",
+                "postProcessingEnabled", "postProcessingModel", "postProcessingSystemPrompt",
+                "postProcessingIncludeLexiconDirectives",
                 "postProcessingIncludeContextTags"
             ],
             platforms: [.windows, .linux]

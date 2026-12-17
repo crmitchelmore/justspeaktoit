@@ -46,6 +46,9 @@ extension LinuxWindow {
         ) {
             throw configurationFailure(failed)
         }
+        try DesktopNativeBindings.configureCleanupPromptPreview(
+            outputLanguage: await holder.controller.postProcessingOptions().outputLanguage
+        )
         try await configureActionShortcuts(holder)
     }
 

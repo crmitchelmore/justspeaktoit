@@ -39,10 +39,8 @@ extension DesktopHostController {
             options.modelIdentifier = model
             if let includeLexiconDirectives { options.includeLexiconDirectives = includeLexiconDirectives }
             if let includeContextTags { options.includeContextTags = includeContextTags }
-            if mode == .remote || mode == .localLLM {
-                options.customPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : prompt
-                if mode == .remote { options.lastRemoteModelIdentifier = model }
-            }
+            options.customPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : prompt
+            if mode == .remote { options.lastRemoteModelIdentifier = model }
             let typed = key.trimmingCharacters(in: .whitespacesAndNewlines)
             if mode == .remote, !typed.isEmpty {
                 try await savePostProcessingKey(typed, for: model)

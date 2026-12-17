@@ -201,7 +201,8 @@ final class DesktopHostPostProcessingContextTests: XCTestCase {
             includeLexiconDirectives: false, includeContextTags: false
         )
         await controller.savePostProcessing(
-            enabled: true, modelIdentifier: LocalPostProcessingModel.builtInRulesModelID, prompt: "", key: "ignored"
+            enabled: true, modelIdentifier: LocalPostProcessingModel.builtInRulesModelID,
+            prompt: "Retain remote instructions.", key: "ignored"
         )
         return probe
     }

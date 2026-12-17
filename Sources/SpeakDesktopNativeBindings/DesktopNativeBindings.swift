@@ -100,6 +100,21 @@ package enum DesktopNativeBindings {
         )
     }
 
+    /// Refresh language independently of the draft in the native post-processing editor.
+    package static func configureCleanupPromptPreview(outputLanguage: String?) throws {
+        let result = jsti_window_set_cleanup_prompt_preview(
+            TranscriptCleanupPolicy.previewTitle, TranscriptCleanupPolicy.previewExplanation, outputLanguage ?? ""
+        ) { prompt, language, rules, directives, tags, receive, context in
+            guard let prompt, let language, let receive else { return -1 }
+            let preview = DesktopPostProcessing.promptPreview(
+                prompt: String(cString: prompt), outputLanguage: String(cString: language), builtInRules: rules != 0,
+                includeLexiconDirectives: directives != 0, includeContextTags: tags != 0
+            )
+            return preview.withCString { receive($0, context) }
+        }
+        guard result == 0 else { throw DesktopHostError(message: "Could not configure the cleanup prompt preview.") }
+    }
+
     /// Hands the window the Browse OpenRouter models… query (#1618).
     package static func configureOpenRouterBrowser() throws {
         guard jsti_window_set_openrouter_browser_source(openRouterBrowserQuery) == 0 else {

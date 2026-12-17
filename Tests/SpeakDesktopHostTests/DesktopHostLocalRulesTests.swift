@@ -43,17 +43,18 @@ final class DesktopHostLocalRulesTests: XCTestCase {
         return probe
     }
 
-    func testLocalApplyIgnoresTypedKeyPreservesRemotePromptAndSurvivesRestart() async throws {
+    func testLocalApplySavesPromptEditsAcrossRestartWithoutSavingAKey() async throws {
         let remote = try XCTUnwrap(DesktopPostProcessing.remoteModels.last?.id)
         await controller.savePostProcessing(
             enabled: true, modelIdentifier: remote, prompt: "Keep remote instructions.", key: ""
         )
         let probe = observeCredentials()
-        await controller.savePostProcessing(enabled: true, modelIdentifier: rules, prompt: "", key: "must-not-save")
+        let draft = "Edited under rules.\nKeep this for a model."
+        await controller.savePostProcessing(enabled: true, modelIdentifier: rules, prompt: draft, key: "must-not-save")
         let enabled = await controller.postProcessingOptions()
         XCTAssertEqual(enabled.mode, .local)
         XCTAssertEqual(enabled.modelIdentifier, rules)
-        XCTAssertEqual(enabled.customPrompt, "Keep remote instructions.")
+        XCTAssertEqual(enabled.customPrompt, draft)
         await controller.close()
         controller = try DesktopHostController.consented(directory: directory, effects: effects)
         let restarted = await controller.postProcessingOptions()
@@ -64,7 +65,7 @@ final class DesktopHostLocalRulesTests: XCTestCase {
         let disabled = await controller.postProcessingOptions()
         XCTAssertEqual(disabled.mode, .disabled)
         XCTAssertEqual(disabled.modelIdentifier, rules)
-        XCTAssertEqual(disabled.customPrompt, enabled.customPrompt)
+        XCTAssertNil(disabled.customPrompt, "Clearing the rules draft should restore the built-in instructions")
         XCTAssertEqual(probe.reads, 0)
         XCTAssertEqual(probe.writes, 0)
     }

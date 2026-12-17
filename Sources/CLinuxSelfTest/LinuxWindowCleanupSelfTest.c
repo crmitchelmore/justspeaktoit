@@ -6,6 +6,12 @@
 #include "../CLinuxSupport/LinuxWindowPolishState.h"
 #include "../CLinuxSupport/LinuxWindowStorageState.h"
 
+static gboolean prompt_preview_contains(const char *text) {
+    GtkTextIter start;
+    gtk_text_buffer_get_start_iter(gtk_text_view_get_buffer(polish_page()->polish_preview), &start);
+    return gtk_text_iter_forward_search(&start, text, GTK_TEXT_SEARCH_TEXT_ONLY, NULL, NULL, NULL);
+}
+
 /* Remote with no remembered remote model selects nothing, emits nothing on
  * Apply, and disables every remote-only control. */
 static gboolean remote_without_memory_stays_unselected(Polish *fixture) {
@@ -52,9 +58,16 @@ gboolean post_processing_self_test(void) {
     jsti_window_event_fn callback = ui.callback;
     ui.callback = observe_event;
     polish_apply(&fixture);
+    GtkWidget *heading = GTK_WIDGET(polish_page()->polish_preview_heading);
     gboolean okay = adw_combo_row_get_selected(polish_page()->polish_location_row) == 1 &&
         adw_combo_row_get_selected(polish_page()->polish_model_row) == 1 &&
         g_list_model_get_n_items(G_LIST_MODEL(polish_page()->polish_models)) == 2 &&
+        gtk_widget_is_ancestor(GTK_WIDGET(polish_page()->polish_prompt_row), gtk_widget_get_prev_sibling(heading)) &&
+        gtk_widget_is_ancestor(GTK_WIDGET(polish_page()->polish_preview), gtk_widget_get_next_sibling(heading)) &&
+        !gtk_text_view_get_editable(polish_page()->polish_preview) &&
+        !gtk_text_view_get_accepts_tab(polish_page()->polish_preview) &&
+        prompt_preview_contains(fixture.prompt) && prompt_preview_contains("Personal lexicon context tags (") &&
+        !prompt_preview_contains("Personal lexicon context (") &&
         gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_key_row)) &&
         !adw_switch_row_get_active(polish_page()->polish_directives_row) && adw_switch_row_get_active(polish_page()->polish_tags_row) &&
         g_strcmp0(adw_preferences_row_get_title(ADW_PREFERENCES_ROW(polish_page()->polish_directives_row)),
@@ -62,6 +75,13 @@ gboolean post_processing_self_test(void) {
         g_strcmp0(adw_preferences_row_get_title(ADW_PREFERENCES_ROW(polish_page()->polish_tags_row)),
             "Include lexicon context tags") == 0;
     gtk_editable_set_text(GTK_EDITABLE(polish_page()->polish_key_row), "synthetic-key");
+    GtkTextBuffer *editor = gtk_text_view_get_buffer(polish_page()->polish_prompt_row);
+    gtk_text_buffer_set_text(editor, "An unsaved draft.\nSecond line.", -1);
+    adw_switch_row_set_active(polish_page()->polish_directives_row, TRUE);
+    okay = okay && prompt_preview_contains("An unsaved draft.\nSecond line.") && !prompt_preview_contains(fixture.prompt) &&
+        prompt_preview_contains("Personal lexicon context (") && !prompt_preview_contains("synthetic-key");
+    adw_switch_row_set_active(polish_page()->polish_directives_row, FALSE);
+    gtk_text_buffer_set_text(editor, fixture.prompt, -1);
     on_polish_apply(NULL, NULL);
     okay = okay && observed.event == JSTI_EVENT_POST_PROCESSING && observed.index == 1 &&
         g_strcmp0(observed.text, "Keep%20remote%20instructions.\tsynthetic-key\t0\t1") == 0;
@@ -69,15 +89,17 @@ gboolean post_processing_self_test(void) {
     adw_combo_row_set_selected(polish_page()->polish_location_row, 0);
     okay = okay && observed.event == 0 &&
         g_list_model_get_n_items(G_LIST_MODEL(polish_page()->polish_models)) == 1 &&
-        !gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_prompt_row)) &&
+        gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_prompt_row)) &&
+        prompt_preview_contains("does not send a prompt") && !prompt_preview_contains(fixture.prompt) &&
         !gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_key_row)) &&
         !gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_directives_row)) &&
         !gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_tags_row)) &&
         g_strcmp0(adw_action_row_get_subtitle(ADW_ACTION_ROW(polish_page()->polish_location_row)), fixture.local_notice) == 0;
     gtk_editable_set_text(GTK_EDITABLE(polish_page()->polish_key_row), "must-not-reach-callback");
+    gtk_text_buffer_set_text(editor, "Edited under rules.", -1);
     on_polish_apply(NULL, NULL);
     okay = okay && observed.index == 2 &&
-        g_strcmp0(observed.text, "Keep%20remote%20instructions.\t\t0\t1") == 0;
+        g_strcmp0(observed.text, "Edited%20under%20rules.\t\t0\t1") == 0;
     adw_switch_row_set_active(polish_page()->polish_row, FALSE);
     on_polish_apply(NULL, NULL);
     okay = okay && observed.index == -3;
@@ -182,13 +204,15 @@ int32_t local_cleanup_sources_self_test(char *error, size_t capacity) {
     if (!okay && failure_stage == NULL) failure_stage = "local return clears remote key";
     adw_combo_row_set_selected(polish_page()->polish_model_row, 0);
     okay = okay && polish_selected_model() == 2 &&
-        !gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_prompt_row)) &&
+        gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_prompt_row)) &&
+        prompt_preview_contains("does not send a prompt") &&
         !gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_directives_row)) &&
         !gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_tags_row));
-    if (!okay && failure_stage == NULL) failure_stage = "built-in rules disable prompt and context";
+    if (!okay && failure_stage == NULL) failure_stage = "built-in rules keep instructions editable without sending them";
     adw_combo_row_set_selected(polish_page()->polish_model_row, 1);
     okay = okay && polish_selected_model() == 3 &&
         gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_prompt_row)) &&
+        prompt_preview_contains(fixture.prompt) &&
         gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_directives_row)) &&
         gtk_widget_get_sensitive(GTK_WIDGET(polish_page()->polish_tags_row)) &&
         !adw_switch_row_get_active(polish_page()->polish_directives_row) && adw_switch_row_get_active(polish_page()->polish_tags_row);

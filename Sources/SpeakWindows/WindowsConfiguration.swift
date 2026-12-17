@@ -41,6 +41,9 @@ extension WindowsNative {
         ) {
             throw WindowsNativeError(message: configurationFailure(failed))
         }
+        try DesktopNativeBindings.configureCleanupPromptPreview(
+            outputLanguage: await holder.controller.postProcessingOptions().outputLanguage
+        )
     }
 
     private static func configurationFailure(_ step: DesktopNativeConfiguration.Step) -> String {

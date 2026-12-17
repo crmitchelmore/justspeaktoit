@@ -80,6 +80,18 @@ inline bool wide(const char *text, std::wstring &result) {
     return MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, static_cast<int>(length), &result[0], size) != 0;
 }
 
+// The multiline EDIT control needs CRLF; the host speaks LF.
+inline std::wstring editLines(const std::wstring &text) {
+    std::wstring result;
+    result.reserve(text.size() + text.size() / 16);
+    for (wchar_t character : text) {
+        if (character == L'\r') continue;
+        if (character == L'\n') result += L'\r';
+        result += character;
+    }
+    return result;
+}
+
 inline std::string utf8(const std::wstring &text) {
     if (text.empty()) return {};
     if (text.size() > static_cast<size_t>((std::numeric_limits<int>::max)())) return {};

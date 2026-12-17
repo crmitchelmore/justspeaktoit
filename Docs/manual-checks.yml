@@ -792,6 +792,32 @@ sessions:
           - "Export preferences, turn the allow switch off, import the file: the switch stays off."
         expected: "Reads never show key material, writes are refused until the local switch is on and are all-or-nothing, Preferences shows the change at once, and importing a file never turns the switch on."
         final_gate: false
+      - id: "windows-cleanup-prompt-preview"
+        issues:
+          - 1997
+        title: "Windows: edit cleanup instructions above the final prompt preview"
+        minutes: 3
+        core: false
+        build: "Windows Alpha with Final prompt preview (read-only) in Post-processing"
+        steps:
+          - "Set an output language in preferences and apply it. In Post-processing, choose a remote or downloaded model and type two lines in Instructions for the model."
+          - "Toggle each lexicon switch. With Narrator, Tab to the preview below the editor, try typing, then Tab out. Clear the instructions."
+          - "Select Built-in rules, enter a new prompt, Apply and reopen Post-processing. Switch back to the previous model."
+        expected: "The named, read-only preview follows the draft, language and switches. Blank instructions show the built-in prompt. Rules say no prompt is sent, but edits are saved and reappear in the model preview."
+        final_gate: false
+      - id: "linux-cleanup-prompt-preview"
+        issues:
+          - 1997
+        title: "Linux: edit cleanup instructions above the final prompt preview"
+        minutes: 3
+        core: false
+        build: "Linux Alpha with Final prompt preview (read-only) in Post-processing"
+        steps:
+          - "Set an output language in preferences and apply it. In Post-processing, choose a remote or downloaded model and type two lines in Custom system instructions (optional)."
+          - "Toggle each lexicon switch. With Orca, Tab to the preview below the editor, try typing, then Tab out. Clear the instructions."
+          - "Select Built-in rules, enter a new prompt, Apply and reopen Post-processing. Switch back to the previous model."
+        expected: "The named, read-only preview follows the draft, language and switches. Blank instructions show the built-in prompt. Rules say no prompt is sent, but edits are saved and reappear in the model preview."
+        final_gate: false
       - id: "windows-provider-balances"
         issues:
           - 1621

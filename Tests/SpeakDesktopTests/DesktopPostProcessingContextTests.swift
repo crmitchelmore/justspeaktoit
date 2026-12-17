@@ -53,6 +53,13 @@ final class DesktopPostProcessingContextTests: XCTestCase {
                 let options = DesktopPostProcessing.Options(
                     mode: .remote, includeLexiconDirectives: directives, includeContextTags: tags
                 )
+                let preview = DesktopPostProcessing.promptPreview(
+                    prompt: "", outputLanguage: nil, builtInRules: false,
+                    includeLexiconDirectives: directives, includeContextTags: tags
+                )
+                XCTAssertTrue(preview.contains(TranscriptCleanupPolicy.baseSystemPrompt))
+                XCTAssertEqual(preview.contains("Personal lexicon context ("), directives)
+                XCTAssertEqual(preview.contains("Personal lexicon context tags ("), tags)
                 StubURLProtocol.handler = { request in
                     let body = try XCTUnwrap(
                         JSONSerialization.jsonObject(with: StubURLProtocol.body(of: request)) as? [String: Any]
@@ -71,6 +78,26 @@ final class DesktopPostProcessingContextTests: XCTestCase {
             }
         }
         XCTAssertEqual(StubURLProtocol.recordedRequests.count, 4)
+    }
+
+    func testPromptPreviewUsesTheDraftAndLanguageButRulesDoNotSendThem() {
+        let draft = "Keep café.\nOne sentence per line."
+        func preview(rules: Bool) -> String {
+            DesktopPostProcessing.promptPreview(
+                prompt: draft, outputLanguage: "French", builtInRules: rules,
+                includeLexiconDirectives: false, includeContextTags: false
+            )
+        }
+        let model = preview(rules: false)
+        XCTAssertTrue(model.contains(TranscriptCleanupPolicy.systemPrompt(
+            customBasePrompt: draft, outputLanguage: "French"
+        )))
+        XCTAssertTrue(model.contains(TranscriptCleanupPolicy.userMessage(transcript: "{{RAW_TRANSCRIPT}}")))
+        XCTAssertFalse(model.contains(TranscriptCleanupPolicy.baseSystemPrompt))
+        let rules = preview(rules: true)
+        XCTAssertTrue(rules.contains("does not send a prompt"))
+        XCTAssertFalse(rules.contains(draft))
+        XCTAssertFalse(rules.contains("French"))
     }
 
     func testProfileSwitchesOverrideAppDefaultsAndRemainFrozenWithoutChangingStoredContext() {

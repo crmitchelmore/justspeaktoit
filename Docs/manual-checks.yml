@@ -20,7 +20,7 @@ sessions:
         core: false
         build: "Mac Alpha with live speaker labels"
         prerequisites:
-          - "A Streaming model from Deepgram (Nova-3), Soniox or Speechmatics with a working key."
+          - "A Streaming model from Deepgram (Nova-3), Soniox or Speechmatics with a working key. Label speakers in system audio and imported files is on (Settings \u203a Transcription \u203a Speaker labels on Mac; Dictation preferences \u203a Transcription on Windows and Linux)."
         steps:
           - "Play a made-up two-person conversation and start live dictation with Dashboard \u203a System Audio \u203a System Audio Only."
           - "Watch the live text while both people speak, then stop."
@@ -3123,7 +3123,7 @@ sessions:
         core: false
         build: "Windows Alpha with live speaker labels"
         prerequisites:
-          - "A Streaming model from Deepgram (Nova-3), Soniox or Speechmatics with a working key, and the system audio capture source."
+          - "A Streaming model from Deepgram (Nova-3), Soniox or Speechmatics with a working key, and the system audio capture source. Label speakers in system audio and imported files is on (Settings \u203a Transcription \u203a Speaker labels on Mac; Dictation preferences \u203a Transcription on Windows and Linux)."
         steps:
           - "Play a made-up two-person conversation and start live dictation with the system audio source selected."
           - "Watch the live text while both people speak, then stop."
@@ -3404,7 +3404,7 @@ sessions:
         core: false
         build: "Linux Alpha with live speaker labels"
         prerequisites:
-          - "A Streaming model from Deepgram (Nova-3), Soniox or Speechmatics with a working key, and the system audio capture source."
+          - "A Streaming model from Deepgram (Nova-3), Soniox or Speechmatics with a working key, and the system audio capture source. Label speakers in system audio and imported files is on (Settings \u203a Transcription \u203a Speaker labels on Mac; Dictation preferences \u203a Transcription on Windows and Linux)."
         steps:
           - "Play a made-up two-person conversation and start live dictation with the system audio source selected."
           - "Watch the live text while both people speak, then stop."

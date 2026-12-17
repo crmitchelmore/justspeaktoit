@@ -26,9 +26,20 @@ final class LiveSpeakerTurns: @unchecked Sendable {
         provisional = []
     }
 
+    /// Once labelled text has been shown it stays authoritative, so a provisional
+    /// second speaker that a later update withdraws never leaves the host folding
+    /// fresh text onto a labelled draft.
+    private var shownLabels = false
+
     var labelledText: String? { SpeakerDiarization.labelledTranscript(confirmed + provisional) }
 
     func snapshot() -> StreamingTranscriptSnapshot {
-        StreamingTranscriptSnapshot(displayText: labelledText)
+        if let labelled = labelledText {
+            shownLabels = true
+            return StreamingTranscriptSnapshot(displayText: labelled)
+        }
+        guard shownLabels else { return StreamingTranscriptSnapshot() }
+        let plain = (confirmed + provisional).map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        return StreamingTranscriptSnapshot(displayText: plain)
     }
 }

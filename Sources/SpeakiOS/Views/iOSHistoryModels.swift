@@ -135,12 +135,12 @@ public struct iOSHistoryItem: Identifiable, Codable, Sendable { // swiftlint:dis
     }
 
     /// Speakers History offers for naming (`SpeakerTranscript.namingCandidates`). iOS keeps no
-    /// import provenance, so a model that labels speakers marks the entry, which keeps names
-    /// editable after every `Speaker N` label has been named.
+    /// import provenance and has no live system audio, so a batch model that labels speakers
+    /// marks the entry, which keeps names editable after every `Speaker N` label is named.
     var transcriptSpeakers: [String] {
         SpeakerTranscript.namingCandidates(
             raw: self.transcription, polished: self.postProcessedTranscription,
-            knownMultiSpeaker: SpeakerDiarization.supports(modelID: self.model)
+            knownMultiSpeaker: SpeakerDiarization.batchModelIDs.contains(self.model)
         )
     }
 

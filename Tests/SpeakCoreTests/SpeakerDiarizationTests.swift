@@ -239,6 +239,24 @@ final class SpeakerDiarizationTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(SpeechmaticsLiveClient.startRecognitionPayload(
             language: "en", accuracyModel: "enhanced", sampleRate: 16_000, diarize: true
         )).contains(#""diarization":"speaker""#))
+        let opening: [String: Any] = ["results": [
+            ["type": "punctuation", "attaches_to": "next", "alternatives": [["content": "¿"]]],
+            ["type": "word", "alternatives": [["content": "Hola", "speaker": "S1"]]],
+            ["type": "punctuation", "alternatives": [["content": "?"]]],
+            ["type": "word", "alternatives": [["content": "Sí", "speaker": "S2"]]]
+        ]]
+        let openingTurns = LiveSpeakerTurns()
+        openingTurns.append(final: SpeechmaticsLiveClient.speakerPieces(from: opening))
+        XCTAssertEqual(openingTurns.labelledText, "Speaker 1: ¿Hola?\nSpeaker 2: Sí")
+
+        // A withdrawn provisional speaker keeps the text authoritative and unlabelled.
+        let sticky = LiveSpeakerTurns()
+        sticky.append(final: [.init(speaker: "0", text: "Hello")])
+        sticky.replaceProvisional(with: [.init(speaker: "1", text: " there")])
+        XCTAssertEqual(sticky.snapshot().displayText, "Speaker 1: Hello\nSpeaker 2: there")
+        sticky.replaceProvisional(with: [.init(speaker: "0", text: " there")])
+        XCTAssertEqual(sticky.snapshot().displayText, "Hello there")
+        XCTAssertNil(LiveSpeakerTurns().snapshot().displayText)
         XCTAssertFalse(LiveClientOptions().labelsSpeakers)
         XCTAssertTrue(LiveClientOptions().labellingSpeakers(true).labelsSpeakers)
     }

@@ -14,15 +14,25 @@ extension SpeechmaticsLiveClient: StreamingTranscriptSnapshotProviding {
     }
 
     /// A transcript frame's `results` as speaker pieces: words carry their
-    /// `alternatives[0].speaker`, punctuation attaches to the word before it.
+    /// `alternatives[0].speaker`; punctuation follows its `attaches_to`, joining
+    /// the word before it (the default) or, for `next`, the word after it.
     static func speakerPieces(from object: [String: Any]) -> [SpeakerDiarization.Piece] {
-        (object["results"] as? [[String: Any]] ?? []).compactMap { result in
+        var pieces: [SpeakerDiarization.Piece] = []
+        var joinsNext = false
+        for result in object["results"] as? [[String: Any]] ?? [] {
             guard let alternative = (result["alternatives"] as? [[String: Any]])?.first,
-                  let content = alternative["content"] as? String else { return nil }
-            if result["type"] as? String == "punctuation" { return .init(speaker: nil, text: content) }
+                  let content = alternative["content"] as? String else { continue }
+            if result["type"] as? String == "punctuation" {
+                let opening = result["attaches_to"] as? String == "next"
+                pieces.append(.init(speaker: nil, text: (opening && !joinsNext ? " " : "") + content))
+                joinsNext = opening
+                continue
+            }
             // `UU` is Speechmatics' "unknown speaker"; it continues the current turn.
             let speaker = (alternative["speaker"] as? String).flatMap { $0 == "UU" ? nil : $0 }
-            return .init(speaker: speaker, text: " " + content)
+            pieces.append(.init(speaker: speaker, text: (joinsNext ? "" : " ") + content))
+            joinsNext = false
         }
+        return pieces
     }
 }

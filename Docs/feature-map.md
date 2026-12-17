@@ -97,7 +97,7 @@ The flags live in `Project.swift`; release selection is in
 | F09 | Custom cleanup prompt | Yes | Yes | Yes | Yes | Yes | | |
 | F10 | Browse OpenRouter models picker | Yes | Yes | Yes | Yes | Yes | | Batch and cleanup pickers only; streaming pickers have none because OpenRouter can't stream. Windows and Linux also keep OpenRouter routes in the picker. |
 | F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | Linux uses exact executable paths on X11 and manual selection on Wayland. iOS and Android cannot see the frontmost app. |
-| F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections also restore the stored spelling's case. |
+| F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections also restore the stored spelling's case. Mac caches only active pronunciation patterns. |
 | F13 | Transcription language selection | Yes | Yes | Yes | Yes | Yes | | |
 | F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | iOS keeps History in the recorder toolbar and Settings in the sidebar. |
 | F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Android filters by Cloud model or recognition mode. |
@@ -248,6 +248,7 @@ The flags live in `Project.swift`; release selection is in
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
 - **Excluded:** none
 - **Gaps:** none
+- The Mac app drops obsolete compiled expressions on dictionary edits, replacement imports and migration reloads. Other manager callers keep their existing cache policy.
 - **How:** Vocabulary biases recognition (sent as the provider's keyterms or prompt when its catalogue entry accepts one); corrections rewrite final text, and an automatic correction also restores the stored spelling's case when the recogniser already writes the word ("kubernetes" → "Kubernetes"). Limits come from `TranscriptionKeywordPolicy`.
 - **Refs:** `Sources/SpeakCore/Vocabulary/PersonalLexiconStore.swift`, `Sources/SpeakDesktop/Vocabulary/DesktopVocabulary.swift`, `Sources/SpeakDesktopHost/Transcription/DesktopHostVocabulary.swift`, `Sources/SpeakApp/PostProcessing/PersonalCorrectionsView.swift`, `Sources/SpeakCore/Vocabulary/KeyboardCorrectionWatcher.swift`, `Sources/SpeakCore/Keyboard/Apple/KeyboardCorrectionObserver.swift`, `Sources/SpeakCore/Keyboard/Apple/KeyboardCorrectionStore.swift`, `Sources/SpeakiOS/Services/IOSLearnedCorrections.swift`, `Sources/SpeakiOS/Views/Settings/LearnedCorrectionsView.swift`, `android/app/src/main/java/com/justspeaktoit/android/corrections/PersonalCorrections.kt`, `android/app/src/main/java/com/justspeaktoit/android/readaloud/Pronunciation.kt`, `Sources/SpeakCore/DataMigrationVocabularyCatalog.swift`
 - **Sunset:** none

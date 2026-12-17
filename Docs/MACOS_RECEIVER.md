@@ -105,8 +105,11 @@ falls back to the code on its own: `SendToMacSender` does not even hold the code
 after pairing, so when the Mac
 refuses a revoked credential, the user must forget the Mac and pair again.
 
-The Mac keeps up to 32 credentials beside the pairing code. Regenerating the code
-revokes all of them, and removing a paired device revokes the ones bound to it.
+The Mac keeps up to 32 credentials beside the pairing code. Disconnect ends only
+the current session. **Paired Devices** also lists offline devices, even with
+the receiver off. Use the ID suffix to distinguish equal names. **Forget**
+disconnects that device and revokes only its credentials. **Regenerate Code**
+disconnects and forgets every device.
 An unknown credential is refused without counting towards the lockout.
 
 What is left: the first pairing is still exposed to an impostor present at that

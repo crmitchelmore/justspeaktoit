@@ -2,6 +2,7 @@ import Foundation
 import SpeakCore
 import SpeakDesktop
 import SpeakDesktopHost
+import SpeakDesktopNativeBindings
 import CLinuxSupport
 
 enum LinuxActionShortcutRun: Equatable {
@@ -93,7 +94,14 @@ enum LinuxActionShortcutRun: Equatable {
 
 extension LinuxWindow {
     static func configureActionShortcuts(_ holder: LinuxEventContext) async throws {
-        let bindings = await holder.controller.shortcutBindings
+        let saved = await holder.controller.transcriptionHotKeys
+        let bindings = saved.actions
+        let notes = holder.shortcuts.configure(saved, holder: holder)
+        guard holder.transcriptionEditor.present(
+            saved, notes: notes, context: holder.callbackContext, callback: linuxTranscriptionEdit
+        ) else {
+            throw DesktopHostError(message: "Additional transcription hotkeys could not be shown.")
+        }
         holder.globalActionShortcuts.configure(bindings, holder: holder)
         let revision = LinuxActionShortcutEditorState.shared.configure(bindings)
         let strings = DesktopNativeStrings()

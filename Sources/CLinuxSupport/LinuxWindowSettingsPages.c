@@ -227,6 +227,7 @@ GtkWidget *build_keyboard(void) {
     gtk_box_append(GTK_BOX(column), settings_hero(
         "Keyboard", "Start and stop dictation from anywhere with a global shortcut."));
     gtk_box_append(GTK_BOX(column), shortcut_group());
+    gtk_box_append(GTK_BOX(column), transcription_hotkeys_group());
     gtk_box_append(GTK_BOX(column), jsti_action_shortcuts_group_new(ui.window));
     return page;
 }

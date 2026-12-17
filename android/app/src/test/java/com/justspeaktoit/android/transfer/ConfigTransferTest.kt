@@ -87,6 +87,35 @@ class ConfigTransferTest {
     )
 
     @Test
+    fun historyOff_replansRecordingAndSettingCountsWithLocalRetention() = runBlocking {
+        val contents = export(sourcePrefs().apply { retention = Retention.Off })
+        val prefs = MemoryPrefs()
+        val store = HistoryStore(MemoryHistoryFile())
+        val existing = sourceHistory().first().copy(id = "local")
+        store.replaceAll(prefs.retention) { listOf(existing) }
+        val plan = ConfigImporter.plan(
+            contents, prefs, listOf(existing), emptySet(), nowMs,
+            localTranscriptionIds = setOf("local/whisperkit/base"),
+        )
+        assertEquals(Retention.Off, plan.settings.retention)
+        assertTrue(plan.history.isEmpty())
+        assertTrue(plan.preview.notices.any { "deletes" in it })
+        val keep = requireNotNull(plan.keepingHistory)
+        assertNull(keep.settings.retention)
+        assertFalse(keep.preview.notices.any { "deletes" in it })
+        val counts = keep.preview.categories.associateBy { it.category }
+        assertEquals(1, counts.getValue(TransferCategory.Settings).skipped)
+        assertEquals(2, counts.getValue(TransferCategory.History).added)
+        assertEquals(1, counts.getValue(TransferCategory.Recordings).added)
+        assertTrue(applier(prefs, MemorySecrets(), store).applyPlan(keep, includeCredentials = false))
+        assertEquals(Retention.Month, prefs.retention)
+        assertEquals("local/whisperkit/base", prefs.downloadedTranscriptionModel)
+        assertTrue(prefs.cleanupEnabled)
+        assertEquals(setOf(existing.id, FIRST, SECOND), store.load(prefs.retention).map { it.id }.toSet())
+        assertTrue(File(store.load(prefs.retention).single { it.id == SECOND }.audioPath!!).isFile)
+    }
+
+    @Test
     fun export_thenImportIntoAnEmptyPhone_restoresEverything() = runBlocking {
         val contents = export(includeCredentials = true)
         val prefs = MemoryPrefs()

@@ -10,6 +10,7 @@ struct IOSBatchTranscriptionClient {
     let apiKey: String
     let keywords: [String]
     let session: URLSession
+    var openAIStaging: MultipartUploadStaging = .shared
 
     // A flat routing table: one `case` per upload path, each delegating to a
     // named method. Its length grows with the provider list rather than with
@@ -151,38 +152,35 @@ struct IOSBatchTranscriptionClient {
         request.httpMethod = "POST"
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
 
-        let boundary = "Boundary-\(UUID().uuidString)"
-        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         let modelName = model.split(separator: "/").last.map(String.init) ?? model
-        var body = Data()
-        body.appendFormField(named: "model", value: modelName, boundary: boundary)
-        body.appendFormField(
-            named: "response_format",
-            value: modelName == "gpt-4o-transcribe-diarize" ? "diarized_json" : "json",
-            boundary: boundary
-        )
-        if modelName == "gpt-4o-transcribe-diarize" {
-            body.appendFormField(named: "chunking_strategy", value: "auto", boundary: boundary)
-        }
+        let diarize = modelName == "gpt-4o-transcribe-diarize"
+        var fields: [OpenAICompatibleBatchTranscriptionClient.FormField] = [
+            .init(name: "model", value: modelName),
+            .init(name: "response_format", value: diarize ? "diarized_json" : "json")
+        ]
+        if diarize { fields.append(.init(name: "chunking_strategy", value: "auto")) }
         if let languageCode = language?.split(whereSeparator: { $0 == "_" || $0 == "-" }).first {
-            body.appendFormField(
-                named: OpenAITranscriptionModels.batchLanguageFieldName(for: modelName),
-                value: String(languageCode),
-                boundary: boundary
-            )
+            fields.append(.init(
+                name: OpenAITranscriptionModels.batchLanguageFieldName(for: modelName),
+                value: String(languageCode)
+            ))
         }
-        body.appendFileField(
-            named: "file",
-            filename: url.lastPathComponent,
-            mimeType: BatchTranscriptionJob.mimeType(for: url) ?? "audio/m4a",
-            fileData: try Data(contentsOf: url),
-            boundary: boundary
-        )
-        body.appendString("--\(boundary)--\r\n")
-        request.httpBody = body
-
-        let (data, response) = try await session.data(for: request)
-        try validate(response: response, data: data, service: "OpenAI")
+        let data: Data
+        do {
+            let client = OpenAICompatibleBatchTranscriptionClient(session: session, staging: openAIStaging)
+            data = try await client.upload(
+                request: request, fields: fields,
+                file: .init(
+                    fieldName: "file", filename: url.lastPathComponent,
+                    mimeType: BatchTranscriptionJob.mimeType(for: url) ?? "audio/m4a", sourceURL: url
+                ),
+                providerID: "openai"
+            ).data
+        } catch TranscriptionProviderError.invalidResponse {
+            throw IOSBatchTranscriptionError.invalidResponse
+        } catch let TranscriptionProviderError.httpError(statusCode, body) {
+            throw IOSBatchTranscriptionError.httpError("OpenAI", statusCode, body)
+        }
         let payload = try JSONDecoder().decode(OpenAIResponse.self, from: data)
         let text = payload.transcriptText
         guard !text.isEmpty else { throw IOSBatchTranscriptionError.emptyTranscript }
@@ -319,16 +317,6 @@ struct IOSBatchTranscriptionClient {
             throw IOSBatchTranscriptionError.invalidResponse
         } catch let OpenRouterClientError.httpStatus(statusCode, body) {
             throw IOSBatchTranscriptionError.httpError("OpenRouter", statusCode, body)
-        }
-    }
-
-    private func validate(response: URLResponse, data: Data, service: String) throws {
-        guard let http = response as? HTTPURLResponse else {
-            throw IOSBatchTranscriptionError.invalidResponse
-        }
-        guard (200..<300).contains(http.statusCode) else {
-            let body = String(data: data, encoding: .utf8) ?? "No response body"
-            throw IOSBatchTranscriptionError.httpError(service, http.statusCode, body)
         }
     }
 

@@ -131,8 +131,10 @@ kinds Android lacks (pronunciations, connections), unsupported values and
 non-WAV recordings are skipped with a notice. Apply merges rather than replaces:
 recordings and keys are written first, then History in one write, then settings,
 and a failure undoes the earlier steps. API keys are imported only when
-**Import API keys** is on in the preview. An archive whose History is off
-deletes this phone's History once applied, and the preview warns first.
+**Import API keys** is on in the preview. If the backup has History off but the
+phone has it on, the preview keeps the phone's retention by default. Selecting
+**Turn off History and delete local History** recalculates the preview without
+incoming History or recordings. Nothing is deleted until Apply.
 
 ## Verification
 

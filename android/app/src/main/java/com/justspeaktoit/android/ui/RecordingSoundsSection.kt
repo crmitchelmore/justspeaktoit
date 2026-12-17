@@ -19,7 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -144,7 +144,8 @@ private fun CustomSounds(
     onImport: (RecordingCue, Uri) -> Unit,
     onReset: (RecordingCue) -> Unit,
 ) {
-    var choosing by remember { mutableStateOf<RecordingCue?>(null) }
+    // Saved, so the picker result still finds its cue after rotation recreates the Activity.
+    var choosing by rememberSaveable { mutableStateOf<RecordingCue?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val cue = choosing
         choosing = null

@@ -1,14 +1,17 @@
 package com.justspeaktoit.android.settings
 
 import android.content.Context
+import android.util.Log
 import androidx.core.content.edit
 import com.justspeaktoit.android.cloud.CloudSharingConsent
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.corrections.AutoCorrectionCandidate
 import com.justspeaktoit.android.corrections.AutoCorrectionLearningPolicy
 import com.justspeaktoit.android.corrections.CorrectionRule
 import com.justspeaktoit.android.corrections.PersonalCorrections
 import com.justspeaktoit.android.dictation.RecognitionMode
 import com.justspeaktoit.android.dictation.SilenceSettings
+import com.justspeaktoit.android.dictation.SpokenFormatting
 import com.justspeaktoit.android.history.Retention
 import com.justspeaktoit.android.readaloud.PronunciationEntry
 import org.json.JSONObject
@@ -31,6 +34,7 @@ interface DictationPreferences {
     /** A `DictationLanguages` identifier; null until chosen, which means Automatic. */
     var languageId: String?
     var corrections: List<CorrectionRule>
+    var spokenFormatting: SpokenFormatting
 
     /** The read-aloud pronunciation dictionary; null until edited, which means the shared defaults. */
     var pronunciations: List<PronunciationEntry>?
@@ -167,6 +171,22 @@ class AppPreferences(context: Context) : DictationPreferences {
         get() = PersonalCorrections.decode(prefs.getString(KEY_CORRECTIONS, null))
         set(value) = prefs.edit { putString(KEY_CORRECTIONS, PersonalCorrections.encode(value)) }
 
+    override var spokenFormatting: SpokenFormatting
+        get() {
+            val defaults = SpokenFormatting()
+            val id = prefs.getString(KEY_DICTATION_STYLE, defaults.style.id)
+            val style = DictationStylePreset.entries.firstOrNull { it.id == id }
+            if (style == null) {
+                Log.w("AppPreferences", "Unknown dictation style; spoken formatting is off.")
+                return defaults
+            }
+            return SpokenFormatting(prefs.getBoolean(KEY_SPOKEN_FORMATTING, defaults.enabled), style)
+        }
+        set(value) = prefs.edit {
+            putBoolean(KEY_SPOKEN_FORMATTING, value.enabled)
+            putString(KEY_DICTATION_STYLE, value.style.id)
+        }
+
     override var pronunciations: List<PronunciationEntry>?
         get() = prefs.getString(KEY_PRONUNCIATIONS, null)?.let(PronunciationEntry::decodeList)
         set(value) = prefs.edit {
@@ -302,6 +322,8 @@ class AppPreferences(context: Context) : DictationPreferences {
         /** The canonical cross-platform key; values are SpeakCore `TranscriptionLanguageCatalog` IDs. */
         private const val KEY_LANGUAGE = "preferredLocale"
         private const val KEY_CORRECTIONS = "personal_corrections"
+        private const val KEY_SPOKEN_FORMATTING = "spokenFormattingEnabled"
+        private const val KEY_DICTATION_STYLE = "dictationStylePreset"
 
         /** The canonical cross-platform key (SpeakCore `DataMigrationVocabularyCatalog`), a JSON array. */
         const val KEY_PRONUNCIATIONS = "pronunciationDictionary"

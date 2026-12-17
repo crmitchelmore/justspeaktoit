@@ -13,12 +13,14 @@ package enum DesktopHostAzureResource {
     package static let missingForLive = "Azure live transcription needs your Azure Speech resource endpoint. "
         + "Add it in Settings \u{2192} Azure Speech resource\u{2026}, or choose another model."
 
-    /// Shown when an Azure model is selected: the credential format, and for
-    /// the live routes, which have no regional fallback, where the endpoint goes.
+    /// Shown when an Azure model is selected: the credential format, for the
+    /// live routes (which have no regional fallback) where the endpoint goes,
+    /// and the published setup guide.
     package static func selectionHint(for model: String) -> String {
         let credential = " Enter Azure credentials as key:region (for example, your key followed by :uksouth)."
-        guard DesktopLiveTranscription.route(forID: model)?.provider == .azure else { return credential }
-        return credential + " Live transcription also needs Settings \u{2192} Azure Speech resource\u{2026}."
+        let guide = " \(AzureSpeechSetupGuide.linkTitle): \(AzureSpeechSetupGuide.url.absoluteString)"
+        guard DesktopLiveTranscription.route(forID: model)?.provider == .azure else { return credential + guide }
+        return credential + " Live transcription also needs Settings \u{2192} Azure Speech resource\u{2026}." + guide
     }
 
     /// The entry as it is saved: trimmed, with an empty entry clearing the

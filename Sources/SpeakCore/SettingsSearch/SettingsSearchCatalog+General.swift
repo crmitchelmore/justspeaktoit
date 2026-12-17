@@ -65,8 +65,11 @@ extension SettingsSearchCatalog {
         ),
         SettingsSearchEntry(
             id: "general.recordingSounds", title: "Recording Sounds", section: .general, systemImage: "speaker.wave.2",
-            summary: "Start and stop sounds, their profile and volume.",
-            keywords: ["play start/stop sounds", "sound profile", "chime", "beep", "volume", "mute sounds"],
+            summary: "Start and stop sounds, their profile and volume, or your own custom sounds.",
+            keywords: [
+                "play start/stop sounds", "sound profile", "chime", "beep", "volume", "mute sounds",
+                "custom sound", "own sound", "choose sound file"
+            ],
             settingKeys: ["recordingSoundsEnabled", "recordingSoundProfile", "recordingSoundVolume"],
             platforms: .macOS
         ),

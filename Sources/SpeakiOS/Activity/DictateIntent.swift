@@ -26,7 +26,7 @@ import SpeakCore
 /// then this runs inside the ordinary `perform()` budget, which is what caps
 /// ``CaptureEndPointingPolicy/intentMaximumDurationRange``.
 @available(iOS 18, *)
-public struct DictateIntent: AudioRecordingIntent, ForegroundContinuableIntent {
+public struct DictateIntent: AudioRecordingIntent, LiveActivityIntent, ForegroundContinuableIntent {
     public static var title: LocalizedStringResource = "Dictate"
     public static var description = IntentDescription(
         """

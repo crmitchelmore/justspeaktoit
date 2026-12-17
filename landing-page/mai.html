@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Set up Azure Speech and MAI — JustSpeakToIt</title>
+  <meta name="description" content="Connect Just Speak to It to Azure Speech and Microsoft MAI-Transcribe with an API key, or with your Entra sign-in when resource keys are disabled.">
+  <meta name="robots" content="index,follow">
+  <link rel="icon" href="/favicon.svg?v=20260909" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
+  <link rel="canonical" href="https://just-speak-to-it.thinkplay.chatgpt.site/mai">
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@500,700,800&amp;f[]=general-sans@400,500,600&amp;display=swap" rel="stylesheet">
+  <style>
+    <!-- partial:document-style -->
+  </style>
+</head>
+<body>
+  <!-- partial:document-header -->
+
+  <main id="main">
+    <p class="eyebrow">Azure Speech and MAI</p>
+    <h1>Set up Azure Speech and MAI</h1>
+    <section class="summary" aria-label="Summary">
+      <p>Azure models (Azure Fast Transcription, MAI-Transcribe and Azure live input) use your own Azure resource. If your subscription allows resource keys, paste a key into the app. If it disables them, as many corporate Microsoft subscriptions do, run a small local proxy that signs in with your Entra account instead.</p>
+    </section>
+
+    <h2>What you need</h2>
+    <ul>
+      <li>An Azure subscription and an Azure AI Foundry or Speech resource. MAI models need a region and tier with MAI access; East US and Sweden Central have worked.</li>
+      <li>For live MAI-Transcribe-2-Streaming, a deployment on that resource named exactly <code>mai-transcribe-2-streaming</code>.</li>
+    </ul>
+
+    <h2>Option 1: API key (every platform)</h2>
+    <ol>
+      <li>In the Azure portal, open the resource's <strong>Keys and Endpoint</strong> page. Copy <strong>Key 1</strong>, the <strong>Location/Region</strong> (for example <code>eastus</code>) and the <strong>Endpoint</strong>.</li>
+      <li>In Just Speak to It, open <strong>API Keys → Azure Speech API Key</strong> and save <code>KEY:region</code>, for example <code>abc123:eastus</code>.</li>
+      <li>For live input, paste the endpoint (<code>https://YOUR_RESOURCE.cognitiveservices.azure.com</code>) into <strong>Azure resource endpoint</strong>. On Windows it is under Settings → Azure Speech resource.</li>
+      <li>Choose the model under <strong>Remote → Batch</strong> (for example Azure MAI-Transcribe-2) or <strong>Remote → Streaming</strong> (for example Azure MAI-Transcribe-2-Streaming).</li>
+    </ol>
+
+    <h2>Option 2: Entra sign-in, no keys (Mac)</h2>
+    <p>If your subscription disables resource keys, run <code>azure-speech-proxy.py</code> on your Mac. It uses your Azure CLI sign-in, listens only on <code>127.0.0.1</code>, and never gives the app an Entra token. It is a trusted-machine development tool: keep its token file private and don't run it on a shared machine. In the app this path is Mac-only for now; an iPhone can't reach a proxy on your Mac.</p>
+    <ol>
+      <li>Install Python 3 and the Azure CLI, then run <code>az login</code>.</li>
+      <li>Give your account the <strong>Cognitive Services Speech User</strong> role on the resource (<strong>Cognitive Services User</strong> also works for MAI on a Foundry resource).</li>
+      <li>Download the proxy at a pinned commit, check its SHA-256 and start it (commands below). Leave it running while you dictate.</li>
+      <li>In the app, set <strong>Azure resource endpoint</strong> to <code>http://127.0.0.1:8765</code> first. Then save <code>local-proxy/</code> followed by the contents of the token file as the <strong>Azure Speech API Key</strong>. The token is a local credential for the proxy, not an Azure key.</li>
+      <li>Choose an Azure model under Remote → Batch or Remote → Streaming.</li>
+    </ol>
+
+    <h3 id="commands-title">Commands</h3>
+    <div class="copy-block">
+      <button type="button" class="copy-button" data-copy-target="mai-commands" aria-label="Copy the setup commands">Copy</button>
+      <pre id="mai-commands" aria-labelledby="commands-title" tabindex="0"><code>az login
+az account set --subscription YOUR_SUBSCRIPTION_ID
+az role assignment create \
+  --assignee "$(az ad signed-in-user show --query id -o tsv)" \
+  --role "Cognitive Services Speech User" \
+  --scope "$(az cognitiveservices account show -n YOUR_RESOURCE -g YOUR_RESOURCE_GROUP --query id -o tsv)"
+
+mkdir -p ~/.justspeaktoit &amp;&amp; chmod 700 ~/.justspeaktoit
+curl -fsSL -o ~/.justspeaktoit/azure-speech-proxy.py \
+  https://raw.githubusercontent.com/crmitchelmore/justspeaktoit/e07701b1e1a229c65acd0bf158e1cc542caef191/scripts/azure-speech-proxy.py \
+  &amp;&amp; echo "2cc07b9164e540c62f738679c93cf00cd22e709089b25f08b14c36d373b03136  $HOME/.justspeaktoit/azure-speech-proxy.py" | shasum -a 256 -c \
+  &amp;&amp; python3 ~/.justspeaktoit/azure-speech-proxy.py \
+  --subscription YOUR_SUBSCRIPTION_ID \
+  --resource https://YOUR_RESOURCE.cognitiveservices.azure.com \
+  --token-file ~/.justspeaktoit/azure-proxy-token \
+  --port 8765
+
+# The proxy only starts if the download and checksum succeed.
+# In another terminal: check it, then copy the app credential to the clipboard
+curl -s -H "Ocp-Apim-Subscription-Key: $(cat ~/.justspeaktoit/azure-proxy-token)" http://127.0.0.1:8765/health
+printf 'local-proxy/%s' "$(cat ~/.justspeaktoit/azure-proxy-token)" | pbcopy</code></pre>
+    </div>
+    <p>Skip the role assignment if you already have the role, or ask a subscription owner to grant it. To serve live MAI streaming from a different resource, add <code>--mai-streaming-resource https://YOUR_STREAMING_RESOURCE.cognitiveservices.azure.com</code>.</p>
+
+    <h3 id="prompt-title">Let a coding agent do it</h3>
+    <p>Paste this into GitHub Copilot, Claude Code or Codex on your Mac, after replacing the placeholders.</p>
+    <div class="copy-block">
+      <button type="button" class="copy-button" data-copy-target="mai-agent-prompt" aria-label="Copy the coding agent prompt">Copy</button>
+      <pre id="mai-agent-prompt" aria-labelledby="prompt-title" tabindex="0"><code>Set up Azure Speech / MAI transcription for the Just Speak to It Mac app using my Microsoft Entra sign-in, without Azure resource keys.
+
+Subscription: YOUR_SUBSCRIPTION_ID
+Resource group: YOUR_RESOURCE_GROUP
+Resource: https://YOUR_RESOURCE.cognitiveservices.azure.com
+
+1. Check that python3 and the Azure CLI (az) are installed; install az with Homebrew if it is missing. Run `az login` (let me finish the browser sign-in), then `az account set --subscription YOUR_SUBSCRIPTION_ID`.
+2. Check that my signed-in account has "Cognitive Services Speech User" (or "Cognitive Services User") on the resource. If not, assign "Cognitive Services Speech User" with `az role assignment create`. If I lack permission to assign roles, stop and tell me what to ask a subscription owner for.
+3. Create ~/.justspeaktoit with mode 700. Download the proxy pinned to this commit:
+   https://raw.githubusercontent.com/crmitchelmore/justspeaktoit/e07701b1e1a229c65acd0bf158e1cc542caef191/scripts/azure-speech-proxy.py
+   to ~/.justspeaktoit/azure-speech-proxy.py and verify its SHA-256 is
+   2cc07b9164e540c62f738679c93cf00cd22e709089b25f08b14c36d373b03136. Do not run it if the hash differs.
+4. Start it in a separate long-running terminal session:
+   python3 ~/.justspeaktoit/azure-speech-proxy.py --subscription YOUR_SUBSCRIPTION_ID --resource https://YOUR_RESOURCE.cognitiveservices.azure.com --token-file ~/.justspeaktoit/azure-proxy-token --port 8765
+   Wait for "Azure Speech proxy ready", then check GET http://127.0.0.1:8765/health with the header "Ocp-Apim-Subscription-Key: &lt;contents of the token file&gt;".
+5. Copy `local-proxy/` followed by the token file's contents to my clipboard with pbcopy, without printing the token. Then tell me to open Just Speak to It, set Azure resource endpoint to http://127.0.0.1:8765, paste the clipboard into API Keys → Azure Speech API Key, and choose an Azure MAI model under Remote → Batch or Remote → Streaming.
+
+Do not create app registrations, change subscription or key policies, store Entra tokens, or commit or log the local token.</code></pre>
+    </div>
+
+    <h2>Troubleshooting</h2>
+    <ul>
+      <li><strong>401 or 403 from Azure:</strong> check the role assignment and that <code>az login</code> used the right account; role changes can take a few minutes to apply. Expired sign-ins need <code>az login</code> again.</li>
+      <li><strong>Model not supported:</strong> the resource's region or tier doesn't offer that MAI model. Try Azure Fast Transcription, or a resource in East US or Sweden Central.</li>
+      <li><strong>No live text with MAI-Transcribe-2-Streaming:</strong> check the deployment is named exactly <code>mai-transcribe-2-streaming</code>.</li>
+      <li><strong>The app rejects the endpoint:</strong> enter <code>http://127.0.0.1:8765</code> exactly, not <code>localhost</code>.</li>
+    </ul>
+    <p>Full technical details are in the <a href="https://github.com/crmitchelmore/justspeaktoit/blob/main/Docs/azure-speech.md">Azure Speech guide on GitHub</a>.</p>
+  </main>
+  <p class="visually-hidden" id="copy-status" role="status" aria-live="polite"></p>
+  <!-- partial:document-footer:mai -->
+  <script>
+    for (const button of document.querySelectorAll('[data-copy-target]')) {
+      button.addEventListener('click', async () => {
+        const text = document.getElementById(button.dataset.copyTarget).innerText;
+        const status = document.getElementById('copy-status');
+        try {
+          await navigator.clipboard.writeText(text);
+          button.textContent = 'Copied';
+          status.textContent = 'Copied to the clipboard.';
+        } catch {
+          button.textContent = 'Select and copy';
+          status.textContent = 'Copying failed. Select the text and copy it yourself.';
+        }
+        setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+      });
+    }
+  </script>
+</body>
+</html>

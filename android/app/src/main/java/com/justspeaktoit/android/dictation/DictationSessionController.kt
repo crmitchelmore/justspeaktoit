@@ -64,6 +64,7 @@ internal interface SessionSettings {
 
     /** Personal corrections applied to every final transcript, and sent to cloud models as vocabulary. */
     val corrections: List<CorrectionRule> get() = emptyList()
+    val spokenFormatting: SpokenFormatting get() = SpokenFormatting()
 
     /** Read when a Cloud recording starts; the recognisers end on a pause by themselves. */
     val silence: SilenceSettings get() = SilenceSettings()
@@ -134,6 +135,7 @@ internal class DictationSessionController(
     // The model is fixed when the session starts, so later Settings changes cannot relabel it.
     var sessionModelId: String? = null
         private set
+    private var sessionFormatting = SpokenFormatting()
 
     /** The Cloud session's plan, so its upload uses the model and language the recording started with. */
     private var cloudPlan: SessionPlan.Cloud? = null
@@ -161,6 +163,7 @@ internal class DictationSessionController(
         cloudPlan = plan as? SessionPlan.Cloud
         localPlan = plan as? SessionPlan.Local
         sessionModelId = cloudPlan?.model?.catalogId ?: localPlan?.modelId
+        sessionFormatting = settings.spokenFormatting
         dispatch(DictationEvent.Start(plan.mode))
         when (plan) {
             is SessionPlan.Cloud, is SessionPlan.Local -> startCloud()
@@ -253,6 +256,8 @@ internal class DictationSessionController(
         if (state.dictation.isActive || state.cleanup == CleanupStatus.Running) return
         change { it.copy(cleanup = CleanupStatus.None, originalTranscript = null) }
         sessionModelId = model.catalogId
+        // A shared recording can contain literal commands and speaker turns; it isn't dictation.
+        sessionFormatting = SpokenFormatting(enabled = false)
         dispatch(DictationEvent.Start(RecognitionMode.Cloud))
         dispatch(DictationEvent.StopRequested)
         work = scope.launch {
@@ -579,9 +584,9 @@ internal class DictationSessionController(
             captureTimer.end()
             return
         }
-        // Corrected before the reducer sees it, so History, cleanup and the screen all get the same text.
+        // The reducer, History and cleanup all receive the same formatted, corrected final.
         val event = if (received is DictationEvent.Final) {
-            DictationEvent.Final(PersonalCorrections.apply(received.text, settings.corrections))
+            DictationEvent.Final(sessionFormatting.finalText(received.text, settings.corrections))
         } else {
             received
         }

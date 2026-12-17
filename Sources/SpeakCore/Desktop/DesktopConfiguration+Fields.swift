@@ -48,11 +48,29 @@ extension DesktopConfiguration {
         all += DesktopTelemetryConsent.fields
         all += SonioxVoicePreference.fields
         all += [Self.speakerLabelsField]
+        let defaults = SpokenTextFormatterOptions.portableDefaults
+        all.append(Field(
+            key: ApplicationPreferenceKey.spokenFormattingEnabled.rawValue, title: "Spoken punctuation and lists",
+            group: "Transcription", kind: .boolean, defaultValue: AnyCodable(.bool(defaults.enabled))))
+        all.append(Field(
+            key: ApplicationPreferenceKey.dictationStylePreset.rawValue, title: "Dictation style",
+            group: "Transcription", kind: .choice(DictationStylePreset.allCases.map {
+                Choice(value: $0.rawValue, title: $0.displayName)
+            }), defaultValue: AnyCodable(.string(defaults.stylePreset.rawValue)),
+            enabledBy: ApplicationPreferenceKey.spokenFormattingEnabled.rawValue))
         all += CaptureDeliveryPreference.fields
         all += LivePolishPreference.fields
         all += Self.modulateFields
         return all
     }()
+
+    package var spokenFormatting: SpokenTextFormatterOptions {
+        guard let style = DictationStylePreset(rawValue: text(ApplicationPreferenceKey.dictationStylePreset.rawValue))
+        else { preconditionFailure("Invalid validated dictation style.") }
+        return SpokenTextFormatterOptions(
+            enabled: enabled(ApplicationPreferenceKey.spokenFormattingEnabled.rawValue), stylePreset: style
+        )
+    }
 
     /// F56: asks models marked Speakers for speaker turns in system audio and imported files.
     public static let speakerLabelsField = Field(

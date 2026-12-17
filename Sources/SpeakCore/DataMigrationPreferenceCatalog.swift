@@ -123,8 +123,8 @@ public enum DataMigrationPreferenceCatalog {
              .postProcessingStreamingEnabled, .recordingSoundsEnabled, .restoreClipboard, .runAtLogin,
              .shortenErrorDisplay, .showCompactHUD, .showHUD, .showLiveTranscriptInHUD,
              .showSidebarShortcutHints, .showStatusBarIconInDockOnly, .silenceDetectionEnabled,
-             .simpleModelChoices, .skipPostProcessingWithLivePolish, .streamingInsertionEnabled,
-             .ttsAutoPlay, .ttsSaveToDirectory, .ttsUseSSML, .voiceCommandsEnabled,
+             .simpleModelChoices, .skipPostProcessingWithLivePolish, .spokenFormattingEnabled,
+             .streamingInsertionEnabled, .ttsAutoPlay, .ttsSaveToDirectory, .ttsUseSSML, .voiceCommandsEnabled,
              .voiceStudioEnabled, .warmMicrophoneOnKeyPress:
             return .boolean
         case .autoCorrectionsPromotionThreshold, .deepgramStopGracePeriod, .doubleTapWindow,
@@ -143,7 +143,7 @@ public enum DataMigrationPreferenceCatalog {
              .textOutputMethod, .appSwitchDelivery, .appVisibility, .recordingsDirectory,
              .hotKeyActivation, .preferredLocale, .preferredAudioInputUID, .defaultTTSVoice,
              .ttsLanguage, .sonioxTTSRegion, .mistralTTSModel, .ttsQuality, .ttsOutputFormat, .hudSizePreference,
-             .speedMode, .livePolishModel, .clipboardInsertionTriggers, .recordingSoundProfile,
+             .speedMode, .livePolishModel, .clipboardInsertionTriggers, .dictationStylePreset, .recordingSoundProfile,
              .assemblyAIKeyterms, .transcriptionKeywords, .accessibilityInsertionMode,
              .rememberedLocalTranscriptionSource, .rememberedRemoteTranscriptionMode,
              .voiceStudioKind, .voiceStudioBaseURL, .voiceStudioGPTSoVITSReferenceAudioPath,

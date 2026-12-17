@@ -751,6 +751,8 @@ class DictationViewModelTest {
             "localCleanupModel" to null,
             "preferredLocale" to language,
             "personal_corrections" to mapOf("Ada" to "ada, adder"),
+            "spokenFormattingEnabled" to true,
+            "dictationStylePreset" to "notes",
             "cleanup_enabled" to true,
             "cleanup_model" to cleanup.selectionId,
             "cleanupModelDiscoveryEnabled" to true,
@@ -781,6 +783,8 @@ class DictationViewModelTest {
         assertTrue(h.prefs.downloadedModelsOnMobileData)
         assertEquals(language, h.prefs.languageId)
         assertEquals(listOf(CorrectionRule("Ada", listOf("ada", "adder"))), h.prefs.corrections)
+        assertTrue(h.prefs.spokenFormatting.enabled)
+        assertEquals("notes", h.prefs.spokenFormatting.style.id)
         assertTrue(h.prefs.cleanupEnabled)
         assertEquals(cleanup.selectionId, h.prefs.cleanupModelId)
         assertTrue(h.prefs.cleanupModelDiscoveryEnabled)

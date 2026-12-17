@@ -1,5 +1,6 @@
 package com.justspeaktoit.android.ui
 
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,17 +71,20 @@ import com.justspeaktoit.android.cloud.CleanupModelPicker
 import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudModel
 import com.justspeaktoit.android.cloud.CloudProvider
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.cloud.OpenRouterBrowser
 import com.justspeaktoit.android.cloud.OpenRouterDiscovery
 import com.justspeaktoit.android.corrections.CorrectionRule
 import com.justspeaktoit.android.dictation.DictationUiState
 import com.justspeaktoit.android.dictation.SilenceSettings
+import com.justspeaktoit.android.dictation.SpokenFormatting
 import com.justspeaktoit.android.readaloud.PronunciationEntry
 import com.justspeaktoit.android.readaloud.VoiceSelection
 import com.justspeaktoit.android.sendtomac.SendToMacState
 import com.justspeaktoit.android.settings.ApiKeyStatusFilter
 import com.justspeaktoit.android.settings.AppAppearance
 import com.justspeaktoit.android.settings.DictationProfile
+import com.justspeaktoit.android.settings.RecordingCue
 import com.justspeaktoit.android.settings.RecordingSoundSettings
 import com.justspeaktoit.android.settings.SettingsSearchEntry
 import com.justspeaktoit.android.settings.SettingsSearchIndex
@@ -112,6 +117,7 @@ class SettingsActions(
     val onReleaseEverything: () -> Unit = {},
     val onChooseLanguage: (String) -> Unit = {},
     val onCorrectionsChanged: (List<CorrectionRule>) -> Unit = {},
+    val onSpokenFormattingChanged: (SpokenFormatting) -> Unit = {},
     val onPronunciationsChanged: (List<PronunciationEntry>) -> Unit = {},
     val onReadAloudVoiceChanged: (VoiceSelection) -> Unit = {},
     val onLearnCorrectionsChanged: (Boolean) -> Unit = {},
@@ -131,6 +137,9 @@ class SettingsActions(
     val onRecordingSoundsChanged: (RecordingSoundSettings) -> Unit = {},
     val onAudioInputChanged: (String?) -> Unit = {},
     val onPreviewRecordingSound: () -> Unit = {},
+    val onPreviewRecordingCue: (RecordingCue) -> Unit = {},
+    val onImportCustomSound: (RecordingCue, Uri) -> Unit = { _, _ -> },
+    val onResetCustomSound: (RecordingCue) -> Unit = {},
     val onSilenceChanged: (SilenceSettings) -> Unit = {},
     val onHandsFreeChanged: (Boolean) -> Unit = {},
     val onKeyboardLiveCloudChanged: (Boolean) -> Unit = {},
@@ -176,6 +185,12 @@ class SettingsActions(
 data class AppearanceChoice(val appearance: AppAppearance = AppAppearance.System, val dynamicColor: Boolean = false)
 
 const val PRIVACY_POLICY_URL = "https://just-speak-to-it.thinkplay.chatgpt.site/privacy"
+
+/** The published Azure Speech and MAI setup guide; matches SpeakCore's `AzureSpeechSetupGuide.url`. */
+const val AZURE_SETUP_GUIDE_URL = "https://just-speak-to-it.thinkplay.chatgpt.site/mai"
+
+/** Azure batch and live transcription models, which get the setup guide link. */
+fun isAzureTranscriptionModel(catalogId: String): Boolean = catalogId.startsWith("azure/")
 
 private const val API_KEYS_ANCHOR = "android.apiKeys"
 
@@ -304,6 +319,9 @@ fun SettingsScreen(
             LanguageRow(state.languageId, actions.onChooseLanguage)
 
             HorizontalDivider()
+            SpokenFormattingSection(state.spokenFormatting, actions.onSpokenFormattingChanged, anchor("android.spokenFormatting"))
+
+            HorizontalDivider()
             SectionTitle(R.string.settings_cloud_model_title, anchor("android.cloudModel"))
             CloudCatalog.transcriptionModels.filterNot(CloudCatalog::isOpenRouterTranscription).forEach { model ->
                 Row(
@@ -321,6 +339,7 @@ fun SettingsScreen(
                 }
             }
             OpenRouterTranscriptionRow(state, actions, discovery, anchor("android.cloudModel.openRouter"))
+            if (isAzureTranscriptionModel(state.cloudModel.catalogId)) AzureSetupGuideLink()
 
             if (state.localModels.names.isNotEmpty()) {
                 HorizontalDivider()
@@ -434,6 +453,10 @@ fun SettingsScreen(
                 state.recordingSounds,
                 onChange = actions.onRecordingSoundsChanged,
                 onPreview = actions.onPreviewRecordingSound,
+                custom = CustomSoundsState(state.customSounds, state.customSoundMessage),
+                onPreviewCue = actions.onPreviewRecordingCue,
+                onImportCustom = actions.onImportCustomSound,
+                onResetCustom = actions.onResetCustomSound,
                 modifier = anchor("android.recordingSounds"),
             )
 
@@ -668,6 +691,41 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun SpokenFormattingSection(format: SpokenFormatting, onChange: (SpokenFormatting) -> Unit, modifier: Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().testTag(AutomationIds.SETTINGS_SPOKEN_FORMATTING)
+            .toggleable(value = format.enabled, role = Role.Switch) { onChange(format.copy(enabled = it)) },
+    ) {
+        Text(
+            stringResource(R.string.settings_spoken_formatting_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = format.enabled, onCheckedChange = null)
+    }
+    Text(stringResource(R.string.settings_spoken_formatting_note), style = MaterialTheme.typography.bodyMedium)
+    if (!format.enabled) return
+    Column(Modifier.selectableGroup()) {
+        DictationStylePreset.entries.forEach { style ->
+            val selected = style == format.style
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().testTag(AutomationIds.dictationStyle(style.id))
+                    .selectable(selected = selected, role = Role.RadioButton) { onChange(format.copy(style = style)) }
+                    .padding(vertical = 8.dp),
+            ) {
+                RadioButton(selected = selected, onClick = null)
+                Column(Modifier.padding(start = 8.dp)) {
+                    Text(style.displayName)
+                    Text(style.summary, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CleanupModelRow(
     state: DictationUiState,
     actions: SettingsActions,
@@ -874,4 +932,23 @@ private fun SectionTitle(@StringRes title: Int, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleMedium,
         modifier = modifier.semantics { heading() },
     )
+}
+
+/** Shown under the cloud models while an Azure model is selected. */
+@Composable
+private fun AzureSetupGuideLink() {
+    val uriHandler = LocalUriHandler.current
+    Column(modifier = Modifier.padding(start = 8.dp)) {
+        TextButton(
+            onClick = { uriHandler.openUri(AZURE_SETUP_GUIDE_URL) },
+            modifier = Modifier.testTag(AutomationIds.SETTINGS_AZURE_SETUP_GUIDE),
+        ) {
+            Text(stringResource(R.string.settings_azure_setup_guide_link))
+        }
+        Text(
+            stringResource(R.string.settings_azure_setup_guide_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

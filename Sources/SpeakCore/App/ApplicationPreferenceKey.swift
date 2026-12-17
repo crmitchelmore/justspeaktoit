@@ -68,6 +68,8 @@ public enum ApplicationPreferenceKey: String, CaseIterable, Sendable {
     case livePolishTailWindowChars
     case skipPostProcessingWithLivePolish
     case voiceCommandsEnabled
+    case spokenFormattingEnabled
+    case dictationStylePreset
     case streamingInsertionEnabled
     case clipboardInsertionTriggers
     case enableSendToMac

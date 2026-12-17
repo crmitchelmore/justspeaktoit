@@ -7,15 +7,33 @@ import SpeakDesktop
 package struct DesktopHostVoiceCommandPolicy: Equatable, Sendable {
     let enabled: Bool
     let triggers: String
+    let formatting: SpokenTextFormatterOptions
 
     init(_ configuration: DesktopConfiguration) {
         enabled = configuration.enabled("voiceCommandsEnabled")
         triggers = configuration.text("clipboardInsertionTriggers")
+        formatting = configuration.spokenFormatting
     }
 
     /// A recording without stored preferences keeps canonical defaults, never later settings.
     init(recorded configuration: DesktopConfiguration?) throws {
         try self.init(configuration ?? DesktopConfiguration())
+    }
+
+    func process(_ raw: String, format: Bool, clipboard: String?) -> String {
+        guard format else {
+            return VoiceCommandProcessor.process(
+                raw, enabled: enabled, customTriggers: triggers, clipboardText: clipboard
+            )
+        }
+        guard let clipboard, !clipboard.isEmpty else { return SpokenTextFormatter.format(raw, options: formatting) }
+        // Protect the original triggers before punctuation can change them. Clipboard text is never speech.
+        let marker = raw.contains("\u{FFFC}") || triggers.contains("\u{FFFC}") ? UUID().uuidString : "\u{FFFC}"
+        let marked = VoiceCommandProcessor.process(
+            raw, enabled: enabled, customTriggers: triggers, clipboardText: marker
+        )
+        return SpokenTextFormatter.format(marked, options: formatting)
+            .replacingOccurrences(of: marker, with: clipboard)
     }
 }
 
@@ -28,11 +46,15 @@ extension DesktopHostController {
     ) async throws -> DesktopRecordingStore.Record {
         guard !closed, !cancellationRequested else { throw CancellationError() }
         try Task.checkCancellation()
-        guard let text = original.originalText, original.correctedText == nil else { return original }
+        guard let raw = original.originalText, original.correctedText == nil else { return original }
         let policy = try recorded ?? DesktopHostVoiceCommandPolicy(configuration())
-        let (enabled, triggers) = (policy.enabled, policy.triggers)
-        guard enabled, VoiceCommandProcessor.containsClipboardCommand(in: text, customTriggers: triggers) else {
-            return original
+        let format = policy.formatting.enabled && original.importedFile != true &&
+            original.captureSource?.includesSystemAudio != true
+        var record = original
+        guard policy.enabled,
+              VoiceCommandProcessor.containsClipboardCommand(in: raw, customTriggers: policy.triggers) else {
+            if format { record.correctedText = SpokenTextFormatter.format(raw, options: policy.formatting) }
+            return record
         }
         let effects = effects
         let task = Task {
@@ -43,10 +65,7 @@ extension DesktopHostController {
         let snapshot = try await task.value
         guard !closed, !cancellationRequested else { throw CancellationError() }
         try Task.checkCancellation()
-        var record = original
-        record.correctedText = VoiceCommandProcessor.process(
-            text, enabled: enabled, customTriggers: triggers, clipboardText: snapshot
-        )
+        record.correctedText = policy.process(raw, format: format, clipboard: snapshot)
         // Persist before any later asynchronous correction or remote request.
         try await saveRecord(record)
         return record

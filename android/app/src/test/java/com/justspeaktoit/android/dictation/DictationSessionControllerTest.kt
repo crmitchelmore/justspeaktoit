@@ -4,6 +4,7 @@ import com.justspeaktoit.android.cloud.CaptureLevel
 import com.justspeaktoit.android.cloud.CleanupModel
 import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudProvider
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.cloud.RequestReleasedException
 import com.justspeaktoit.android.cloud.SharedAudio
 import com.justspeaktoit.android.cloud.live.LiveOutcome
@@ -65,6 +66,7 @@ class DictationSessionControllerTest {
     private var silenceSettings = SilenceSettings()
     private var keepAudio = false
     private var rules = emptyList<CorrectionRule>()
+    private var formatting = SpokenFormatting()
     private var cleanup: CleanupModel? = null
     private val nano = FakeGeminiNano()
     private var nanoInFront = true
@@ -117,6 +119,7 @@ class DictationSessionControllerTest {
                 override val cleanupModel get() = cleanup
                 override val localCleanupModelId get() = localCleanupId
                 override val corrections get() = rules
+                override val spokenFormatting get() = formatting
             },
             cues = { cue ->
                 cues += cue to (recorders.created.lastOrNull()?.stops ?: 0)
@@ -311,6 +314,40 @@ class DictationSessionControllerTest {
         assertEquals(CloudCatalog.defaultTranscriptionModel.catalogId, kept.model)
         assertTrue(File(checkNotNull(kept.audioPath)).exists())
         assertTrue(holds(SystemResourceKind.ProviderConnection).isEmpty())
+    }
+
+    @Test
+    fun testSpokenFormatting_onlyFormatsFinalSpeechBeforeCorrectionsAndCleanup() {
+        formatting = SpokenFormatting(true, DictationStylePreset.Casual)
+        rules = listOf(CorrectionRule("New Line", listOf("publisher")))
+        cleanup = CloudCatalog.cleanupModels.first()
+        cloud.onCleanup = { "Published by New Line." }
+        onMain { controller.start(SessionPlan.Recognizer(RecognitionMode.SpeechService, "en-GB")) }
+        formatting = SpokenFormatting(enabled = false)
+        val speech = "hello comma publisher full stop"
+        onMain { checkNotNull(engine.onEvent)(DictationEvent.Partial(speech)) }
+        assertEquals(speech, (states.value.dictation as DictationState.Listening).partial)
+        onMain { checkNotNull(engine.onEvent)(DictationEvent.Final(speech)) }
+        await(states) { it.cleanup == CleanupStatus.Applied }
+        assertEquals("Hello, New Line", cloud.cleanups.single())
+        assertEquals("Hello, New Line", states.value.originalTranscript)
+        assertEquals("Published by New Line.", await(history) { it.firstOrNull()?.cleanedUp == true }.single().text)
+    }
+
+    @Test
+    fun testSpokenFormatting_leavesSharedAudioLiteral() {
+        formatting = SpokenFormatting(enabled = true)
+        val speech = "Speaker 1: hello comma world\nSpeaker 2: new line"
+        onMain { controller.start(SessionPlan.Recognizer(RecognitionMode.SpeechService, "en-GB")) }
+        onMain { controller.cancel() }
+        cloud.onTranscribe = { speech }
+        onMain {
+            controller.transcribeSharedAudio(CloudCatalog.defaultTranscriptionModel, "en-GB") { file ->
+                file.writeBytes(byteArrayOf(1))
+                SharedAudio.Format("mp3", "audio/mpeg")
+            }
+        }
+        assertEquals(speech, await(history) { it.isNotEmpty() }.single().text)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.justspeaktoit.android.settings
 
 import com.justspeaktoit.android.cloud.CloudCatalog
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.corrections.CorrectionRule
 import com.justspeaktoit.android.dictation.DictationLanguages
 import com.justspeaktoit.android.dictation.DictationUiState
@@ -63,6 +64,7 @@ class RawConfigurationTest {
         assertEquals(CloudCatalog.transcriptionModels.map { it.catalogId }, schema.field("cloud_model")?.allowedValues)
         assertEquals(CloudCatalog.cleanupModels.map { it.selectionId }, schema.field("cleanup_model")?.allowedValues)
         assertEquals(DictationLanguages.all.map { it.id }, schema.field("preferredLocale")?.allowedValues)
+        assertEquals(DictationStylePreset.entries.map { it.id }, schema.field("dictationStylePreset")?.allowedValues)
         assertEquals(RecordingSoundProfile.entries.map { it.id }, schema.field("recordingSoundProfile")?.allowedValues)
         assertEquals(AppAppearance.entries.map { it.rawValue }, schema.field("appearance")?.allowedValues)
     }

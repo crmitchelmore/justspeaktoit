@@ -224,6 +224,7 @@ class MainActivity : ComponentActivity() {
                                 onReleaseEverything = viewModel::releaseEverything,
                                 onChooseLanguage = viewModel::chooseLanguage,
                                 onCorrectionsChanged = viewModel::setCorrections,
+                                onSpokenFormattingChanged = viewModel::setSpokenFormatting,
                                 onPronunciationsChanged = viewModel::setPronunciations,
                                 onReadAloudVoiceChanged = viewModel::setReadAloudVoice,
                                 onLearnCorrectionsChanged = viewModel::setLearnCorrections,

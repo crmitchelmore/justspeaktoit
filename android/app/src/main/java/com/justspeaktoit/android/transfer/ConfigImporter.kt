@@ -2,6 +2,7 @@ package com.justspeaktoit.android.transfer
 
 import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudProvider
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.corrections.CorrectionRule
 import com.justspeaktoit.android.corrections.PersonalCorrections
 import com.justspeaktoit.android.dictation.DictationLanguages
@@ -45,6 +46,8 @@ internal data class Assign<T>(val value: T)
 internal data class SettingsChange(
     val keepAudioOnCancel: Boolean? = null,
     val cleanupEnabled: Boolean? = null,
+    val spokenFormattingEnabled: Boolean? = null,
+    val dictationStyle: DictationStylePreset? = null,
     val languageId: String? = null,
     val cleanupModelId: String? = null,
     /** A downloaded cleanup model, or null to use [cleanupModelId]'s cloud model. */
@@ -227,6 +230,14 @@ internal object ConfigImporter {
                     SharedSettings.CLEANUP_ENABLED -> (value as? Boolean)?.let {
                         counted(it == prefs.cleanupEnabled)
                         change = change.copy(cleanupEnabled = it)
+                    } ?: rejected(record.id)
+                    SharedSettings.SPOKEN_FORMATTING -> (value as? Boolean)?.let {
+                        counted(it == prefs.spokenFormatting.enabled)
+                        change = change.copy(spokenFormattingEnabled = it)
+                    } ?: rejected(record.id)
+                    SharedSettings.DICTATION_STYLE -> DictationStylePreset.entries.firstOrNull { it.id == value }?.let {
+                        counted(it == prefs.spokenFormatting.style)
+                        change = change.copy(dictationStyle = it)
                     } ?: rejected(record.id)
                     SharedSettings.LANGUAGE -> SharedSettings.language(value)?.let {
                         counted(it == DictationLanguages.normalized(prefs.languageId))

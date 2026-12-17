@@ -5,6 +5,28 @@ import XCTest
 @testable import SpeakDesktopHost
 
 final class DesktopHostVoiceCommandConfigTests: XCTestCase {
+    func testSpokenFormatting_EditorPreservesEveryStyleAndRejectsUnknownIDs() throws {
+        let configuration = try DesktopConfiguration()
+        XCTAssertFalse(configuration.spokenFormatting.enabled)
+        XCTAssertEqual(configuration.spokenFormatting.stylePreset, .polished)
+        let fields = DesktopConfiguration.fields
+        let enabled = try XCTUnwrap(fields.firstIndex { $0.key == "spokenFormattingEnabled" })
+        let style = try XCTUnwrap(fields.firstIndex { $0.key == "dictationStylePreset" })
+        XCTAssertEqual(fields[style].enabledBy, fields[enabled].key)
+        guard case .choice(let choices) = fields[style].kind else { return XCTFail("Missing preset picker") }
+        XCTAssertEqual(choices.map(\.title), DictationStylePreset.allCases.map(\.displayName))
+        var entries = configuration.entries
+        entries[enabled] = "1"
+        for preset in DictationStylePreset.allCases {
+            entries[style] = preset.rawValue
+            let updated = try configuration.applying(entries)
+            let restored = try JSONDecoder().decode(DesktopConfiguration.self, from: JSONEncoder().encode(updated))
+            XCTAssertEqual(restored.spokenFormatting, SpokenTextFormatterOptions(stylePreset: preset))
+        }
+        entries[style] = "unknown"
+        XCTAssertThrowsError(try configuration.applying(entries))
+    }
+
     func testCanonicalDefaultsKindsAndDependenciesAndStrictValidation() throws {
         let preferences = try DesktopConfiguration()
         XCTAssertTrue(preferences.enabled("voiceCommandsEnabled"))

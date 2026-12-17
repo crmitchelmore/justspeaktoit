@@ -2,11 +2,13 @@ package com.justspeaktoit.android.transfer
 
 import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudProvider
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.corrections.CorrectionRule
 import com.justspeaktoit.android.dictation.MemoryHistoryFile
 import com.justspeaktoit.android.dictation.MemoryPrefs
 import com.justspeaktoit.android.dictation.MemorySecrets
 import com.justspeaktoit.android.dictation.RecognitionMode
+import com.justspeaktoit.android.dictation.SpokenFormatting
 import com.justspeaktoit.android.history.HistoryEntry
 import com.justspeaktoit.android.history.HistoryStatus
 import com.justspeaktoit.android.history.HistoryStore
@@ -41,6 +43,7 @@ class ConfigTransferTest {
         cloudModelId = CloudCatalog.transcriptionModels.last().catalogId,
         cleanupModelId = CloudCatalog.cleanupModels.last().selectionId,
         cleanupEnabled = true,
+        spokenFormatting = SpokenFormatting(true, DictationStylePreset.Notes),
         retention = Retention.Forever,
         keepAudioOnCancel = false,
         languageId = "en_GB",
@@ -106,6 +109,7 @@ class ConfigTransferTest {
         assertEquals(expected.cloudModelId, prefs.cloudModelId)
         assertEquals(expected.cleanupModelId, prefs.cleanupModelId)
         assertEquals(expected.cleanupEnabled, prefs.cleanupEnabled)
+        assertEquals(expected.spokenFormatting, prefs.spokenFormatting)
         assertEquals(expected.retention, prefs.retention)
         assertEquals(expected.keepAudioOnCancel, prefs.keepAudioOnCancel)
         assertEquals(expected.languageId, prefs.languageId)
@@ -293,6 +297,7 @@ class ConfigTransferTest {
             TransferCategory.Settings to listOf(
                 ArchiveRecord(id = "hotKeyActivationStyle", kind = RecordKinds.SETTING, value = "doubleTap"),
                 ArchiveRecord(id = SharedSettings.LANGUAGE, kind = RecordKinds.SETTING, value = "xx_NOPE"),
+                ArchiveRecord(id = SharedSettings.DICTATION_STYLE, kind = RecordKinds.SETTING, value = "unknown"),
                 ArchiveRecord(id = SharedSettings.KEEP_AUDIO, kind = RecordKinds.SETTING, value = false),
             ),
         )
@@ -304,15 +309,16 @@ class ConfigTransferTest {
 
         val settings = plan.preview.categories.single { it.category == TransferCategory.Settings }
         assertEquals(1, settings.updated)
-        assertEquals(2, settings.skipped)
-        assertEquals(2, plan.preview.notices.size)
+        assertEquals(3, settings.skipped)
+        assertEquals(3, plan.preview.notices.size)
         assertEquals(false, plan.settings.keepAudioOnCancel)
+        assertNull(plan.settings.dictationStyle)
         assertNull(plan.settings.languageId)
     }
 
     private fun MemoryPrefs.copyValues(): List<Any?> = listOf(
         chosenMode, cloudModelId, cleanupModelId, cleanupEnabled, retention, keepAudioOnCancel, languageId,
-        corrections, cleanupPrompt, profiles, activeProfileId, downloadedTranscriptionModel,
+        corrections, spokenFormatting, cleanupPrompt, profiles, activeProfileId, downloadedTranscriptionModel,
     )
 
     private companion object {

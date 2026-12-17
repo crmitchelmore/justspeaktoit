@@ -126,7 +126,8 @@ Shared catalogues are generated from `Sources/SpeakCore`, never parsed from Swif
 `assets/settings_search.json` (settings search), `assets/settings_schema.json` (the raw configuration
 editor's fields), `assets/cloud_catalog.json` (cloud providers,
 credential IDs, the models Android offers with their wire fields, the cleanup model and prompt, the
-dictation languages and the vocabulary prompt limits), `assets/voice_catalog.json` (cloud read-aloud voices
+dictation languages, vocabulary prompt limits, spoken formatting styles and ordered commands),
+`assets/voice_catalog.json` (cloud read-aloud voices
 with their request templates, and the default pronunciations), `assets/tip_catalog.json` (tip product IDs,
 names and emoji), `assets/whisper_models.json` (the pinned downloaded Whisper models from
 `WhisperCppModels`, with Android's memory floor), `assets/cleanup_models.json` (the pinned downloaded

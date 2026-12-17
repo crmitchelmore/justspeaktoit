@@ -16,6 +16,7 @@ import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudClient
 import com.justspeaktoit.android.cloud.CloudModel
 import com.justspeaktoit.android.cloud.CloudSharedDataKind
+import com.justspeaktoit.android.cloud.DictationStylePreset
 import com.justspeaktoit.android.cloud.CloudSharingConsent
 import com.justspeaktoit.android.cloud.CloudSharingRequest
 import com.justspeaktoit.android.cloud.CloudProvider
@@ -230,6 +231,7 @@ class DictationViewModel internal constructor(
             keyboardLiveCloudEnabled = prefs.keyboardLiveCloudEnabled,
             keepRecordings = prefs.keepRecordings,
             corrections = prefs.corrections,
+            spokenFormatting = prefs.spokenFormatting,
             pronunciations = prefs.pronunciations ?: pronunciationDefaults,
             readAloudVoice = VoiceSelection.parse(prefs.readAloudVoice).encoded,
             learnCorrections = prefs.learnCorrections,
@@ -375,6 +377,7 @@ class DictationViewModel internal constructor(
             override val localCleanupModelId: String? get() = _state.value.sessionDownloadedCleanupModelId
             override val cleanupPrompt: String? get() = _state.value.sessionCleanupPrompt
             override val corrections: List<CorrectionRule> get() = _state.value.corrections
+            override val spokenFormatting get() = _state.value.spokenFormatting
             // A hands-free recording always ends on silence, after the user's silence duration.
             override val silence: SilenceSettings
                 get() = _state.value.silence.let { if (handsFree.startingUtterance) it.copy(enabled = true) else it }
@@ -569,6 +572,11 @@ class DictationViewModel internal constructor(
     fun setCorrections(rules: List<CorrectionRule>) {
         prefs.corrections = rules
         _state.update { it.copy(corrections = rules) }
+    }
+
+    fun setSpokenFormatting(formatting: SpokenFormatting) {
+        prefs.spokenFormatting = formatting
+        _state.update { it.copy(spokenFormatting = formatting) }
     }
 
     /** Saves the whole pronunciation dictionary; read aloud uses it from the next reading. */
@@ -796,6 +804,11 @@ class DictationViewModel internal constructor(
                 "preferredLocale" -> chooseLanguage(value as String)
                 "personal_corrections" ->
                     setCorrections(RawConfigurationValues.corrections(value as Map<*, *>, _state.value.corrections))
+                "spokenFormattingEnabled" ->
+                    setSpokenFormatting(_state.value.spokenFormatting.copy(enabled = value as Boolean))
+                "dictationStylePreset" -> setSpokenFormatting(
+                    _state.value.spokenFormatting.copy(style = DictationStylePreset.entries.first { it.id == value }),
+                )
                 "cleanup_enabled" -> setCleanupEnabled(value as Boolean)
                 "cleanup_model" -> chooseCleanupModel(CloudCatalog.cleanupModel(value as String))
                 "cleanupModelDiscoveryEnabled" -> setCleanupModelDiscovery(value as Boolean)
@@ -1261,9 +1274,12 @@ class DictationViewModel internal constructor(
                     language,
                     current.corrections,
                     current.keepRecordings,
+                    current.spokenFormatting,
                 )
             } else {
-                historyRetry.transcribe(entry, model, language, current.corrections, current.keepRecordings)
+                historyRetry.transcribe(
+                    entry, model, language, current.corrections, current.keepRecordings, current.spokenFormatting,
+                )
             }
             val retention = _state.value.retention
             // Cleared with the updated entry, so Transcribe never reappears on the stale one.
@@ -1403,6 +1419,7 @@ class DictationViewModel internal constructor(
                 retention = prefs.retention,
                 keepAudioOnCancel = prefs.keepAudioOnCancel,
                 corrections = prefs.corrections,
+                spokenFormatting = prefs.spokenFormatting,
                 pronunciations = prefs.pronunciations ?: pronunciationDefaults,
                 cleanupPrompt = prefs.cleanupPrompt,
                 profiles = prefs.profiles,

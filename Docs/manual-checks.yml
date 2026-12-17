@@ -2131,6 +2131,19 @@ sessions:
           - "Tap Use the built-in prompt."
         expected: "The preview starts with your instruction as you type, and returns to the built-in instructions after the reset."
         final_gate: false
+      - id: "android-spoken-formatting"
+        issues:
+          - 1961
+        title: "Dictate punctuation and continue a sentence with the Android keyboard"
+        minutes: 4
+        core: false
+        build: "Android Alpha with Spoken punctuation and lists"
+        steps:
+          - "Turn off cleanup. Search Settings for Dictation style, enable Spoken punctuation and lists and choose Casual. Say 'hello comma world full stop' in the app and open History."
+          - "Choose Notes and dictate 'bullet point buy milk next bullet call Alex' with the keyboard in an unsent note."
+          - "Save London in Personal corrections. After 'go to', dictate 'the park' and then try 'London' instead. Turn formatting off and repeat the first recording."
+        expected: "The app and History show 'Hello, world' without a final period. The keyboard inserts two bullets once, adds one space after 'go to' and keeps London capitalised but not 'the'. With formatting off, the recogniser's punctuation is unchanged."
+        final_gate: false
       - id: "android-on-device-offline"
         issues:
           - 1328
@@ -3272,6 +3285,19 @@ sessions:
           - "Pick a model without Speakers and record system audio again. Then dictate with the microphone using the Speakers model."
         expected: "The first transcript has Speaker 1/Speaker 2 lines. The second recording's status line and History notes say the model can't tell speakers apart. Microphone dictation has no speaker labels."
         final_gate: false
+      - id: "windows-spoken-formatting"
+        issues:
+          - 1961
+        title: "Choose a dictation style and check Windows output"
+        minutes: 3
+        core: false
+        build: "Windows Alpha with Spoken punctuation and lists"
+        steps:
+          - "Turn off polish. In Dictation preferences, Transcription, enable Spoken punctuation and lists, choose Casual and Apply."
+          - "Dictate 'hello comma world full stop' into Notepad. Check the inserted text and History."
+          - "Choose Notes, Apply, reopen preferences and dictate 'bullet point buy milk next bullet call Alex'. Then turn formatting off and repeat."
+        expected: "Casual inserts 'Hello, world' without a final period. History keeps the original too. Notes stays selected and produces two bullet lines. Off leaves the recogniser's words unchanged."
+        final_gate: false
       - id: "windows-background-recording-indicator"
         issues:
           - 1923
@@ -3566,6 +3592,19 @@ sessions:
           - "Open the recording in History and check the transcript lines."
           - "Pick a model without Speakers and record system audio again. Then dictate with the microphone using the Speakers model."
         expected: "The first transcript has Speaker 1/Speaker 2 lines. The second recording's status line and History notes say the model can't tell speakers apart. Microphone dictation has no speaker labels."
+        final_gate: false
+      - id: "linux-spoken-formatting"
+        issues:
+          - 1961
+        title: "Check spoken punctuation and lists on Linux"
+        minutes: 3
+        core: false
+        build: "Linux Alpha with Spoken punctuation and lists"
+        steps:
+          - "Turn off polish. In Dictation preferences, Transcription, enable Spoken punctuation and lists, choose Polished and Apply."
+          - "With the microphone selected, dictate 'hello comma world question mark new line next task'. Check the final text and History."
+          - "Choose Notes, Apply, reopen preferences and dictate 'bullet point buy milk next bullet call Alex'. Then turn formatting off and repeat."
+        expected: "Polished produces 'Hello, world?' followed by 'Next task' on a new line. History keeps the original too. Notes stays selected and inserts two bullet lines. Off leaves the recogniser's words unchanged."
         final_gate: false
       - id: "linux-background-recording-indicator"
         issues:

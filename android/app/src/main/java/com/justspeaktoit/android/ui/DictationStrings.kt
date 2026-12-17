@@ -40,6 +40,14 @@ internal fun DictationFailure.message(): Int = when (this) {
     DictationFailure.KeyUnavailable -> R.string.failure_key_unavailable
     DictationFailure.MissingKey -> R.string.failure_missing_key
     DictationFailure.AudioTooLarge -> R.string.failure_audio_too_large
+    DictationFailure.SharedAudioTooLarge -> R.string.failure_shared_audio_too_large
+    DictationFailure.UploadOver25MiB -> R.string.failure_upload_25_mib
+    DictationFailure.UploadOver50MiB -> R.string.failure_upload_50_mib
+    DictationFailure.UploadOver500MB -> R.string.failure_upload_500_mb
+    DictationFailure.WavAudioLimit -> R.string.failure_wav_audio_limit
+    DictationFailure.InklingAudioLimit -> R.string.failure_inkling_audio_limit
+    DictationFailure.AlibabaAudioLimit -> R.string.failure_alibaba_audio_limit
+    DictationFailure.LocalAudioLimit -> R.string.failure_local_audio_limit
     DictationFailure.UnsupportedAudio -> R.string.failure_unsupported_audio
     DictationFailure.LiveOnlyModel -> R.string.failure_live_only_model
     DictationFailure.ModelMissing -> R.string.failure_model_missing

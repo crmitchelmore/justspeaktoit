@@ -174,6 +174,10 @@ data class IssueFailure(
             DictationFailure.InvalidKey -> IssueFailure("request", "authentication", "provider")
             DictationFailure.KeyUnavailable, DictationFailure.MissingKey ->
                 IssueFailure("admission", "authentication", "application")
+            DictationFailure.SharedAudioTooLarge, DictationFailure.LocalAudioLimit ->
+                IssueFailure("admission", "invalidInput", "application")
+            DictationFailure.UploadOver25MiB, DictationFailure.UploadOver50MiB, DictationFailure.UploadOver500MB,
+            DictationFailure.WavAudioLimit, DictationFailure.InklingAudioLimit, DictationFailure.AlibabaAudioLimit,
             DictationFailure.AudioTooLarge, DictationFailure.UnsupportedAudio ->
                 IssueFailure("request", "invalidInput", "provider")
             DictationFailure.Unknown -> IssueFailure()

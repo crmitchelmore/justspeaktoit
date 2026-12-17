@@ -165,16 +165,21 @@ object BatchWire {
      * `NativePCM16WAVReader.prepare`, as the portable hosts run it: the recording must be the
      * canonical 16 kHz mono 16-bit WAV Android records, smaller than [maxBytes] and at most
      * [maxSeconds] long.
-     * @throws CloudException [DictationFailure.AudioTooLarge] past a limit,
+     * @throws CloudException [limitFailure] past a limit,
      *   [DictationFailure.UnsupportedAudio] for any other file and [DictationFailure.NoSpeech] when empty.
      */
-    fun requirePcm16Wav(audio: File, maxSeconds: Long, maxBytes: Long) {
+    fun requirePcm16Wav(
+        audio: File,
+        maxSeconds: Long,
+        maxBytes: Long,
+        limitFailure: DictationFailure = DictationFailure.AudioTooLarge,
+    ) {
         val size = audio.length()
         if (size < WavFormat.HEADER_BYTES) throw CloudException(DictationFailure.UnsupportedAudio, "Not a WAV recording")
-        if (size >= maxBytes) throw CloudException(DictationFailure.AudioTooLarge, "Recording too large")
+        if (size >= maxBytes) throw CloudException(limitFailure, "Recording too large")
         val payload = size - WavFormat.HEADER_BYTES
         if (payload > maxSeconds * WavFormat.BYTES_PER_SECOND) {
-            throw CloudException(DictationFailure.AudioTooLarge, "Recording too long")
+            throw CloudException(limitFailure, "Recording too long")
         }
         val header = ByteArray(WavFormat.HEADER_BYTES)
         val read = audio.inputStream().use { input ->

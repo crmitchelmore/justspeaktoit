@@ -1110,6 +1110,7 @@
     "discoveryNote" : "Discovery downloads public model details only. No key or transcript is sent. Turning it off keeps your saved model; bundled models remain available offline.",
     "discoverySettingTitle" : "Discover OpenAI cleanup models via OpenRouter",
     "emptyResults" : "No matching models. Change the filters or refresh the catalogue.",
+    "listedPricesNote" : "These are the provider's listed values. Units vary by model; check OpenRouter before use.",
     "pricingCaveat" : "Base prices can vary by context and provider; check OpenRouter before use.",
     "pricingUnlisted" : "Pricing is not listed for this model.",
     "routeNote" : "Cleanup requests for this model are sent to OpenRouter with your OpenRouter key.",

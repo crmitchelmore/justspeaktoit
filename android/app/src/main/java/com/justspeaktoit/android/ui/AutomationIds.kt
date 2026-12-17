@@ -307,6 +307,7 @@ class ModelPickerIds(private val prefix: String) {
     val provider = "$prefix.provider"
     val allProviders = "$prefix.provider.all"
     val zeroPrices = "$prefix.zeroPrices"
+    val clearFilters = "$prefix.clearFilters"
     val modelPage = "$prefix.detail.modelPage"
     val use = "$prefix.detail.use"
 

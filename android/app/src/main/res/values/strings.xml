@@ -592,6 +592,7 @@
     <string name="history_filter_through">To: %1$s</string>
     <string name="history_filter_any_day">Any day</string>
     <string name="history_filter_clear">Clear filters</string>
+    <string name="openrouter_clear_filters">Clear filters</string>
     <plurals name="history_filter_shown">
         <item quantity="one">Showing %1$d of %2$d dictation</item>
         <item quantity="other">Showing %1$d of %2$d dictations</item>

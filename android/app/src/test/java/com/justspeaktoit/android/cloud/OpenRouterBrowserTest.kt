@@ -154,6 +154,7 @@ class OpenRouterBrowserTest {
         assertEquals(asset.getString("cleanupTitle"), OpenRouterBrowser.CLEANUP_TITLE)
         assertEquals(asset.getString("useTitle"), OpenRouterBrowser.CLEANUP_USE)
         assertEquals(asset.getString("selectedTitle"), OpenRouterBrowser.CLEANUP_SELECTED)
+        assertEquals(asset.getString("listedPricesNote"), OpenRouterBrowser.LISTED_PRICES_NOTE)
         assertEquals(asset.getString("routeNote"), OpenRouterBrowser.CLEANUP_ROUTE_NOTE)
     }
 
@@ -166,6 +167,8 @@ class OpenRouterBrowserTest {
         val openAI = OpenRouterBrowser.filtered(OpenRouterBrowser.cleanupItems, filter)
         assertTrue(openAI.isNotEmpty())
         assertTrue(openAI.all { it.provider == "OpenAI" })
+        val revised = filter.copy(query = "  ${openAI.first().name}\n")
+        assertTrue(openAI.first() in OpenRouterBrowser.filtered(OpenRouterBrowser.cleanupItems, revised))
     }
 
     @Test

@@ -176,7 +176,7 @@ public enum CloudCatalogAndroidExport {
     /// The **Browse OpenRouter models…** browser's shared copy and cleanup rows.
     private struct OpenRouterBrowser: Encodable {
         let browseButtonTitle, cleanupTitle, cleanupIntro, searchPlaceholder, allProvidersTitle: String
-        let zeroPricesTitle, pricingCaveat, pricingUnlisted: String
+        let zeroPricesTitle, pricingCaveat, pricingUnlisted, listedPricesNote: String
         let useTitle, selectedTitle, routeNote: String
         let cleanupModels: [BrowserModel]
         let transcriptionTitle, transcriptionIntro, transcriptionUseTitle, transcriptionSelectedTitle: String
@@ -321,6 +321,7 @@ public enum CloudCatalogAndroidExport {
             allProvidersTitle: Browser.allProvidersTitle, zeroPricesTitle: Browser.zeroPricesTitle,
             pricingCaveat: Browser.pricingCaveat,
             pricingUnlisted: Browser.pricingUnlisted,
+            listedPricesNote: Browser.listedPricesNote,
             useTitle: Browser.actionTitle(for: .cleanup, selected: false),
             selectedTitle: Browser.actionTitle(for: .cleanup, selected: true),
             routeNote: Browser.routeNote(for: .cleanup),

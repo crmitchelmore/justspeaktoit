@@ -129,6 +129,11 @@ and calls `jsti_window_set_settings_search_results`; a chosen setting calls
 `jsti_window_run_action`, and a History record selects it on the History page.
 `DesktopSettingsSearchSession` remains as the settings-only session.
 
+Windows and Linux display the History search depth alongside results, including
+an empty result list: at most five matches from the newest 50 recordings. The
+hint uses `CommandPaletteSearch.historyLimit` and `CommandPaletteHistorySnapshot.limit`;
+open History directly to search older recordings.
+
 `Tests/SpeakDesktopTests/DesktopSettingsSearchTests.swift` fails when an
 `ApplicationPreferenceKey` isn't indexed (or exempted with a reason), or when a
 native settings heading has no entry for its platform.

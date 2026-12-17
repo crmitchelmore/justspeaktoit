@@ -74,6 +74,7 @@ enum TTSAudioJoiner {
 
     for (index, url) in partURLs.enumerated() {
       let part = try index == 0 ? template : AVAudioFile(forReading: url)
+      guard part.length > 0 else { continue }
       guard part.processingFormat == buffer.format else {
         throw TTSError.synthesisFailure("The generated audio parts have different formats")
       }

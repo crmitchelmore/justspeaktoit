@@ -11,10 +11,15 @@ final class TTSAudioJoinerTests: XCTestCase {
         defer { TTSAudioJoiner.discard([joined]) }
         let file = try AVAudioFile(forReading: joined)
         XCTAssertEqual(file.length, 32_792)
-        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 32_792))
-        try file.read(into: buffer)
-        let channel = try XCTUnwrap(buffer.floatChannelData)[0]
-        let samples = UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength))
+        let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4_096))
+        var samples: [Float] = []
+        while file.framePosition < file.length {
+            try file.read(into: buffer)
+            guard buffer.frameLength > 0 else { return XCTFail("Unexpected end of joined WAV") }
+            let channel = try XCTUnwrap(buffer.floatChannelData)[0]
+            samples.append(contentsOf: UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+        }
+        XCTAssertEqual(samples.count, 32_792)
         XCTAssertTrue(samples.prefix(32_779).allSatisfy { $0 == 0.25 })
         XCTAssertTrue(samples.suffix(13).allSatisfy { $0 == -0.5 })
         XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))

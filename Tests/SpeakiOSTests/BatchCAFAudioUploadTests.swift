@@ -38,7 +38,7 @@ final class BatchCAFAudioUploadTests: XCTestCase {
                 )
                 XCTAssertEqual(staging.count, 1)
                 let copy = try XCTUnwrap(staging.first).appendingPathComponent(wavName)
-                let payload = try Self.multipartAudio(in: request, filename: wavName)
+                let payload = try Self.multipartAudio(in: request, body: fixture.body(), filename: wavName)
                 XCTAssertEqual(payload, try Data(contentsOf: copy))
                 XCTAssertEqual(payload.prefix(4), Data("RIFF".utf8))
                 XCTAssertEqual(payload.dropFirst(8).prefix(4), Data("WAVE".utf8))
@@ -65,6 +65,33 @@ final class BatchCAFAudioUploadTests: XCTestCase {
             try assertClean(fixture, source: source, original: original)
         }
         XCTAssertEqual(StubURLProtocol.recordedRequests.count, 2)
+    }
+
+    func testStagedOpenAIUpload_preservesLanguageAndSpeakerFields() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let source = try makeRecording(in: fixture.directory)
+        let session = StubURLProtocol.makeSession()
+        defer { session.invalidateAndCancel() }
+        let client = IOSBatchTranscriptionClient(
+            apiKey: "synthetic-key", keywords: [], session: session,
+            openAIStaging: MultipartUploadStaging(directory: fixture.bodies)
+        )
+        for (model, field) in [("gpt-transcribe", "languages[]"), ("gpt-4o-transcribe-diarize", "language")] {
+            StubURLProtocol.handler = { request in
+                let body = try fixture.body()
+                XCTAssertNotNil(body.range(of: Data("name=\"model\"\r\n\r\n\(model)\r\n".utf8)))
+                XCTAssertNotNil(body.range(of: Data("name=\"\(field)\"\r\n\r\nen\r\n".utf8)))
+                let diarize = model == "gpt-4o-transcribe-diarize"
+                XCTAssertEqual(body.range(of: Data("name=\"chunking_strategy\"\r\n\r\nauto".utf8)) != nil, diarize)
+                XCTAssertEqual(body.range(of: Data("diarized_json".utf8)) != nil, diarize)
+                return .status(200, Data(#"{"text":"sample"}"#.utf8), url: try XCTUnwrap(request.url))
+            }
+            _ = try await client.transcribeFile(
+                at: source, model: "openai/\(model)", language: "en-GB", uploadDirectory: fixture.uploads
+            )
+            XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: fixture.bodies.path).isEmpty)
+        }
     }
 
     func testInvalidCAFDoesNotUploadAndRemovesStaging() async throws {
@@ -119,7 +146,10 @@ final class BatchCAFAudioUploadTests: XCTestCase {
     }
 
     private func transcribe(_ source: URL, fixture: Fixture, session: URLSession) async throws -> TranscriptionResult {
-        let client = IOSBatchTranscriptionClient(apiKey: "synthetic-key", keywords: [], session: session)
+        let client = IOSBatchTranscriptionClient(
+            apiKey: "synthetic-key", keywords: [], session: session,
+            openAIStaging: MultipartUploadStaging(directory: fixture.bodies)
+        )
         return try await client.transcribeFile(
             at: source, model: "openai/whisper-1", language: nil, uploadDirectory: fixture.uploads
         )
@@ -135,12 +165,11 @@ final class BatchCAFAudioUploadTests: XCTestCase {
         return url
     }
 
-    private nonisolated static func multipartAudio(in request: URLRequest, filename: String) throws -> Data {
+    private nonisolated static func multipartAudio(in request: URLRequest, body: Data, filename: String) throws -> Data {
         let contentType = try XCTUnwrap(request.value(forHTTPHeaderField: "Content-Type"))
         let prefix = "multipart/form-data; boundary="
         XCTAssertTrue(contentType.hasPrefix(prefix))
         let boundary = contentType.dropFirst(prefix.count)
-        let body = StubURLProtocol.body(of: request)
         let fileHeader = "Content-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\n"
             + "Content-Type: audio/wav\r\n\r\n"
         let start = try XCTUnwrap(body.range(of: Data(fileHeader.utf8))).upperBound
@@ -149,6 +178,9 @@ final class BatchCAFAudioUploadTests: XCTestCase {
     }
 
     private func assertClean(_ fixture: Fixture, source: URL, original: Data) throws {
+        if FileManager.default.fileExists(atPath: fixture.bodies.path) {
+            XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: fixture.bodies.path).isEmpty)
+        }
         XCTAssertEqual(try Data(contentsOf: source), original)
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: fixture.uploads.path).isEmpty)
     }
@@ -163,6 +195,13 @@ final class BatchCAFAudioUploadTests: XCTestCase {
     private struct Fixture: Sendable {
         let directory: URL
         let uploads: URL
+        var bodies: URL { directory.appendingPathComponent("multipart") }
+
+        func body() throws -> Data {
+            let files = try FileManager.default.contentsOfDirectory(at: bodies, includingPropertiesForKeys: nil)
+            XCTAssertEqual(files.count, 1)
+            return try Data(contentsOf: XCTUnwrap(files.first))
+        }
 
         func remove() {
             try? FileManager.default.removeItem(at: directory)

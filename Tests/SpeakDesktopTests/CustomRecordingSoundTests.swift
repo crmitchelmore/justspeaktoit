@@ -61,15 +61,13 @@ final class CustomRecordingSoundTests: XCTestCase {
 
     /// Windows, Linux and Android show the guidance from native code; it must not drift from SpeakCore.
     func testNativeGuidance_MatchesTheSharedPolicy() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
         let sources: [(String, CustomRecordingSoundHost)] = [
             ("Sources/CLinuxSupport/LinuxWindowConfiguration.c", .linux),
             ("Sources/CWindowsSupport/WindowsConfiguration.cpp", .windows),
             ("android/app/src/main/java/com/justspeaktoit/android/settings/CustomRecordingSounds.kt", .android)
         ]
         for (path, host) in sources {
-            let source = try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+            let source = try String(contentsOf: repositoryFile(path), encoding: .utf8)
             // Join adjacent C string literals and Kotlin concatenations.
             let joined = source.replacingOccurrences(
                 of: #""\s*(\+\s*)?L?""#, with: "", options: .regularExpression

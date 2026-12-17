@@ -41,9 +41,7 @@ final class SpeakerTranscriptParityTests: XCTestCase {
     }
 
     func testSharedSpeakerTurns_matchFormattingNamingAndCleanup() throws {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Fixtures/speaker-turns/parity.json")
+        let url = try repositoryFile("Tests/Fixtures/speaker-turns/parity.json")
         let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
         for example in fixture.format {
             let pieces = example.pieces.map { SpeakerDiarization.Piece(speaker: $0.speaker, text: $0.text) }

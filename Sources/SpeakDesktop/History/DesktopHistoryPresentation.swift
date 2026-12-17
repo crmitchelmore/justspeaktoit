@@ -78,12 +78,16 @@ public enum DesktopHistoryFormat {
 
     /// When a recording was made, as a medium date and short time.
     public static func created(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        dateFormatter(locale: locale, timeZone: timeZone).string(from: date)
+    }
+
+    package static func dateFormatter(locale: Locale = .current, timeZone: TimeZone = .current) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = locale
         formatter.timeZone = timeZone
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        return formatter.string(from: date)
+        return formatter
     }
 }
 
@@ -120,19 +124,26 @@ public struct DesktopHistoryRowSummary: Equatable, Sendable {
         _ record: DesktopRecordingStore.Record, locale: Locale = .current, timeZone: TimeZone = .current,
         modelName: (String) -> String = DesktopHistorySearch.modelDisplayName(for:)
     ) {
+        self.init(
+            record, formatter: DesktopHistoryFormat.dateFormatter(locale: locale, timeZone: timeZone),
+            locale: locale, modelName: modelName
+        )
+    }
+
+    package init(
+        _ record: DesktopRecordingStore.Record, formatter: DateFormatter, locale: Locale = .current,
+        modelName: (String) -> String = DesktopHistorySearch.modelDisplayName(for:)
+    ) {
         id = record.id
-        created = DesktopHistoryFormat.created(record.createdAt, locale: locale, timeZone: timeZone)
+        created = formatter.string(from: record.createdAt)
         audioLength = record.recordingDuration.flatMap { $0 > 0 ? DesktopHistoryFormat.audioLength($0) : nil }
         cost = record.recordingCost.flatMap { cost in
             guard cost.total > 0 else { return nil }
             return DesktopHistoryFormat.spend(cost.total, currency: cost.currency, locale: locale)
         }
         let text: String
-        if let failure = record.failure {
+        if let failure = record.historyFailureCaption {
             text = failure
-            tone = .failed
-        } else if let failure = record.postProcessingFailure {
-            text = "Post-processing failed: \(failure)"
             tone = .failed
         } else if let transcript = record.displayText {
             text = transcript.isEmpty ? "No speech was detected." : transcript
@@ -162,6 +173,10 @@ public struct DesktopHistoryRowSummary: Equatable, Sendable {
 }
 
 public extension DesktopRecordingStore.Record {
+    package var historyFailureCaption: String? {
+        failure ?? postProcessingFailure.map { "Post-processing failed: \($0)" }
+    }
+
     /// A friendly name for the device a synced transcript came from.
     static func originName(_ platform: String?) -> String {
         switch platform {

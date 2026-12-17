@@ -243,7 +243,7 @@
     <string name="settings_cleanup_prompt_title">Cleanup prompt</string>
     <string name="settings_cleanup_prompt_note">Replaces the built-in cleanup instructions, for example to set a tone or format. The transcript is still sent as data, and only the cleaned text is kept. Leave empty for the built-in prompt.</string>
     <string name="settings_cleanup_prompt_reset">Use the built-in prompt</string>
-    <string name="settings_cleanup_prompt_preview_title">Final prompt preview (read-only)</string>
+    <string name="settings_cleanup_prompt_preview_label">Final prompt preview (read-only)</string>
     <string name="settings_cleanup_prompt_preview_note">Built from your cleanup prompt above (or the built-in instructions when it is empty). Edit the prompt above, not this preview.</string>
     <string name="settings_profiles_title">Dictation profiles</string>
     <string name="settings_profiles_note">A profile swaps in its own cloud model, language and cleanup for new dictations. Choose one on the dictation screen or the keyboard. A profile never changes the mode, so on-device dictation stays on your phone.</string>

@@ -798,7 +798,7 @@ private fun CleanupPromptField(
         }
         // The read-only final prompt, directly below the editable one.
         Text(
-            stringResource(R.string.settings_cleanup_prompt_preview_title),
+            stringResource(R.string.settings_cleanup_prompt_preview_label),
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(top = 8.dp),
         )

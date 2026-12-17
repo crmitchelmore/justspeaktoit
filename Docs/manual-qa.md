@@ -20,7 +20,9 @@ left out of Alpha notes.
   source of truth. The website build renders it, and the results workflow
   validates submissions against it.
 - **Results:** Submit opens a prefilled GitHub issue labelled
-  `manual-qa-results`. If the link would be too long, the results are copied to
+  `manual-qa-results`. Long links abbreviate repeated ID prefixes within
+  each Pass or Skip list (`iphone-a -b` means `iphone-a iphone-b`). If the
+  link is still too long, the results are copied to
   the clipboard and the issue opens with a placeholder to replace with them.
   [`manual-qa-results.yml`](../.github/workflows/manual-qa-results.yml) then
   processes the issue.
@@ -65,6 +67,11 @@ results issue it has already processed.
   estimate.
 - Set `final_gate: true` only when passing it, together with the other final
   gates for the same issues, leaves nothing else to do before closing them.
+- Pass and Skip carry no note. The page hides the field and sends notes only
+  for Fail. A final gate cannot ask the owner to skip part of the check or
+  attach an unavailable route or a measurement to a Pass. Say "If any route
+  is unavailable or fails, mark Fail and name it in the note." Split optional
+  steps into separate checks or make the check non-final.
 - Decisions need 2–4 options, exactly one of them `recommended: true`, and a
   one-line consequence for each option.
 - After a submission closes an issue, remove that issue's checks. Keep IDs

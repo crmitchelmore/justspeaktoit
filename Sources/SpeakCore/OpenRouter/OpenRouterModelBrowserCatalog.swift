@@ -58,6 +58,8 @@ public enum OpenRouterModelBrowserCatalog {
     public static let zeroPricesTitle = "Zero listed prices"
     public static let emptyResults = "No matching models. Change the filters or refresh the catalogue."
     public static let pricingCaveat = "Base prices can vary by context and provider; check OpenRouter before use."
+    package static let listedPricesNote =
+        "These are the provider's listed values. Units vary by model; check OpenRouter before use."
     public static let pricingUnlisted = "Pricing is not listed for this model."
     public static let unqualifiedWarning = "Discovered model: not yet tested for cleanup."
     public static let discoveryNote = "Discovery downloads public model details only. No key or transcript is sent. "
@@ -142,9 +144,8 @@ public enum OpenRouterModelBrowserCatalog {
     public static func filtered(
         _ items: [OpenRouterBrowserItem], by filter: OpenRouterBrowserFilter
     ) -> [OpenRouterBrowserItem] {
-        items.filter {
-            filter.matches(searchText: $0.searchText, provider: $0.provider, hasZeroPrices: $0.hasZeroPrices)
-        }
+        let matches = filter.matcher()
+        return items.filter { matches($0.searchText, $0.provider, $0.hasZeroPrices) }
     }
 
     /// The provider filter's choices, alphabetical and without duplicates.

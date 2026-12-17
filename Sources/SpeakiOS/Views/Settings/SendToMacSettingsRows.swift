@@ -28,7 +28,8 @@ struct SendToMacSettingsRows: View {
                     .accessibilityIdentifier("sendToMacForgetConfirmButton")
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("To send again, pair with the code shown on the Mac.")
+                Text("This deletes the pairing credential from \(DeviceCopy.thisDevice), not text already pasted "
+                     + "on the computer. To send again, pair with the code shown on the computer.")
             }
 
         if sender.isPaired {
@@ -47,10 +48,10 @@ struct SendToMacSettingsRows: View {
         SendToMacActivityRow(activity: sender.activity)
 
         SettingsFootnote(
-            "Send a finished transcript from **History** to your Mac, where it's pasted at the cursor. "
-                + "The Mac needs Just Speak to It from just-speak-to-it.thinkplay.chatgpt.site "
-                + "with **Send to Mac** on in its "
-                + "General settings, on the same network as \(DeviceCopy.thisDevice)."
+            "Send a finished transcript from **History** to the cursor on a computer on the same network. "
+                + "On Mac, use the direct download from justspeaktoit.com and turn on **General › Send to Mac**. "
+                + "On Windows or Linux, open **iCloud Sync › Send from phone**. "
+                + "Pair matching builds: Windows and Linux require the Stable app on \(DeviceCopy.thisDevice)."
         )
     }
 

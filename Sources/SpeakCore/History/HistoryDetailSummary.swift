@@ -109,8 +109,8 @@ public enum HistoryDetailFormatting {
         guard interval.isFinite, interval >= 0 else { return nil }
         if interval < 1 { return "\(Int((interval * 1_000).rounded())) ms" }
         if interval < 60 { return String(format: "%.1f s", interval) }
-        let seconds = Int(interval.rounded())
-        return String(format: "%dm %02ds", seconds / 60, seconds % 60)
+        guard let seconds = Int(exactly: interval.rounded()) else { return nil }
+        return String(format: "%lldm %02ds", Int64(seconds / 60), seconds % 60)
     }
 
     /// Relative phase durations only, so a slow successful request can be

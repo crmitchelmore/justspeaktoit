@@ -180,6 +180,7 @@ struct TranscriptionSettingsPage: View {
             }
             .pickerStyle(.navigationLink)
             .accessibilityIdentifier("remoteStreamingModelPicker")
+            AzureSpeechSetupGuideLink(modelID: settings.selectedModel)
         } else if !hidesModelSelection {
             Picker("Remote Batch Model", selection: $settings.batchTranscriptionModel) {
                 if let modelID = OpenRouterTranscriptionSelection.modelID(from: settings.batchTranscriptionModel) {
@@ -200,6 +201,7 @@ struct TranscriptionSettingsPage: View {
             }
             .pickerStyle(.navigationLink)
             .accessibilityIdentifier("remoteBatchModelPicker")
+            AzureSpeechSetupGuideLink(modelID: settings.batchTranscriptionModel)
             IOSOpenRouterTranscriptionBrowserLink(settings: settings)
         }
 

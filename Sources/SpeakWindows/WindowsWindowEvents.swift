@@ -32,27 +32,26 @@ private func sharedWindowEvent(
     if transcriptEvent(event, value: value, holder: holder) { return }
     if historyWindowEvent(event, value: value, holder: holder) { return }
     if windowsHistoryManagementEvent(event, value: value, index: index, holder: holder) { return }
+    if windowsCloudSharingEvent(event, value: value, index: index, holder: holder) { return }
     if issueReportWindowEvent(event, value: value, included: index == 1, holder: holder) { return }
     if actionWindowEvent(event, value: value, holder: holder) { return }
     if holder.commandPalette.handle(event, query: value, row: index, holder: holder) { return }
     if windowsSystemResourcesEvent(event, value: value, holder: holder) { return }
     if holder.handleRawConfigurationEvent(event, value: value, index: Int32(index)) { return }
-    if inputWindowEvent(event, value: value, index: index, holder: holder) { return }
-    // Otherwise a shared event this window never sends, such as Linux's closing window.
+    inputWindowEvent(event, value: value, index: index, holder: holder)
 }
 
-/// Vocabulary and gesture-style shortcut events. False for others.
+/// Vocabulary and gesture-style shortcut events.
 private func inputWindowEvent(
     _ event: DesktopNativeWindowEvent, value: String, index: Int, holder: WindowsEventContext
-) -> Bool {
+) {
     switch event {
     case .vocabularyAction, .vocabularyLoad, .vocabularyRecording:
         windowsVocabularyEvent(event.rawValue, payload: value, kind: index, holder: holder)
     case .shortcutDown: hotKeyDown(value: value, index: index, holder: holder)
     case .shortcutUp: holder.hotKeys.keyUp()
-    default: return false
+    default: break
     }
-    return true
 }
 
 private func windowsOnlyEvent(

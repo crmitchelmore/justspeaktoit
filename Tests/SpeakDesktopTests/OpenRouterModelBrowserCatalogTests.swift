@@ -78,7 +78,7 @@ final class OpenRouterModelBrowserCatalogTests: XCTestCase {
         XCTAssertFalse(retained.hasZeroPrices)
 
         let filtered = OpenRouterModelBrowserCatalog.filtered(
-            items, by: OpenRouterBrowserFilter(query: "gpt future", provider: "OpenAI")
+            items, by: OpenRouterBrowserFilter(query: "  gpt future\n", provider: "OpenAI")
         )
         XCTAssertEqual(filtered.map(\.id), [discovered.selectionID])
         let providers = OpenRouterModelBrowserCatalog.providers(in: items)

@@ -15,6 +15,7 @@ public struct IssueDiagnosticReport: Sendable {
     public let jsonData: Data
     public let jsonString: String
     public let issueURL: URL?
+    package let contextSummary: String
 
     public init(
         context: RequestDiagnosticContext? = nil,
@@ -65,6 +66,7 @@ public struct IssueDiagnosticReport: Sendable {
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
         let encoded = try? encoder.encode(payload)
         let accepted = encoded.flatMap { $0.count <= Self.maximumJSONBytes ? $0 : nil }
+        contextSummary = accepted == nil ? "Diagnostics could not be prepared." : payload.contextSummary
         // No byte slicing, partial JSON, raw encoding error or original payload
         // fallback. Failure itself is safe and visible on every output surface.
         let data = accepted ?? Data(#"{"schemaVersion":1,"reportState":"serializationUnavailable"}"#.utf8)
@@ -124,6 +126,12 @@ private extension IssueDiagnosticReport {
         let omittedSections: [Section]
         let omissionReason: String?
         let truncated: Truncation
+
+        var contextSummary: String {
+            if contextState == "userRemoved" { return "You removed diagnostics from this draft." }
+            if context == nil { return "No request-time context was saved for this entry." }
+            return "This draft includes the recorded request-time context."
+        }
 
         init(
             context: RequestDiagnosticContext?, recordedModels: [RequestDiagnosticContext.ModelSelection],

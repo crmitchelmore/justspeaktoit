@@ -61,6 +61,13 @@ public final class SonioxLiveClient: FinalizingStreamingTranscriptionClient, @un
     /// Holds audio captured before `start()` opens a run, then replays it, in
     /// capture order, ahead of the live frames once a run exists (issue #641).
     let preroll: StreamingAudioPreroll
+    /// Asks Soniox for `enable_speaker_diarization` and lays the session out as
+    /// `Speaker N:` turns (`transcriptSnapshot`). Set before `start`.
+    public var labelsSpeakers: Bool {
+        get { synchronized { speakerLabels } }
+        set { synchronized { speakerLabels = newValue } }
+    }
+    private var speakerLabels = false
 
     public convenience init(
         apiKey: String,
@@ -175,7 +182,8 @@ public final class SonioxLiveClient: FinalizingStreamingTranscriptionClient, @un
             }
             guard sampleRate > 0 else { fail(SonioxStreamingError.invalidSampleRate(sampleRate), active); return }
             guard let config = Self.configJSON(
-                model: model, language: language, sampleRate: sampleRate, keywords: keywords
+                model: model, language: language, sampleRate: sampleRate, keywords: keywords,
+                diarize: speakerLabels
             ), let request = Self.webSocketRequest(apiKey: apiKey) else {
                 fail(StreamingClientError.invalidURL, active); return
             }
@@ -357,3 +365,10 @@ extension SonioxLiveClient: StreamingAudioReadyProviding {
 }
 
 extension SonioxLiveClient: QueueConfinedLiveClient {}
+
+extension SonioxLiveClient: StreamingTranscriptSnapshotProviding {
+    /// `Speaker N:` turns once two speakers are heard while labelling speakers; otherwise empty.
+    public func transcriptSnapshot(captureDuration _: TimeInterval) -> StreamingTranscriptSnapshot {
+        synchronized { speakerLabels ? run.speakerTurns.snapshot() : StreamingTranscriptSnapshot() }
+    }
+}

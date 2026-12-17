@@ -133,7 +133,8 @@ extension DesktopHostController {
             live = try await makeLiveSession(
                 model: profile.modelIdentifier, key: key, id: id, language: profile.language,
                 options: profile.transcriptionOptions ?? start.options.configuration?.liveOptions ?? .desktopDefaults,
-                azureEndpoint: start.options.azureEndpoint, polish: start.polish
+                azureEndpoint: start.options.azureEndpoint, polish: start.polish,
+                captureSource: record.captureSource
             )
             record = try await retainingLiveKeywordNotice(live?.keywordLimitation, in: record)
             guard !closed, handsFree == nil || handsFreeRun?.id == handsFree?.id else { throw CancellationError() }

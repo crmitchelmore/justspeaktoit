@@ -34,6 +34,9 @@ public enum DictationStylePreset: String, CaseIterable, Codable, Identifiable, S
 
 /// Configuration for deterministic spoken-command formatting.
 public struct SpokenTextFormatterOptions: Codable, Equatable, Sendable {
+    /// Desktop and Android opt in so existing dictations stay unchanged.
+    static let portableDefaults = SpokenTextFormatterOptions(enabled: false)
+
     public var enabled: Bool
     public var spokenPunctuation: Bool
     public var spokenLists: Bool
@@ -60,6 +63,7 @@ public struct SpokenTextFormatterOptions: Codable, Equatable, Sendable {
 /// `DictationStylePreset`.
 public enum SpokenTextFormatter {
     private static let emailTLDs = "com|org|net|io|co|uk|dev|ai|app|edu|gov|me|ca|de|fr|au"
+    static let casualLimit = 100
 
     public static func format(
         _ text: String,
@@ -86,13 +90,14 @@ public enum SpokenTextFormatter {
 
     // MARK: - Spoken emails & handles
 
+    static let emailPattern =
+        #"(?i)\b([a-z0-9_]+(?:\s+dot\s+[a-z0-9_]+)*)\s+at\s+([a-z0-9-]+(?:\s+dot\s+[a-z0-9-]+)*)\s+dot\s+("#
+        + emailTLDs + #")\b"#
+    static let handlePattern = #"(?i)\bat\s+sign\s+([a-z0-9_.-]+)\b"#
+    static let dotPattern = #"\s+dot\s+"#
+
     private static func applySpokenEmailsAndHandles(_ input: String) -> String {
         var result = input
-        // e.g. "chris at example dot com" or "chris dot smith at company dot co dot uk"
-        let emailPattern =
-            #"(?i)\b([a-z0-9_]+(?:\s+dot\s+[a-z0-9_]+)*)\s+at\s+([a-z0-9-]+(?:\s+dot\s+[a-z0-9-]+)*)\s+dot\s+("#
-            + emailTLDs
-            + #")\b"#
         if let regex = try? NSRegularExpression(pattern: emailPattern) {
             let matches = regex.matches(
                 in: result,
@@ -107,53 +112,42 @@ public enum SpokenTextFormatter {
                 }
                 let local = result[localRange]
                     .lowercased()
-                    .replacingOccurrences(of: #"\s+dot\s+"#, with: ".", options: .regularExpression)
+                    .replacingOccurrences(of: dotPattern, with: ".", options: .regularExpression)
                 let domain = result[domainRange]
                     .lowercased()
-                    .replacingOccurrences(of: #"\s+dot\s+"#, with: ".", options: .regularExpression)
+                    .replacingOccurrences(of: dotPattern, with: ".", options: .regularExpression)
                 let tld = result[tldRange].lowercased()
                 result.replaceSubrange(fullRange, with: "\(local)@\(domain).\(tld)")
             }
         }
 
         // Explicit "at sign <handle>" -> "@handle"
-        result = replacing(
-            in: result,
-            pattern: #"(?i)\bat\s+sign\s+([a-z0-9_.-]+)\b"#,
-            with: "@$1"
-        )
-        return result
+        return replacing(in: result, pattern: handlePattern, with: "@$1")
     }
 
     // MARK: - Spoken lists
 
+    static let bulletPattern = #"(?i)(?:^|\s+)(?:next\s+bullet|bullet\s+point)\s+"#
+    private static let numberWords = [
+        "one|1", "two|2", "three|3", "four|4", "five|5",
+        "six|6", "seven|7", "eight|8", "nine|9", "ten|10"
+    ]
+    static let numberGuards = numberWords.prefix(2).map { #"(?i)\bnumber\s+(?:"# + $0 + #")\b"# }
+    static let numberedItems = numberWords.enumerated().map { index, word in
+        (#"(?i)(?:^|\s+)number\s+(?:"# + word + #")[\s,:-]+"#, "\n\(index + 1). ")
+    }
+
     private static func applySpokenLists(_ input: String) -> String {
-        var result = input
-        result = replacing(
-            in: result,
-            pattern: #"(?i)(?:^|\s+)(?:next\s+bullet|bullet\s+point)\s+"#,
-            with: "\n• "
-        )
+        var result = replacing(in: input, pattern: bulletPattern, with: "\n• ")
         if result.hasPrefix("\n• ") {
             result.removeFirst()
         }
 
         // Convert sequential "number one ... number two ..." only when at least
         // "number one" and "number two" both appear.
-        let hasOne = result.range(of: #"(?i)\bnumber\s+(?:one|1)\b"#, options: .regularExpression) != nil
-        let hasTwo = result.range(of: #"(?i)\bnumber\s+(?:two|2)\b"#, options: .regularExpression) != nil
-        if hasOne && hasTwo {
-            let numberWords: [(String, String)] = [
-                ("one|1", "1"), ("two|2", "2"), ("three|3", "3"),
-                ("four|4", "4"), ("five|5", "5"), ("six|6", "6"),
-                ("seven|7", "7"), ("eight|8", "8"), ("nine|9", "9"), ("ten|10", "10")
-            ]
-            for (word, digit) in numberWords {
-                result = replacing(
-                    in: result,
-                    pattern: #"(?i)(?:^|\s+)number\s+(?:"# + word + #")[\s,:-]+"#,
-                    with: "\n\(digit). "
-                )
+        if numberGuards.allSatisfy({ result.range(of: $0, options: .regularExpression) != nil }) {
+            for (pattern, replacement) in numberedItems {
+                result = replacing(in: result, pattern: pattern, with: replacement)
             }
             if result.hasPrefix("\n") {
                 result.removeFirst()
@@ -164,57 +158,38 @@ public enum SpokenTextFormatter {
 
     // MARK: - Spoken punctuation
 
-    private static func applySpokenPunctuation(_ input: String) -> String {
-        var result = input
-        let directReplacements: [(String, String)] = [
-            (#"(?i)\s*\bnew\s+paragraph\b\s*"#, "\n\n"),
-            (#"(?i)\s*\b(?:new|next)\s+line\b\s*"#, "\n"),
-            (#"(?i)\s*\bquestion\s+mark\b"#, "?"),
-            (#"(?i)\s*\bexclamation\s+(?:mark|point)\b"#, "!"),
-            (#"(?i)\s*\bsemi\s*-?\s*colon\b"#, ";"),
-            (#"(?i)\s*\bellipsis\b"#, "..."),
-            (#"(?i)\s*\bdot\s+dot\s+dot\b"#, "..."),
-            (#"(?i)\s*\bem\s+dash\b\s*"#, " — "),
-            (#"(?i)\bopen\s+parenthesis\s+"#, "("),
-            (#"(?i)\s+\bclose\s+parenthesis\b"#, ")"),
-            (#"(?i)\bopen\s+quote\s+"#, "\""),
-            (#"(?i)\s+\bclose\s+quote\b"#, "\"")
-        ]
-        for (pattern, replacement) in directReplacements {
-            result = replacing(in: result, pattern: pattern, with: replacement)
-        }
+    // Order matters: recognise multi-word commands before individual punctuation words.
+    static let punctuation: [(String, String)] = [
+        (#"(?i)\s*\bnew\s+paragraph\b\s*"#, "\n\n"),
+        (#"(?i)\s*\b(?:new|next)\s+line\b\s*"#, "\n"),
+        (#"(?i)\s*\bquestion\s+mark\b"#, "?"),
+        (#"(?i)\s*\bexclamation\s+(?:mark|point)\b"#, "!"),
+        (#"(?i)\s*\bsemi\s*-?\s*colon\b"#, ";"),
+        (#"(?i)\s*\bellipsis\b"#, "..."),
+        (#"(?i)\s*\bdot\s+dot\s+dot\b"#, "..."),
+        (#"(?i)\s*\bem\s+dash\b\s*"#, " — "),
+        (#"(?i)\bopen\s+parenthesis\s+"#, "("),
+        (#"(?i)\s+\bclose\s+parenthesis\b"#, ")"),
+        (#"(?i)\bopen\s+quote\s+"#, "\""),
+        (#"(?i)\s+\bclose\s+quote\b"#, "\""),
+        // Keep noun phrases such as "the comma", "grace period" and "a period of time".
+        (#"(?i)(?<!\ba\s)(?<!\bthe\s)\bcomma\b"#, ","),
+        (#"(?i)(?<!\ba\s)(?<!\bthe\s)(?<!\bgrace\s)"#
+            + #"(?<!\btrial\s)(?<!\bwaiting\s)(?<!\btime\s)\b(?:full\s+stop|period)\b(?!\s+of\b)"#, ".")
+    ]
 
-        // Guard "comma" and "period"/"full stop" against common noun phrases
-        // such as "a period of time", "the comma", "grace period", etc.
-        // Leading spaces before the replaced punctuation are collapsed in
-        // `normalizeSpacingAndCapitalization`.
-        result = replacing(
-            in: result,
-            pattern: #"(?i)(?<!\ba\s)(?<!\bthe\s)\bcomma\b"#,
-            with: ","
-        )
-        let periodPattern = #"(?i)(?<!\ba\s)(?<!\bthe\s)(?<!\bgrace\s)"#
-            + #"(?<!\btrial\s)(?<!\bwaiting\s)(?<!\btime\s)\b(?:full\s+stop|period)\b(?!\s+of\b)"#
-        result = replacing(
-            in: result,
-            pattern: periodPattern,
-            with: "."
-        )
-        return result
+    private static func applySpokenPunctuation(_ input: String) -> String {
+        punctuation.reduce(input) { replacing(in: $0, pattern: $1.0, with: $1.1) }
     }
 
     // MARK: - Spacing & capitalization
 
+    static let spacing: [(String, String)] = [
+        (#" {2,}"#, " "), (#" +([.,!?;:])"#, "$1"), (#"([,!?;:])([A-Za-z])"#, "$1 $2"), (#" *\n *"#, "\n")
+    ]
+
     private static func normalizeSpacingAndCapitalization(_ input: String) -> String {
-        var result = input
-        // Collapse repeated horizontal spaces without disturbing newlines.
-        result = replacing(in: result, pattern: #" {2,}"#, with: " ")
-        // Remove stray spaces before punctuation.
-        result = replacing(in: result, pattern: #" +([.,!?;:])"#, with: "$1")
-        // Ensure a space after punctuation when followed immediately by a letter.
-        result = replacing(in: result, pattern: #"([,!?;:])([A-Za-z])"#, with: "$1 $2")
-        // Trim spaces around newlines.
-        result = replacing(in: result, pattern: #" *\n *"#, with: "\n")
+        let result = spacing.reduce(input) { replacing(in: $0, pattern: $1.0, with: $1.1) }
 
         // Capitalize first letter of each sentence / line / bullet item.
         // Only treat `.` / `!` / `?` as sentence terminators when followed by
@@ -251,6 +226,8 @@ public enum SpokenTextFormatter {
 
     // MARK: - Style presets
 
+    static let notesPattern = #"(?m)^[-*]\s+"#
+
     private static func applyStylePreset(_ input: String, preset: DictationStylePreset) -> String {
         switch preset {
         case .verbatim, .polished:
@@ -259,7 +236,7 @@ public enum SpokenTextFormatter {
             // Strip a single trailing period on short single-sentence messages
             // so quick replies feel natural, while keeping multi-sentence text
             // and ellipses ("...") intact.
-            guard input.count <= 100,
+            guard input.count <= casualLimit,
                   input.hasSuffix("."),
                   !input.hasSuffix(".."),
                   !input.contains("\n") else {
@@ -272,7 +249,7 @@ public enum SpokenTextFormatter {
             return input
         case .notes:
             // Normalize leading markdown dashes/asterisks into bullet symbols.
-            return replacing(in: input, pattern: #"(?m)^[-*]\s+"#, with: "• ")
+            return replacing(in: input, pattern: notesPattern, with: "• ")
         }
     }
 

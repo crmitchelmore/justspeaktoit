@@ -234,6 +234,14 @@ internal fun OpenRouterModelList(
                         .padding(vertical = 12.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
+                if (results.isEmpty() && filter != OpenRouterBrowserFilter()) {
+                    TextButton(
+                        onClick = { onFilter(OpenRouterBrowserFilter()) },
+                        modifier = Modifier.testTag(ids.clearFilters),
+                    ) {
+                        Text(stringResource(R.string.openrouter_clear_filters))
+                    }
+                }
             }
         }
     }

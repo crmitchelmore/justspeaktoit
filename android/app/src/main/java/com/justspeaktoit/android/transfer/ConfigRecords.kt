@@ -43,11 +43,13 @@ private fun JSONObject.stringOrNull(key: String): String? = if (isNull(key)) nul
 internal object SharedSettings {
     const val KEEP_AUDIO = "keepAudioOnCancel"
     const val CLEANUP_ENABLED = "postProcessingEnabled"
+    const val SPOKEN_FORMATTING = "spokenFormattingEnabled"
+    const val DICTATION_STYLE = "dictationStylePreset"
     const val LANGUAGE = "preferredLocale"
     const val CLEANUP_MODEL = "postProcessingModel"
     const val CLOUD_MODEL = "batchTranscriptionModel"
 
-    val keys = setOf(KEEP_AUDIO, CLEANUP_ENABLED, LANGUAGE, CLEANUP_MODEL, CLOUD_MODEL)
+    val keys = setOf(KEEP_AUDIO, CLEANUP_ENABLED, SPOKEN_FORMATTING, DICTATION_STYLE, LANGUAGE, CLEANUP_MODEL, CLOUD_MODEL)
 
     /** A language the shared catalogue knows, or null. */
     fun language(value: Any): String? = (value as? String)?.takeIf { id -> DictationLanguages.all.any { it.id == id } }

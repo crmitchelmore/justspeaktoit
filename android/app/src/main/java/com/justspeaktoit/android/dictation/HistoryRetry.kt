@@ -3,7 +3,6 @@ package com.justspeaktoit.android.dictation
 import com.justspeaktoit.android.cloud.CloudException
 import com.justspeaktoit.android.cloud.CloudModel
 import com.justspeaktoit.android.corrections.CorrectionRule
-import com.justspeaktoit.android.corrections.PersonalCorrections
 import com.justspeaktoit.android.cloud.CloudService
 import com.justspeaktoit.android.cloud.RequestReleasedException
 import com.justspeaktoit.android.history.HistoryEntry
@@ -38,6 +37,7 @@ internal class HistoryRetry(
         corrections: List<CorrectionRule> = emptyList(),
         /** Keeps the audio after a successful transcription, so it can still be played. */
         keepAudio: Boolean = false,
+        formatting: SpokenFormatting = SpokenFormatting(),
     ): HistoryEntry {
         val file = File(entry.audioPath ?: return entry)
         // A streaming model cannot transcribe a file; the audio stays for a retry with a batch model.
@@ -52,8 +52,8 @@ internal class HistoryRetry(
                 val vocabulary = corrections.map { it.writeAs }
                 val text = capture.call(deadlineMs, model.provider) { call ->
                     cloud.transcribe(model, key, file, languageTag, call, vocabulary = vocabulary)
-                }.trim().let { PersonalCorrections.apply(it, corrections) }
-                completed(entry, model.catalogId, text, keepAudio)
+                }
+                completed(entry, model.catalogId, formatting.finalText(text.trim(), corrections), keepAudio)
             }
         } catch (e: RequestReleasedException) {
             // The user stopped it, so the entry stays as it was.
@@ -76,14 +76,14 @@ internal class HistoryRetry(
         languageTag: String,
         corrections: List<CorrectionRule> = emptyList(),
         keepAudio: Boolean = false,
+        formatting: SpokenFormatting = SpokenFormatting(),
     ): HistoryEntry {
         val file = File(entry.audioPath ?: return entry)
         if (!withContext(io) { file.isFile }) {
             return entry.copy(status = HistoryStatus.Failed, failure = DictationFailure.Audio.name, audioPath = null)
         }
         return try {
-            val text = downloaded.transcript(modelId, file, languageTag).trim()
-                .let { PersonalCorrections.apply(it, corrections) }
+            val text = formatting.finalText(downloaded.transcript(modelId, file, languageTag).trim(), corrections)
             completed(entry.copy(mode = RecognitionMode.Downloaded.name), modelId, text, keepAudio)
         } catch (e: LocalTranscriptionException) {
             entry.copy(failure = e.failure.name)

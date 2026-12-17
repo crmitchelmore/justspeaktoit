@@ -7,7 +7,8 @@ extension SpeechmaticsLiveClient {
     func connect(_ active: SpeechmaticsLiveRun) {
         guard let url = Self.webSocketURL() else { fail(StreamingClientError.invalidURL, active); return }
         guard let payload = Self.startRecognitionPayload(
-            language: language, accuracyModel: accuracyModel, sampleRate: sampleRate, keywords: keywords
+            language: language, accuracyModel: accuracyModel, sampleRate: sampleRate, keywords: keywords,
+            diarize: speakerLabels
         ) else {
             fail(StreamingClientError.invalidURL, active)
             return
@@ -62,6 +63,13 @@ extension SpeechmaticsLiveClient {
         }
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let event = SpeechmaticsRealtimeEvent(object: object) else { return }
+        if speakerLabels, isCurrent(active) {
+            switch event {
+            case .partial: active.speakerTurns.replaceProvisional(with: Self.speakerPieces(from: object))
+            case .final: active.speakerTurns.append(final: Self.speakerPieces(from: object))
+            default: break
+            }
+        }
         handle(event, active)
     }
 

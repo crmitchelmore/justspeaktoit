@@ -162,6 +162,7 @@ extension SettingsView {
           credentialPurpose: .liveTranscription,
           storedAPIKeyIdentifiers: Set(settings.trackedAPIKeyIdentifiers)
         )
+        AzureSpeechSetupGuideLink(modelID: settings.liveTranscriptionModel)
       }
     }
     .speakTooltip("Pick the remote model that transcribes as you speak during streaming recording.")
@@ -197,6 +198,7 @@ extension SettingsView {
           storedAPIKeyIdentifiers: Set(settings.trackedAPIKeyIdentifiers),
           openRouterBrowser: batchTranscriptionOpenRouterBrowser
         )
+        AzureSpeechSetupGuideLink(modelID: settings.batchTranscriptionModel)
         if isCustomBatchTranscriptionModel {
           SettingsInlineInfo(
             title: "Custom batch models use OpenRouter",

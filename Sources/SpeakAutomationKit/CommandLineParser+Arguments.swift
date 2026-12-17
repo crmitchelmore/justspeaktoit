@@ -135,7 +135,7 @@ extension CommandLineParser {
                 .split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
                 .map(String.init)
             guard let option = Option(token: parts[0]) else {
-                throw CLIUsageError(message: "Unknown option \"\(parts[0])\".")
+                throw self.unknownOption(parts[0], command: plan.command)
             }
             guard allowed.contains(option) else {
                 throw CLIUsageError(message: "\(option.rawValue) is not valid for this command.")
@@ -161,6 +161,11 @@ extension CommandLineParser {
             try self.apply(option: option, value: value, to: &plan)
         }
         return positional
+    }
+
+    private static func unknownOption(_ token: String, command: AutomationCommand) -> CLIUsageError {
+        let hint = command == .speakText ? " For text starting with a dash, use `speak say -- -example`." : ""
+        return CLIUsageError(message: "Unknown option \"\(token)\".\(hint)")
     }
 
     private static func applyFlag(_ option: Option, to plan: inout CLIPlan) {

@@ -170,7 +170,18 @@ final class ModelRetirementTests: XCTestCase {
         XCTAssertTrue(Set(ids).isDisjoint(with: ModelCatalog.batchTranscriptionSuccessors.keys))
         XCTAssertTrue(Set(ids).isDisjoint(with: ModelCatalog.liveTranscriptionSuccessors.keys))
         for retirement in ModelRetirements.all {
-            XCTAssertNotEqual(retirement.shutdownDate, .distantFuture, retirement.id)
+            XCTAssertEqual(ModelRetirements.retirement(for: retirement.id), retirement)
+            XCTAssertNotEqual(retirement.shutdownDate, .distantFuture, "\(retirement.id): \(retirement.shutdownDay)")
+            let justBefore = retirement.shutdownDate.addingTimeInterval(-1)
+            XCTAssertFalse(ModelRetirements.isRetired(retirement.id, at: justBefore))
+            XCTAssertTrue(ModelRetirements.isRetired(retirement.id, at: retirement.shutdownDate))
+        }
+    }
+
+    func testShutdownDays_requireCanonicalGregorianDates() {
+        XCTAssertNotNil(ModelRetirement.utcDate("2028-02-29"))
+        for invalid in ["2027-02-29", "2027-04-31", "2027-13-01", "2027-1-01", "2027-01-1", "2027--01-01"] {
+            XCTAssertNil(ModelRetirement.utcDate(invalid), invalid)
         }
     }
 

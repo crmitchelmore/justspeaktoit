@@ -224,6 +224,7 @@ class MainActivity : ComponentActivity() {
                                 onReleaseEverything = viewModel::releaseEverything,
                                 onChooseLanguage = viewModel::chooseLanguage,
                                 onCorrectionsChanged = viewModel::setCorrections,
+                                onSpokenFormattingChanged = viewModel::setSpokenFormatting,
                                 onPronunciationsChanged = viewModel::setPronunciations,
                                 onReadAloudVoiceChanged = viewModel::setReadAloudVoice,
                                 onLearnCorrectionsChanged = viewModel::setLearnCorrections,
@@ -248,6 +249,9 @@ class MainActivity : ComponentActivity() {
                                 onRecordingSoundsChanged = viewModel::setRecordingSounds,
                                 onAudioInputChanged = viewModel::setAudioInput,
                                 onPreviewRecordingSound = viewModel::previewRecordingSound,
+                                onPreviewRecordingCue = viewModel::previewRecordingCue,
+                                onImportCustomSound = viewModel::importCustomSound,
+                                onResetCustomSound = viewModel::resetCustomSound,
                                 onRunSetup = { screen = Screen.Onboarding },
                                 onAppearanceChanged = { viewModel.setAppearance(it.appearance, it.dynamicColor) },
                                 onExportConfiguration = {

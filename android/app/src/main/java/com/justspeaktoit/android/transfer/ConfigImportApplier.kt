@@ -130,6 +130,13 @@ internal class ConfigImportApplier(
         val settings = plan.settings
         settings.keepAudioOnCancel?.let { prefs.keepAudioOnCancel = it }
         settings.cleanupEnabled?.let { prefs.cleanupEnabled = it }
+        if (settings.spokenFormattingEnabled != null || settings.dictationStyle != null) {
+            val current = prefs.spokenFormatting
+            prefs.spokenFormatting = current.copy(
+                enabled = settings.spokenFormattingEnabled ?: current.enabled,
+                style = settings.dictationStyle ?: current.style,
+            )
+        }
         settings.languageId?.let { prefs.languageId = it }
         settings.cleanupModelId?.let { prefs.cleanupModelId = it }
         settings.localCleanupModelId?.let { prefs.localCleanupModelId = it.value }

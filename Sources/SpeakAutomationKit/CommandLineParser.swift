@@ -85,6 +85,9 @@ public struct CLIUsageError: Error, Equatable {
 /// Deliberately dependency-free: the CLI must stay a thin binary that ships in
 /// the app bundle and via Homebrew without adding packages to the app graph.
 public enum CommandLineParser {
+    private static let awaitTimeoutHelp =
+        "--timeout must be positive and at most \(Int(AutomationLimits.maxAwaitTimeout)) seconds."
+
     public static let usage = """
     speak — automation CLI for Just Speak To It
 
@@ -94,7 +97,7 @@ public enum CommandLineParser {
       speak listen [--source mic|system|both] [--json]
       speak stop [--json]
       speak history [--last <n>] [--json]
-      speak say [<text>... | -f <file> | -] [-o <file>] [--play] [--json]
+      speak say [<text>... | -f <file> | -] [-o <file>] [--play] [--json] [--timeout <seconds>]
                 [--provider <id>] [--model <id>] [--voice <id|name>]
                 [--speed <n>] [--pitch <semitones>] [--quality <q>] [--language <id>]
       speak voices [--provider <id>] [--json]
@@ -107,17 +110,22 @@ public enum CommandLineParser {
     COMMANDS
       transcribe   Transcribe an audio file with the app's configured provider.
       await        Await one identified active local Mac capture; never starts recording.
+                   \(Self.awaitTimeoutHelp)
       listen       Start a dictation session in the running app.
       stop         Stop the active dictation session and print the transcript.
-      history      Print the most recent transcriptions (default 10).
+      history      Print the most recent transcriptions (default \(AutomationLimits.defaultHistoryLimit)).
       say          Speak text aloud, or save it as audio with -o (.wav, .mp3 or .m4a).
                    Text comes from the arguments, -f <file>, or standard input.
                    Uses the app's Voice settings; each flag overrides one setting
                    for this call only: --provider, --model and --voice pick the
-                   voice (--voice system is the on-device voice), --speed,
-                   --pitch, --quality (standard|high|highest) and --language
-                   tune it. Values are checked against what the voice supports.
-                   With no voice configured, the on-device voice is used.
+                   voice. --speed, --pitch, --quality (standard|high|highest)
+                   and --language tune it. Values are checked against what
+                   the voice supports.
+                   --voice system selects the on-device voice where available.
+                   With no configured voice, say uses that same fallback where
+                   available, or fails. Run `speak voices` to see your options.
+                   --timeout covers synthesis and playback (default \(Int(AutomationLimits.speechTimeout)) seconds,
+                   capped at \(Int(AutomationLimits.maxTimeout)) seconds).
                    -o writes without playing unless --play is given.
       voices       List the providers, voices and models say can use (* = app's voice).
       status       Report whether the app is reachable and dictating.
@@ -187,13 +195,18 @@ public enum CommandLineParser {
             }
             var plan = CLIPlan(command: command)
             try self.rejectPositional(&plan, arguments: remaining, allowed: self.options[command] ?? [], verb: verb)
-            if plan.command == .awaitTranscript {
-                do { _ = try plan.request().validated() } catch {
-                    throw CLIUsageError(
-                        message: "await requires a capture UUID, optional History UUID, and timeout > 0 through 600.")
-                }
+            if command == .awaitTranscript, let invalid = plan.request().invalidAwaitArgument {
+                throw CLIUsageError(message: self.awaitError(for: invalid))
             }
             return .run(plan)
+        }
+    }
+
+    private static func awaitError(for argument: AutomationRequest.AwaitArgument) -> String {
+        switch argument {
+        case .captureID: "--capture-id is required and must be a capture UUID."
+        case .sinceID: "--since-id must be a History UUID."
+        case .timeout: self.awaitTimeoutHelp
         }
     }
 

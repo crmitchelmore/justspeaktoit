@@ -196,8 +196,13 @@ object SpeechTokenizer {
     }
 
     /** Greedy, non-overlapping, longest phrase first: "sort of" never also counts "of". */
-    fun countFillers(tokens: List<String>, phrases: List<List<String>>): Map<String, Int> {
-        val ordered = phrases.filter { it.isNotEmpty() }.sortedByDescending { it.size }
+    fun countFillers(tokens: List<String>, phrases: List<List<String>>): Map<String, Int> =
+        countOrderedFillers(tokens, phrases.filter { it.isNotEmpty() }.sortedByDescending { it.size })
+
+    fun countFillers(tokens: List<String>, definitions: SpeechInsightsDefinitions): Map<String, Int> =
+        countOrderedFillers(tokens, definitions.fillerTokenSequences)
+
+    private fun countOrderedFillers(tokens: List<String>, ordered: List<List<String>>): Map<String, Int> {
         val counts = mutableMapOf<String, Int>()
         var index = 0
         while (index < tokens.size) {
@@ -235,7 +240,7 @@ object SpeechInsightsEngine {
         val trigrams = mutableMapOf<String, Int>()
         val stats = unique.map { session ->
             val tokens = SpeechTokenizer.tokenize(session.text)
-            val fillers = SpeechTokenizer.countFillers(tokens, definitions.fillerTokenSequences)
+            val fillers = SpeechTokenizer.countFillers(tokens, definitions)
             fillers.forEach { (phrase, count) -> fillerCounts.merge(phrase, count, Int::plus) }
             SpeechTokenizer.ngramCounts(tokens, 2).forEach { (gram, count) -> bigrams.merge(gram, count, Int::plus) }
             SpeechTokenizer.ngramCounts(tokens, 3).forEach { (gram, count) -> trigrams.merge(gram, count, Int::plus) }

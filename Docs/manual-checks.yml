@@ -12,6 +12,21 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
+      - id: "mac-live-system-audio-speaker-labels"
+        issues:
+          - 1994
+        title: "See live speaker labels while streaming system audio on Mac"
+        minutes: 5
+        core: false
+        build: "Mac Alpha with live speaker labels"
+        prerequisites:
+          - "A Streaming model from Deepgram (Nova-3), Soniox or Speechmatics with a working key. Label speakers in system audio and imported files is on (Settings \u203a Transcription \u203a Speaker labels on Mac; Dictation preferences \u203a Transcription on Windows and Linux)."
+        steps:
+          - "Play a made-up two-person conversation and start live dictation with Dashboard \u203a System Audio \u203a System Audio Only."
+          - "Watch the live text while both people speak, then stop."
+          - "Repeat with the microphone only."
+        expected: "The live and saved transcripts switch to Speaker 1/Speaker 2 lines once the second voice is heard. Microphone dictation stays unlabelled."
+        final_gate: false
       - id: "mac-imported-file-speaker-labels"
         issues:
           - 1994
@@ -26,6 +41,20 @@ sessions:
           - "In History, choose Import and pick the file."
           - "Open the new History item and compare the raw and polished transcripts. Rename one speaker in Speakers."
         expected: "Both transcripts have Speaker 1/Speaker 2 lines that follow who spoke; cleanup fixed punctuation without merging or dropping turns. The new name replaces the label in both."
+        final_gate: false
+      - id: "mac-custom-recording-sounds"
+        issues:
+          - 2000
+        title: "Choose, preview and reset a custom start and stop sound on Mac"
+        minutes: 5
+        core: false
+        build: "Mac Alpha with Settings \u203a General \u203a Recording Sounds \u203a Custom sounds"
+        steps:
+          - "Open Settings \u203a General \u203a Recording Sounds and read the guidance under Custom sounds."
+          - "Click Choose\u2026 beside Start and pick a WAV or M4A under 1 second, then click the play button."
+          - "Click Choose\u2026 beside Stop and pick a sound longer than 3 seconds or over 1 MB."
+          - "Start and stop a dictation, then click Reset beside Start and dictate again."
+        expected: "The short sound is saved as Custom (its name), previews and plays when recording starts with no delay. The long or large file shows a clear error and Stop keeps the profile sound. After Reset, the profile's start sound plays again."
         final_gate: false
       - id: "mac-cleanup-prompt-above-preview"
         issues:
@@ -328,15 +357,15 @@ sessions:
         build: "Just Speak to It for Mac, Alpha build 61 or later"
         prerequisites:
           - "Spend cap (owner decision, #1386): up to $40 total, at most $10 per provider, no auto top-ups; new accounts allowed"
-          - "An Azure Speech resource in a region that serves MAI models"
+          - "An Azure Speech resource with the mai-transcribe-2-streaming deployment"
           - "Steps and route list: Docs/azure-speech.md and #1210"
         steps:
-          - "Save keys for Pulse, Reson8, StepAudio, Alibaba (international workspace), AssemblyAI and Azure Speech."
+          - "Save keys for Pulse, Reson8, Alibaba (international workspace), AssemblyAI and Azure Speech."
           - "For each batch model of those providers, dictate \u201cnew provider batch\u201d into TextEdit and stop."
-          - "For each streaming model (Reson8, Alibaba Fun-ASR realtime, AssemblyAI Universal-3.6 Pro, Azure Speech, Azure MAI), dictate \u201cnew provider live\u201d and stop."
+          - "For each streaming model (Reson8, Alibaba Fun-ASR realtime, AssemblyAI Universal-3.6 Pro, Azure Speech, Azure MAI Transcribe (Turn-based) and Azure MAI-Transcribe-2-Streaming), dictate \u201cnew provider live\u201d and stop."
           - "For Pulse, choose a non-English language and try once."
           - "Open History."
-        expected: "Every route transcribes the phrase once, streaming routes show words while you speak (Azure MAI Transcribe (Turn-based) shows each turn when you pause), and History names the model with its cost. Pulse refuses the non-English run before sending audio. Note any route that is unavailable to your account."
+        expected: "Every route transcribes the phrase once, streaming routes show words while you speak (Azure MAI Transcribe (Turn-based) shows each turn when you pause), and History names the model with its cost. Pulse refuses the non-English run before sending audio. If any route is unavailable to your account or fails, mark Fail and name it in the note."
         final_gate: true
       - id: "reson8-rumble-2"
         issues:
@@ -744,6 +773,7 @@ sessions:
         build: "Just Speak to It for Mac, the first Alpha build that adds Browse OpenRouter models to dictation profiles"
         steps:
           - "Open Settings \u203a Post-processing, choose Remote, click Browse OpenRouter models\u2026 under Remote Post-processing Model, turn on Discover OpenAI cleanup models via OpenRouter, click a model, check its Pricing and Temperature, then click Use for cleanup."
+          - "Reopen the browser. Search for a nonsense phrase, check that zero of the total models are shown, then click Clear filters. The list should return without refreshing or changing the selection."
           - "Open Settings \u203a Transcription, choose Remote Streaming and read the Remote Streaming Model help text."
           - "Switch to Remote Batch, click Browse OpenRouter models\u2026 under Remote Batch Model, click any model and click Use for transcription."
           - "Open Settings \u203a Profiles, edit a profile, set Transcription to Remote Batch and Polish to Enabled, and use Browse OpenRouter models\u2026 under Batch Model and under Polish Model."
@@ -921,6 +951,20 @@ sessions:
           - "With VoiceOver on, move through the Local Voice Studio card and search Settings for \"voicebox\"."
         expected: "Test Connection shows an explicit not-running error when stopped and reports studio version and profile count when running. Discovered voices appear in the picker; speaking works without a cloud-sharing prompt, and stopping the server shows a clear error without falling back to system or cloud voices. Non-loopback http:// and unauthenticated remote https:// are refused; saved keys live in Keychain only. VoiceOver reads every field and button; Settings search opens Local Voice Studio."
         final_gate: false
+      - id: "mac-azure-setup-guide-link"
+        issues:
+          - 2009
+        title: "Open the Azure and MAI setup guide from the model picker on Mac"
+        minutes: 3
+        core: false
+        build: "Mac Alpha with How to set up Azure and MAI under the model pickers"
+        steps:
+          - "Open Settings \u203a Transcription \u203a Remote \u203a Batch and choose Azure MAI-Transcribe-2."
+          - "Click How to set up Azure and MAI under the picker."
+          - "On the page, click Copy on the coding agent prompt and paste it into a text editor."
+          - "Switch to Remote \u203a Streaming, choose Azure MAI-Transcribe-2-Streaming (Preview), then choose a non-Azure model."
+        expected: "The link and its summary appear only while an Azure model is selected, in both Batch and Streaming. It opens the /mai guide in the browser, and the pasted prompt is the complete agent prompt with YOUR_SUBSCRIPTION_ID placeholders."
+        final_gate: true
   - id: "iphone"
     device: "iPhone"
     title: "iPhone"
@@ -1243,6 +1287,21 @@ sessions:
           - "Disconnect the headset, then dictate once more and look at the recording screen and the Microphone picker."
           - "Choose System Default."
         expected: "Each recording uses the chosen microphone. With the headset gone, recording still works on the built-in microphone, the recording screen says the chosen microphone isn't connected, and the picker shows Saved Microphone (Not Connected). Choosing System Default clears the notice."
+        final_gate: false
+      - id: "iphone-intent-live-activity-lifetime"
+        issues:
+          - 1983
+        title: "Keep the microphone and Live Activity together during shortcut recording"
+        minutes: 5
+        core: false
+        build: "iOS Alpha containing the #1983 fix, preferably on iOS 27.2.1 or later"
+        steps:
+          - "Leave Live Activities enabled in system settings. Turn them off in the app under Recording & Shortcuts."
+          - "With the app open, start Transcribe Voice from Control Center, say a made-up phrase, then dismiss the Live Activity from the Lock Screen."
+          - "Check the microphone indicator and History. Run another take and stop it normally with the Action Button while locked."
+          - "Disable Live Activities for the app in system settings. Run Start Recording from Shortcuts and accept any request to open the app. Then try the in-app mic and stop it."
+          - "Restore both settings, then start and stop another take from Control Center."
+        expected: "Dismissing the indicator stops the take and saves it once. Normal Stop still works. With system Live Activities disabled, the shortcut explains why it cannot record and leaves the mic off; the in-app mic still works. No crash or stuck recording."
         final_gate: false
       - id: "iphone-clipboard-e2e"
         issues:
@@ -1789,6 +1848,7 @@ sessions:
         steps:
           - "Open Settings \u203a Post-Processing: check the native models are listed with Browse OpenRouter models\u2026 below them and no OpenRouter row."
           - "Tap Browse OpenRouter models\u2026, turn on Discover OpenAI cleanup models via OpenRouter, search for gpt, tap a model, check its Pricing, then tap Use for cleanup."
+          - "Reopen the browser and enter a query with no matches. Check the shown and total counts, then tap Clear filters. The catalogue should return without refreshing or changing the selection."
           - "Open Settings \u203a Transcription, choose Remote and Batch, tap Browse OpenRouter models\u2026 under Remote Batch Model, tap any model and tap Use for transcription."
         expected: "Each link opens a searchable list with provider and price filters, and each model opens a page with its pricing. After choosing, Post-Processing lists OpenRouter \u203a the chosen model with a tick, and Remote Batch Model shows the chosen OpenRouter model."
         final_gate: true
@@ -1817,6 +1877,7 @@ sessions:
           - "Make History entries over at least two days with two different models, including one that failed (for example with flight mode on)."
           - "In History search for a word from one transcript, then for part of a model name."
           - "Tap the filter button: turn on Errors only, then choose one model, then turn on Limit by date and set From and To to yesterday."
+          - "Tap Today. Verify both dates change, the search, model and error choices stay set, and VoiceOver reads the model, error constraint and day on the filter button. With matches, check Sessions shows matches out of all entries. Reset Filters should look neutral."
           - "Choose filters that match nothing and tap Clear Search and Filters. Then close the app and reopen History."
           - "With VoiceOver on, swipe through the filter sheet."
         expected: "Search matches transcript text and model names. Errors only shows only failed entries, the model filter shows only that model, and the date range includes entries from the whole of each chosen day, early morning and late evening alike. No matches offers Clear Search and Filters, which restores every entry. Every entry is still there after reopening. VoiceOver reads each toggle, picker and date with its name and state."
@@ -2043,6 +2104,20 @@ sessions:
           - "Tap the other chip and choose This is me."
         expected: "The transcript has Speaker 1/Speaker 2 lines. The name and You replace the labels, and cleanup (if on) kept one line per speaker turn."
         final_gate: false
+      - id: "android-custom-recording-sounds"
+        issues:
+          - 2000
+        title: "Choose, preview and reset a custom start and stop sound on Android"
+        minutes: 5
+        core: false
+        build: "Android Alpha with Settings \u203a Recording sounds \u203a Custom sounds"
+        steps:
+          - "Open Settings \u203a Recording sounds and read the guidance under Custom sounds."
+          - "Tap Choose beside Start and pick a WAV, OGG or MP3 under 1 second; tap Play sample beside it."
+          - "Tap Choose beside Stop and pick a sound longer than 3 seconds."
+          - "Make a Cloud dictation, then tap Reset beside Start and dictate again."
+        expected: "The short sound shows as Custom (its name), plays on preview and at recording start, and is not heard in the Cloud transcript audio. The long file shows a clear error in red and Stop keeps the profile sound. After Reset, the profile's start sound plays."
+        final_gate: false
       - id: "android-cleanup-prompt-preview"
         issues:
           - 577
@@ -2055,6 +2130,19 @@ sessions:
           - "Type a one-line formatting instruction and read Final prompt preview (read-only) directly below."
           - "Tap Use the built-in prompt."
         expected: "The preview starts with your instruction as you type, and returns to the built-in instructions after the reset."
+        final_gate: false
+      - id: "android-spoken-formatting"
+        issues:
+          - 1961
+        title: "Dictate punctuation and continue a sentence with the Android keyboard"
+        minutes: 4
+        core: false
+        build: "Android Alpha with Spoken punctuation and lists"
+        steps:
+          - "Turn off cleanup. Search Settings for Dictation style, enable Spoken punctuation and lists and choose Casual. Say 'hello comma world full stop' in the app and open History."
+          - "Choose Notes and dictate 'bullet point buy milk next bullet call Alex' with the keyboard in an unsent note."
+          - "Save London in Personal corrections. After 'go to', dictate 'the park' and then try 'London' instead. Turn formatting off and repeat the first recording."
+        expected: "The app and History show 'Hello, world' without a final period. The keyboard inserts two bullets once, adds one space after 'go to' and keeps London capitalised but not 'the'. With formatting off, the recogniser's punctuation is unchanged."
         final_gate: false
       - id: "android-on-device-offline"
         issues:
@@ -2168,6 +2256,7 @@ sessions:
           - "Make History entries over at least two days in Cloud mode with two models and in On-device mode, including one that fails (for example Cloud in flight mode)."
           - "Open History and search for a word from one transcript, then for part of a model name such as \"Whisper\"."
           - "Clear the search. Choose a model from the Model button, then tap Errors only, then set From and To to the same earlier day."
+          - "Type a search term, tap Today and check that only the two dates change and the results include only today. TalkBack should name the Today button."
           - "Open From again and tap Any day; then tap Clear filters."
           - "Rotate the phone with a filter set, then close the app and reopen History."
           - "With TalkBack on, move through the search field, filter buttons and the summary line."
@@ -2713,7 +2802,7 @@ sessions:
         build: "Just Speak to It for Android, the signed APK from an Alpha that includes the #1618 OpenRouter cleanup browser"
         steps:
           - "Settings \u203a Clean up transcripts: open the cleanup model picker. Check native-provider models are listed first, followed by a separate Browse OpenRouter models\u2026 row."
-          - "Tap Browse OpenRouter models\u2026, search for a made-up name, then clear it; choose a provider and turn on Zero listed prices, then turn it off and choose All providers."
+          - "Tap Browse OpenRouter models\u2026, choose a provider and turn on Zero listed prices. Search for a made-up name, then tap Clear filters. Verify the full list returns with All providers, no price filter and no refresh."
           - "Open a model: read its pricing, context, speed and strengths, then tap Use for cleanup. Reopen the picker and check the Browse row."
           - "With TalkBack on, repeat the search and open a model's details, then use Back to return to the browser and to the picker."
         expected: "The browser lists only OpenRouter models, the result count changes as you search and filter, and no matches shows a clear message. The details page shows pricing (or says it is not listed) before choosing. After choosing, the Browse row shows OpenRouter \u203a the model name and cleanup uses it. TalkBack reads every control's name and state, announces the result count, and Back goes details, browser, picker."
@@ -3139,6 +3228,21 @@ sessions:
       - "A Windows 11 PC with the Just Speak to It Alpha for Windows installed and Narrator available, and at least two recordings in History."
       - "Use made-up sentences only. Keep a second computer or phone handy to export settings from."
     items:
+      - id: "windows-live-system-audio-speaker-labels"
+        issues:
+          - 1994
+        title: "See live speaker labels while streaming system audio on Windows"
+        minutes: 5
+        core: false
+        build: "Windows Alpha with live speaker labels"
+        prerequisites:
+          - "A Streaming model from Deepgram (Nova-3), Soniox or Speechmatics with a working key, and the system audio capture source. Label speakers in system audio and imported files is on (Settings \u203a Transcription \u203a Speaker labels on Mac; Dictation preferences \u203a Transcription on Windows and Linux)."
+        steps:
+          - "Play a made-up two-person conversation and start live dictation with the system audio source selected."
+          - "Watch the live text while both people speak, then stop."
+          - "Repeat with the microphone source."
+        expected: "The live and saved transcripts switch to Speaker 1/Speaker 2 lines once the second voice is heard. Microphone dictation stays unlabelled."
+        final_gate: false
       - id: "windows-history-name-speakers"
         issues:
           - 1994
@@ -3153,6 +3257,20 @@ sessions:
           - "Choose Name speakers\u2026, pick Speaker 1, type a name and Save. Open it again, pick Speaker 2 and choose This is me."
           - "In Settings \u203a Dictation preferences \u203a Transcription, turn off Label speakers in system audio and imported files, Apply, and import the file again."
         expected: "The first import has Speaker 1/Speaker 2 lines, and the names replace the labels in the transcript. Name speakers is disabled for ordinary dictation. With the switch off, the second import has no speaker labels."
+        final_gate: false
+      - id: "windows-custom-recording-sounds"
+        issues:
+          - 2000
+        title: "Choose and reset a custom start and stop sound on Windows"
+        minutes: 5
+        core: false
+        build: "Windows build with Preferences \u203a General \u203a Custom start sound..."
+        steps:
+          - "Open Preferences, choose the General section and read the custom sound guidance."
+          - "Click Custom start sound... and pick a WAV under 1 second, then Save and preview start."
+          - "Click Custom stop sound... and pick a WAV longer than 3 seconds."
+          - "Dictate once, then click Use bundled sounds and dictate again."
+        expected: "The Recording sound profile title names the custom start sound, which previews and plays at recording start. The long WAV shows a clear error on the main window and Stop keeps the profile sound. After Use bundled sounds, the profile sounds play and the title no longer lists a custom sound."
         final_gate: false
       - id: "windows-system-audio-speaker-labels"
         issues:
@@ -3179,6 +3297,19 @@ sessions:
           - "Toggle each lexicon switch. With Narrator, Tab to the preview below the editor, try typing, then Tab out. Clear the instructions."
           - "Choose Local Cleanup (Offline), enter a new prompt, Apply and reopen Post-processing. Switch back to the previous model."
         expected: "The named, read-only preview follows the draft, language and switches. Blank instructions show the built-in prompt. Rules say no prompt is sent, but edits are saved and reappear in the model preview."
+        final_gate: false
+      - id: "windows-spoken-formatting"
+        issues:
+          - 1961
+        title: "Choose a dictation style and check Windows output"
+        minutes: 3
+        core: false
+        build: "Windows Alpha with Spoken punctuation and lists"
+        steps:
+          - "Turn off polish. In Dictation preferences, Transcription, enable Spoken punctuation and lists, choose Casual and Apply."
+          - "Dictate 'hello comma world full stop' into Notepad. Check the inserted text and History."
+          - "Choose Notes, Apply, reopen preferences and dictate 'bullet point buy milk next bullet call Alex'. Then turn formatting off and repeat."
+        expected: "Casual inserts 'Hello, world' without a final period. History keeps the original too. Notes stays selected and produces two bullet lines. Off leaves the recogniser's words unchanged."
         final_gate: false
       - id: "windows-background-recording-indicator"
         issues:
@@ -3418,6 +3549,21 @@ sessions:
       - "A Linux desktop (GNOME on Wayland or X11) with the Just Speak to It Alpha for Linux installed and Orca available, and at least two recordings in History."
       - "Use made-up sentences only. Keep a second computer or phone handy to export settings from."
     items:
+      - id: "linux-live-system-audio-speaker-labels"
+        issues:
+          - 1994
+        title: "See live speaker labels while streaming system audio on Linux"
+        minutes: 5
+        core: false
+        build: "Linux Alpha with live speaker labels"
+        prerequisites:
+          - "A Streaming model from Deepgram (Nova-3), Soniox or Speechmatics with a working key, and the system audio capture source. Label speakers in system audio and imported files is on (Settings \u203a Transcription \u203a Speaker labels on Mac; Dictation preferences \u203a Transcription on Windows and Linux)."
+        steps:
+          - "Play a made-up two-person conversation and start live dictation with the system audio source selected."
+          - "Watch the live text while both people speak, then stop."
+          - "Repeat with the microphone source."
+        expected: "The live and saved transcripts switch to Speaker 1/Speaker 2 lines once the second voice is heard. Microphone dictation stays unlabelled."
+        final_gate: false
       - id: "linux-history-name-speakers"
         issues:
           - 1994
@@ -3432,6 +3578,20 @@ sessions:
           - "Choose Name speakers\u2026, pick Speaker 1, type a name and Save. Open it again, pick Speaker 2 and choose This is me."
           - "In Settings \u203a Dictation preferences \u203a Transcription, turn off Label speakers in system audio and imported files, Apply, and import the file again."
         expected: "The first import has Speaker 1/Speaker 2 lines, and the names replace the labels in the transcript. Name speakers is disabled for ordinary dictation. With the switch off, the second import has no speaker labels."
+        final_gate: false
+      - id: "linux-custom-recording-sounds"
+        issues:
+          - 2000
+        title: "Choose and reset a custom start and stop sound on Linux"
+        minutes: 5
+        core: false
+        build: "Linux build with Preferences \u203a Custom start sound..."
+        steps:
+          - "Open Preferences and read the custom sound guidance under the sound preview buttons."
+          - "Click Custom start sound... and pick a WAV under 1 second, then Save & preview start."
+          - "Click Custom stop sound... and pick a WAV longer than 3 seconds."
+          - "Dictate once, then click Use bundled sounds and dictate again."
+        expected: "The Recording sound profile title names the custom start sound, which previews and plays at recording start. The long WAV shows a clear error in the status line and Stop keeps the profile sound. After Use bundled sounds, the profile sounds play again."
         final_gate: false
       - id: "linux-system-audio-speaker-labels"
         issues:
@@ -3458,6 +3618,19 @@ sessions:
           - "Toggle each lexicon switch. With Orca, Tab to the preview below the editor, try typing, then Tab out. Clear the instructions."
           - "Choose Local Cleanup (Offline), enter a new prompt, Apply and reopen Post-processing. Switch back to the previous model."
         expected: "The named, read-only preview follows the draft, language and switches. Blank instructions show the built-in prompt. Rules say no prompt is sent, but edits are saved and reappear in the model preview."
+        final_gate: false
+      - id: "linux-spoken-formatting"
+        issues:
+          - 1961
+        title: "Check spoken punctuation and lists on Linux"
+        minutes: 3
+        core: false
+        build: "Linux Alpha with Spoken punctuation and lists"
+        steps:
+          - "Turn off polish. In Dictation preferences, Transcription, enable Spoken punctuation and lists, choose Polished and Apply."
+          - "With the microphone selected, dictate 'hello comma world question mark new line next task'. Check the final text and History."
+          - "Choose Notes, Apply, reopen preferences and dictate 'bullet point buy milk next bullet call Alex'. Then turn formatting off and repeat."
+        expected: "Polished produces 'Hello, world?' followed by 'Next task' on a new line. History keeps the original too. Notes stays selected and inserts two bullet lines. Off leaves the recogniser's words unchanged."
         final_gate: false
       - id: "linux-background-recording-indicator"
         issues:

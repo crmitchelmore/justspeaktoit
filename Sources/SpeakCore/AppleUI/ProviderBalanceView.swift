@@ -57,9 +57,11 @@ public struct ProviderBalanceView: View {
                         Label("Open billing", systemImage: "creditcard")
                             .font(.caption)
                     }
+                    .accessibilityLabel("Open \(account.displayName) billing")
+                    .accessibilityIdentifier("providerBalance.billing.\(account.id)")
                 }
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
         }
     }
 
@@ -79,6 +81,8 @@ public struct ProviderBalanceView: View {
                         .font(.caption)
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel("Check \(account.displayName) balance")
+                .accessibilityIdentifier("providerBalance.check.\(account.id)")
             case .refreshing:
                 Text("Checking balance…")
                     .font(.caption)
@@ -124,6 +128,7 @@ public struct ProviderBalanceView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel("Refresh \(account.displayName) balance")
+            .accessibilityIdentifier("providerBalance.refresh.\(account.id)")
         }
     }
 }

@@ -27,6 +27,13 @@ struct HistoryFilterSheet: View {
             }
 
             Section("Date Range") {
+                Button("Today") {
+                    let today = Calendar.current.startOfDay(for: Date())
+                    startDate = today
+                    endDate = today
+                    dateRangeEnabled = true
+                }
+                .accessibilityIdentifier("historyFilterTodayButton")
                 Toggle("Limit by date", isOn: $dateRangeEnabled)
                     .accessibilityIdentifier("historyFilterDateRangeToggle")
                 if dateRangeEnabled {
@@ -39,7 +46,7 @@ struct HistoryFilterSheet: View {
 
             if errorsOnly || selectedModel != nil || dateRangeEnabled {
                 Section {
-                    Button("Reset Filters", role: .destructive) {
+                    Button("Reset Filters") {
                         errorsOnly = false
                         selectedModel = nil
                         dateRangeEnabled = false

@@ -58,7 +58,8 @@ package extension DesktopNativeWindowPlatform {
 
         static func showPalettePage(_ page: DesktopNativePage) -> Bool {
             guard nativeWindow.showPage(page.rawValue) == 0 else {
-                update(page == .history ? "History could not be opened." : "The requested settings page could not be opened.")
+                update(page == .history
+                    ? "History could not be opened." : "The requested settings page could not be opened.")
                 return false
             }
             return true

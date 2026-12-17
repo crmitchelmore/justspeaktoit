@@ -284,7 +284,9 @@ public struct HistoryView: View {
             HStack(spacing: density.isCompact ? 8 : 24) {
                 statBadge(value: sessionCount, label: "Sessions")
                 statBadge(value: HistoryViewDerivedState.duration(statistics.averageSessionLength), label: "Average")
-                statBadge(value: HistoryViewDerivedState.duration(statistics.cumulativeRecordingDuration), label: "Total Time")
+                statBadge(
+                    value: HistoryViewDerivedState.duration(statistics.cumulativeRecordingDuration), label: "Total Time"
+                )
                 statBadge(value: "\(statistics.totalWords)", label: "Words")
                 statBadge(value: "\(statistics.sessionsWithErrors)", label: "Errors")
             }

@@ -278,7 +278,8 @@ public extension CloudSharingConsent {
     /// The sheet's opening sentence; `{providers}` and `{service}` are filled
     /// in. Exported to Android so both say the same thing.
     static let sheetIntroTemplate = "Your current settings send personal data to {providers}, {service}. "
-        + "Nothing is sent until you allow it. Permission lasts on this device until you withdraw it in Privacy settings."
+        + "Nothing is sent until you allow it. "
+        + "Permission lasts on this device until you withdraw it in Privacy settings."
     static let singleServiceName = "a third-party AI service"
     static let pluralServiceName = "third-party AI services"
     static let blockedMessageTemplate = "Open Just Speak to It to allow sending your content to {providers}, "

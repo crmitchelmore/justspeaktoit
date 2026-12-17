@@ -21,7 +21,9 @@ final class ConfigTransferManagerTests: XCTestCase {
         XCTAssertTrue(summary.contains("transcription keywords"))
         XCTAssertFalse(summary.contains("private"))
         XCTAssertFalse(summary.contains("deepgram"))
-        let keywords = ConfigTransferPayload(secrets: [:], settings: [ConfigTransferManager.transcriptionKeywordsKey: "x"])
+        let keywords = ConfigTransferPayload(
+            secrets: [:], settings: [ConfigTransferManager.transcriptionKeywordsKey: "x"]
+        )
         XCTAssertEqual(ConfigTransferManager.importSummary(for: keywords), "Import transcription keywords?")
     }
 

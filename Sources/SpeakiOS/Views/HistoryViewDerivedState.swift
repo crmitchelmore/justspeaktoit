@@ -17,6 +17,18 @@ struct HistoryViewFilterKey: Equatable {
         errorsOnly || selectedModel != nil || dateRangeEnabled
     }
 
+    var filterSummary: String {
+        var parts: [String] = []
+        if let selectedModel { parts.append(ModelCatalog.friendlyName(for: selectedModel)) }
+        if errorsOnly { parts.append("Errors only") }
+        if dateRangeEnabled {
+            let from = startDate.formatted(date: .abbreviated, time: .omitted)
+            let through = max(startDate, endDate).formatted(date: .abbreviated, time: .omitted)
+            parts.append(from == through ? from : "\(from) through \(through)")
+        }
+        return parts.isEmpty ? "No filters" : parts.joined(separator: ", ")
+    }
+
     /// The shared query, with dates expanded to whole local days by the shared day policy.
     func query(calendar: Calendar = .current) -> HistorySearchQuery {
         HistorySearchQuery(
@@ -34,6 +46,7 @@ struct HistoryViewFilterKey: Equatable {
 struct HistoryViewDerivedState {
     let filteredItems: [iOSHistoryItem]
     let statistics: HistoryPresentationStatistics
+    let sessionCount: String
     let availableModels: [String]
 
     static func duration(_ interval: TimeInterval) -> String {
@@ -44,6 +57,7 @@ struct HistoryViewDerivedState {
     init(items: [iOSHistoryItem], query: HistorySearchQuery) {
         let newItems = query.isActive ? items.filter { query.matches($0.presentationItem) } : items
         filteredItems = newItems
+        sessionCount = query.isActive ? "\(newItems.count) of \(items.count)" : "\(items.count)"
         statistics = HistoryPresentationStatistics(items: newItems.map(\.presentationItem))
         availableModels = Set(items.map(\.model)).map { (id: $0, name: ModelCatalog.friendlyName(for: $0)) }
             .sorted { $0.name < $1.name }.map(\.id)

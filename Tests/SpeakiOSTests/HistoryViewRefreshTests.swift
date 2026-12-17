@@ -93,6 +93,7 @@ final class HistoryViewRefreshTests: XCTestCase {
         let added = HistoryViewDerivedState(items: [second, first], query: .none)
         XCTAssertEqual(added.filteredItems.map(\.id), [second.id, first.id])
         XCTAssertEqual(added.statistics.totalSessions, 2)
+        XCTAssertEqual(added.sessionCount, "2")
         XCTAssertEqual(added.statistics.totalWords, 3)
         XCTAssertEqual(added.statistics.cumulativeRecordingDuration, 6)
         let removed = HistoryViewDerivedState(items: [second], query: .none)
@@ -157,6 +158,9 @@ final class HistoryViewRefreshTests: XCTestCase {
             from: try date(10, 0), through: try date(11, 0), calendar: calendar
         ))
         XCTAssertTrue(key.hasActiveFilters)
+        XCTAssertTrue(key.filterSummary.contains("Errors only"))
+        XCTAssertTrue(key.filterSummary.contains(ModelCatalog.friendlyName(for: "model-a")))
+        XCTAssertTrue(key.filterSummary.contains(key.startDate.formatted(date: .abbreviated, time: .omitted)))
 
         let early = try item(text: "notes", date: date(10, 0).timeIntervalSince1970).withError("failed")
         let late = try item(text: "notes", date: date(11, 23, 59).timeIntervalSince1970).withError("failed")
@@ -167,6 +171,7 @@ final class HistoryViewRefreshTests: XCTestCase {
         let items = [early, late, nextDay, otherModel, noError]
         let state = HistoryViewDerivedState(items: items, query: query)
         XCTAssertEqual(state.filteredItems.map(\.id), [early.id, late.id])
+        XCTAssertEqual(state.sessionCount, "2 of 5")
         XCTAssertEqual(items.count, 5)
 
         let searchOnly = HistoryViewFilterKey(
@@ -174,6 +179,7 @@ final class HistoryViewRefreshTests: XCTestCase {
             startDate: key.startDate, endDate: key.endDate
         )
         XCTAssertFalse(searchOnly.hasActiveFilters)
+        XCTAssertEqual(searchOnly.filterSummary, "No filters")
         XCTAssertNil(searchOnly.query(calendar: calendar).dateRange)
     }
 

@@ -41,6 +41,7 @@ object AutomationIds {
     const val HISTORY_FILTER_MODEL_ALL = "history.filter.model.all"
     const val HISTORY_FILTER_ERRORS = "history.filter.errorsOnly"
     const val HISTORY_FILTER_FROM = "history.filter.from"
+    const val HISTORY_FILTER_TODAY = "history.filter.today"
     const val HISTORY_FILTER_THROUGH = "history.filter.through"
     const val HISTORY_FILTER_CLEAR = "history.filter.clear"
     const val HISTORY_FILTER_SUMMARY = "history.filter.summary"

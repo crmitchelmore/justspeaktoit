@@ -10,6 +10,7 @@ enum MacSettingsSearch {
         let cardID: String
         let title: String
         let category: String
+        let balanceKeywords: [String]
     }
 
     /// Catalogue entries this build renders; cards behind an off feature flag are
@@ -29,17 +30,25 @@ enum MacSettingsSearch {
             KeyCard(
                 cardID: "general-openrouter",
                 title: "OpenRouter",
-                category: "Transcription, Voice Output & Post-processing"
+                category: "Transcription, Voice Output & Post-processing",
+                balanceKeywords: ProviderBalanceDirectory.searchKeywords(forCredentialIdentifier: "openrouter.apiKey")
             )
         ]
         cards += transcriptionProviders
             .filter { !sharedCredentialIDs.contains($0.id) }
-            .map { KeyCard(cardID: "transcription-\($0.id)", title: $0.displayName, category: "Transcription") }
+            .map {
+                KeyCard(
+                    cardID: "transcription-\($0.id)", title: $0.displayName, category: "Transcription",
+                    balanceKeywords: ProviderBalanceDirectory.searchKeywords(forCredentialIdentifier: $0.apiKeyIdentifier)
+                )
+            }
         cards += TTSProvider.apiKeyCardProviders.map { provider in
             KeyCard(
                 cardID: "tts-\(provider.id)",
                 title: provider == .elevenlabs ? "ElevenLabs" : provider.displayName,
-                category: provider.sharesTranscriptionCredential ? "Transcription & Voice Output" : "Voice Output"
+                category: provider.sharesTranscriptionCredential ? "Transcription & Voice Output" : "Voice Output",
+                balanceKeywords: provider.sharesTranscriptionCredential
+                    ? ProviderBalanceDirectory.searchKeywords(forCredentialIdentifier: provider.apiKeyIdentifier) : []
             )
         }
         return cards.map { card in
@@ -49,7 +58,7 @@ enum MacSettingsSearch {
                 section: .apiKeys,
                 systemImage: "key.fill",
                 summary: "Add, validate or remove the \(card.title) key (\(card.category)).",
-                keywords: [card.title, "\(card.title) key", "api key", "token", card.category],
+                keywords: [card.title, "\(card.title) key", "api key", "token", card.category] + card.balanceKeywords,
                 platforms: .macOS
             )
         }

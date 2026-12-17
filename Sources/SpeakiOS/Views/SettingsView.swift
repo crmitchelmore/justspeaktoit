@@ -161,6 +161,10 @@ public struct SettingsView: View {
                     .searchCompletion(entry.title)
                     .accessibilityIdentifier("settingsSearchSuggestion.\(entry.id)")
             }
+            if !recentIDs.isEmpty {
+                Button("Clear recent settings") { storedSearchRecents = "" }
+                    .accessibilityIdentifier("settingsSearchClearRecents")
+            }
         } else {
             ForEach(searchIndex.completions(for: query, limit: 5), id: \.self) { completion in
                 Label(completion, systemImage: "magnifyingglass")

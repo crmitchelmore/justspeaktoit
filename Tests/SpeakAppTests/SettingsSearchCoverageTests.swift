@@ -132,6 +132,16 @@ final class SettingsSearchCoverageTests: XCTestCase {
         XCTAssertEqual(SendToMacAvailability.filter(entries, isAvailable: true).count, entries.count)
     }
 
+    func testProviderQueries_findOnlyTheCardShowingTheBalanceOrBillingLink() {
+        let entries = MacSettingsSearch.apiKeyEntries(transcriptionProviders: [
+            .init(id: "deepgram", displayName: "Deepgram"), .init(id: "openai", displayName: "OpenAI")
+        ])
+        let index = SettingsSearchIndex(entries: entries)
+        XCTAssertEqual(index.search("Deepgram balance").map(\.entry.id), ["apiKey.transcription-deepgram"])
+        XCTAssertEqual(index.search("OpenAI billing").map(\.entry.id), ["apiKey.transcription-openai"])
+        XCTAssertEqual(index.search("OpenRouter credit").first?.entry.id, "apiKey.general-openrouter")
+    }
+
     func testAPIKeyEntriesCoverEveryKeyCard() {
         let entries = MacSettingsSearch.apiKeyEntries(transcriptionProviders: [])
         let ids = Set(entries.map(\.id))

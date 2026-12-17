@@ -109,10 +109,21 @@ struct SettingsSearchPalette: View {
         List {
           ForEach(Array(rows.enumerated()), id: \.element.id) { position, row in
             if position == 0 || rows[position - 1].group != row.group {
-              Text(row.group)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
+              HStack {
+                Text(row.group)
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(.secondary)
+                  .accessibilityAddTraits(.isHeader)
+                if row.group == CommandPaletteSearch.recentSettingsGroup {
+                  Spacer()
+                  Button("Clear recent settings") {
+                    storedRecents = ""
+                    selectedIndex = 0
+                  }
+                  .buttonStyle(.borderless)
+                  .accessibilityIdentifier("settingsSearchClearRecents")
+                }
+              }
             }
             resultRow(row, isSelected: position == selectedIndex)
               .id(row.id)

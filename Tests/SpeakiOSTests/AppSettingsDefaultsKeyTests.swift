@@ -114,6 +114,7 @@ final class AppSettingsDefaultsKeyTests: XCTestCase {
             "autoStopSilenceSeconds",
             "postProcessingEnabled",
             "postProcessingModel",
+            "postProcessingSystemPrompt",
             "autoPostProcess",
             "hasLaunchedBefore",
             "transcriptClipboardLifetimeSeconds",

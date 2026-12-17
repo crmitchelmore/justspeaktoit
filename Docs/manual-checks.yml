@@ -2732,6 +2732,19 @@ sessions:
           - "Settings \u203a Report an issue: open the draft and repeat Copy draft with TalkBack on."
         expected: "The draft never contains the transcript, audio or keys. Turning off diagnostics leaves only the description and a userRemoved state. Copy puts the title and body on the clipboard, Open shows a prefilled GitHub draft labelled bug without submitting, and TalkBack announces the switch state and each status message."
         final_gate: false
+      - id: "android-import-keep-history"
+        issues:
+          - 1635
+        title: "Import Android settings without turning History off"
+        minutes: 4
+        core: false
+        build: "Android Alpha with the History choice in the import preview, a disposable test profile and a backup made with History off"
+        steps:
+          - "With History enabled, dictate a test phrase and change the cleanup prompt."
+          - "In Settings, open Export and import and choose the backup. Check that Turn off History and delete local History starts off."
+          - "Turn the switch on, review the warning, then turn it off again and tap Apply import."
+        expected: "The deletion warning disappears before applying. The prompt is restored, History remains enabled and the test phrase is still there."
+        final_gate: false
       - id: "android-config-transfer"
         issues:
           - 1635

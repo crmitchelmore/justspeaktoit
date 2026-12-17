@@ -165,7 +165,9 @@ final class BatchCAFAudioUploadTests: XCTestCase {
         return url
     }
 
-    private nonisolated static func multipartAudio(in request: URLRequest, body: Data, filename: String) throws -> Data {
+    private nonisolated static func multipartAudio(
+        in request: URLRequest, body: Data, filename: String
+    ) throws -> Data {
         let contentType = try XCTUnwrap(request.value(forHTTPHeaderField: "Content-Type"))
         let prefix = "multipart/form-data; boundary="
         XCTAssertTrue(contentType.hasPrefix(prefix))

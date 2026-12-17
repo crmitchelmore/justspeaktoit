@@ -27,15 +27,6 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
         )
     }
 
-    func testSpeakerHistoryIncludesBatchAndLiveModelsEvenOutsideAndroidRoutes() throws {
-        let object = try JSONSerialization.jsonObject(with: CloudCatalogAndroidExport.json()) as? [String: Any]
-        let ids = try XCTUnwrap(object?["speakerHistoryModelIds"] as? [String])
-        XCTAssertEqual(ids, SpeakerDiarization.batchModelIDs.union(SpeakerDiarization.liveModelIDs).sorted())
-        let synced = "soniox/stt-rt-v3-streaming"
-        XCTAssertTrue(ids.contains(synced))
-        XCTAssertFalse(CloudCatalogAndroidExport.liveTranscriptionModels.contains { $0.id == synced })
-    }
-
     func testExportedModelsAreCurrentDirectBatchModelsOfAndroidProviders() throws {
         let models = CloudCatalogAndroidExport.transcriptionModels
         XCTAssertFalse(models.isEmpty)
@@ -284,6 +275,15 @@ final class CloudCatalogAndroidExportTests: XCTestCase {
 }
 
 extension CloudCatalogAndroidExportTests {
+    func testSpeakerHistoryIncludesBatchAndLiveModelsEvenOutsideAndroidRoutes() throws {
+        let object = try JSONSerialization.jsonObject(with: CloudCatalogAndroidExport.json()) as? [String: Any]
+        let ids = try XCTUnwrap(object?["speakerHistoryModelIds"] as? [String])
+        XCTAssertEqual(ids, SpeakerDiarization.batchModelIDs.union(SpeakerDiarization.liveModelIDs).sorted())
+        let synced = "soniox/stt-rt-v3-streaming"
+        XCTAssertTrue(ids.contains(synced))
+        XCTAssertFalse(CloudCatalogAndroidExport.liveTranscriptionModels.contains { $0.id == synced })
+    }
+
     func testAndroidOffersEveryCurrentIOSCloudStreamingModel() {
         let cloud = ModelCatalog.liveTranscription.filter { option in
             guard let route = LiveTranscriptionRouting.route(for: option.id) else { return false }

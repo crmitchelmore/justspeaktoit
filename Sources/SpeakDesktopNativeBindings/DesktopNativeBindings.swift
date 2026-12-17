@@ -86,6 +86,14 @@ package enum DesktopNativeBindings {
         )
     }
 
+    package static func configureAzureSetupGuide() throws {
+        guard jsti_window_configure_azure_guide(
+            AzureSpeechSetupGuide.linkTitle, AzureSpeechSetupGuide.url.absoluteString
+        ) == 0 else {
+            throw DesktopHostError(message: "The Azure and MAI setup guide could not be configured.")
+        }
+    }
+
     /// False when the window refused the filter controls.
     package static func historyFilters(models: [String], selection: DesktopHistoryFilter) -> Bool {
         DesktopNativeLists.historyFilters(
@@ -102,12 +110,8 @@ package enum DesktopNativeBindings {
         )
     }
 
-    package static func configureModelPickerLinks() throws {
-        guard jsti_window_configure_azure_guide(
-            AzureSpeechSetupGuide.linkTitle, AzureSpeechSetupGuide.url.absoluteString
-        ) == 0 else {
-            throw DesktopHostError(message: "The Azure and MAI setup guide could not be configured.")
-        }
+    /// Hands the window the Browse OpenRouter models… query (#1618).
+    package static func configureOpenRouterBrowser() throws {
         guard jsti_window_set_openrouter_browser_source(openRouterBrowserQuery) == 0 else {
             throw DesktopHostError(message: "The OpenRouter model browser could not be configured.")
         }

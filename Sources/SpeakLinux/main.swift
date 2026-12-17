@@ -56,7 +56,8 @@ func runSelfTest() throws {
 /// until the window closes, then drains every queue and closes the controller.
 func runWindow(controller: LinuxAppController, holder: LinuxEventContext) throws {
     try LinuxWindow.configureAbout()
-    try DesktopNativeBindings.configureModelPickerLinks()
+    try DesktopNativeBindings.configureAzureSetupGuide()
+    try DesktopNativeBindings.configureOpenRouterBrowser()
     try LinuxWindow.configureTroubleshooting(holder)
     defer { jsti_troubleshooting_clear() }
     try LinuxWindow.configureAPIKeys(holder)

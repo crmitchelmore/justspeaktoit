@@ -12,6 +12,19 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
+      - id: "mac-forget-paired-phone"
+        issues:
+          - 1640
+        title: "Forget a single offline device on the Mac"
+        minutes: 5
+        core: false
+        build: "Direct Mac Alpha with Paired Devices and two iOS Alpha devices on the same Wi-Fi"
+        steps:
+          - "Pair both devices with Settings \u203a General \u203a Send to Mac. Close the phone apps and note the code."
+          - "Use Forget for just one entry under Paired Devices and confirm. Check the code has not changed."
+          - "With the cursor in a scratch note, send a made-up History entry from each device."
+        expected: "Only the retained device can paste. The forgotten device must pair again."
+        final_gate: false
       - id: "mac-live-system-audio-speaker-labels"
         issues:
           - 1994

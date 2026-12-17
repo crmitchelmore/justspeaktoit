@@ -25,6 +25,21 @@ sessions:
           - "With the cursor in a scratch note, send a made-up History entry from each device."
         expected: "Only the retained device can paste. The forgotten device must pair again."
         final_gate: false
+      - id: "mac-recent-speaker-names"
+        issues:
+          - 1994
+        title: "Reuse a recent speaker name in History on Mac"
+        minutes: 3
+        core: false
+        build: "Mac Alpha with recent speaker names"
+        prerequisites:
+          - "Two speaker-labelled History items (system audio or imported files), one already with a speaker named, for example Alex."
+        steps:
+          - "Open the other speaker-labelled item in History."
+          - "In Speakers, open Recent beside Speaker 1."
+          - "Choose Alex."
+        expected: "Recent lists Alex (never Speaker N or You), and choosing it renames Speaker 1 to Alex in the raw and polished transcripts."
+        final_gate: false
       - id: "mac-live-system-audio-speaker-labels"
         issues:
           - 1994

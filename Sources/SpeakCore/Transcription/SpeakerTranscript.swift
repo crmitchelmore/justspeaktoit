@@ -153,3 +153,24 @@ extension HistoryRecord {
         )
     }
 }
+
+/// Names given to speakers in earlier transcripts, offered when naming a new one.
+/// They come from History itself (the names live in transcript text), so they
+/// sync with it and need no store of their own.
+public enum SpeakerNameMemory {
+    /// Distinct names from `speakerLists` (each a transcript's speakers, newest
+    /// transcript first), most recent first, without `Speaker N` labels or **You**.
+    /// A lazy sequence is read only until `limit` names are found.
+    public static func recentNames<Lists: Sequence>(
+        from speakerLists: Lists, limit: Int = 8
+    ) -> [String] where Lists.Element == [String] {
+        var names: [String] = []
+        for name in speakerLists.joined()
+        where !SpeakerTranscript.isProviderLabel(name) && name != SpeakerTranscript.youName
+            && !names.contains(name) {
+            names.append(name)
+            if names.count == limit { break }
+        }
+        return names
+    }
+}

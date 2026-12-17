@@ -39,6 +39,7 @@ extension DesktopHostController {
     }
 
     private func refreshHistory(visible: [DesktopRecordingStore.Record], selectRecord: Bool) {
+        publishSpeakerNames()
         Platform.historyManagement(identifiers: history.keys.sorted { $0.uuidString < $1.uuidString })
         Platform.historyFilters(
             models: historyFilterModels(), selection: historyFilterDraft

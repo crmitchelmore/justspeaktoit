@@ -13,6 +13,22 @@ final class DesktopModulateTests: XCTestCase {
         super.tearDown()
     }
 
+    func testBlankUtterancesNeitherAddSpeakersNorReceiveLabels() {
+        func turn(_ speaker: Int, _ text: String) -> ModulateBatchUtterance {
+            ModulateBatchUtterance(
+                utteranceUUID: nil, text: text, startMs: 0, durationMs: 1, speaker: speaker,
+                language: "en", emotion: nil, accent: nil
+            )
+        }
+        let features = ModulateTranscriptionFeatures()
+        let solo = [turn(1, "Hello"), turn(2, " \t")]
+        XCTAssertEqual(features.formattedTranscript(from: solo, fallbackText: "Hello."), "Hello.")
+        XCTAssertEqual(features.segmentText(for: solo[0], within: solo), "Hello")
+        let pair = solo + [turn(3, "Hi")]
+        XCTAssertEqual(features.formattedTranscript(from: pair, fallbackText: ""), "Speaker 1: Hello\nSpeaker 3: Hi")
+        XCTAssertEqual(features.segmentText(for: solo[1], within: pair), " \t")
+    }
+
     func testStandardRoutePreservesCustomFlagsMultipartOrderAndSpeakerFormatting() async throws {
         let multipart = DesktopMultipartFixture()
         defer { multipart.remove() }

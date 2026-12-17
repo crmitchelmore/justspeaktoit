@@ -31,6 +31,10 @@ standalone `speak` automation CLI (`brew install crmitchelmore/justspeaktoit/spe
 installs just the CLI). Direct downloads can add the CLI later from
 Settings → General → Automation CLI.
 
+### iPhone and iPad
+
+Get [Just Speak to It on the App Store](https://apps.apple.com/app/just-speak-to-it/id6758528955).
+
 ### Direct download
 
 Every release on the [Releases page](https://github.com/crmitchelmore/justspeaktoit/releases/latest) ships two DMGs:

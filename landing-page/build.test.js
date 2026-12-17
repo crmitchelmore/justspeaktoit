@@ -129,7 +129,7 @@ test('all device downloads live in the single #get download section', async () =
   for (const href of [
     '/download/mac',
     '/download/mac-intel',
-    'https://testflight.apple.com/join/puF4WhdS',
+    'https://apps.apple.com/app/just-speak-to-it/id6758528955',
     '/linux/flatpak',
     '/alpha/download/windows-x64',
     '/alpha/download/windows-arm64',
@@ -139,4 +139,28 @@ test('all device downloads live in the single #get download section', async () =
   const outside = html.slice(0, match.index) + html.slice(match.index + match[0].length);
   assert.doesNotMatch(outside, /data-auto-mac-download|href="\/(download\/mac|linux\/flatpak|alpha\/download\/windows)/,
     'Device download links are not duplicated outside #get');
+});
+
+test('the MAI guide pins the proxy script it tells people to download', async () => {
+  const { createHash } = await import('node:crypto');
+  const script = await readFile(new URL('../scripts/azure-speech-proxy.py', import.meta.url));
+  const digest = createHash('sha256').update(script).digest('hex');
+  const guide = await renderPage('mai.html');
+  const doc = await readFile(new URL('../Docs/azure-speech.md', import.meta.url), 'utf8');
+  const pins = text => [...text.matchAll(/justspeaktoit\/([0-9a-f]{40})\/scripts\/azure-speech-proxy\.py/g)].map(m => m[1]);
+  assert.ok(pins(guide).length >= 2 && new Set([...pins(guide), ...pins(doc)]).size === 1,
+    'The page and Docs/azure-speech.md pin one commit');
+  for (const [name, text] of [['mai.html', guide], ['Docs/azure-speech.md', doc]]) {
+    assert.ok(text.includes(digest), `${name} lists the current proxy SHA-256; update the pinned commit and hash`);
+  }
+  // Shallow CI checkouts may not have the pinned commit; full clones (pre-pr) check its contents too.
+  let pinned;
+  try {
+    pinned = execFileSync('git', ['show', `${pins(guide)[0]}:scripts/azure-speech-proxy.py`],
+      { cwd: source, stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return;
+  }
+  assert.equal(createHash('sha256').update(pinned).digest('hex'), digest,
+    'The pinned commit serves the current proxy script');
 });

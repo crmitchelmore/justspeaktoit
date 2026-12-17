@@ -182,6 +182,12 @@ data class AppearanceChoice(val appearance: AppAppearance = AppAppearance.System
 
 const val PRIVACY_POLICY_URL = "https://just-speak-to-it.thinkplay.chatgpt.site/privacy"
 
+/** The published Azure Speech and MAI setup guide; matches SpeakCore's `AzureSpeechSetupGuide.url`. */
+const val AZURE_SETUP_GUIDE_URL = "https://just-speak-to-it.thinkplay.chatgpt.site/mai"
+
+/** Azure batch and live transcription models, which get the setup guide link. */
+fun isAzureTranscriptionModel(catalogId: String): Boolean = catalogId.startsWith("azure/")
+
 private const val API_KEYS_ANCHOR = "android.apiKeys"
 
 /** Where a search result scrolls to on this screen. */
@@ -326,6 +332,7 @@ fun SettingsScreen(
                 }
             }
             OpenRouterTranscriptionRow(state, actions, discovery, anchor("android.cloudModel.openRouter"))
+            if (isAzureTranscriptionModel(state.cloudModel.catalogId)) AzureSetupGuideLink()
 
             if (state.localModels.names.isNotEmpty()) {
                 HorizontalDivider()
@@ -883,4 +890,23 @@ private fun SectionTitle(@StringRes title: Int, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleMedium,
         modifier = modifier.semantics { heading() },
     )
+}
+
+/** Shown under the cloud models while an Azure model is selected. */
+@Composable
+private fun AzureSetupGuideLink() {
+    val uriHandler = LocalUriHandler.current
+    Column(modifier = Modifier.padding(start = 8.dp)) {
+        TextButton(
+            onClick = { uriHandler.openUri(AZURE_SETUP_GUIDE_URL) },
+            modifier = Modifier.testTag(AutomationIds.SETTINGS_AZURE_SETUP_GUIDE),
+        ) {
+            Text(stringResource(R.string.settings_azure_setup_guide_link))
+        }
+        Text(
+            stringResource(R.string.settings_azure_setup_guide_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

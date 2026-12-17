@@ -43,6 +43,7 @@ const copyright = '© 2026 Chris Mitchelmore · MIT licensed';
 export const documentFooters = {
   privacy: '<footer>\n  © 2026 JustSpeakToIt. All rights reserved.\n</footer>',
   support: '<footer><p>Just Speak to It · <a href="/">Home</a> · <a href="/privacy">Privacy policy</a></p></footer>',
+  mai: '<footer><p>Just Speak to It · <a href="/">Home</a> · <a href="/support">Support</a></p></footer>',
 };
 
 function brand(href, { label, size = 34 } = {}) {
@@ -105,7 +106,7 @@ export const partials = {
     '  </div>',
     '</footer>',
   ].join('\n'),
-  // Privacy and support: one reading column with a way back to the site.
+  // Privacy, support and the MAI guide: one reading column with a way back to the site.
   'document-style': async () => readFile(new URL('partials/document.css', import.meta.url), 'utf8'),
   'document-header': () => [
     '<a class="skip-link" href="#main">Skip to content</a>',
@@ -147,7 +148,7 @@ export async function renderMarkup(html) {
 }
 
 /** The published pages that are rendered from markers. */
-export const pages = ['index.html', 'privacy.html', 'support.html'];
+export const pages = ['index.html', 'privacy.html', 'support.html', 'mai.html'];
 
 /** Reads one source page from this directory and renders it. */
 export async function renderPage(name) {

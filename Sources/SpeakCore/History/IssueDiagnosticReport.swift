@@ -15,6 +15,7 @@ public struct IssueDiagnosticReport: Sendable {
     public let jsonData: Data
     public let jsonString: String
     public let issueURL: URL?
+    package let contextSummary: String
 
     public init(
         context: RequestDiagnosticContext? = nil,
@@ -65,6 +66,15 @@ public struct IssueDiagnosticReport: Sendable {
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
         let encoded = try? encoder.encode(payload)
         let accepted = encoded.flatMap { $0.count <= Self.maximumJSONBytes ? $0 : nil }
+        if accepted == nil {
+            contextSummary = "Diagnostics could not be prepared."
+        } else if payload.contextState == "userRemoved" {
+            contextSummary = "You removed diagnostics from this draft."
+        } else if payload.context == nil {
+            contextSummary = "No request-time context was saved for this entry."
+        } else {
+            contextSummary = "This draft includes the recorded request-time context."
+        }
         // No byte slicing, partial JSON, raw encoding error or original payload
         // fallback. Failure itself is safe and visible on every output surface.
         let data = accepted ?? Data(#"{"schemaVersion":1,"reportState":"serializationUnavailable"}"#.utf8)

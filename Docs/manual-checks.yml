@@ -951,6 +951,20 @@ sessions:
           - "With VoiceOver on, move through the Local Voice Studio card and search Settings for \"voicebox\"."
         expected: "Test Connection shows an explicit not-running error when stopped and reports studio version and profile count when running. Discovered voices appear in the picker; speaking works without a cloud-sharing prompt, and stopping the server shows a clear error without falling back to system or cloud voices. Non-loopback http:// and unauthenticated remote https:// are refused; saved keys live in Keychain only. VoiceOver reads every field and button; Settings search opens Local Voice Studio."
         final_gate: false
+      - id: "mac-azure-setup-guide-link"
+        issues:
+          - 2009
+        title: "Open the Azure and MAI setup guide from the model picker on Mac"
+        minutes: 3
+        core: false
+        build: "Mac Alpha with How to set up Azure and MAI under the model pickers"
+        steps:
+          - "Open Settings \u203a Transcription \u203a Remote \u203a Batch and choose Azure MAI-Transcribe-2."
+          - "Click How to set up Azure and MAI under the picker."
+          - "On the page, click Copy on the coding agent prompt and paste it into a text editor."
+          - "Switch to Remote \u203a Streaming, choose Azure MAI-Transcribe-2-Streaming (Preview), then choose a non-Azure model."
+        expected: "The link and its summary appear only while an Azure model is selected, in both Batch and Streaming. It opens the /mai guide in the browser, and the pasted prompt is the complete agent prompt with YOUR_SUBSCRIPTION_ID placeholders."
+        final_gate: true
   - id: "iphone"
     device: "iPhone"
     title: "iPhone"
@@ -1273,6 +1287,21 @@ sessions:
           - "Disconnect the headset, then dictate once more and look at the recording screen and the Microphone picker."
           - "Choose System Default."
         expected: "Each recording uses the chosen microphone. With the headset gone, recording still works on the built-in microphone, the recording screen says the chosen microphone isn't connected, and the picker shows Saved Microphone (Not Connected). Choosing System Default clears the notice."
+        final_gate: false
+      - id: "iphone-intent-live-activity-lifetime"
+        issues:
+          - 1983
+        title: "Keep the microphone and Live Activity together during shortcut recording"
+        minutes: 5
+        core: false
+        build: "iOS Alpha containing the #1983 fix, preferably on iOS 27.2.1 or later"
+        steps:
+          - "Leave Live Activities enabled in system settings. Turn them off in the app under Recording & Shortcuts."
+          - "With the app open, start Transcribe Voice from Control Center, say a made-up phrase, then dismiss the Live Activity from the Lock Screen."
+          - "Check the microphone indicator and History. Run another take and stop it normally with the Action Button while locked."
+          - "Disable Live Activities for the app in system settings. Run Start Recording from Shortcuts and accept any request to open the app. Then try the in-app mic and stop it."
+          - "Restore both settings, then start and stop another take from Control Center."
+        expected: "Dismissing the indicator stops the take and saves it once. Normal Stop still works. With system Live Activities disabled, the shortcut explains why it cannot record and leaves the mic off; the in-app mic still works. No crash or stuck recording."
         final_gate: false
       - id: "iphone-clipboard-e2e"
         issues:

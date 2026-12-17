@@ -46,8 +46,8 @@ func finishedKeyboardSessionIfActive() -> Bool {
 /// The grant does not guarantee success in every device state. If the service
 /// reports `liveActivityUnavailable`, retain the narrow foreground-continuation
 /// retry: the app briefly comes to the front, where starting a Live Activity is
-/// permitted, and recording proceeds. Other failures propagate without starting
-/// audio through this fallback.
+/// permitted. Both attempts require an active indicator before opening the
+/// microphone. Other failures propagate without retrying.
 ///
 /// `entry` is the timestamp taken at `perform()` entry. It is passed through
 /// unchanged — including into the foreground retry — so the measured startup

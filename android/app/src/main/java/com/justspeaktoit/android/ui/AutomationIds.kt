@@ -299,6 +299,7 @@ object AutomationIds {
 
     /** The settings row under the cloud transcription models that opens the OpenRouter browser. */
     const val SETTINGS_CLOUD_MODEL_OPENROUTER = "settings.cloudModel.openRouter"
+    const val SETTINGS_AZURE_SETUP_GUIDE = "settings.cloudModel.azureSetupGuide"
 }
 
 /**

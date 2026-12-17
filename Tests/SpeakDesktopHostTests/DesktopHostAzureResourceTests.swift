@@ -106,4 +106,13 @@ final class DesktopHostAzureResourceTests: XCTestCase {
                 .contains("Azure Speech resource")
         )
     }
+
+    func testSelectingAnAzureModelLinksTheSetupGuide() {
+        for model in [AzureTranscriptionModels.fast, AzureTranscriptionModels.mai2Streaming] {
+            XCTAssertTrue(
+                DesktopHostAzureResource.selectionHint(for: model)
+                    .contains(AzureSpeechSetupGuide.url.absoluteString)
+            )
+        }
+    }
 }

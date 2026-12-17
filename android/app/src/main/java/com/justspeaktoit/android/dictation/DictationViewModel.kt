@@ -55,6 +55,9 @@ import com.justspeaktoit.android.security.KeystoreSecretStore
 import com.justspeaktoit.android.security.SecretStore
 import com.justspeaktoit.android.settings.AppAppearance
 import com.justspeaktoit.android.settings.AppPreferences
+import com.justspeaktoit.android.settings.CustomRecordingSoundStore
+import com.justspeaktoit.android.settings.CustomSoundException
+import com.justspeaktoit.android.settings.CustomSoundLibrary
 import com.justspeaktoit.android.settings.DictationPreferences
 import com.justspeaktoit.android.settings.DictationProfile
 import com.justspeaktoit.android.settings.RawConfigurationValues
@@ -130,6 +133,8 @@ class DictationViewModel internal constructor(
     // Told when a dictation produces a transcript; only its mode and model are passed, never the text.
     private val onTranscriptionSucceeded: (RecognitionMode, CloudModel) -> Unit = { _, _ -> },
     private val sounds: RecordingSoundOutput? = null,
+    // The user's own start/stop cues, kept on this device; null offers none.
+    private val customSounds: CustomSoundLibrary? = null,
     // The microphones Settings offers; the recorder factory routes to the chosen one itself.
     private val audioInputs: AudioInputSource = NoAudioInputs,
     // provider_balances.json and Android's billing transports; empty shows no balance lines.
@@ -233,6 +238,7 @@ class DictationViewModel internal constructor(
             cleanupPrompt = prefs.cleanupPrompt,
             profiles = prefs.profiles,
             recordingSounds = prefs.recordingSounds,
+            customSounds = customSoundNames(),
             audioInputId = prefs.audioInputId,
             audioInputs = audioInputs.inputs(),
             appearance = prefs.appearance,
@@ -589,9 +595,45 @@ class DictationViewModel internal constructor(
 
     /** Plays the chosen profile's start cue so the user can hear the profile and volume. */
     fun previewRecordingSound() {
-        val choice = _state.value.recordingSounds
-        sounds?.play(RecordingCue.Start, choice.profile, choice.gain)
+        previewRecordingCue(RecordingCue.Start)
     }
+
+    /** Plays [cue] as a recording would: the custom sound if there is one, otherwise the profile's. */
+    fun previewRecordingCue(cue: RecordingCue) {
+        val choice = _state.value.recordingSounds
+        sounds?.play(cue, choice.profile, choice.gain)
+    }
+
+    /** Validates and stores [uri] as [cue]'s sound, then plays it; a refused file shows why. */
+    fun importCustomSound(cue: RecordingCue, uri: Uri) {
+        val library = customSounds ?: return
+        scope.launch {
+            val result = withContext(io) { runCatching { library.import(cue, uri) } }
+            val message = result.fold(
+                onSuccess = { note -> (note ?: "Custom ${cue.name.lowercase()} sound saved.") to false },
+                onFailure = { error ->
+                    (if (error is CustomSoundException) error.message else null)
+                        .orEmpty().ifEmpty { "This sound couldn't be used." } to true
+                },
+            )
+            _state.update { it.copy(customSounds = customSoundNames(), customSoundMessage = message) }
+            // SoundPool decodes asynchronously; a cue still loading is skipped rather than played late.
+            if (result.isSuccess) previewRecordingCue(cue)
+        }
+    }
+
+    fun resetCustomSound(cue: RecordingCue) {
+        customSounds?.reset(cue)
+        _state.update {
+            it.copy(
+                customSounds = customSoundNames(),
+                customSoundMessage = "${cue.name} sound reset to the profile sound." to false,
+            )
+        }
+    }
+
+    private fun customSoundNames(): Map<RecordingCue, String> =
+        RecordingCue.entries.mapNotNull { cue -> customSounds?.displayName(cue)?.let { cue to it } }.toMap()
 
     fun setLearnCorrections(enabled: Boolean) {
         prefs.learnCorrections = enabled
@@ -1428,6 +1470,7 @@ class DictationViewModel internal constructor(
             val balanceDirectory = loadBalanceDirectory(application)
             val inputs = AndroidAudioInputs(application)
             val secrets = KeystoreSecretStore.create(application)
+            val customSoundStore = CustomRecordingSoundStore(application)
             return DictationViewModel(
                 engine = AndroidSpeechEngine(application),
                 recorders = { file, onLevel, onLimitReached, onCaptureFailed ->
@@ -1452,7 +1495,8 @@ class DictationViewModel internal constructor(
                 onTranscriptionSucceeded = { mode, model ->
                     (application as? JustSpeakApplication)?.telemetry?.transcriptionSucceeded(mode, model)
                 },
-                sounds = RecordingSoundPlayer(application),
+                sounds = RecordingSoundPlayer(application, customSoundStore),
+                customSounds = customSoundStore,
                 audioInputs = inputs,
                 balanceDirectory = balanceDirectory,
                 balanceClients = ProviderBalanceClients.defaults(balanceDirectory),

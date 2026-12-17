@@ -352,7 +352,10 @@
         "chime",
         "beep",
         "volume",
-        "mute sounds"
+        "mute sounds",
+        "custom sound",
+        "own sound",
+        "choose sound file"
       ],
       "section" : "general",
       "sectionTitle" : "General",
@@ -361,7 +364,7 @@
         "recordingSoundProfile",
         "recordingSoundVolume"
       ],
-      "summary" : "Start and stop sounds, their profile and volume.",
+      "summary" : "Start and stop sounds, their profile and volume, or your own custom sounds.",
       "title" : "Recording sounds"
     },
     {

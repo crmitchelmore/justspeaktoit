@@ -138,6 +138,8 @@ struct RecordingSoundsSettingsCard: View, AppSettingsBindingProviding {
           }
           .buttonStyle(.bordered)
         }
+
+        CustomRecordingSoundsSection { sound in previewRecordingSound(sound) }
       }
     }
     .speakTooltip("Choose the sound that plays when Speak starts or stops recording.")
@@ -149,7 +151,7 @@ struct RecordingSoundsSettingsCard: View, AppSettingsBindingProviding {
   }
 
   private func previewRecordingSound(_ sound: RecordingSoundPlayer.RecordingSound) {
-    let player = RecordingSoundPlayer()
+    let player = RecordingSoundPlayer(customSounds: .mac)
     player.profile = settings.recordingSoundProfile
     player.play(sound, volume: settings.recordingSoundVolume)
     soundPreviewPlayer = player

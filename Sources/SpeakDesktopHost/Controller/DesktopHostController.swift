@@ -191,6 +191,8 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
     /// installed by preparePlayback once this actor exists.
     package let playback = Platform.makePlayback()
     var recordingFeedback: DesktopRecordingFeedback?
+    /// The user's own start/stop cues; device-local, never in settings or exports.
+    package nonisolated let customRecordingSounds: CustomRecordingSoundStore
     var recordingFeedbackPreview: Task<Void, Never>?
     package var comparisons: DesktopComparisonStore?
     var comparisonSync: DesktopHostComparisonSyncHooks?
@@ -234,6 +236,9 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
         self.ownedDictationCapability = ownedDictationCapability
         self.shutdownGrace = shutdownGrace
         self.store = try DesktopRecordingStore(directory: directory.appendingPathComponent("History"))
+        self.customRecordingSounds = CustomRecordingSoundStore(
+            directory: directory.appendingPathComponent("RecordingSounds", isDirectory: true)
+        )
         self.voiceProfiles = VoiceProfileStore(directory: VoiceProfileStore.defaultDirectory(in: directory))
         self.telemetry = DesktopTelemetry(directory: directory)
         self.cloudSharing = DesktopCloudSharingConsentStore(directory: directory, write: effects.writeSettings)

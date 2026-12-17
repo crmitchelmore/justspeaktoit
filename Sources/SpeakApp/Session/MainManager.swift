@@ -97,7 +97,7 @@ final class MainManager: ObservableObject {
   /// Installed by AppEnvironment only for the consent-gated direct analytics transport.
   var analyticsCapture: ((ProductAnalyticsEvent) -> Void)?
   let logger = SpeakLogger.logger(category: "MainManager")
-  let recordingSoundPlayer = RecordingSoundPlayer()
+  let recordingSoundPlayer = RecordingSoundPlayer(customSounds: .mac)
   /// Applies/reverts per-app dictation profile overrides for a session.
   let profileApplier = SessionProfileApplier()
 

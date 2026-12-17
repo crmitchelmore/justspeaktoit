@@ -291,7 +291,7 @@
         "privacyPolicyURL" : "https://x.ai/legal/privacy-policy"
       }
     ],
-    "sheetIntroTemplate" : "Your current settings send personal data to {providers}, {service}. Nothing is sent until you allow it. You can withdraw this in Privacy settings.",
+    "sheetIntroTemplate" : "Your current settings send personal data to {providers}, {service}. Nothing is sent until you allow it. Permission lasts on this device until you withdraw it in Privacy settings.",
     "sheetTitle" : "Allow sharing with an AI provider?",
     "singleServiceName" : "a third-party AI service",
     "storageKey" : "cloudSharingConsent",

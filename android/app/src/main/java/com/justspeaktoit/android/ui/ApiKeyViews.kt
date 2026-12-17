@@ -132,7 +132,7 @@ private fun BalanceLine(provider: CloudProvider, saved: Boolean, balance: KeyBal
             is BalanceEntry.Loaded -> stringResource(
                 R.string.settings_key_balance_checked,
                 BalanceFormatter.line(entry.state),
-                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(entry.checkedAtMillis)),
+                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.checkedAtMillis)),
             )
         }
     }

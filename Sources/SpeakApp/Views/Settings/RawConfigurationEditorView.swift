@@ -126,7 +126,7 @@ struct RawConfigurationEditorView: View {
 
   private func resetToDefaults() {
     do {
-      draft.text = String(decoding: try configuration.defaultsDocument().encodedJSON(), as: UTF8.self)
+      try draft.loadDefaults(configuration.defaultsDocument())
       report(errors: [], warnings: [], status: "Defaults loaded. Apply to save them.")
     } catch {
       report(errors: [], warnings: [], status: error.localizedDescription)
@@ -156,7 +156,7 @@ struct RawConfigurationEditorView: View {
       try configuration.apply(result, foreign: AppSettingsConfiguration.foreignValues(of: document, report: result))
       report(
         errors: [], warnings: result.warnings,
-        status: result.changes.isEmpty ? "Nothing to change." : "Saved \(result.changes.count) change(s).")
+        status: draft.completionMessage(changes: result.changes.count))
       Task { await reload() }
     } catch let error as AppSettingsConfiguration.ApplyError {
       report(errors: error.issues, warnings: [], status: "Nothing was saved.")
@@ -171,7 +171,7 @@ struct RawConfigurationEditorView: View {
     panel.allowsMultipleSelection = false
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
-      draft.text = try String(contentsOf: url, encoding: .utf8)
+      draft.loadImport(try String(contentsOf: url, encoding: .utf8))
       _ = validate()
     } catch {
       report(errors: [], warnings: [], status: "Could not read \(url.lastPathComponent).")

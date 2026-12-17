@@ -130,7 +130,7 @@ struct IOSRawConfigurationEditorView: View {
 
     private func resetToDefaults() {
         do {
-            draft.text = String(decoding: try configuration.defaultsDocument().encodedJSON(), as: UTF8.self)
+            try draft.loadDefaults(configuration.defaultsDocument())
             report(errors: [], warnings: [], status: "Defaults loaded. Apply to save them.")
         } catch {
             report(errors: [], warnings: [], status: error.localizedDescription)
@@ -163,7 +163,7 @@ struct IOSRawConfigurationEditorView: View {
                 result, foreign: IOSSettingsConfiguration.foreignValues(of: document, report: result))
             report(
                 errors: [], warnings: result.warnings,
-                status: result.changes.isEmpty ? "Nothing to change." : "Saved \(result.changes.count) change(s).")
+                status: draft.completionMessage(changes: result.changes.count))
             Task { await reload() }
         } catch let error as IOSSettingsConfiguration.ApplyError {
             report(errors: error.issues, warnings: [], status: "Nothing was saved.")
@@ -180,7 +180,7 @@ struct IOSRawConfigurationEditorView: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                draft.text = try String(contentsOf: url, encoding: .utf8)
+                draft.loadImport(try String(contentsOf: url, encoding: .utf8))
                 _ = validate()
             } catch {
                 report(errors: [], warnings: [], status: "Could not read \(url.lastPathComponent).")

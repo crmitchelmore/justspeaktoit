@@ -149,7 +149,7 @@
     <string name="settings_transfer_working">Working…</string>
     <string name="settings_transfer_exported">Exported. Keep the file somewhere safe.</string>
     <string name="settings_transfer_export_failed">The export didn\'t finish, so no file was kept.</string>
-    <string name="settings_transfer_imported">Imported. Settings now include what the file contained.</string>
+    <string name="settings_transfer_imported">Import complete.</string>
     <string name="settings_transfer_import_failed">The import couldn\'t be applied, so nothing changed.</string>
     <string name="settings_transfer_unreadable">This file couldn\'t be read, so nothing changed.</string>
     <string name="transfer_preview_title">Export from %1$s</string>

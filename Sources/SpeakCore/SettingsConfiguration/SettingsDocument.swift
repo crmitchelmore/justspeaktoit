@@ -4,14 +4,31 @@ import Foundation
 public struct SettingsDocumentDraft: Sendable {
     public var text = ""
     private var savedText = ""
+    private var imported = false
 
     public init() {}
 
     public var hasUnsavedChanges: Bool { text != savedText }
 
+    public mutating func loadImport(_ json: String) {
+        text = json
+        imported = true
+    }
+
+    public mutating func loadDefaults(_ defaults: SettingsDocument) throws {
+        text = String(decoding: try defaults.encodedJSON(), as: UTF8.self)
+        imported = false
+    }
+
+    public func completionMessage(changes: Int) -> String {
+        let result = changes == 0 ? "Nothing to change." : "Saved \(changes) change(s)."
+        return imported ? "\(result) \(ConfigTransferPresentation.sharingNotice)" : result
+    }
+
     public mutating func reload(_ saved: SettingsDocument) throws {
         savedText = String(decoding: try saved.encodedJSON(), as: UTF8.self)
         text = savedText
+        imported = false
     }
 }
 

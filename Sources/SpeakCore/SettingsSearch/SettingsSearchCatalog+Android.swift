@@ -25,9 +25,12 @@ extension SettingsSearchCatalog {
         SettingsSearchEntry(
             id: "android.downloadedModels", title: "Downloaded models", section: .transcription,
             systemImage: "arrow.down.circle",
-            summary: "Download Whisper models to transcribe recordings on the phone, without a key or network.",
+            summary: "Download Whisper, Parakeet or Cohere models to transcribe on the phone, "
+                + "without a key or network.",
             keywords: [
-                "downloaded models", "local model", "whisper", "whisper.cpp", "ggml", "download", "offline",
+                "downloaded models", "local model", "whisper", "whisper.cpp", "parakeet", "tdt", "ggml",
+                "cohere", "transcribe.cpp", "gguf",
+                "download", "offline",
                 "private", "on device", "remove model", "storage", "wi-fi", "mobile data"
             ],
             settingKeys: ["downloadedTranscriptionModel", "downloadedModelsOnMobileData"], platforms: .android

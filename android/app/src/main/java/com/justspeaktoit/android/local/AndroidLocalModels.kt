@@ -4,15 +4,18 @@ import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Process
 import kotlinx.coroutines.CoroutineDispatcher
 import org.json.JSONException
 import java.io.File
 import java.io.IOException
 
-/** The production wiring for downloaded Whisper and cleanup models. */
+/** The production wiring for downloaded transcription and cleanup models. */
 object AndroidLocalModels {
     fun setup(context: Context, io: CoroutineDispatcher, cleanupTimeoutMs: Long): LocalModelSetup = LocalModelSetup(
-        catalog = loadCatalog(context, WhisperCatalog.ASSET, WhisperCatalog::parse),
+        catalog = loadCatalog(context, WhisperCatalog.ASSET, WhisperCatalog::parse).filter {
+            it.decoder != WhisperModel.Decoder.CohereTranscribe || Process.is64Bit()
+        },
         store = ModelStore(File(context.filesDir, "models/whisper")),
         downloader = ModelDownloader(),
         totalMemoryBytes = totalMemory(context),

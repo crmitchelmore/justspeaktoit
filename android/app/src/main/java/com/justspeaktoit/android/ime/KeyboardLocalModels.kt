@@ -1,5 +1,6 @@
 package com.justspeaktoit.android.ime
 
+import com.justspeaktoit.android.local.WhisperModel
 import com.justspeaktoit.android.settings.DictationProfile
 import kotlin.math.ceil
 
@@ -45,6 +46,12 @@ object KeyboardLocalModels {
     /** The chat template's own tokens, and the end-of-turn tokens of the reply. */
     private const val TEMPLATE_TOKENS = 32
     private const val REPLY_EXTRA_TOKENS = 16
+
+    /** TDT and Cohere have no qualified keyboard finish-time estimate; they are app-only. */
+    fun recordingLimitSeconds(model: WhisperModel): Int = when (model.decoder) {
+        WhisperModel.Decoder.Whisper -> whisperLimitSeconds(model.bytes)
+        WhisperModel.Decoder.ParakeetTDT, WhisperModel.Decoder.CohereTranscribe -> 0
+    }
 
     /**
      * The longest recording, in seconds, the keyboard allows with a downloaded Whisper model of [bytes],

@@ -21,7 +21,8 @@ bundle, built from the native ARM64 build, is described in
 | `SpeakApp_SpeakCore.resources/` | SwiftPM resource bundle from the same build | Loaded beside the executable at runtime; `*Tests.resources` are skipped |
 | Swift runtime DLLs | Swift 6.2.3 runtime package `rtl.msi` from the pinned swift.org installer | Exact combined static and delay-load import closure of both executables (see below); not a fixed DLL count |
 | `msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll` | Microsoft's official `VC_redist.x64.exe` 14.51.36247.0, read as data | Static import closure; never taken from the Swift installer copy |
-| `whisper.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-vulkan.dll`, `ggml-cpu-*.dll` | whisper.cpp 1.9.4 built from its pinned commit by `scripts/windows-local-runtime` (`--local-runtime`) | On-device transcription; loaded at run time, never imported by the executable |
+| `whisper.dll`, `parakeet.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-vulkan.dll`, `ggml-cpu-*.dll` | whisper.cpp 1.9.4 built from its pinned commit by `scripts/windows-local-runtime` (`--local-runtime`) | On-device transcription; loaded at run time, never imported by the executable |
+| `jsti_cohere.dll` | transcribe.cpp 0.6.0 from `Sources/CLocalASR/Cohere/pin.json` | Cohere Transcribe on CPU, isolated from Whisper's ggml |
 | `licenses/` | Swift, ICU, curl and zlib licences pinned to release-tag commits; the app's MIT licence; a Microsoft runtime notice | Redistribution terms and attribution |
 | `THIRD-PARTY-NOTICES.txt`, `README.txt` | Generated deterministically | Human-readable summary and usage |
 | `bundle-manifest.json` | Generated | Every file with size and SHA-256, the import graph, the sources and the policy used |
@@ -170,20 +171,23 @@ runner through the reusable `.github/workflows/windows-local-runtime.yml`:
   and builds with MSVC: shared libraries, `GGML_BACKEND_DL` with every
   `GGML_CPU_ALL_VARIANTS` variant plus `GGML_VULKAN`, OpenMP off, native tuning
   off and the shared `/MD` runtime the bundle already carries;
-- collects `whisper.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-vulkan.dll` and
+- collects `whisper.dll`, `parakeet.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-vulkan.dll` and
   each `ggml-cpu-<variant>.dll`, refusing any DLL whose imports fall outside
   Windows, the Visual C++ runtime, `vulkan-1.dll` and the runtime itself (so
   `vcomp140.dll` or a stray `libomp.dll` fails the build);
-- writes `runtime-manifest.json` with every file's size, SHA-256 and imports,
+- builds `jsti_cohere.dll` separately from a SHA-256-pinned source archive,
+  verifies its MIT licence and third-party notices, and rejects imports of
+  Whisper's runtime DLLs from that module;
+- writes `runtime-manifest.json` with the transcribe.cpp pin, every DLL's size, SHA-256 and imports,
   the compiler version and the pin file's digest, plus the JFK sample from the
   same commit (a CI fixture, never bundled).
 
-The result is cached by the hash of the pins, the build script, the runtime
+The result is cached by the hash of the pins, the shared decoder sources, the build script, the runtime
 policy and the PE reader, so an unchanged pin reuses the DLLs.
 `build-windows-bundle.py --local-runtime <dir>` then authenticates every DLL
 against the manifest and the repository pins (commit, CMake arguments, Vulkan
 SDK, pin digest), refuses extra or missing modules, and bundles them with
-`licenses/LICENSE-whisper.cpp.txt`, a notices entry and
+`licenses/LICENSE-whisper.cpp.txt`, `licenses/LICENSE-transcribe.cpp.txt`, notices entries and
 `sources.localInferenceRuntime` in `bundle-manifest.json`. Modules they import
 that the executable does not (for example `concrt140.dll`) are bundled from the
 pinned Microsoft redistributable and recorded as `runtime-static` or
@@ -193,7 +197,7 @@ bundled: without it `ggml-vulkan.dll` does not load and the CPU backend runs.
 `verify-windows-bundle.ps1 -LocalTranscriptionAudio` runs the bundled
 executable's `--local-transcription-self-test` on the CPU against the JFK
 sample with the pinned tiny model (cached between runs, verified by SHA-256 on
-every run) and requires `whisper.dll`, `ggml.dll`, `ggml-base.dll` and a CPU
+every run) and requires `whisper.dll`, `parakeet.dll`, `jsti_cohere.dll`, `ggml.dll`, `ggml-base.dll` and a CPU
 variant to load from the bundle. The package layout carries the same files into
 the developer MSIX.
 

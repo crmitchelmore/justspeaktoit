@@ -8,6 +8,7 @@ final class DesktopHostWhisperImportTests: XCTestCase {
     private var directory: URL!
     private var controller: DesktopHostController<FakeLocalPlatform>!
     private var transport: HostWhisperDownload!
+    private let builtInCount = DesktopLocalTranscription.models(host: .linux).count
 
     override func setUp() async throws {
         FakeLog.shared.reset()
@@ -39,7 +40,7 @@ final class DesktopHostWhisperImportTests: XCTestCase {
         let selected = await controller.selectedIndex()
         try await importReference()
         XCTAssertEqual(transport.count, 0)
-        XCTAssertEqual(FakeLocalState.shared.rows.count, 5)
+        XCTAssertEqual(FakeLocalState.shared.rows.count, builtInCount + 1)
         XCTAssertEqual(FakeLocalState.shared.rows.last?.state, .notDownloaded)
         XCTAssertTrue(FakeLocalState.shared.rows.last?.about.contains(HostWhisperImportFixture.revision) == true)
         XCTAssertEqual(Array(DesktopHostModels.all.prefix(before.count)).map(\.id), before)
@@ -121,7 +122,7 @@ final class DesktopHostWhisperImportTests: XCTestCase {
             return !running
         }
         XCTAssertTrue(FakeLocalState.shared.status.contains("Model import failed"))
-        XCTAssertEqual(FakeLocalState.shared.rows.count, 4)
+        XCTAssertEqual(FakeLocalState.shared.rows.count, builtInCount)
         let destination = directory.appendingPathComponent("LocalModels/imported-whispercpp-models.json")
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         FakeLocalState.shared.metadataTransport = HostWhisperMetadata()
@@ -133,7 +134,7 @@ final class DesktopHostWhisperImportTests: XCTestCase {
         XCTAssertTrue(FakeLocalState.shared.status.contains("Model import failed"))
         let imports = await controller.localImportModelsForTests
         XCTAssertTrue(imports.isEmpty)
-        XCTAssertEqual(DesktopHostModels.local.count, 4)
+        XCTAssertEqual(DesktopHostModels.local.count, builtInCount)
     }
 
     func testImportedModelRemovalRespectsInferenceLeaseAndRetainsReference() async throws {
@@ -147,14 +148,14 @@ final class DesktopHostWhisperImportTests: XCTestCase {
         }
         defer { runtime.release() }
         try await waitFor("held imported recognition") { runtime.recognitions == 1 }
-        await controller.localModelAction(.remove, index: 4)
+        await controller.localModelAction(.remove, index: builtInCount)
         let held = await controller.ownershipForTests
         XCTAssertTrue(held.isInUse(model.id))
         XCTAssertFalse(held.isRemoving(model.id))
         XCTAssertTrue(FakeLog.shared.allStatuses.last?.contains("is in use") == true)
         runtime.release()
         _ = try await transcribing.value
-        await controller.localModelAction(.remove, index: 4)
+        await controller.localModelAction(.remove, index: builtInCount)
         try await waitFor("imported weights removed") { FakeLocalState.shared.rows.last?.state == .notDownloaded }
         let readiness = await controller.localReadiness(model.id)
         XCTAssertTrue(readiness?.contains("not downloaded") == true)
@@ -193,9 +194,9 @@ final class DesktopHostWhisperImportTests: XCTestCase {
         let model = try HostWhisperImportFixture.model
         let held = HostWhisperDownload(held: true)
         FakeLocalState.shared.transport = held
-        await controller.localModelAction(.download, index: 4)
+        await controller.localModelAction(.download, index: builtInCount)
         try await waitFor("held weight request") { held.count == 1 }
-        await controller.localModelAction(.cancel, index: 4)
+        await controller.localModelAction(.cancel, index: builtInCount)
         try await waitFor("cancelled weight owner") {
             await self.controller.activeLocalOperationsForTests == 0
         }
@@ -203,7 +204,7 @@ final class DesktopHostWhisperImportTests: XCTestCase {
         var readiness = await controller.localReadiness(model.id)
         XCTAssertNotNil(readiness)
         FakeLocalState.shared.transport = HostWhisperDownload(failure: true)
-        await controller.localModelAction(.download, index: 4)
+        await controller.localModelAction(.download, index: builtInCount)
         try await waitFor("failed weight owner") {
             await self.controller.activeLocalOperationsForTests == 0
         }
@@ -212,7 +213,7 @@ final class DesktopHostWhisperImportTests: XCTestCase {
         XCTAssertNotNil(readiness)
         let closing = HostWhisperDownload(held: true)
         FakeLocalState.shared.transport = closing
-        await controller.localModelAction(.download, index: 4)
+        await controller.localModelAction(.download, index: builtInCount)
         try await waitFor("closing weight owner") { closing.count == 1 }
         let report = await controller.close()
         XCTAssertTrue(report.isComplete)
@@ -244,7 +245,7 @@ private extension DesktopHostWhisperImportTests {
 
     func installReference() async throws {
         try await importReference()
-        await controller.localModelAction(.download, index: 4)
+        await controller.localModelAction(.download, index: builtInCount)
         try await waitFor("imported model download") { FakeLocalState.shared.rows.last?.state == .downloaded }
     }
 

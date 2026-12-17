@@ -1,8 +1,14 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 #include "LinuxSupportInternal.h"
 /* Declarations and struct layouts only, from the headers vendored for Windows
  * at the same whisper.cpp pin (../CWindowsSupport/whisper-cpp/PROVENANCE.md).
  * Nothing from whisper.cpp is linked: the libraries are opened at run time. */
 #include "../CWindowsSupport/whisper-cpp/whisper.h"
+#include "../CWindowsSupport/whisper-cpp/parakeet.h"
+#include "../CLocalASR/ParakeetDecode.h"
+#include "../CLocalASR/Cohere/Cohere.h"
 
 #include <dirent.h>
 #include <dlfcn.h>
@@ -11,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -29,7 +36,9 @@
 #define CPU_BACKEND_PREFIX "libggml-cpu-"
 #define VULKAN_BACKEND "libggml-vulkan.so"
 
-static const char *const runtime_libraries[] = { "libggml-base.so.0", "libggml.so.0", "libwhisper.so.1" };
+static const char *const runtime_libraries[] = {
+    "libggml-base.so.0", "libggml.so.0", "libwhisper.so.1", "libparakeet.so.1", "libjsti_cohere.so"
+};
 
 /* ggml runs gdb against the process to print a backtrace when it aborts or a
  * C++ exception escapes (a terminate handler installed when libggml-base
@@ -50,6 +59,12 @@ typedef struct Api {
     __typeof__(&whisper_free) free;
     __typeof__(&whisper_lang_id) language_id;
     __typeof__(&whisper_log_set) log_set;
+    __typeof__(&parakeet_version) tdt_version;
+    __typeof__(&parakeet_init_with_params) tdt_init;
+    __typeof__(&parakeet_free) tdt_free;
+    __typeof__(&parakeet_log_set) tdt_log_set;
+    JSTIParakeetDecoder tdt;
+    const JSTICohereAPI *cohere;
     __typeof__(&ggml_backend_load) load_backend;
     __typeof__(&ggml_backend_dev_count) device_count;
     __typeof__(&ggml_backend_dev_get) device;
@@ -66,6 +81,8 @@ struct JSTIWhisperRuntime {
     gchar *description;
     GMutex mutex; /* Serialises model use; whisper_full is not reentrant per context. */
     struct whisper_context *context;
+    struct parakeet_context *tdt_context;
+    void *cohere_model;
     gchar *context_path;
     gchar *context_sha256; /* Lowercase SHA-256 of the bytes `context` was loaded from. */
 };
@@ -186,13 +203,18 @@ static void describe_devices(JSTIWhisperRuntime *runtime) {
     GString *text = g_string_new("whisper.cpp " EXPECTED_VERSION);
     if (gpu) g_string_append_printf(text, "; GPU: %s", gpus->str);
     g_string_append(text, cpu ? "; CPU" : "; no CPU backend");
+    g_string_append_printf(text, "; transcribe.cpp %s (CPU)", runtime->api.cohere->version);
     runtime->description = g_string_free(text, FALSE);
     g_string_free(gpus, TRUE);
 }
 
 static void release_context(JSTIWhisperRuntime *runtime) {
     if (runtime->context != NULL) runtime->api.free(runtime->context);
+    if (runtime->tdt_context != NULL) runtime->api.tdt_free(runtime->tdt_context);
+    if (runtime->cohere_model != NULL) runtime->api.cohere->release(runtime->cohere_model);
     runtime->context = NULL;
+    runtime->tdt_context = NULL;
+    runtime->cohere_model = NULL;
     g_clear_pointer(&runtime->context_path, g_free);
     g_clear_pointer(&runtime->context_sha256, g_free);
 }
@@ -245,7 +267,7 @@ JSTIWhisperRuntime *jsti_whisper_runtime_open(const char *directory, int32_t all
     }
     JSTIWhisperRuntime *runtime = g_new0(JSTIWhisperRuntime, 1);
     Api *api = &runtime->api;
-    void *order[] = { handles[2], handles[1], handles[0] };
+    void *order[] = { handles[2], handles[3], handles[1], handles[0] };
     size_t count = G_N_ELEMENTS(order);
     gboolean complete = resolve(order, count, "whisper_version", (void **)&api->version) &&
         resolve(order, count, "whisper_context_default_params", (void **)&api->context_defaults) &&
@@ -257,6 +279,14 @@ JSTIWhisperRuntime *jsti_whisper_runtime_open(const char *directory, int32_t all
         resolve(order, count, "whisper_free", (void **)&api->free) &&
         resolve(order, count, "whisper_lang_id", (void **)&api->language_id) &&
         resolve(order, count, "whisper_log_set", (void **)&api->log_set) &&
+        resolve(order, count, "parakeet_version", (void **)&api->tdt_version) &&
+        resolve(order, count, "parakeet_init_with_params", (void **)&api->tdt_init) &&
+        resolve(order, count, "parakeet_free", (void **)&api->tdt_free) &&
+        resolve(order, count, "parakeet_log_set", (void **)&api->tdt_log_set) &&
+        resolve(order, count, "parakeet_full_default_params", (void **)&api->tdt.defaults) &&
+        resolve(order, count, "parakeet_full", (void **)&api->tdt.full) &&
+        resolve(order, count, "parakeet_full_n_segments", (void **)&api->tdt.segments) &&
+        resolve(order, count, "parakeet_full_get_segment_text", (void **)&api->tdt.text) &&
         resolve(order, count, "ggml_backend_load", (void **)&api->load_backend) &&
         resolve(order, count, "ggml_backend_dev_count", (void **)&api->device_count) &&
         resolve(order, count, "ggml_backend_dev_get", (void **)&api->device) &&
@@ -264,14 +294,19 @@ JSTIWhisperRuntime *jsti_whisper_runtime_open(const char *directory, int32_t all
         resolve(order, count, "ggml_backend_dev_name", (void **)&api->device_name) &&
         resolve(order, count, "ggml_backend_dev_description", (void **)&api->device_description);
     const char *version = complete ? api->version() : NULL;
-    if (version == NULL || strcmp(version, EXPECTED_VERSION) != 0) {
-        jsti_set_error(error, capacity, "The on-device speech runtime is whisper.cpp %s; this app needs " EXPECTED_VERSION
-                       ". Reinstall the app.", version != NULL ? version : "with an incomplete API");
+    const char *tdt_version = complete ? api->tdt_version() : NULL;
+    JSTICohereEntry cohere = (JSTICohereEntry)dlsym(handles[4], "jsti_cohere_v1");
+    api->cohere = cohere ? cohere() : NULL;
+    if (version == NULL || strcmp(version, EXPECTED_VERSION) != 0 ||
+        tdt_version == NULL || strcmp(tdt_version, EXPECTED_VERSION) != 0 || !jsti_cohere_supported(api->cohere)) {
+        jsti_set_error(error, capacity, "The on-device speech runtime needs Whisper and Parakeet from whisper.cpp "
+                       EXPECTED_VERSION " and the matching Cohere module. Reinstall the app.");
         g_free(runtime);
         g_mutex_unlock(&open_lock);
         return NULL;
     }
     api->log_set(log_callback, NULL);
+    api->tdt_log_set(log_callback, NULL);
     runtime->directory = g_strdup(resolved);
     runtime->allow_gpu = allow_gpu != 0;
     g_mutex_init(&runtime->mutex);
@@ -331,7 +366,7 @@ int32_t jsti_whisper_runtime_release_model_at(JSTIWhisperRuntime *runtime, const
     if (runtime == NULL || model_path == NULL || model_path[0] == '\0') return -1;
     g_mutex_lock(&runtime->mutex);
     int32_t released = 0;
-    if (runtime->context != NULL && g_strcmp0(runtime->context_path, model_path) == 0) {
+    if (g_strcmp0(runtime->context_path, model_path) == 0) {
         release_context(runtime);
         released = 1;
     }
@@ -408,13 +443,22 @@ static void loader_close(void *context) { (void)context; }
  * with `expected`: JSTI_WHISPER_OK on a match, JSTI_WHISPER_MODEL_MISMATCH
  * otherwise, JSTI_WHISPER_CANCELLED when the job is cancelled meanwhile, or
  * JSTI_WHISPER_FAILED when the file could not be read. */
-static int32_t reader_finish(HashingReader *reader, const char *expected) {
+static int32_t reader_finish(HashingReader *reader, const char *expected, int snapshot) {
     if (reader->abandoned) return JSTI_WHISPER_CANCELLED;
     guchar *buffer = g_malloc(1 << 16);
     gboolean cancelled = FALSE;
+    size_t copied = 0;
     size_t count;
     do {
         count = jsti_model_stream_take(reader->stream, buffer, 1 << 16, job_cancelled, reader->job, &cancelled);
+        if (snapshot >= 0 && count > 0) {
+            /* Bound the anonymous copy even for a damaged file or an endless pipe. */
+            copied += count;
+            if (copied > (size_t)INT_MAX || write(snapshot, buffer, count) != (ssize_t)count) {
+                g_free(buffer);
+                return JSTI_WHISPER_FAILED;
+            }
+        }
         reader_hash(reader, buffer, count);
         cancelled = cancelled || abort_requested(reader->job);
     } while (!cancelled && count == 1 << 16);
@@ -449,9 +493,11 @@ static bool encoder_may_begin(struct whisper_context *context, struct whisper_st
  * The file is read on a thread of its own, so cancelling `job` ends the load
  * promptly even when a read of the file stalls. The file is closed once
  * loaded, so a removal may delete it while cached. */
-static int32_t load_model(JSTIWhisperRuntime *runtime, const char *path, const char *sha256, JSTIWhisperJob *job,
-                          char *error, size_t capacity) {
-    if (runtime->context != NULL && g_strcmp0(runtime->context_path, path) == 0 &&
+static int32_t load_model(JSTIWhisperRuntime *runtime, const char *path, const char *sha256, int32_t decoder,
+                          JSTIWhisperJob *job, char *error, size_t capacity) {
+    gboolean cached = decoder == JSTI_ASR_COHERE ? runtime->cohere_model != NULL :
+                      decoder == JSTI_ASR_PARAKEET ? runtime->tdt_context != NULL : runtime->context != NULL;
+    if (cached && g_strcmp0(runtime->context_path, path) == 0 &&
         g_ascii_strcasecmp(runtime->context_sha256, sha256) == 0) {
         return JSTI_WHISPER_OK;
     }
@@ -469,27 +515,46 @@ static int32_t load_model(JSTIWhisperRuntime *runtime, const char *path, const c
     reader.hasher = jsti_sha256_create(error, capacity);
     gboolean hashing = reader.hasher != NULL;
     int32_t status = JSTI_WHISPER_FAILED;
-    struct whisper_context *context = NULL;
+    int snapshot = -1;
     if (hashing) {
-        whisper_model_loader loader = {
-            .context = &reader, .read = loader_read, .eof = loader_eof, .close = loader_close
-        };
-        struct whisper_context_params parameters = runtime->api.context_defaults();
-        parameters.use_gpu = runtime->has_gpu;
-        parameters.gpu_device = 0;
         /* A file that could not be opened, or is not one, is never parsed. */
         if (jsti_model_stream_failure(reader.stream) == JSTI_MODEL_STREAM_OK) {
-            context = runtime->api.init_with_params(&loader, parameters);
+            if (decoder == JSTI_ASR_COHERE) {
+                /* transcribe.cpp takes a path, not a reader. It must see exactly the
+                 * bytes we hashed, even if the original is replaced or truncated. */
+                snapshot = memfd_create("cohere-weights", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+            } else if (decoder == JSTI_ASR_PARAKEET) {
+                parakeet_model_loader loader = { &reader, loader_read, loader_eof, loader_close };
+                struct parakeet_context_params parameters = { .use_gpu = false, .gpu_device = 0 };
+                runtime->tdt_context = runtime->api.tdt_init(&loader, parameters);
+            } else {
+                whisper_model_loader loader = { &reader, loader_read, loader_eof, loader_close };
+                struct whisper_context_params parameters = runtime->api.context_defaults();
+                parameters.use_gpu = runtime->has_gpu;
+                parameters.gpu_device = 0;
+                runtime->context = runtime->api.init_with_params(&loader, parameters);
+            }
         }
-        status = reader_finish(&reader, sha256);
+        if (decoder != JSTI_ASR_COHERE || snapshot >= 0) status = reader_finish(&reader, sha256, snapshot);
         jsti_sha256_destroy(reader.hasher);
     }
     JSTIModelStreamFailure failure = jsti_model_stream_failure(reader.stream);
     jsti_model_stream_close(reader.stream);
+    const char *cohere_error = NULL;
+    if (snapshot >= 0) {
+        if (status == JSTI_WHISPER_OK && !abort_requested(job)) {
+            char file[64];
+            g_snprintf(file, sizeof file, "/proc/self/fd/%d", snapshot);
+            cohere_error = fcntl(snapshot, F_ADD_SEALS, F_SEAL_WRITE | F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL) < 0
+                ? "Could not seal the verified weights."
+                : runtime->api.cohere->load(file, &runtime->cohere_model);
+        }
+        close(snapshot);
+    }
     /* A load stopped by cancellation holds only part of the model. */
-    if (status == JSTI_WHISPER_OK && context == NULL && abort_requested(job)) status = JSTI_WHISPER_CANCELLED;
+    if (status == JSTI_WHISPER_OK && abort_requested(job)) status = JSTI_WHISPER_CANCELLED;
     if (status != JSTI_WHISPER_OK) {
-        if (context != NULL) runtime->api.free(context);
+        release_context(runtime);
         if (status == JSTI_WHISPER_MODEL_MISMATCH) {
             jsti_set_error(error, capacity, "The downloaded model file does not match its pinned SHA-256.");
         } else if (status == JSTI_WHISPER_FAILED && hashing) {
@@ -500,28 +565,26 @@ static int32_t load_model(JSTIWhisperRuntime *runtime, const char *path, const c
         }
         return status;
     }
-    if (context == NULL) {
+    if (decoder == JSTI_ASR_COHERE && (cohere_error || !runtime->cohere_model)) {
+        jsti_set_error(error, capacity, "Cohere Transcribe could not load: %s", cohere_error ? cohere_error : "no model");
+        release_context(runtime);
+        return JSTI_WHISPER_FAILED;
+    }
+    if (runtime->context == NULL && runtime->tdt_context == NULL && runtime->cohere_model == NULL) {
         gchar *detail = last_log_line();
         jsti_set_error(error, capacity, "The model could not be loaded%s%s", detail[0] != '\0' ? ": " : ".", detail);
         g_free(detail);
         return JSTI_WHISPER_FAILED;
     }
-    runtime->context = context;
     runtime->context_path = g_strdup(path);
     runtime->context_sha256 = g_ascii_strdown(sha256, -1);
     return JSTI_WHISPER_OK;
 }
 
-static int32_t run_locked(JSTIWhisperRuntime *runtime, const char *model_path, const char *model_sha256,
-                          const float *samples, size_t sample_count, const char *language, int32_t threads,
-                          JSTIWhisperJob *job, char **text, char *error, size_t capacity) {
-    if (abort_requested(job)) return JSTI_WHISPER_CANCELLED;
-    int32_t loaded = load_model(runtime, model_path, model_sha256, job, error, capacity);
-    if (loaded != JSTI_WHISPER_OK) return loaded;
-    if (abort_requested(job)) return JSTI_WHISPER_CANCELLED;
+static int run_whisper(JSTIWhisperRuntime *runtime, const float *samples, int sample_count, const char *language,
+                       int threads, JSTIWhisperJob *job, GString *result) {
     struct whisper_full_params parameters = runtime->api.full_defaults(WHISPER_SAMPLING_GREEDY);
-    gint hardware = MAX(1, (gint)g_get_num_processors());
-    parameters.n_threads = threads > 0 ? threads : MIN(8, hardware);
+    parameters.n_threads = threads;
     parameters.translate = false;
     parameters.no_timestamps = true;
     parameters.single_segment = false;
@@ -538,17 +601,46 @@ static int32_t run_locked(JSTIWhisperRuntime *runtime, const char *model_path, c
     parameters.abort_callback_user_data = job;
     parameters.encoder_begin_callback = encoder_may_begin;
     parameters.encoder_begin_callback_user_data = job;
-    int status = runtime->api.full(runtime->context, parameters, samples, (int)sample_count);
-    if (abort_requested(job)) return JSTI_WHISPER_CANCELLED;
-    if (status != 0) {
-        jsti_set_error(error, capacity, "On-device transcription failed (whisper.cpp status %d).", status);
-        return JSTI_WHISPER_FAILED;
-    }
-    GString *result = g_string_new(NULL);
+    int status = runtime->api.full(runtime->context, parameters, samples, sample_count);
+    if (status != 0 || abort_requested(job)) return status;
     int segments = runtime->api.segment_count(runtime->context);
     for (int index = 0; index < segments; index++) {
         const char *segment = runtime->api.segment_text(runtime->context, index);
         if (segment != NULL) g_string_append(result, segment);
+    }
+    return 0;
+}
+
+static void append_text(void *output, const char *text) { g_string_append(output, text); }
+
+static int32_t run_locked(JSTIWhisperRuntime *runtime, const char *model_path, const char *model_sha256,
+                          int32_t decoder, const float *samples, int sample_count, const char *language, int32_t threads,
+                          JSTIWhisperJob *job, char **text, char *error, size_t capacity) {
+    if (abort_requested(job)) return JSTI_WHISPER_CANCELLED;
+    int32_t loaded = load_model(runtime, model_path, model_sha256, decoder, job, error, capacity);
+    if (loaded != JSTI_WHISPER_OK) return loaded;
+    if (abort_requested(job)) return JSTI_WHISPER_CANCELLED;
+    if (threads <= 0) threads = CLAMP((gint)g_get_num_processors(), 1, 8);
+    GString *result = g_string_new(NULL);
+    int status = 0;
+    const char *detail = NULL;
+    if (decoder == JSTI_ASR_COHERE) {
+        detail = runtime->api.cohere->decode(runtime->cohere_model, samples, sample_count, language, threads,
+                                              abort_requested, job, append_text, result);
+        status = detail ? -1 : 0;
+    } else if (decoder == JSTI_ASR_PARAKEET) {
+        status = jsti_parakeet_decode(&runtime->api.tdt, runtime->tdt_context, samples, sample_count, threads,
+                                     abort_requested, job, append_text, result);
+    } else {
+        status = run_whisper(runtime, samples, sample_count, language, threads, job, result);
+    }
+    if (status != 0 || abort_requested(job)) {
+        g_string_free(result, TRUE);
+        if (abort_requested(job)) return JSTI_WHISPER_CANCELLED;
+        if (detail) jsti_set_error(error, capacity, "Cohere Transcribe failed: %s", detail);
+        else jsti_set_error(error, capacity, "On-device transcription failed (%s status %d).",
+                            decoder == JSTI_ASR_PARAKEET ? "Parakeet" : "whisper.cpp", status);
+        return JSTI_WHISPER_FAILED;
     }
     /* Freed with free() by jsti_whisper_free_text, like the Windows adapter. */
     *text = strdup(result->str);
@@ -561,18 +653,18 @@ static int32_t run_locked(JSTIWhisperRuntime *runtime, const char *model_path, c
 }
 
 int32_t jsti_whisper_transcribe(JSTIWhisperRuntime *runtime, const char *model_path, const char *model_sha256,
-                                const float *samples, size_t sample_count, const char *language, int32_t threads,
+                                int32_t decoder, const float *samples, size_t sample_count, const char *language, int32_t threads,
                                 JSTIWhisperJob *job, char **text, char *error, size_t capacity) {
     if (runtime == NULL || model_path == NULL || model_path[0] != '/' || !is_sha256_hex(model_sha256) || job == NULL ||
-        text == NULL ||
+        text == NULL || decoder < JSTI_ASR_WHISPER || decoder > JSTI_ASR_COHERE ||
         (sample_count > 0 && samples == NULL) || sample_count > (size_t)INT_MAX) {
         jsti_set_error(error, capacity, "Invalid on-device transcription request.");
         return JSTI_WHISPER_FAILED;
     }
     *text = NULL;
     g_mutex_lock(&runtime->mutex);
-    int32_t status = run_locked(runtime, model_path, model_sha256, samples, sample_count, language, threads, job, text,
-                                error, capacity);
+    int32_t status = run_locked(runtime, model_path, model_sha256, decoder, samples, (int)sample_count, language,
+                                threads, job, text, error, capacity);
     g_mutex_unlock(&runtime->mutex);
     return status;
 }

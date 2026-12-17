@@ -18,7 +18,6 @@ import com.justspeaktoit.android.history.HistoryEntry
 import com.justspeaktoit.android.history.Retention
 import com.justspeaktoit.android.local.CleanupModelsState
 import com.justspeaktoit.android.local.LocalModelsState
-import com.justspeaktoit.android.local.ModelInstallState
 import com.justspeaktoit.android.ondevice.GeminiNanoAvailability
 import com.justspeaktoit.android.ondevice.GeminiNanoFailure
 import com.justspeaktoit.android.readaloud.PronunciationEntry
@@ -143,7 +142,7 @@ data class DictationUiState(
     val dynamicColor: Boolean = false,
     /** Exporting and importing the configuration archive. */
     val transfer: ConfigTransferState = ConfigTransferState(),
-    /** Downloaded Whisper models, their state on this phone and the one Downloaded mode uses. */
+    /** Downloaded transcription models, their state on this phone and the one Downloaded mode uses. */
     val localModels: LocalModelsState = LocalModelsState(),
     /** Downloaded cleanup models (#1660) and the one cleanup uses instead of a cloud model. */
     val localCleanup: CleanupModelsState = CleanupModelsState(),
@@ -178,7 +177,7 @@ data class DictationUiState(
         get() = when {
             !sessionCleanupEnabled -> null
             profileLocalCleanupModelId != null -> profileLocalCleanupModelId
-            else -> sessionLocalCleanupModelId?.takeIf { localCleanup.selected?.state == ModelInstallState.Installed }
+            else -> sessionLocalCleanupModelId?.takeIf { localCleanup.selected?.usable == true }
         }
 
     /** The base cleanup prompt a session uses: the profile's, else the user's, else null for the built-in one. */

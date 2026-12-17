@@ -12,12 +12,15 @@ public final class PronunciationManager: ObservableObject {
 
     private let defaults: UserDefaults
 
-    // Owns the replacement semantics shared with portable voice output. Every
-    // compiled expression is kept for the manager's lifetime, as before.
-    let renderer = PronunciationRenderer(retention: .unbounded)
+    let renderer: PronunciationRenderer
 
-    public init(defaults: UserDefaults = .standard) {
+    public convenience init(defaults: UserDefaults = .standard) {
+        self.init(defaults: defaults, retention: .unbounded)
+    }
+
+    public init(defaults: UserDefaults, retention: PronunciationRenderer.Retention) {
         self.defaults = defaults
+        renderer = PronunciationRenderer(retention: retention)
         loadEntries()
     }
 
@@ -189,6 +192,7 @@ public final class PronunciationManager: ObservableObject {
 
         do {
             entries = try JSONDecoder().decode([PronunciationEntry].self, from: data)
+            renderer.pruneCache(for: entries)
         } catch {
             // Migration or corruption: reset to defaults
             entries = PronunciationEntry.defaultEntries
@@ -197,6 +201,7 @@ public final class PronunciationManager: ObservableObject {
     }
 
     private func saveEntries() {
+        renderer.pruneCache(for: entries)
         do {
             let data = try JSONEncoder().encode(entries)
             defaults.set(data, forKey: Self.storageKey)

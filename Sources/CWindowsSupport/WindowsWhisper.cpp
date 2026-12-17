@@ -1,6 +1,9 @@
 #include "include/CWindowsSupport.h"
 #include "WindowsSupportInternal.hpp"
 #include "whisper-cpp/whisper.h"
+#include "whisper-cpp/parakeet.h"
+#include "../CLocalASR/ParakeetDecode.h"
+#include "../CLocalASR/Cohere/Cohere.h"
 #include <atomic>
 #include <cctype>
 #include <cstdio>
@@ -15,7 +18,7 @@
 // whisper.cpp is loaded at run time, never linked. The declarations above come
 // from headers vendored at the pinned commit (see whisper-cpp/PROVENANCE.md);
 // the struct layouts they describe are only valid for that exact release, so
-// open() refuses any other whisper_version().
+// open() checks both decoder versions before passing structs by value.
 namespace {
 constexpr const char *expectedVersion = "1.9.4";
 
@@ -30,6 +33,12 @@ struct Api {
     decltype(&whisper_free) free = nullptr;
     decltype(&whisper_lang_id) languageID = nullptr;
     decltype(&whisper_log_set) logSet = nullptr;
+    decltype(&parakeet_version) tdtVersion = nullptr;
+    decltype(&parakeet_init_with_params) tdtInit = nullptr;
+    decltype(&parakeet_free) tdtFree = nullptr;
+    decltype(&parakeet_log_set) tdtLogSet = nullptr;
+    JSTIParakeetDecoder tdt{};
+    const JSTICohereAPI *cohere = nullptr;
     decltype(&ggml_backend_load_all_from_path) loadBackends = nullptr;
     decltype(&ggml_backend_dev_count) deviceCount = nullptr;
     decltype(&ggml_backend_dev_get) device = nullptr;
@@ -73,12 +82,15 @@ void logCallback(enum ggml_log_level level, const char *text, void *) {
 struct JSTIWhisperRuntime {
     std::wstring directory;
     HMODULE whisper = nullptr;
+    HMODULE parakeet = nullptr;
     Api api;
     bool allowGPU = false;
     bool hasGPU = false;
     std::string description;
     std::mutex mutex; // Serialises model use; whisper_full is not reentrant per context.
     whisper_context *context = nullptr;
+    parakeet_context *tdtContext = nullptr;
+    void *cohereModel = nullptr;
     std::wstring contextPath;
     std::string contextSHA256; // Lowercase SHA-256 of the bytes context was loaded from.
 };
@@ -241,6 +253,7 @@ void describeDevices(JSTIWhisperRuntime &runtime) {
     runtime.description = std::string("whisper.cpp ") + expectedVersion;
     if (!gpus.empty()) runtime.description += std::string(runtime.allowGPU ? "; GPU: " : "; GPU off: ") + gpus;
     runtime.description += "; " + (others.empty() ? std::string("no CPU backend") : others);
+    runtime.description += std::string("; transcribe.cpp ") + runtime.api.cohere->version + " (CPU)";
 }
 
 // Foundation may spell a Windows path "/C:/dir"; the loader needs "C:\\dir".
@@ -251,7 +264,11 @@ void normalisePath(std::wstring &path) {
 
 void releaseContext(JSTIWhisperRuntime &runtime) {
     if (runtime.context) runtime.api.free(runtime.context);
+    if (runtime.tdtContext) runtime.api.tdtFree(runtime.tdtContext);
+    if (runtime.cohereModel) runtime.api.cohere->release(runtime.cohereModel);
     runtime.context = nullptr;
+    runtime.tdtContext = nullptr;
+    runtime.cohereModel = nullptr;
     runtime.contextPath.clear();
     runtime.contextSHA256.clear();
 }
@@ -276,8 +293,10 @@ extern "C" JSTIWhisperRuntime *jsti_whisper_runtime_open(const char *directory, 
         return sharedRuntime;
     }
     const std::wstring library = folder + L"\\whisper.dll";
-    if (!fileExists(library)) {
-        jsti::fail("The on-device speech runtime (whisper.dll) is not installed beside the app.", error, capacity);
+    const std::wstring tdtLibrary = folder + L"\\parakeet.dll";
+    const std::wstring cohereLibrary = folder + L"\\jsti_cohere.dll";
+    if (!fileExists(library) || !fileExists(tdtLibrary) || !fileExists(cohereLibrary)) {
+        jsti::fail("The on-device speech runtime (Whisper, Parakeet and Cohere) is incomplete.", error, capacity);
         return nullptr;
     }
     // Implicit layers (overlays, capture tools) have crashed Vulkan inference in
@@ -289,10 +308,12 @@ extern "C" JSTIWhisperRuntime *jsti_whisper_runtime_open(const char *directory, 
     SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &previousMode);
     // Dependencies (ggml, ggml-base, the Visual C++ runtime) resolve from the
     // runtime directory or System32 only, never the current directory or PATH.
-    HMODULE whisper = LoadLibraryExW(library.c_str(), nullptr,
-                                     LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    const DWORD search = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32;
+    HMODULE whisper = LoadLibraryExW(library.c_str(), nullptr, search);
+    HMODULE parakeet = whisper ? LoadLibraryExW(tdtLibrary.c_str(), nullptr, search) : nullptr;
+    HMODULE cohere = parakeet ? LoadLibraryExW(cohereLibrary.c_str(), nullptr, search) : nullptr;
     const DWORD loadError = GetLastError();
-    if (!whisper) {
+    if (!cohere) {
         SetThreadErrorMode(previousMode, nullptr);
         jsti::fail(jsti::systemError("Loading the on-device speech runtime", loadError), error, capacity);
         return nullptr;
@@ -305,8 +326,11 @@ extern "C" JSTIWhisperRuntime *jsti_whisper_runtime_open(const char *directory, 
     }
     runtime->directory = folder;
     runtime->whisper = whisper;
+    runtime->parakeet = parakeet;
     runtime->allowGPU = allowGPU != 0;
-    const std::vector<HMODULE> modules = {whisper, GetModuleHandleW(L"ggml.dll"), GetModuleHandleW(L"ggml-base.dll")};
+    const std::vector<HMODULE> modules = {
+        whisper, parakeet, GetModuleHandleW(L"ggml.dll"), GetModuleHandleW(L"ggml-base.dll")
+    };
     Api &api = runtime->api;
     const bool complete = resolve(api.version, "whisper_version", modules) &&
         resolve(api.contextDefaults, "whisper_context_default_params", modules) &&
@@ -318,6 +342,14 @@ extern "C" JSTIWhisperRuntime *jsti_whisper_runtime_open(const char *directory, 
         resolve(api.free, "whisper_free", modules) &&
         resolve(api.languageID, "whisper_lang_id", modules) &&
         resolve(api.logSet, "whisper_log_set", modules) &&
+        resolve(api.tdtVersion, "parakeet_version", modules) &&
+        resolve(api.tdtInit, "parakeet_init_with_params", modules) &&
+        resolve(api.tdtFree, "parakeet_free", modules) &&
+        resolve(api.tdtLogSet, "parakeet_log_set", modules) &&
+        resolve(api.tdt.defaults, "parakeet_full_default_params", modules) &&
+        resolve(api.tdt.full, "parakeet_full", modules) &&
+        resolve(api.tdt.segments, "parakeet_full_n_segments", modules) &&
+        resolve(api.tdt.text, "parakeet_full_get_segment_text", modules) &&
         resolve(api.loadBackends, "ggml_backend_load_all_from_path", modules) &&
         resolve(api.deviceCount, "ggml_backend_dev_count", modules) &&
         resolve(api.device, "ggml_backend_dev_get", modules) &&
@@ -325,16 +357,20 @@ extern "C" JSTIWhisperRuntime *jsti_whisper_runtime_open(const char *directory, 
         resolve(api.deviceName, "ggml_backend_dev_name", modules) &&
         resolve(api.deviceDescription, "ggml_backend_dev_description", modules);
     const char *version = complete ? api.version() : nullptr;
-    if (!complete || !version || std::strcmp(version, expectedVersion) != 0) {
+    const char *tdtVersion = complete ? api.tdtVersion() : nullptr;
+    JSTICohereEntry entry = nullptr;
+    if (resolve(entry, "jsti_cohere_v1", {cohere})) api.cohere = entry();
+    if (!version || std::strcmp(version, expectedVersion) != 0 ||
+        !tdtVersion || std::strcmp(tdtVersion, expectedVersion) != 0 || !jsti_cohere_supported(api.cohere)) {
         SetThreadErrorMode(previousMode, nullptr);
         // The library stays mapped: unloading ggml after partial use is unsafe.
-        const std::string found = version ? version : "an incomplete API";
         delete runtime;
-        jsti::fail("The on-device speech runtime is whisper.cpp " + found + "; this app needs " + expectedVersion +
-                   ". Reinstall the app.", error, capacity);
+        jsti::fail(std::string("The on-device speech runtime needs Whisper and Parakeet from whisper.cpp ") + expectedVersion +
+                   " and the matching Cohere module. Reinstall the app.", error, capacity);
         return nullptr;
     }
     api.logSet(logCallback, nullptr);
+    api.tdtLogSet(logCallback, nullptr);
     // ggml's loader also loads whatever GGML_BACKEND_PATH names, so an inherited
     // variable could put another DLL into the app. Removing it from the shared
     // UCRT environment keeps registration to this directory.
@@ -345,7 +381,7 @@ extern "C" JSTIWhisperRuntime *jsti_whisper_runtime_open(const char *directory, 
     try { api.loadBackends(backendDirectory.c_str()); } catch (...) {}
     SetThreadErrorMode(previousMode, nullptr);
     describeDevices(*runtime);
-    if (runtime->description.find("CPU") == std::string::npos) {
+    if (runtime->description.find("; CPU") == std::string::npos) {
         delete runtime;
         jsti::fail("The on-device speech runtime found no usable CPU backend. " + logRing.last(), error, capacity);
         return nullptr;
@@ -387,15 +423,47 @@ extern "C" int jsti_whisper_runtime_release_model_at(JSTIWhisperRuntime *runtime
     if (!runtime || !modelPath || !jsti::wide(modelPath, path) || path.empty()) return -1;
     normalisePath(path);
     std::lock_guard<std::mutex> lock(runtime->mutex);
-    if (!runtime->context || _wcsicmp(runtime->contextPath.c_str(), path.c_str()) != 0) return 0;
+    if (_wcsicmp(runtime->contextPath.c_str(), path.c_str()) != 0) return 0;
     releaseContext(*runtime);
     return 1;
 }
 
+static int runWhisper(JSTIWhisperRuntime *runtime, const float *samples, int sampleCount, const char *language,
+                      int threads, JSTIWhisperJob *job, std::string &result) {
+    whisper_full_params parameters = runtime->api.fullDefaults(WHISPER_SAMPLING_GREEDY);
+    parameters.n_threads = threads;
+    parameters.translate = false;
+    parameters.no_timestamps = true;
+    parameters.single_segment = false;
+    parameters.print_special = false;
+    parameters.print_progress = false;
+    parameters.print_realtime = false;
+    parameters.print_timestamps = false;
+    parameters.suppress_blank = true;
+    parameters.suppress_nst = true;
+    const bool knownLanguage = language && *language && runtime->api.languageID(language) >= 0;
+    parameters.language = knownLanguage ? language : "auto";
+    parameters.detect_language = false;
+    parameters.abort_callback = abortRequested;
+    parameters.abort_callback_user_data = job;
+    parameters.encoder_begin_callback = [](whisper_context *, whisper_state *, void *data) {
+        return !abortRequested(data);
+    };
+    parameters.encoder_begin_callback_user_data = job;
+    const int status = runtime->api.full(runtime->context, parameters, samples, sampleCount);
+    if (status != 0 || abortRequested(job)) return status;
+    const int segments = runtime->api.segmentCount(runtime->context);
+    for (int index = 0; index < segments; ++index) {
+        if (const char *segment = runtime->api.segmentText(runtime->context, index)) result += segment;
+    }
+    return 0;
+}
+
 extern "C" int jsti_whisper_transcribe(JSTIWhisperRuntime *runtime, const char *modelPath, const char *modelSHA256,
-                                       const float *samples, size_t sampleCount, const char *language, int threads,
+                                       int decoder, const float *samples, size_t sampleCount, const char *language, int threads,
                                        JSTIWhisperJob *job, char **text, char *error, size_t capacity) {
     if (!runtime || !modelPath || !isSHA256Hex(modelSHA256) || !job || !text || (sampleCount && !samples) ||
+        decoder < JSTI_ASR_WHISPER || decoder > JSTI_ASR_COHERE ||
         sampleCount > static_cast<size_t>((std::numeric_limits<int>::max)())) {
         jsti::fail("Invalid on-device transcription request.", error, capacity);
         return JSTI_WHISPER_FAILED;
@@ -415,13 +483,17 @@ extern "C" int jsti_whisper_transcribe(JSTIWhisperRuntime *runtime, const char *
         // used. The file is read on a thread of its own, so cancelling the job
         // ends the load promptly even when a read of the file stalls.
         const std::string sha256 = lowercase(modelSHA256);
-        if (!runtime->context || _wcsicmp(runtime->contextPath.c_str(), path.c_str()) != 0 ||
+        const bool cohere = decoder == JSTI_ASR_COHERE;
+        const bool parakeet = decoder == JSTI_ASR_PARAKEET;
+        const bool cached = cohere ? runtime->cohereModel != nullptr :
+                            parakeet ? runtime->tdtContext != nullptr : runtime->context != nullptr;
+        if (!cached || _wcsicmp(runtime->contextPath.c_str(), path.c_str()) != 0 ||
             runtime->contextSHA256 != sha256) {
             releaseContext(*runtime);
             FileLoader file;
             file.job = job;
             std::string failure;
-            if (!file.stream.open(path, failure)) {
+            if (!file.stream.open(path, failure, cohere)) {
                 jsti::fail(failure, error, capacity);
                 return JSTI_WHISPER_FAILED;
             }
@@ -433,27 +505,44 @@ extern "C" int jsti_whisper_transcribe(JSTIWhisperRuntime *runtime, const char *
             }
             file.hasher = jsti_sha256_create(error, capacity);
             if (!file.hasher) return JSTI_WHISPER_FAILED;
-            whisper_model_loader loader{};
-            loader.context = &file;
-            loader.read = FileLoader::read;
-            loader.eof = FileLoader::eof;
-            loader.close = FileLoader::close;
-            whisper_context_params parameters = runtime->api.contextDefaults();
-            parameters.use_gpu = runtime->hasGPU;
-            parameters.gpu_device = 0;
             // A file that could not be opened, or is not one, is never parsed.
-            whisper_context *context = file.stream.failure() == jsti::ModelStreamFailure::none
-                ? runtime->api.initWithParams(&loader, parameters) : nullptr;
+            if (!cohere && file.stream.failure() == jsti::ModelStreamFailure::none) {
+                if (parakeet) {
+                    parakeet_model_loader loader{&file, FileLoader::read, FileLoader::eof, FileLoader::close};
+                    runtime->tdtContext = runtime->api.tdtInit(&loader, {false, 0});
+                } else {
+                    whisper_model_loader loader{&file, FileLoader::read, FileLoader::eof, FileLoader::close};
+                    whisper_context_params parameters = runtime->api.contextDefaults();
+                    parameters.use_gpu = runtime->hasGPU;
+                    parameters.gpu_device = 0;
+                    runtime->context = runtime->api.initWithParams(&loader, parameters);
+                }
+            }
             int status = file.finish(sha256.c_str());
+            if (cohere && status == JSTI_WHISPER_OK && !file.cancelled()) {
+                // transcribe.cpp opens by name. The stream holds the verified
+                // file against writes and deletion until the eager load ends.
+                const std::string verified = file.stream.pinnedPath();
+                const char *detail = verified.empty() ? "Could not resolve the verified weights."
+                    : runtime->api.cohere->load(verified.c_str(), &runtime->cohereModel);
+                if (detail || !runtime->cohereModel) {
+                    releaseContext(*runtime);
+                    jsti::fail(std::string("Cohere Transcribe could not load: ") + (detail ? detail : "no model"),
+                               error, capacity);
+                    return JSTI_WHISPER_FAILED;
+                }
+            }
             // A load stopped by cancellation holds only part of the model.
-            if (status == JSTI_WHISPER_OK && !context && file.cancelled()) status = JSTI_WHISPER_CANCELLED;
+            if (status == JSTI_WHISPER_OK && file.cancelled()) status = JSTI_WHISPER_CANCELLED;
             if (status != JSTI_WHISPER_OK) {
-                if (context) runtime->api.free(context);
+                releaseContext(*runtime);
                 const auto why = file.stream.failure();
                 if (status == JSTI_WHISPER_MODEL_MISMATCH) {
                     jsti::fail("The downloaded model file does not match its pinned SHA-256.", error, capacity);
                 } else if (status == JSTI_WHISPER_FAILED) {
-                    jsti::fail(why == jsti::ModelStreamFailure::notAFile
+                    jsti::fail(why == jsti::ModelStreamFailure::cannotPin
+                                   ? "Cohere Transcribe needs a model on a local drive that can be locked for reading."
+                                   : why == jsti::ModelStreamFailure::notAFile
                                    ? "The downloaded model is not a file, so it was not read."
                                    : why == jsti::ModelStreamFailure::unopened
                                    ? "The downloaded model file could not be opened."
@@ -462,49 +551,42 @@ extern "C" int jsti_whisper_transcribe(JSTIWhisperRuntime *runtime, const char *
                 }
                 return status;
             }
-            if (!context) {
+            if (!runtime->context && !runtime->tdtContext && !runtime->cohereModel) {
                 const std::string detail = logRing.last();
                 jsti::fail("The model could not be loaded" + (detail.empty() ? std::string(".") : ": " + detail),
                            error, capacity);
                 return JSTI_WHISPER_FAILED;
             }
-            runtime->context = context;
             runtime->contextPath = path;
             runtime->contextSHA256 = sha256;
         }
         if (job->cancelled.load()) return JSTI_WHISPER_CANCELLED;
-        whisper_full_params parameters = runtime->api.fullDefaults(WHISPER_SAMPLING_GREEDY);
         const unsigned hardware = std::max(1u, std::thread::hardware_concurrency());
-        parameters.n_threads = threads > 0 ? threads : static_cast<int>(std::min(8u, hardware));
-        parameters.translate = false;
-        parameters.no_timestamps = true;
-        parameters.single_segment = false;
-        parameters.print_special = false;
-        parameters.print_progress = false;
-        parameters.print_realtime = false;
-        parameters.print_timestamps = false;
-        parameters.suppress_blank = true;
-        parameters.suppress_nst = true;
-        const bool knownLanguage = language && *language && runtime->api.languageID(language) >= 0;
-        parameters.language = knownLanguage ? language : "auto";
-        parameters.detect_language = false;
-        parameters.abort_callback = abortRequested;
-        parameters.abort_callback_user_data = job;
-        parameters.encoder_begin_callback = [](whisper_context *, whisper_state *, void *data) {
-            return !abortRequested(data);
-        };
-        parameters.encoder_begin_callback_user_data = job;
-        const int status = runtime->api.full(runtime->context, parameters, samples, static_cast<int>(sampleCount));
+        if (threads <= 0) threads = static_cast<int>(std::min(8u, hardware));
+        const int count = static_cast<int>(sampleCount);
+        std::string result;
+        auto append = [](void *out, const char *segment) { static_cast<std::string *>(out)->append(segment); };
+        const char *detail = nullptr;
+        int status = 0;
+        if (cohere) {
+            detail = runtime->api.cohere->decode(runtime->cohereModel, samples, count, language, threads,
+                                                  abortRequested, job, append, &result);
+        } else if (parakeet) {
+            status = jsti_parakeet_decode(&runtime->api.tdt, runtime->tdtContext, samples, count, threads,
+                                           abortRequested, job, append, &result);
+        } else {
+            status = runWhisper(runtime, samples, count, language, threads, job, result);
+        }
         if (job->cancelled.load()) return JSTI_WHISPER_CANCELLED;
-        if (status != 0) {
-            jsti::fail("On-device transcription failed (whisper.cpp status " + std::to_string(status) + ").", error,
-                       capacity);
+        if (detail) {
+            jsti::fail(std::string("Cohere Transcribe failed: ") + detail, error, capacity);
             return JSTI_WHISPER_FAILED;
         }
-        std::string result;
-        const int segments = runtime->api.segmentCount(runtime->context);
-        for (int index = 0; index < segments; ++index) {
-            if (const char *segment = runtime->api.segmentText(runtime->context, index)) result += segment;
+        if (status != 0) {
+            const std::string engine = parakeet ? "Parakeet" : "whisper.cpp";
+            jsti::fail("On-device transcription failed (" + engine + " status " + std::to_string(status) + ").",
+                       error, capacity);
+            return JSTI_WHISPER_FAILED;
         }
         char *copy = static_cast<char *>(std::malloc(result.size() + 1));
         if (!copy) {

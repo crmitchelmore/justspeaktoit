@@ -11,6 +11,7 @@ import pathlib
 import struct
 import sys
 import zlib
+from unittest import mock
 
 HERE = pathlib.Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -197,8 +198,19 @@ CLOSURE_GRAPH = {
 
 
 LOCAL_PINS = json.loads((HERE.parent / "windows-local-runtime" / "dependencies.json").read_text(encoding="utf-8"))
+TRANSCRIBE_NOTICES = b"MIT transcribe.cpp and third-party notices fixture"
+
+
+def use_transcribe_notices(test):
+    patch = mock.patch.dict("bundle_sources.TRANSCRIBE_PIN", noticesSHA256=hashlib.sha256(TRANSCRIBE_NOTICES).hexdigest())
+    patch.start()
+    test.addCleanup(patch.stop)
+
+
 LOCAL_GRAPH = {
     "whisper.dll": (["ggml.dll", "ggml-base.dll", "KERNEL32.dll", "MSVCP140.dll", "VCRUNTIME140.dll"], []),
+    "parakeet.dll": (["ggml.dll", "ggml-base.dll", "KERNEL32.dll", "MSVCP140.dll", "VCRUNTIME140.dll"], []),
+    "jsti_cohere.dll": (["KERNEL32.dll", "MSVCP140.dll", "VCRUNTIME140.dll"], []),
     "ggml.dll": (["ggml-base.dll", "KERNEL32.dll"], []),
     "ggml-base.dll": (["KERNEL32.dll", "msvcp140.dll", "concrt140.dll"], []),
     "ggml-vulkan.dll": (["ggml-base.dll", "vulkan-1.dll", "KERNEL32.dll"], []),
@@ -210,6 +222,8 @@ LOCAL_GRAPH = {
 # The ARM64 build has one CPU backend and no Vulkan backend.
 LOCAL_ARM64_GRAPH = {
     "whisper.dll": (["ggml.dll", "ggml-base.dll", "KERNEL32.dll", "MSVCP140.dll", "VCRUNTIME140.dll"], []),
+    "parakeet.dll": LOCAL_GRAPH["parakeet.dll"],
+    "jsti_cohere.dll": LOCAL_GRAPH["jsti_cohere.dll"],
     "ggml.dll": (["ggml-base.dll", "KERNEL32.dll"], []),
     "ggml-base.dll": (["KERNEL32.dll", "msvcp140.dll"], []),
     "ggml-cpu.dll": (["ggml-base.dll", "KERNEL32.dll"], []),
@@ -219,6 +233,8 @@ MACHINES = {"x64": PE.IMAGE_FILE_MACHINE_AMD64, "arm64": PE.IMAGE_FILE_MACHINE_A
 
 def write_local_runtime(root, graph=LOCAL_GRAPH, pins=LOCAL_PINS, architecture="x64", machine=None,
                         **manifest_overrides):
+    from bundle_sources import TRANSCRIBE_PIN
+
     runtime = root / "runtime"
     runtime.mkdir(parents=True)
     files = []
@@ -229,6 +245,7 @@ def write_local_runtime(root, graph=LOCAL_GRAPH, pins=LOCAL_PINS, architecture="
                       "imports": static, "delayImports": delayed})
     licence = b"MIT licence fixture"
     (runtime / "LICENSE-whisper.cpp.txt").write_bytes(licence)
+    (runtime / "LICENSE-transcribe.cpp.txt").write_bytes(TRANSCRIBE_NOTICES)
     pins = json.loads(json.dumps(pins))
     pins["whisperCpp"]["licenseSHA256"] = hashlib.sha256(licence).hexdigest()
     pins_path = root / "pins.json"
@@ -236,6 +253,7 @@ def write_local_runtime(root, graph=LOCAL_GRAPH, pins=LOCAL_PINS, architecture="
     target = pins["architectures"][architecture]
     sdk = target["vulkanSdk"]
     manifest = {"schemaVersion": 2, "runtime": "whisper.cpp", "architecture": architecture,
+                "transcribeCpp": TRANSCRIBE_PIN,
                 "version": pins["whisperCpp"]["version"],
                 "commit": pins["whisperCpp"]["commit"], "repository": pins["whisperCpp"]["repository"],
                 "cmakeArguments": target["cmakeArguments"], "compiler": "MSVC 19.44" if sdk else "Clang 22.1.8",

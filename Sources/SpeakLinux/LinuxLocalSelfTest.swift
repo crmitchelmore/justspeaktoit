@@ -88,7 +88,7 @@ enum LinuxLocalSelfTest {
         }
         try manager.setAttributes([.posixPermissions: 0o777], ofItemAtPath: writable.path)
         for folder in [writable, damaged] {
-            for name in ["libggml-base.so.0", "libggml.so.0", LinuxWhisperRuntime.libraryName] {
+            for name in ["libggml-base.so.0", "libggml.so.0"] + LinuxWhisperRuntime.decoderLibraries {
                 try Data("not a shared object".utf8).write(to: folder.appendingPathComponent(name))
             }
         }
@@ -112,9 +112,9 @@ enum LinuxLocalSelfTest {
         }
     }
 
-    /// `--local-transcription-self-test <wav> --expect <phrase> [--model <catalogue id>]`:
+    /// `--local-transcription-self-test <wav> --expect <phrase> [--model <catalogue id>] [--language <code>]`:
     /// downloads (or reuses) the pinned model through the app's own installer
-    /// into `JSTI_LOCAL_MODEL_DIRECTORY`, loads the whisper.cpp runtime from
+    /// into `JSTI_LOCAL_MODEL_DIRECTORY`, loads the bundled speech runtime from
     /// beside the app or `JSTI_WHISPER_RUNTIME_DIRECTORY` and transcribes the
     /// WAV. Needs network on first use.
     static func transcribe(arguments: [String]) async throws {
@@ -145,16 +145,19 @@ enum LinuxLocalSelfTest {
         let recognizer = LinuxWhisperRecognizer(runtime: runtime)
         let started = Date()
         let result = try await DesktopLocalTranscription.transcribe(
-            audioURL: URL(fileURLWithPath: audio), model: spec, modelFile: file, language: "en", recognizer: recognizer
+            audioURL: URL(fileURLWithPath: audio), model: spec, modelFile: file,
+            language: value(after: "--language") ?? "en", recognizer: recognizer
         )
         print("Runtime: \(runtime.description)")
         print("Transcript: \(result.text)")
         guard normalisedTranscript(result.text).contains(normalisedTranscript(expected)) else {
             throw DesktopHostError(message: "Local transcription did not contain the expected phrase.")
         }
-        try await checkLive(
-            runtime: runtime, spec: spec, file: file, audio: URL(fileURLWithPath: audio), expected: expected
-        )
+        if spec.decoder == .whisper {
+            try await checkLive(
+                runtime: runtime, spec: spec, file: file, audio: URL(fileURLWithPath: audio), expected: expected
+            )
+        }
         try await checkSilenceAndCancellation(runtime: runtime, spec: spec, file: file)
         let elapsed = Date().timeIntervalSince(started)
         let timing = String(format: "%.2f s (audio %.2f s)", elapsed, result.duration)
@@ -181,7 +184,8 @@ enum LinuxLocalSelfTest {
         let samples = [Float](repeating: 0.1, count: 16_000)
         let cancelled = Task {
             try await runtime.transcribe(
-                samples: samples, modelFile: file, modelSHA256: spec.artifact.sha256, language: nil
+                samples: samples, modelFile: file, modelSHA256: spec.artifact.sha256, language: "en",
+                decoder: spec.decoder
             )
         }
         cancelled.cancel()
@@ -193,7 +197,8 @@ enum LinuxLocalSelfTest {
         // for another digest, and bytes that do not match are never used.
         do {
             _ = try await runtime.transcribe(
-                samples: samples, modelFile: file, modelSHA256: String(repeating: "0", count: 64), language: nil
+                samples: samples, modelFile: file, modelSHA256: String(repeating: "0", count: 64), language: "en",
+                decoder: spec.decoder
             )
             throw DesktopHostError(message: "A model whose bytes do not match the digest was used.")
         } catch DesktopLocalTranscriptionError.modelDoesNotMatchDigest {}

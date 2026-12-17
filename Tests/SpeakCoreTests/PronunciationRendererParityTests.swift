@@ -88,6 +88,29 @@ final class PronunciationRendererParityTests: XCTestCase {
         XCTAssertEqual(manager.renderer.cachedExpressionCount, 700)
     }
 
+    @MainActor
+    func testActiveManager_PrunesOnReplacementAndDeletionWithoutChangingSpeech() throws {
+        let suite = "PronunciationRendererParityTests.active.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let manager = PronunciationManager(defaults: defaults, retention: .activeDictionary)
+        let original = PronunciationManager(defaults: defaults)
+        for index in 0..<12 {
+            let word = "test\(index)"
+            let entry = PronunciationEntry(word: word, pronunciation: "test", replacement: "spoken")
+            let data = try JSONEncoder().encode([entry])
+            try manager.importFromJSON(data, merge: false)
+            try original.importFromJSON(data, merge: false)
+            XCTAssertEqual(manager.renderer.cachedExpressionCount, 0)
+            XCTAssertEqual(manager.applyReplacements(to: word), original.applyReplacements(to: word))
+            XCTAssertEqual(manager.renderer.cachedExpressionCount, 1)
+        }
+        XCTAssertEqual(original.renderer.cachedExpressionCount, 12)
+        manager.deleteEntry(try XCTUnwrap(manager.entries.first))
+        XCTAssertEqual(manager.renderer.cachedExpressionCount, 0)
+        XCTAssertEqual(manager.applyReplacements(to: "test11"), "test11")
+    }
+
     private static func entry(_ rule: PronunciationParityFixture.Rule) -> PronunciationEntry {
         PronunciationEntry(
             word: rule.word, pronunciation: rule.pronunciation, replacement: rule.replacement,

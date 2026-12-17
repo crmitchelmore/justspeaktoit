@@ -55,7 +55,7 @@ final class LinuxLocalTranscriptionTests: XCTestCase {
             XCTAssertTrue(message.contains("not installed"), "\(error)")
         }
         // A library replaced by a link is not loaded, whatever it points at.
-        for name in ["libggml-base.so.0", "libggml.so.0", "libwhisper.so.1"] {
+        for name in ["libggml-base.so.0", "libggml.so.0"] + LinuxWhisperRuntime.decoderLibraries {
             try manager.createSymbolicLink(
                 at: empty.appendingPathComponent(name), withDestinationURL: URL(fileURLWithPath: "/dev/null")
             )

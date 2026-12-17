@@ -27,7 +27,7 @@ internal sealed interface SessionPlan {
 
     data class Recognizer(override val mode: RecognitionMode, override val languageTag: String) : SessionPlan
 
-    /** [modelId] is a `local/whisperkit/...` catalogue ID; null when none is chosen, which fails visibly. */
+    /** [modelId] is a pinned transcription catalogue ID; null when none is chosen, which fails visibly. */
     data class Local(val modelId: String?, override val languageTag: String) : SessionPlan {
         override val mode: RecognitionMode get() = RecognitionMode.Downloaded
     }

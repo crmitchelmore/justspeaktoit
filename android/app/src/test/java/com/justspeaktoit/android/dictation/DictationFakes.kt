@@ -30,6 +30,7 @@ import com.justspeaktoit.android.history.Retention
 import com.justspeaktoit.android.local.LocalCleaner
 import com.justspeaktoit.android.local.LocalModelSetup
 import com.justspeaktoit.android.local.LocalTranscriber
+import com.justspeaktoit.android.local.WhisperModel
 import com.justspeaktoit.android.readaloud.PronunciationEntry
 import com.justspeaktoit.android.ondevice.GeminiNanoDownload
 import com.justspeaktoit.android.ondevice.GeminiNanoModel
@@ -306,7 +307,7 @@ internal class FakeLiveClient(
 
 /** A downloaded-model runtime that records each request instead of loading whisper.cpp. */
 internal class FakeLocalTranscriber : LocalTranscriber {
-    data class Call(val model: File, val audio: File, val languageTag: String?)
+    data class Call(val pin: WhisperModel, val model: File, val audio: File, val languageTag: String?)
 
     @Volatile override var available = true
     val calls = CopyOnWriteArrayList<Call>()
@@ -314,8 +315,8 @@ internal class FakeLocalTranscriber : LocalTranscriber {
     /** May throw `LocalTranscriptionException`, as a model that fails to load does. */
     @Volatile var onTranscribe: (Call) -> String = { "local words" }
 
-    override suspend fun transcribe(model: File, audio: File, languageTag: String?): String {
-        val call = Call(model, audio, languageTag)
+    override suspend fun transcribe(pin: WhisperModel, model: File, audio: File, languageTag: String?): String {
+        val call = Call(pin, model, audio, languageTag)
         calls += call
         return onTranscribe(call)
     }

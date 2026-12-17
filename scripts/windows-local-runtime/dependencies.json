@@ -45,7 +45,7 @@
         "-DWHISPER_SDL2=OFF",
         "-DWHISPER_CURL=OFF"
       ],
-      "requiredModules": ["whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll"],
+      "requiredModules": ["whisper.dll", "parakeet.dll", "jsti_cohere.dll", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll"],
       "cpuVariantPattern": "^ggml-cpu-[a-z0-9]+\\.dll$",
       "minimumCpuVariants": 4
     },
@@ -76,12 +76,13 @@
         "-DWHISPER_SDL2=OFF",
         "-DWHISPER_CURL=OFF"
       ],
-      "requiredModules": ["whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"],
+      "requiredModules": ["whisper.dll", "parakeet.dll", "jsti_cohere.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"],
       "cpuVariantPattern": null,
       "minimumCpuVariants": 0
     }
   },
   "provenanceNotes": [
+    "Parakeet shares whisper.cpp's ggml. jsti_cohere.dll is built separately from Sources/CLocalASR/Cohere/pin.json and contains transcribe.cpp's private CPU-only ggml and third-party notices.",
     "whisper.cpp is the runtime behind Buzz, Vibe, Speech Note and Whispering; its Vulkan backend covers NVIDIA, AMD and Intel GPUs, including integrated ones, and its CPU backend covers every x64 PC.",
     "The x64 DLLs are built on a GitHub windows-2022 runner from the pinned commit, which the build verifies with git rev-parse, using the MSVC toolset of that image and the shared Visual C++ runtime the app already bundles. GGML_BACKEND_DL keeps the Vulkan backend a separately loaded DLL, so a PC without a Vulkan driver loads the CPU backend instead of failing to start.",
     "OpenMP is off so no vcomp140.dll is needed; ggml's own thread pool runs the CPU backend.",

@@ -93,7 +93,10 @@ class ConfigTransferTest {
         val store = HistoryStore(MemoryHistoryFile())
         val existing = sourceHistory().first().copy(id = "local")
         store.replaceAll(prefs.retention) { listOf(existing) }
-        val plan = ConfigImporter.plan(contents, prefs, listOf(existing), emptySet(), nowMs)
+        val plan = ConfigImporter.plan(
+            contents, prefs, listOf(existing), emptySet(), nowMs,
+            localTranscriptionIds = setOf("local/whisperkit/base"),
+        )
         assertEquals(Retention.Off, plan.settings.retention)
         assertTrue(plan.history.isEmpty())
         assertTrue(plan.preview.notices.any { "deletes" in it })
@@ -106,6 +109,7 @@ class ConfigTransferTest {
         assertEquals(1, counts.getValue(TransferCategory.Recordings).added)
         assertTrue(applier(prefs, MemorySecrets(), store).applyPlan(keep, includeCredentials = false))
         assertEquals(Retention.Month, prefs.retention)
+        assertEquals("local/whisperkit/base", prefs.downloadedTranscriptionModel)
         assertTrue(prefs.cleanupEnabled)
         assertEquals(setOf(existing.id, FIRST, SECOND), store.load(prefs.retention).map { it.id }.toSet())
         assertTrue(File(store.load(prefs.retention).single { it.id == SECOND }.audioPath!!).isFile)
@@ -117,7 +121,10 @@ class ConfigTransferTest {
         val prefs = MemoryPrefs()
         val secrets = MemorySecrets()
         val store = HistoryStore(MemoryHistoryFile())
-        val plan = ConfigImporter.plan(contents, prefs, store.load(prefs.retention), secrets.names(), nowMs)
+        val plan = ConfigImporter.plan(
+            contents, prefs, store.load(prefs.retention), secrets.names(), nowMs,
+            localTranscriptionIds = setOf("local/whisperkit/base"),
+        )
 
         val counts = plan.preview.categories.associateBy { it.category }
         assertEquals(2, counts.getValue(TransferCategory.History).added)
@@ -158,13 +165,27 @@ class ConfigTransferTest {
         val prefs = sourcePrefs()
         val history = sourceHistory()
         val secrets = MemorySecrets(openAi to "sk-open")
-        val plan = ConfigImporter.plan(export(prefs, history, secrets, includeCredentials = false), prefs, history, secrets.names(), nowMs)
+        val plan = ConfigImporter.plan(
+            export(prefs, history, secrets, includeCredentials = false), prefs, history, secrets.names(), nowMs,
+            localTranscriptionIds = setOf("local/whisperkit/base"),
+        )
 
         assertFalse(plan.preview.categories.toString(), plan.preview.hasChanges)
         assertEquals(emptyList<String>(), plan.preview.notices)
         val counts = plan.preview.categories.associateBy { it.category }
         assertEquals(2, counts.getValue(TransferCategory.History).unchanged)
         assertEquals(1, counts.getValue(TransferCategory.Recordings).unchanged)
+    }
+
+    @Test
+    fun downloadedTranscriptionModel_acceptsOnlyCheckpointsWithAndroidPins() {
+        val id = "local/fluidaudio/parakeet-tdt-v2"
+        val contents = export(sourcePrefs().apply { downloadedTranscriptionModel = id })
+        val supported = ConfigImporter.plan(contents, MemoryPrefs(), emptyList(), emptySet(), nowMs, localTranscriptionIds = setOf(id))
+        assertEquals(id, supported.settings.downloadedModelId?.value)
+        val skipped = ConfigImporter.plan(contents, MemoryPrefs(), emptyList(), emptySet(), nowMs)
+        assertNull(skipped.settings.downloadedModelId)
+        assertTrue(skipped.preview.notices.any { AndroidSettings.DOWNLOADED_MODEL in it })
     }
 
     @Test

@@ -38,7 +38,9 @@ sessions:
           - "Open the other speaker-labelled item in History."
           - "In Speakers, open Recent beside Speaker 1."
           - "Choose Alex."
-        expected: "Recent lists Alex (never Speaker N or You), and choosing it renames Speaker 1 to Alex in the raw and polished transcripts."
+          - "Type A:B for the other speaker and press Return. Correct it to Alex, press Return and cancel the merge."
+          - "Mark Alex as You, then try You for the other speaker and cancel."
+        expected: "Recent offers Alex, not Speaker N or You. A:B stays editable with guidance. Both collisions warn before merging; cancelling leaves both labels in both transcripts."
         final_gate: false
       - id: "mac-live-system-audio-speaker-labels"
         issues:
@@ -1016,9 +1018,10 @@ sessions:
           - "A batch model marked Speakers with a working key (for example Deepgram Nova-3 or ElevenLabs Scribe)."
         steps:
           - "Share a made-up two-person conversation audio file to Just Speak to It (or run the Transcribe Audio File shortcut on it)."
-          - "Open History, tap a speaker chip under the transcript and choose Rename\u2026, enter a name and Save."
+          - "Open History, tap a speaker chip and choose Rename\u2026. Enter A:B, check Save is disabled, then correct the draft and Save."
           - "Tap the other chip and choose Mark as You, then check the item on the Mac after sync."
-        expected: "The transcript has Speaker 1/Speaker 2 lines. The name and You replace the labels in the transcript, and the change syncs to the Mac."
+          - "Choose Mark as You for the first chip. Cancel the merge."
+        expected: "The invalid draft stays editable with guidance. The name and You sync to Mac. The second You warns before merging and Cancel preserves both speakers."
         final_gate: false
       - id: "iphone-custom-cleanup-prompt"
         issues:
@@ -2148,7 +2151,8 @@ sessions:
           - "Share a made-up two-person conversation audio file to Just Speak to It."
           - "Open History, tap a speaker chip under the transcript, enter a name and Save."
           - "Tap the other chip and choose This is me."
-        expected: "The transcript has Speaker 1/Speaker 2 lines. The name and You replace the labels, and cleanup (if on) kept one line per speaker turn."
+          - "Choose This is me for the first chip. Read the warning and select Merge."
+        expected: "Cleanup keeps one line per turn. The name and You replace the labels. The second You warns before merging; after Merge, both voices are You and the chips disappear."
         final_gate: false
       - id: "android-custom-recording-sounds"
         issues:
@@ -3329,6 +3333,7 @@ sessions:
         steps:
           - "Import the audio file and select it in History."
           - "Choose Name speakers\u2026, pick Speaker 1, type a name and Save. Open it again, pick Speaker 2 and choose This is me."
+          - "Choose This is me for the first speaker. Check the merge warning and decline it. Verify both names remain."
           - "In Settings \u203a Dictation preferences \u203a Transcription, turn off Label speakers in system audio and imported files, Apply, and import the file again."
         expected: "The first import has Speaker 1/Speaker 2 lines, and the names replace the labels in the transcript. Name speakers is disabled for ordinary dictation. With the switch off, the second import has no speaker labels."
         final_gate: false
@@ -3652,6 +3657,7 @@ sessions:
         steps:
           - "Import the audio file and select it in History."
           - "Choose Name speakers\u2026, pick Speaker 1, type a name and Save. Open it again, pick Speaker 2 and choose This is me."
+          - "Choose This is me for the first speaker. Check the merge warning and cancel it. Verify both names remain."
           - "In Settings \u203a Dictation preferences \u203a Transcription, turn off Label speakers in system audio and imported files, Apply, and import the file again."
         expected: "The first import has Speaker 1/Speaker 2 lines, and the names replace the labels in the transcript. Name speakers is disabled for ordinary dictation. With the switch off, the second import has no speaker labels."
         final_gate: false

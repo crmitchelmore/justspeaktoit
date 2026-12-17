@@ -580,6 +580,8 @@
     <string name="history_speaker_rename_body">The name replaces the label in this transcript and syncs with it.</string>
     <string name="history_speaker_name">Name</string>
     <string name="history_speaker_you">This is me</string>
+    <string name="history_speaker_merge">Merge</string>
+    <string name="history_speaker_merge_warning">Both speakers will be called “%1$s”. If only one speaker remains, you can no longer rename them.</string>
     <string name="history_speaker_recent">Recent names</string>
     <string name="history_speaker_rename_description">Rename %1$s</string>
     <string name="history_synced_from">Synced from %1$s</string>

@@ -145,8 +145,16 @@ void submit(HWND window, Dialog &dialog, const std::wstring &entered) {
         return;
     }
     const LRESULT index = SendDlgItemMessageW(window, speakerID, CB_GETCURSEL, 0, 0);
-    if (index < 0 || static_cast<size_t>(index) >= dialog.config.labels.size() || name.empty()) return;
-    const std::string label = jsti::utf8(dialog.config.labels[static_cast<size_t>(index)]);
+    const auto &labels = dialog.config.labels;
+    if (index < 0 || static_cast<size_t>(index) >= labels.size()) return;
+    const auto &selected = labels[static_cast<size_t>(index)];
+    if (selected != name && std::find(labels.begin(), labels.end(), name) != labels.end()) {
+        const std::wstring warning = L"Both speakers will be called \u201c" + name +
+            L"\u201d. If only one speaker remains, you can no longer rename them.\n\nMerge these speakers?";
+        if (MessageBoxW(window, warning.c_str(), L"Merge speakers?", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2)
+            != IDYES) return;
+    }
+    const std::string label = jsti::utf8(selected);
     const std::string utf8Name = jsti::utf8(name);
     if (label.empty() || utf8Name.empty()) return;
     const std::string text = dialog.config.record + "\n" + label + "\n" + utf8Name;

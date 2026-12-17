@@ -12,6 +12,13 @@ public enum SpeakerTranscript {
     /// The name for the person at this device's microphone.
     public static let youName = "You"
     public static let maximumNameLength = 40
+    public static let nameGuidance =
+        "Use 1 to \(maximumNameLength) characters without a colon or line break."
+
+    public static func mergeWarning(for label: String, proposedName: String, speakers: [String]) -> String? {
+        guard let name = validName(proposedName), name != label, speakers.contains(name) else { return nil }
+        return "Both speakers will be called “\(name)”. If only one speaker remains, you can no longer rename them."
+    }
 
     /// Distinct speaker labels in order of first appearance, or empty when the
     /// text is not a speaker-labelled transcript.

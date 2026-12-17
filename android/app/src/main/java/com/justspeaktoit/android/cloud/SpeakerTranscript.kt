@@ -68,6 +68,9 @@ object SpeakerTranscript {
         return trimmed
     }
 
+    fun wouldMerge(label: String, name: String, speakers: List<String>): Boolean =
+        validName(name)?.let { it != label && it in speakers } == true
+
     /** Replaces [label] at the start of each of its lines with [name]; anything invalid is unchanged. */
     fun renaming(label: String, name: String, text: String): String {
         val valid = validName(name) ?: return text

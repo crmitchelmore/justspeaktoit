@@ -59,6 +59,7 @@
 
     <h2>Clipboard and sharing</h2>
     <p>The app writes a transcript to the system clipboard only when you copy it or select an after-recording action that copies it. Clipboard contents may then be available to the operating system and other apps according to your device settings. Sharing or sending a transcript is always initiated by you or by an automation you configured.</p>
+    <p>When you send a selected transcript from iPhone, iPad or Android to a paired Mac, Windows or Linux computer, the text, model and duration can travel over your local network. The connection is encrypted end to end. The receiver pastes the text at its cursor. This sends one transcript, not the recording, and does not turn on History sync.</p>
 
     <h2>Diagnostics</h2>
     <p>On Mac, iPhone and iPad, Sentry starts only after you agree to send crash reports and diagnostics on that device. Turning this off in Settings stops collection and deletes unsent reports.</p>
@@ -86,8 +87,31 @@
     <ul>
       <li>Turning product analytics off deletes the installation's random analytics identifier and any events not yet sent.</li>
       <li>Turning crash reports off deletes any reports not yet sent.</li>
-      <li>Clearing History, or uninstalling the app, deletes recordings and transcripts stored on the device.</li>
     </ul>
+    <table>
+      <caption>What clearing History removes</caption>
+      <thead>
+        <tr><th scope="col">Copy</th><th scope="col">What happens</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Device History</th>
+          <td>Clearing removes entries from the list. On iPhone and iPad, Clear All removes all transcriptions. On Android, choosing Keep recordings also keeps the entries that hold those recordings.</td>
+        </tr>
+        <tr>
+          <th scope="row">Kept recordings</th>
+          <td>On Mac, Windows and Linux you can clear the list without deleting the audio. Choose the option to delete recordings too if you want to remove the app’s saved files.</td>
+        </tr>
+        <tr>
+          <th scope="row">Cloud copies</th>
+          <td>With sync on, deleting a synced entry can also remove its text from iCloud and other synced devices. Turning off sync, signing out or uninstalling does not erase iCloud copies.</td>
+        </tr>
+        <tr>
+          <th scope="row">Exported archives</th>
+          <td>Delete exported ZIPs separately wherever you saved or shared them. Anyone with a ZIP can read the included transcripts and play included recordings, even if you left out API keys.</td>
+        </tr>
+      </tbody>
+    </table>
     <p>Raw product events are otherwise deleted after no more than 12 months. Data held by a cloud provider you chose is governed by that provider's own policy.</p>
 
     <h2>Children</h2>

@@ -121,8 +121,36 @@ strong { color: var(--text); }
 }
 
 .summary p { margin: 0; color: var(--text); }
-ul { padding-left: 1.4rem; }
+ul, ol { padding-left: 1.4rem; }
 li + li { margin-top: 0.55rem; }
+h3 { margin: 2rem 0 0.6rem; font-family: var(--display); font-size: 1.2rem; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; color: var(--text); }
+
+.copy-block { position: relative; margin: 1rem 0 1.5rem; }
+.copy-block pre {
+  margin: 0;
+  padding: 1.1rem 1.2rem;
+  padding-top: 2.8rem;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.copy-button {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--accent);
+  font: 600 0.85rem var(--body);
+  cursor: pointer;
+}
 
 footer {
   padding: 2rem 0 4rem;

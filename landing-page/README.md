@@ -43,7 +43,7 @@ Every product claim on the page is traceable to code or a doc in this repository
 | Models | `Sources/SpeakCore/ModelCatalog.swift` (live streaming, batch recorded files, post-processing), `Sources/SpeakApp/TextToSpeech/TTSProtocol.swift` (TTS providers and system voices) |
 | iPhone &amp; iPad | `Sources/SpeakiOS/Activity/TranscriptionIntents.swift`, `JustSpeakToItWidgetExtension/` (Control Center control, Live Activity with a working Stop), `Sources/SpeakiOS/Settings/AppSettings.swift` and `Sources/SpeakiOS/Views/Settings/HardwareTriggerSettingsView.swift` (Hardware Trigger destinations), `Sources/SpeakCore/Capture/HandsFreeDictation.swift` |
 | Automation | `Docs/automation.md`, `Sources/SpeakAutomationKit/`, `Sources/SpeakiOS/Services/CaptureDeepLink.swift` |
-| Download | `README.md` (Mac Stable DMGs, Homebrew cask, iOS TestFlight beta), `Docs/linux-packaging.md` and `landing-page/_worker.js` (`/linux/flatpak`), `Docs/windows-runtime-bundle.md` and `landing-page/_worker.js` (`/alpha/download/windows-x64`, `/alpha/download/windows-arm64`) |
+| Download | `README.md` (Mac Stable DMGs, Homebrew cask), `Config/ReleasePipeline.json` (`apple.stable.ios`, the public App Store listing id6758528955), `Docs/linux-packaging.md` and `landing-page/_worker.js` (`/linux/flatpak`), `Docs/windows-runtime-bundle.md` and `landing-page/_worker.js` (`/alpha/download/windows-x64`, `/alpha/download/windows-arm64`) |
 
 If `ModelCatalog.swift` or `TTSProtocol.swift` gains or loses a provider, update the provider chips to match.
 
@@ -57,7 +57,7 @@ These exist in the tree but are flagged off, unverified, or not user-reachable. 
 - A share extension or share-sheet audio import: no such target exists. The Shortcuts action *Transcribe Audio File* is the real path.
 - An Alpha release channel for Mac. `appcast.xml` and `appcast-arm64.xml` are architecture feeds, not quality channels.
 - Live provider credit or balance display. Onboarding shows static free-tier text; cost is estimated locally.
-- App Store availability and store badges. Verify before adding either.
+- Mac App Store availability: that build is retired. The iOS App Store link is verified; add Apple store badges only after checking their usage terms.
 - Android downloads until a public Android release artefact is published.
 - Mac to iPhone history sync: the two platforms use different CloudKit containers, so sync is within a platform family. *Send to Mac* is the cross-device path that genuinely works.
 

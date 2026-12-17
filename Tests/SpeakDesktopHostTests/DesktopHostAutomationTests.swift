@@ -165,7 +165,9 @@ final class DesktopHostAutomationTests: XCTestCase {
         let idleStop = await AutomationCommandDispatcher.response(to: .init(command: .stopDictation), host: controller)
         XCTAssertEqual(idleStop.error?.code, .notRecording)
     }
+}
 
+extension DesktopHostAutomationTests {
     func testLimitedHistory_MatchesWindowOrderForTiedTimestamps() async {
         let timestamp = Date()
         for _ in 0..<12 {

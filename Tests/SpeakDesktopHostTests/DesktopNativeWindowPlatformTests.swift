@@ -47,7 +47,9 @@ final class DesktopNativeWindowPlatformTests: XCTestCase {
             "History management could not be refreshed. Saved recordings remain on disk."
         ])
     }
+}
 
+extension DesktopNativeWindowPlatformTests {
     func testPaletteAndFilters_reportWindowRefusalsAndRejectNavigation() {
         let log = NativeWindowLog.shared
         XCTAssertTrue(NativeTestPlatform.showPalettePage(.history))

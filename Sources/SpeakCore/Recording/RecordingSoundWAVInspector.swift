@@ -56,7 +56,7 @@ public enum RecordingSoundWAVInspector {
 
     private static func ascii(_ bytes: [UInt8], _ offset: Int) -> String {
         guard offset + 4 <= bytes.count else { return "" }
-        return String(decoding: bytes[offset..<offset + 4], as: UTF8.self)
+        return String(bytes: bytes[offset..<offset + 4], encoding: .ascii) ?? ""
     }
 
     private static func littleEndian16(_ bytes: [UInt8], _ offset: Int) -> UInt16 {

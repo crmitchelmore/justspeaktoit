@@ -19,24 +19,28 @@ final class CustomRecordingSoundTests: XCTestCase {
     }
 
     func testValidate_RejectsEachLimitWithItsOwnError() {
-        let cases: [(CustomRecordingSoundFacts, CustomRecordingSoundHost, CustomRecordingSoundError)] = [
-            (.init(fileExtension: "mp3", byteCount: 1_000, duration: 0.5, channelCount: 1), .linux,
-             .unsupportedFormat(fileExtension: "mp3", host: .linux)),
-            (.init(fileExtension: "flac", byteCount: 1_000, duration: 0.5, channelCount: 1), .android,
-             .unsupportedFormat(fileExtension: "flac", host: .android)),
-            (.init(fileExtension: "wav", byteCount: 0, duration: 0.5, channelCount: 1), .windows, .empty),
-            (.init(fileExtension: "wav", byteCount: 1_048_577, duration: 0.5, channelCount: 1), .windows,
-             .tooLarge(byteCount: 1_048_577)),
-            (.init(fileExtension: "wav", byteCount: 1_000, duration: 0.01, channelCount: 1), .windows,
-             .tooShort(duration: 0.01)),
-            (.init(fileExtension: "wav", byteCount: 1_000, duration: 2.1, channelCount: 1), .windows,
-             .tooLong(duration: 2.1)),
-            (.init(fileExtension: "wav", byteCount: 1_000, duration: 0.5, channelCount: 6), .windows,
-             .unsupportedChannels(6))
+        struct Case {
+            let facts: CustomRecordingSoundFacts
+            let host: CustomRecordingSoundHost
+            let expected: CustomRecordingSoundError
+        }
+        func facts(_ ext: String, _ bytes: Int, _ duration: Double, _ channels: Int) -> CustomRecordingSoundFacts {
+            CustomRecordingSoundFacts(fileExtension: ext, byteCount: bytes, duration: duration, channelCount: channels)
+        }
+        let cases = [
+            Case(facts: facts("mp3", 1_000, 0.5, 1), host: .linux,
+                 expected: .unsupportedFormat(fileExtension: "mp3", host: .linux)),
+            Case(facts: facts("flac", 1_000, 0.5, 1), host: .android,
+                 expected: .unsupportedFormat(fileExtension: "flac", host: .android)),
+            Case(facts: facts("wav", 0, 0.5, 1), host: .windows, expected: .empty),
+            Case(facts: facts("wav", 1_048_577, 0.5, 1), host: .windows, expected: .tooLarge(byteCount: 1_048_577)),
+            Case(facts: facts("wav", 1_000, 0.01, 1), host: .windows, expected: .tooShort(duration: 0.01)),
+            Case(facts: facts("wav", 1_000, 2.1, 1), host: .windows, expected: .tooLong(duration: 2.1)),
+            Case(facts: facts("wav", 1_000, 0.5, 6), host: .windows, expected: .unsupportedChannels(6))
         ]
-        for (facts, host, expected) in cases {
-            XCTAssertThrowsError(try CustomRecordingSoundPolicy.validate(facts, host: host)) { error in
-                XCTAssertEqual(error as? CustomRecordingSoundError, expected)
+        for item in cases {
+            XCTAssertThrowsError(try CustomRecordingSoundPolicy.validate(item.facts, host: item.host)) { error in
+                XCTAssertEqual(error as? CustomRecordingSoundError, item.expected)
                 XCTAssertFalse(error.localizedDescription.isEmpty)
             }
         }

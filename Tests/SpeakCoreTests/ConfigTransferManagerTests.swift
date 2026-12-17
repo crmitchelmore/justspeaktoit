@@ -10,6 +10,21 @@ final class ConfigTransferManagerTests: XCTestCase {
     private let sut = ConfigTransferManager(pbkdf2Iterations: 1_000)
     private let code = "A1B2C3D4"
 
+    func testImportSummary_namesOnlyIncludedFieldsWithoutShowingValues() {
+        let payload = ConfigTransferPayload(
+            secrets: ["deepgram.apiKey": "private-key"],
+            settings: ["selectedModel": "private-model", ConfigTransferManager.transcriptionKeywordsKey: "private-word"]
+        )
+        let summary = ConfigTransferManager.importSummary(for: payload)
+        XCTAssertTrue(summary.contains("1 API key"))
+        XCTAssertTrue(summary.contains("live model"))
+        XCTAssertTrue(summary.contains("transcription keywords"))
+        XCTAssertFalse(summary.contains("private"))
+        XCTAssertFalse(summary.contains("deepgram"))
+        let keywords = ConfigTransferPayload(secrets: [:], settings: [ConfigTransferManager.transcriptionKeywordsKey: "x"])
+        XCTAssertEqual(ConfigTransferManager.importSummary(for: keywords), "Import transcription keywords?")
+    }
+
     // MARK: - Round-trip encrypt/decrypt
 
     func testSharedManager_roundtripsAtProductionCost() throws {

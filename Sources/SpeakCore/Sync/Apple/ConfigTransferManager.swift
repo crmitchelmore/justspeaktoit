@@ -74,6 +74,17 @@ public final class ConfigTransferManager: Sendable {
     /// Shared UserDefaults key for the user's transcription keywords.
     public static let transcriptionKeywordsKey = SharedApplicationPreferences.transcriptionKeywords.macOS.key
 
+    package static func importSummary(for payload: ConfigTransferPayload) -> String {
+        var fields: [String] = []
+        if !payload.secrets.isEmpty {
+            fields.append(payload.secrets.count == 1 ? "1 API key" : "\(payload.secrets.count) API keys")
+        }
+        if payload.settings["selectedModel"] != nil { fields.append("live model") }
+        if payload.settings[transcriptionKeywordsKey] != nil { fields.append("transcription keywords") }
+        guard !fields.isEmpty else { return "No supported settings or API keys were found." }
+        return "Import \(fields.formatted(.list(type: .and)))?"
+    }
+
     /// Collects the transferable secrets currently stored in `storage`,
     /// skipping identifiers that are missing or empty.
     ///

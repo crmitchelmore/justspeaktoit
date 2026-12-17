@@ -4,6 +4,42 @@ Azure uses the existing `azure.speech.apiKey` Keychain entry (`key:region`).
 No additional paid subscription, credit purchase or automatic top-up is enabled
 by this integration. Access to a model depends on the resource's tier and region.
 
+## Quick setup
+
+The user-facing guide is published at
+[justspeaktoit `/mai`](https://just-speak-to-it.thinkplay.chatgpt.site/mai)
+(`landing-page/mai.html`), and every platform's transcription model picker shows
+a **How to set up Azure and MAI** link when an Azure model is selected
+(`AzureSpeechSetupGuide` in SpeakCore). Keep the page and this section consistent.
+
+- **API key (every platform):** save `KEY:region` in **API Keys → Azure Speech
+  API Key**, add the resource endpoint for live input, then choose an Azure model
+  under Remote → Batch or Remote → Streaming. See [Settings](#settings).
+- **No resource keys (Mac only in the app):** run the
+  [local Entra proxy](#local-entra-proxy-batchlive-transcription-and-tts) with
+  `az login` and **Cognitive Services Speech User** (or **Cognitive Services
+  User**) on the resource, set the endpoint to `http://127.0.0.1:8765`, and save
+  `local-proxy/` plus the token file's contents as the key.
+
+The proxy is not bundled with the app. The guide downloads it from a pinned
+commit and checks its hash. `landing-page/build.test.js` fails when the script
+changes without a new hash, and, where the pinned commit is available (full
+clones such as `scripts/pre-pr`), when that commit's script differs from the
+hash. Bump both values here and in `landing-page/mai.html`:
+
+```bash
+curl -fsSL -o ~/.justspeaktoit/azure-speech-proxy.py \
+  https://raw.githubusercontent.com/crmitchelmore/justspeaktoit/e07701b1e1a229c65acd0bf158e1cc542caef191/scripts/azure-speech-proxy.py \
+  && echo "2cc07b9164e540c62f738679c93cf00cd22e709089b25f08b14c36d373b03136  $HOME/.justspeaktoit/azure-speech-proxy.py" | shasum -a 256 -c
+```
+
+Only start the downloaded proxy after this command succeeds.
+
+The page also has a copyable prompt that lets a coding agent (Copilot, Claude
+Code or Codex) do the sign-in, role check, download, hash check, start and
+credential copy, with `YOUR_SUBSCRIPTION_ID`, `YOUR_RESOURCE_GROUP` and
+`YOUR_RESOURCE` placeholders.
+
 ## Available paths
 
 | Path | API | Platform |

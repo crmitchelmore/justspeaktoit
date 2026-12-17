@@ -1,5 +1,6 @@
 package com.justspeaktoit.android.ui
 
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,6 +81,7 @@ import com.justspeaktoit.android.sendtomac.SendToMacState
 import com.justspeaktoit.android.settings.ApiKeyStatusFilter
 import com.justspeaktoit.android.settings.AppAppearance
 import com.justspeaktoit.android.settings.DictationProfile
+import com.justspeaktoit.android.settings.RecordingCue
 import com.justspeaktoit.android.settings.RecordingSoundSettings
 import com.justspeaktoit.android.settings.SettingsSearchEntry
 import com.justspeaktoit.android.settings.SettingsSearchIndex
@@ -131,6 +133,9 @@ class SettingsActions(
     val onRecordingSoundsChanged: (RecordingSoundSettings) -> Unit = {},
     val onAudioInputChanged: (String?) -> Unit = {},
     val onPreviewRecordingSound: () -> Unit = {},
+    val onPreviewRecordingCue: (RecordingCue) -> Unit = {},
+    val onImportCustomSound: (RecordingCue, Uri) -> Unit = { _, _ -> },
+    val onResetCustomSound: (RecordingCue) -> Unit = {},
     val onSilenceChanged: (SilenceSettings) -> Unit = {},
     val onHandsFreeChanged: (Boolean) -> Unit = {},
     val onKeyboardLiveCloudChanged: (Boolean) -> Unit = {},
@@ -176,6 +181,12 @@ class SettingsActions(
 data class AppearanceChoice(val appearance: AppAppearance = AppAppearance.System, val dynamicColor: Boolean = false)
 
 const val PRIVACY_POLICY_URL = "https://just-speak-to-it.thinkplay.chatgpt.site/privacy"
+
+/** The published Azure Speech and MAI setup guide; matches SpeakCore's `AzureSpeechSetupGuide.url`. */
+const val AZURE_SETUP_GUIDE_URL = "https://just-speak-to-it.thinkplay.chatgpt.site/mai"
+
+/** Azure batch and live transcription models, which get the setup guide link. */
+fun isAzureTranscriptionModel(catalogId: String): Boolean = catalogId.startsWith("azure/")
 
 private const val API_KEYS_ANCHOR = "android.apiKeys"
 
@@ -321,6 +332,7 @@ fun SettingsScreen(
                 }
             }
             OpenRouterTranscriptionRow(state, actions, discovery, anchor("android.cloudModel.openRouter"))
+            if (isAzureTranscriptionModel(state.cloudModel.catalogId)) AzureSetupGuideLink()
 
             if (state.localModels.names.isNotEmpty()) {
                 HorizontalDivider()
@@ -434,6 +446,10 @@ fun SettingsScreen(
                 state.recordingSounds,
                 onChange = actions.onRecordingSoundsChanged,
                 onPreview = actions.onPreviewRecordingSound,
+                custom = CustomSoundsState(state.customSounds, state.customSoundMessage),
+                onPreviewCue = actions.onPreviewRecordingCue,
+                onImportCustom = actions.onImportCustomSound,
+                onResetCustom = actions.onResetCustomSound,
                 modifier = anchor("android.recordingSounds"),
             )
 
@@ -874,4 +890,23 @@ private fun SectionTitle(@StringRes title: Int, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleMedium,
         modifier = modifier.semantics { heading() },
     )
+}
+
+/** Shown under the cloud models while an Azure model is selected. */
+@Composable
+private fun AzureSetupGuideLink() {
+    val uriHandler = LocalUriHandler.current
+    Column(modifier = Modifier.padding(start = 8.dp)) {
+        TextButton(
+            onClick = { uriHandler.openUri(AZURE_SETUP_GUIDE_URL) },
+            modifier = Modifier.testTag(AutomationIds.SETTINGS_AZURE_SETUP_GUIDE),
+        ) {
+            Text(stringResource(R.string.settings_azure_setup_guide_link))
+        }
+        Text(
+            stringResource(R.string.settings_azure_setup_guide_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

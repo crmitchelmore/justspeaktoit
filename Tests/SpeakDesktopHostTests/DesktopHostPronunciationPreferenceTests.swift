@@ -25,7 +25,7 @@ final class DesktopHostPronunciationPreferenceTests: XCTestCase {
             return XCTFail("Render acknowledgement was decoded as an edit.")
         }
         XCTAssertEqual(identity, id)
-        for action in [Int32(1), 2] {
+        for action in [Int32(1), 2, 7, 8, 9] {
             guard case .action(let decoded, let values, let identity) =
                 try DesktopHostConfigurationEditorEvent(action: action, values: ["file.json"]) else {
                 return XCTFail("File action was decoded as a render acknowledgement.")
@@ -36,7 +36,7 @@ final class DesktopHostPronunciationPreferenceTests: XCTestCase {
         }
         for (action, values) in [(Int32(6), [id, id]), (6, ["invalid"]), (0, entries + ["invalid"]),
                                  (0, entries + [id, id]), (3, entries + [id]), (1, ["file.json", id]),
-                                 (7, ["file.json"])] {
+                                 (7, []), (8, ["a.wav", "b.wav"]), (10, ["file.json"])] {
             XCTAssertThrowsError(try DesktopHostConfigurationEditorEvent(action: action, values: values))
         }
         var invalid = entries

@@ -27,6 +27,7 @@ import com.justspeaktoit.android.resources.SystemResourceHold
 import com.justspeaktoit.android.settings.AppAppearance
 import com.justspeaktoit.android.settings.AppPreferences
 import com.justspeaktoit.android.settings.DictationProfile
+import com.justspeaktoit.android.settings.RecordingCue
 import com.justspeaktoit.android.settings.RecordingSoundSettings
 import com.justspeaktoit.android.transfer.ConfigTransferState
 import java.util.Locale
@@ -128,6 +129,10 @@ data class DictationUiState(
     /** The active profile; its choices override the user's own for new sessions. */
     val profile: DictationProfile? = null,
     val recordingSounds: RecordingSoundSettings = RecordingSoundSettings(),
+    /** The user's own cue names by cue; a missing cue plays the profile's sound. Device-local. */
+    val customSounds: Map<RecordingCue, String> = emptyMap(),
+    /** The latest custom sound import or reset result, with whether it was refused. */
+    val customSoundMessage: Pair<String, Boolean>? = null,
     /** The microphone Cloud and Downloaded recordings use; null is the system default. */
     val audioInputId: String? = null,
     val audioInputs: List<AudioInput> = emptyList(),

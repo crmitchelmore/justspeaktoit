@@ -49,6 +49,8 @@ enum WindowsHostPlatform: DesktopNativeWindowPlatform, DesktopHostLocalModelPlat
         WindowsRecordingFeedbackLoader()
     }
 
+    package static var customRecordingSoundHost: CustomRecordingSoundHost { .windows }
+
     package static func update(_ status: String, transcript: String?, state: Int32) {
         WindowsNative.update(status, transcript: transcript, state: state)
     }

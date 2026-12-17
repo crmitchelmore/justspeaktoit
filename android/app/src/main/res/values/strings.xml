@@ -7,6 +7,8 @@
     <string name="mode_picker_label">Recognition</string>
     <string name="privacy_on_device">Audio stays on this phone. Works offline once the language is installed.</string>
     <string name="privacy_policy_link">Privacy policy</string>
+    <string name="settings_azure_setup_guide_link">How to set up Azure and MAI</string>
+    <string name="settings_azure_setup_guide_note">Paste your Azure resource key and region. If your subscription disables keys, a Mac can sign in with Entra through a local proxy. The guide includes commands and a coding-agent prompt.</string>
     <string name="privacy_speech_service">Uses your phone\'s speech service, which may send audio to its provider and needs a connection.</string>
     <string name="status_mode_requires_android12">On-device recognition needs Android 12 or newer.</string>
     <string name="status_mode_not_provided_on_device">This phone\'s speech service does not offer on-device recognition.</string>
@@ -404,6 +406,16 @@
     <string name="settings_sounds_volume">Volume</string>
     <string name="settings_sounds_volume_value">%1$d%%</string>
     <string name="settings_sounds_preview">Play sample</string>
+    <string name="settings_sounds_custom_title">Custom sounds</string>
+    <string name="settings_sounds_custom_start">Start</string>
+    <string name="settings_sounds_custom_stop">Stop</string>
+    <string name="settings_sounds_custom_value">Custom (%1$s)</string>
+    <string name="settings_sounds_custom_none">Profile sound</string>
+    <string name="settings_sounds_custom_choose">Choose</string>
+    <string name="settings_sounds_custom_choose_description">Choose custom %1$s sound</string>
+    <string name="settings_sounds_custom_play">Play %1$s sound</string>
+    <string name="settings_sounds_custom_reset">Reset</string>
+    <string name="settings_sounds_custom_reset_description">Reset %1$s sound to the profile sound</string>
     <string name="settings_microphone_title">Microphone</string>
     <string name="settings_microphone_note">Cloud and Downloaded recordings use this microphone. On-device and speech service dictation always use the system microphone.</string>
     <string name="settings_microphone_default">System default</string>

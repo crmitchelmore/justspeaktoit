@@ -239,6 +239,11 @@ final class SpeakerDiarizationTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(SpeechmaticsLiveClient.startRecognitionPayload(
             language: "en", accuracyModel: "enhanced", sampleRate: 16_000, diarize: true
         )).contains(#""diarization":"speaker""#))
+        XCTAssertFalse(LiveClientOptions().labelsSpeakers)
+        XCTAssertTrue(LiveClientOptions().labellingSpeakers(true).labelsSpeakers)
+    }
+
+    func testLiveTurns_keepOpeningPunctuationAndStayAuthoritative() {
         let opening: [String: Any] = ["results": [
             ["type": "punctuation", "attaches_to": "next", "alternatives": [["content": "¿"]]],
             ["type": "word", "alternatives": [["content": "Hola", "speaker": "S1"]]],
@@ -257,8 +262,6 @@ final class SpeakerDiarizationTests: XCTestCase {
         sticky.replaceProvisional(with: [.init(speaker: "0", text: " there")])
         XCTAssertEqual(sticky.snapshot().displayText, "Hello there")
         XCTAssertNil(LiveSpeakerTurns().snapshot().displayText)
-        XCTAssertFalse(LiveClientOptions().labelsSpeakers)
-        XCTAssertTrue(LiveClientOptions().labellingSpeakers(true).labelsSpeakers)
     }
 
     private static func item(raw: String?, polished: String?) -> ApplicationHistoryItem {

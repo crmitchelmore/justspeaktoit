@@ -13,8 +13,6 @@ import SpeakCore
 /// keyboard was aiming at — a physical press finishes it into that field
 /// (issue #1002).
 ///
-/// Returns `true` when the press was consumed by the keyboard session.
-///
 /// Every supported stop entry point must run this **before** its own generic
 /// stop: `StopTranscriptionRecordingIntent`, the Action Button toggle, the
 /// Control Center toggle's off position, and `StopDictationIntent`. Stopping
@@ -23,16 +21,24 @@ import SpeakCore
 /// the nonce-scoped handoff into the field the keyboard opened it for.
 @available(iOS 18, *)
 @MainActor
-func finishedKeyboardSessionIfActive() -> Bool {
-    switch KeyboardDeliveryPublisher.sessionRouting() {
-    case let .finishKeyboardSession(requestID):
-        return KeyboardInstantDictationCoordinator.shared.finishKeyboardSession(requestID: requestID)
-    case .keyboardSessionStarting:
-        // The keyboard has asked for a recording that has not begun. Racing
-        // its start-up would either double-start or silently drop it.
-        return true
-    case .proceed:
-        return false
+func keyboardStopOutcome() -> KeyboardStopOutcome {
+    KeyboardStopOutcome(KeyboardDeliveryPublisher.sessionRouting()) {
+        KeyboardInstantDictationCoordinator.shared.finishKeyboardSession(requestID: $0)
+    }
+}
+
+enum KeyboardStopOutcome {
+    case proceed, starting, finishing
+
+    init(_ decision: KeyboardSessionRouting.Decision, finish: (UUID) -> Bool) {
+        switch decision {
+        case let .finishKeyboardSession(requestID):
+            self = finish(requestID) ? .finishing : .proceed
+        case .keyboardSessionStarting:
+            self = .starting
+        case .proceed:
+            self = .proceed
+        }
     }
 }
 

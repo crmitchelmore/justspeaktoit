@@ -54,6 +54,8 @@ public final class SpeechmaticsLiveClient: FinalizingStreamingTranscriptionClien
     let schedule: Scheduler
     let stateQueue = LiveClientStateQueue(label: "SpeechmaticsLiveClient.state")
     var run: SpeechmaticsLiveRun
+    /// Confined to the state queue; see `labelsSpeakers`.
+    var speakerLabels = false
 
     /// The pre-start priming buffer the earlier client exposed. Audio handed
     /// over before `start` is parked here and, exactly as before, cleared when
@@ -312,7 +314,8 @@ extension SpeechmaticsLiveClient {
         accuracyModel: String,
         sampleRate: Int,
         systemLocaleIdentifier: String = Locale.current.identifier,
-        keywords: [String] = []
+        keywords: [String] = [],
+        diarize: Bool = false
     ) -> String? {
         var config: [String: Any] = [
             "language": SpeechmaticsRealtime.languageCode(
@@ -322,6 +325,7 @@ extension SpeechmaticsLiveClient {
         ]
         let terms = TranscriptionKeywordPolicy.bounded(keywords, count: 100, length: 100)
         if !terms.isEmpty { config["additional_vocab"] = terms.map { ["content": $0] } }
+        if diarize { config["diarization"] = "speaker" }
         let payload: [String: Any] = [
             "message": "StartRecognition",
             "audio_format": [

@@ -45,8 +45,17 @@ public enum SpeakerDiarization {
     ]
 
     /// Streaming models that label speakers in their live transcript.
+    /// Modulate labels speakers itself; Deepgram (v1, not Flux), Soniox and
+    /// Speechmatics do when a host sets `LiveClientOptions.labelsSpeakers`.
     public static let liveModelIDs: Set<String> = [
-        "modulate/velma-2-stt-streaming"
+        "modulate/velma-2-stt-streaming",
+        "deepgram/nova-3-streaming",
+        "deepgram/nova-2-streaming",
+        "soniox/stt-rt-v6-streaming",
+        "soniox/stt-rt-v5-streaming",
+        "soniox/stt-rt-v4-streaming",
+        "soniox/stt-rt-v3-streaming",
+        "speechmatics/enhanced-streaming"
     ]
 
     public static func supports(modelID: String) -> Bool {

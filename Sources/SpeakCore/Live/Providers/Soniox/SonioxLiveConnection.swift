@@ -78,6 +78,8 @@ extension SonioxLiveClient {
         if active.configWrite == .failed { fail(SonioxStreamingError.connectionFailed, active); return }
         active.accumulatedFinalText.append(frame.newFinalText)
         if !frame.newFinalText.isEmpty { active.finalVersion += 1 }
+        active.speakerTurns.append(final: frame.finalPieces)
+        active.speakerTurns.replaceProvisional(with: frame.nonFinalPieces)
         // Interims flow only while streaming. During a finish the whole
         // transcript is either returned by `finishAndWait` or delivered once as
         // a final by `settleFinish`, so nothing is doubled.

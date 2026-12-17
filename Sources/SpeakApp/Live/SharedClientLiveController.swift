@@ -81,7 +81,10 @@ final class SharedClientLiveController: NSObject, LiveTranscriptionController, E
       throw LiveTranscriptionClientError.unknownModel(currentModel ?? "")
     }
 
-    let options = appSettings.liveClientOptions
+    // F56: a system-audio feed asks streaming models that can tell speakers apart for turns.
+    let options = appSettings.liveClientOptions.labellingSpeakers(
+      externalAudioFeed != nil && appSettings.identifySpeakersInSystemAudioEnabled
+    )
     let language = currentLanguage
     let client = try await makeClient(
       route: route, keyIdentifier: keyIdentifier, language: language, options: options

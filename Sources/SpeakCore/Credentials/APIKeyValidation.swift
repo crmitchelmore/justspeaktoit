@@ -5,10 +5,10 @@ import FoundationNetworking
 
 /// Describes a check without keeping a copy of the key. Only loopback studios
 /// can make a connection probe without either kind of credential.
-package enum APIKeyTestTarget: Equatable, Sendable {
+public enum APIKeyTestTarget: Equatable, Sendable {
     case entered, saved, connection
 
-    package init(typed: String, studio: VoiceStudioConfiguration? = nil, hasSavedKey: Bool = false) {
+    public init(typed: String, studio: VoiceStudioConfiguration? = nil, hasSavedKey: Bool = false) {
         if !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             self = .entered
         } else if !hasSavedKey, let studio,
@@ -21,7 +21,7 @@ package enum APIKeyTestTarget: Equatable, Sendable {
         }
     }
 
-    package var title: String {
+    public var title: String {
         switch self {
         case .entered: "Test entered key"
         case .saved: "Test saved key"
@@ -29,7 +29,7 @@ package enum APIKeyTestTarget: Equatable, Sendable {
         }
     }
 
-    package func result(_ message: String) -> String {
+    public func result(_ message: String) -> String {
         switch self {
         case .entered: "Entered key (not saved): \(message)"
         case .saved: "Saved key: \(message)"

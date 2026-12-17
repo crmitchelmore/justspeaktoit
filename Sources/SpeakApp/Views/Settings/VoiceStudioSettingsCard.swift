@@ -225,7 +225,6 @@ struct VoiceStudioSettingsCard: View, AppSettingsBindingProviding {
       }
     }
   }
-
 }
 
 extension VoiceStudioSettingsCard {

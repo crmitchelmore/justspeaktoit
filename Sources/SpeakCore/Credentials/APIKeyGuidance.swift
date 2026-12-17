@@ -200,10 +200,10 @@ public enum APIKeyGuidance {
     static let replacementAdvice = "Replacing a key: \(replacementSteps) Speak keeps the new key under the same "
         + "name, so your models, prompts and voices stay selected."
 
-    package static let removalGuide = "\(removalNotice) For replacement steps, see “\(disclosureTitle)”."
+    public static let removalGuide = "\(removalNotice) For replacement steps, see “\(disclosureTitle)”."
 
     /// Editors without the full disclosure show the steps in place.
-    package static let removalAdvice = "\(removalNotice) Replacing it? \(replacementSteps)"
+    public static let removalAdvice = "\(removalNotice) Replacing it? \(replacementSteps)"
 
     public static func guide(for identifier: String) -> APIKeyProviderGuide? {
         guides.first { $0.identifiers.contains(identifier) }

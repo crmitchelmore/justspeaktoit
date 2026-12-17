@@ -27,7 +27,7 @@ func keyboardStopOutcome() -> KeyboardStopOutcome {
     }
 }
 
-enum KeyboardStopOutcome {
+enum KeyboardStopOutcome: Equatable {
     case proceed, starting, finishing
 
     init(_ decision: KeyboardSessionRouting.Decision, finish: (UUID) -> Bool) {

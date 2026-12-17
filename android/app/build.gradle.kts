@@ -310,6 +310,9 @@ abstract class GenerateCloudCatalog : DefaultTask() {
             |${liveModels.trimEnd('\n')}
             |    )
             |
+            |    val speakerHistoryModelIds = ${strings(json["speakerHistoryModelIds"])}.toSet()
+            |    val legacySpeakerHistoryPrefixes = ${strings(json["legacySpeakerHistoryPrefixes"])}
+            |
             |    val cleanupModels: List<CleanupModelSpec> = listOf(
             |${cleanupModels.trimEnd('\n')}
             |    )

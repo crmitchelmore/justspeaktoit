@@ -76,21 +76,12 @@ object SpeakerTranscript {
         }
     }
 
-    /** Whether [catalogId]'s Android batch route returns `Speaker N:` turns for an imported file. */
+    /** History only: synced speakers can come from models Android cannot request. */
     fun labelsSpeakers(catalogId: String?): Boolean {
         val id = catalogId ?: return false
-        return id in SPEAKER_MODELS || SPEAKER_PROVIDERS.any { id.startsWith(it) && !id.endsWith("-streaming") }
+        return id in GeneratedCloudCatalog.speakerHistoryModelIds ||
+            (!id.endsWith("-streaming") && GeneratedCloudCatalog.legacySpeakerHistoryPrefixes.any { id.startsWith(it) })
     }
-
-    // Android's own diarizing routes plus models other platforms label with, whose entries arrive by sync.
-    private val SPEAKER_PROVIDERS = listOf(
-        "deepgram/", "assemblyai/", "elevenlabs/", "speechmatics/", "gladia/", "azure/", "revai/",
-    )
-    private val SPEAKER_MODELS = setOf(
-        "mistral/voxtral-mini-transcribe-3-0", "mistral/voxtral-small-transcribe-3-0", "modulate/velma-2-stt-batch",
-        "soniox/stt-async-v6", "google/gemini-3.5-transcribe", "openai/gpt-4o-transcribe-diarize",
-        "xai/speech-to-text", "mistral/voxtral-mini-latest", "modulate/velma-2-stt-streaming",
-    )
 
     fun isProviderLabel(label: String): Boolean =
         label.startsWith("Speaker ") && label.length > "Speaker ".length &&

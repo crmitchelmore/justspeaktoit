@@ -196,6 +196,10 @@ extension CloudCatalogAndroidExport {
         let providers: [Provider]
         let transcriptionModels: [Model]
         let liveTranscriptionModels: [LiveModel]
+        /// History can arrive from any host, including models Android cannot request.
+        let speakerHistoryModelIds: [String]
+        /// Older Android History accepted any non-streaming ID under these prefixes.
+        let legacySpeakerHistoryPrefixes: [String]
         let cleanup: Cleanup
         let cleanupModels: [CleanupModel]
         /// Removed cleanup selections and the offered model each now uses.
@@ -217,6 +221,10 @@ extension CloudCatalogAndroidExport {
             providers: providers,
             transcriptionModels: transcriptionModels.map(exported),
             liveTranscriptionModels: liveTranscriptionModels.compactMap(exportedLive),
+            speakerHistoryModelIds: SpeakerDiarization.batchModelIDs.union(SpeakerDiarization.liveModelIDs).sorted(),
+            legacySpeakerHistoryPrefixes: [
+                "assemblyai/", "azure/", "deepgram/", "elevenlabs/", "gladia/", "revai/", "speechmatics/"
+            ],
             cleanup: Cleanup(
                 provider: OpenRouterService.providerID,
                 model: ModelCatalog.defaultPostProcessingModel,

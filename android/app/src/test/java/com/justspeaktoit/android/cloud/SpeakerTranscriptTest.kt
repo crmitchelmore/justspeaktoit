@@ -1,6 +1,7 @@
 package com.justspeaktoit.android.cloud
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,13 +31,27 @@ class SpeakerTranscriptTest {
     }
 
     @Test
+    fun testHistory_preservesLegacyMatchesButNotUnrecognisedStreams() {
+        val legacy = listOf(
+            "assemblyai/universal-3-pro", "azure/mai-transcribe-1.5", "deepgram/nova-2",
+            "elevenlabs/scribe_v1", "gladia/legacy", "revai/legacy", "speechmatics/legacy",
+            "mistral/voxtral-mini-latest", "mistral/voxtral-mini-transcribe-3-0", "mistral/voxtral-small-transcribe-3-0",
+            "modulate/velma-2-stt-batch", "modulate/velma-2-stt-streaming", "soniox/stt-async-v6",
+            "google/gemini-3.5-transcribe", "openai/gpt-4o-transcribe-diarize", "xai/speech-to-text",
+        )
+        legacy.forEach { assertTrue(it, SpeakerTranscript.labelsSpeakers(it)) }
+        assertTrue(SpeakerTranscript.labelsSpeakers("deepgram/nova-3-streaming"))
+        assertFalse(SpeakerTranscript.labelsSpeakers("deepgram/flux-streaming"))
+        assertFalse(SpeakerTranscript.labelsSpeakers("openai/gpt-4o-transcribe"))
+        assertFalse(SpeakerTranscript.labelsSpeakers(null))
+    }
+
+    @Test
     fun testKeepingTurns_restoresLabelsOrFallsBackToRaw() {
         val raw = "Speaker 1: hello there\nSpeaker 2: hi"
         assertEquals("Speaker 1: Hello there.\nSpeaker 2: Hi.", SpeakerTranscript.keepingTurns(raw, "Hello there.\nHi."))
         assertEquals(raw, SpeakerTranscript.keepingTurns(raw, "Hello there. Hi."))
         assertEquals(raw, SpeakerTranscript.keepingTurns(raw, "Speaker 2: Hi.\nSpeaker 1: Hello there."))
-        assertTrue(SpeakerTranscript.labelsSpeakers("deepgram/nova-3"))
-        assertTrue(!SpeakerTranscript.labelsSpeakers("openai/gpt-4o-transcribe"))
         assertEquals("Just words.", SpeakerTranscript.keepingTurns("just words", "Just words."))
         assertTrue(CleanupPolicy.userMessage(raw).contains(GeneratedCloudCatalog.CLEANUP_SPEAKER_TURNS_RULE))
     }

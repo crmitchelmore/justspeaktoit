@@ -33,6 +33,17 @@ class CloudCatalogParityTest {
     }
 
     @Test
+    fun testSpeakerHistory_matchesExportWithoutAddingRequestRoutes() {
+        val models = asset.getJSONArray("speakerHistoryModelIds")
+        val ids = (0 until models.length()).map(models::getString).toSet()
+        assertEquals(ids, GeneratedCloudCatalog.speakerHistoryModelIds)
+        ids.forEach { assertTrue(it, SpeakerTranscript.labelsSpeakers(it)) }
+        val synced = "soniox/stt-rt-v3-streaming"
+        assertTrue(SpeakerTranscript.labelsSpeakers(synced))
+        assertTrue(CloudCatalog.transcriptionModels.none { it.catalogId == synced })
+    }
+
+    @Test
     fun testEveryTransport_belongsToAGeneratedProvider() {
         assertEquals(
             "a CloudProvider transport with no catalogue provider is dead code",

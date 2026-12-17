@@ -47,10 +47,10 @@ extension DesktopConfiguration {
         all += ShellPreference.fields
         all += DesktopTelemetryConsent.fields
         all += SonioxVoicePreference.fields
+        all += [Self.speakerLabelsField]
         all += CaptureDeliveryPreference.fields
         all += LivePolishPreference.fields
         all += Self.modulateFields
-        all += [Self.speakerLabelsField]
         return all
     }()
 

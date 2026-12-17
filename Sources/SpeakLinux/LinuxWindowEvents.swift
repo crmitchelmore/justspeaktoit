@@ -148,7 +148,6 @@ private func linuxHistoryManagementEvent(
         let controller = holder.controller
         holder.enqueueSettings { await controller.beginHistoryDeletion(value, deleteAudio: slot == 1) }
     case .historyLoadMore: Task { await holder.controller.loadMoreHistory() }
-    case .historyRenameSpeaker: Task { await holder.controller.renameSpeaker(value) }
     case .recordingsFolder: Task { await holder.controller.revealRecordingsDirectory() }
     case .audioCleanup:
         holder.enqueueSettings { await holder.controller.beginAudioCleanupConfirmation() }
@@ -179,6 +178,7 @@ private func linuxHistoryEvent(
             Task { await controller.exportHistory(text: text, variant: variant, path: value) }
         } catch { LinuxHostPlatform.update(error.localizedDescription) }
     case .openHistoryAudio: Task { await controller.openHistoryAudio(value) }
+    case .historyRenameSpeaker: Task { await controller.renameSpeaker(value) }
     case .searchHistory: holder.search(value)
     case .transcriptVersion:
         holder.selectVersion(slot == 1 ? .original : .processed, identifier: value)

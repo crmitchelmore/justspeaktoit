@@ -98,6 +98,10 @@ internal fun Float.decimal(): Double = toString().toDouble()
 class AppPreferences(context: Context) : DictationPreferences {
     private val prefs = context.applicationContext.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
+    var hideAppPreviews: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_APP_PREVIEWS, false)
+        set(value) = prefs.edit { putBoolean(KEY_HIDE_APP_PREVIEWS, value) }
+
     override var chosenMode: RecognitionMode?
         get() {
             val name = prefs.getString(KEY_MODE, null) ?: return null
@@ -286,6 +290,7 @@ class AppPreferences(context: Context) : DictationPreferences {
 
     companion object {
         const val FILE_NAME = "jsti_prefs"
+        private const val KEY_HIDE_APP_PREVIEWS = "hideAppPreviews"
 
         /** Product analytics consent (`telemetry.AnalyticsConsent`); absent means not asked, so off. */
         const val KEY_ANALYTICS_CONSENT = "analyticsConsent"

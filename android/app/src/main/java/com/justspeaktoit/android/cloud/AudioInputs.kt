@@ -12,6 +12,18 @@ import androidx.annotation.RequiresApi
 
 enum class AudioInputKind { BuiltIn, Wired, Usb, Bluetooth }
 
+/** A one-shot reading of the active AudioRecord, never the available-device list. */
+data class ObservedMicrophone(val name: String?, val mismatch: Boolean) {
+    companion object {
+        fun read(record: AudioRecord, preferredId: String?): ObservedMicrophone = runCatching {
+            val device = record.routedDevice ?: return@runCatching ObservedMicrophone(null, false)
+            val product = device.productName.toString()
+            val id = AudioInput.id(device.type, device.address, product)
+            ObservedMicrophone(product.trim().ifEmpty { null }, preferredId != null && id != preferredId)
+        }.getOrElse { ObservedMicrophone(null, false) }
+    }
+}
+
 /**
  * A microphone the device offers. [id] is built from the device's type, address and product name, so
  * it survives reconnecting the device (Android's own device ids change on every connection).

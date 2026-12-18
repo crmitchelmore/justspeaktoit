@@ -30,6 +30,7 @@ class SettingsSearchTest {
 
     @Test
     fun keywordsSynonymsAndInflectionsFindIntent() {
+        assertEquals("android.hideAppPreviews", index.search("app switcher").first().entry.id)
         assertEquals("android.keepAudio", index.search("keep audio").first().entry.id)
         assertEquals("android.keepAudio", index.search("discard recording").first().entry.id)
         assertEquals("android.keepAudio", index.search("cancelled").first().entry.id)

@@ -14,8 +14,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 
 /** Where one downloadable model stands on this phone. */
@@ -38,6 +41,7 @@ data class LocalModelItem<out M : PinnedModel>(
     val model: M,
     val state: ModelInstallState,
     val fitsDevice: Boolean = true,
+    val partialModifiedMillis: Long? = null,
 ) {
     val usable: Boolean get() = fitsDevice && state == ModelInstallState.Installed
 }
@@ -158,7 +162,9 @@ class LocalModelManager<M : PinnedModel>(
     /** Reads which models are on disk, off the main thread. */
     fun refresh(): Job = scope.launch {
         val read = synchronized(publishLock) { versions.toMap() }
-        val disk = withContext(io) { catalog.associate { it.catalogId to diskState(it) } }
+        val disk = withContext(io) {
+            catalog.associate { it.catalogId to (diskState(it) to partialModified(it)) }
+        }
         synchronized(publishLock) {
             // A download under way keeps the state it is reporting, and a state published since the disk
             // was read (a download that finished meanwhile, say) is newer than what was read.
@@ -166,11 +172,12 @@ class LocalModelManager<M : PinnedModel>(
                 val id = item.model.catalogId
                 jobs[id]?.isActive == true || versions[id] != read[id]
             }.associateBy { it.model.catalogId }
-            val states = disk + kept.mapValues { it.value.state }
+            val states = disk.mapValues { it.value.first } + kept.mapValues { it.value.state }
             val installed = states.filterValues { it == ModelInstallState.Installed }.keys
             _models.value = PinnedModels.offered(catalog, totalMemoryBytes, installed).map { model ->
                 kept[model.catalogId] ?: LocalModelItem(
                     model, states.getValue(model.catalogId), model.fitsDevice(totalMemoryBytes),
+                    disk.getValue(model.catalogId).second,
                 )
             }
         }
@@ -206,18 +213,21 @@ class LocalModelManager<M : PinnedModel>(
                     val context = currentCoroutineContext()
                     publishWhileActive(context, id, ModelInstallState.Downloading(store.partialBytes(model)))
                     var reported = 0L
-                    downloader.download(
-                        model,
-                        store,
-                        progress = { bytes ->
-                            if (bytes - reported >= PROGRESS_STEP_BYTES || bytes == model.bytes) {
-                                reported = bytes
-                                publishWhileActive(context, id, ModelInstallState.Downloading(bytes))
-                            }
-                        },
-                        cancelled = { !context.isActive },
-                    )
+                    fileLock(model).withLock {
+                        downloader.download(
+                            model,
+                            store,
+                            progress = { bytes ->
+                                if (bytes - reported >= PROGRESS_STEP_BYTES || bytes == model.bytes) {
+                                    reported = bytes
+                                    publishWhileActive(context, id, ModelInstallState.Downloading(bytes))
+                                }
+                            },
+                            cancelled = { !context.isActive },
+                        )
+                    }
                 }
+                val modified = if (failure == null) null else withContext(io) { partialModified(model) }
                 set(
                     id,
                     when (failure) {
@@ -225,6 +235,7 @@ class LocalModelManager<M : PinnedModel>(
                         DownloadFailure.Cancelled -> ModelInstallState.NotDownloaded(store.partialBytes(model))
                         else -> ModelInstallState.Failed(failure, store.partialBytes(model))
                     },
+                    modified,
                 )
             } catch (e: CancellationException) {
                 withContext(NonCancellable) {
@@ -233,9 +244,9 @@ class LocalModelManager<M : PinnedModel>(
                     previous?.join()
                     // The blocking read has settled now, so report what it left on disk, unless a new
                     // download or Remove has taken this model over.
-                    val partial = withContext(io) { store.partialBytes(model) }
+                    val (partial, modified) = withContext(io) { store.partialBytes(model) to partialModified(model) }
                     synchronized(publishLock) {
-                        if (jobs[id] === self) set(id, ModelInstallState.NotDownloaded(partial))
+                        if (jobs[id] === self) set(id, ModelInstallState.NotDownloaded(partial), modified)
                     }
                 }
                 throw e
@@ -256,6 +267,32 @@ class LocalModelManager<M : PinnedModel>(
         }
     }
 
+    /** A paused-row action cannot stop a resumed download or remove installed weights. */
+    fun discardPartial(id: String): Job? {
+        val model = find(id) ?: return null
+        val previous = synchronized(publishLock) {
+            if (jobs[id]?.isActive == true) return null
+            tails[id]
+        }
+        val discard = scope.launch {
+            withContext(NonCancellable) { previous?.join() }
+            withContext(io) {
+                val lock = fileLock(model)
+                if (lock.tryLock()) {
+                    try {
+                        val part = store.partial(model)
+                        if (part.isFile) part.delete()
+                    } finally {
+                        lock.unlock()
+                    }
+                }
+            }
+            refresh().join()
+        }
+        synchronized(publishLock) { tails[id] = discard }
+        return discard
+    }
+
     /** Stops any download and deletes the model and its partial file. */
     fun remove(id: String): Job? {
         val model = find(id) ?: return null
@@ -264,7 +301,7 @@ class LocalModelManager<M : PinnedModel>(
         // Queued like a download, so a download started meanwhile waits and is not deleted by this removal.
         val removal = scope.launch {
             withContext(NonCancellable) { previous?.join() }
-            withContext(io) { store.remove(model) }
+            withContext(io) { fileLock(model).withLock { store.remove(model) } }
             refresh().join()
         }
         synchronized(publishLock) { tails[id] = removal }
@@ -280,12 +317,21 @@ class LocalModelManager<M : PinnedModel>(
         synchronized(publishLock) { if (context.isActive) set(id, state) }
     }
 
-    private fun set(id: String, state: ModelInstallState) = synchronized(publishLock) {
+    private fun partialModified(model: M): Long? = store.partial(model).lastModified().takeIf { it > 0 }
+
+    private fun fileLock(model: M): Mutex = fileLocks.getOrPut(store.partial(model)) { Mutex() }
+
+    private fun set(id: String, state: ModelInstallState, modified: Long? = null) = synchronized(publishLock) {
         versions[id] = (versions[id] ?: 0L) + 1
-        _models.update { items -> items.map { if (it.model.catalogId == id) it.copy(state = state) else it } }
+        _models.update { items ->
+            items.map { if (it.model.catalogId == id) it.copy(state = state, partialModifiedMillis = modified) else it }
+        }
     }
 
     private companion object {
+        // An old activity's blocking transfer can outlive its ViewModel. Share leases for the pinned files.
+        val fileLocks = ConcurrentHashMap<File, Mutex>()
+
         /** Progress is published about every megabyte, not for every read. */
         const val PROGRESS_STEP_BYTES = 1L shl 20
     }

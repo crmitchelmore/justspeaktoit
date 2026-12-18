@@ -35,6 +35,7 @@ data class HistorySyncStatus(
     val syncing: Boolean = false,
     val lastSuccessfulSyncMs: Long? = null,
     val problem: HistorySyncProblem? = null,
+    val destination: String? = null,
 )
 
 class HistorySyncProblemException(val problem: HistorySyncProblem) : Exception(problem.name)
@@ -57,6 +58,7 @@ class HistorySyncService(
 ) {
     private val _status = MutableStateFlow(
         HistorySyncStatus(
+            destination = client?.destination,
             availability = when (unavailable) {
                 null -> if (client == null) HistorySyncAvailability.MissingToken else HistorySyncAvailability.Available
                 CloudKitUnavailable.MissingToken -> HistorySyncAvailability.MissingToken
@@ -65,6 +67,15 @@ class HistorySyncService(
         ),
     )
     val status: StateFlow<HistorySyncStatus> = _status.asStateFlow()
+
+    suspend fun resumePreview(): HistorySyncPreview? = withContext(io) {
+        try {
+            store.resumePreview()
+        } catch (e: IOException) {
+            _status.update { it.copy(problem = HistorySyncProblem.Storage) }
+            null
+        }
+    }
 
     private val guard = Any()
     private var syncing = false

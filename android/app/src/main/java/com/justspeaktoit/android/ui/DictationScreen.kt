@@ -31,7 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.justspeaktoit.android.R
 import com.justspeaktoit.android.cloud.AudioInputChoice
+import com.justspeaktoit.android.cloud.GeneratedCloudCatalog
+import com.justspeaktoit.android.dictation.DictationFailure
 import com.justspeaktoit.android.dictation.DictationUiState
+import com.justspeaktoit.android.dictation.DictationState
 import com.justspeaktoit.android.dictation.RecognitionMode
 import com.justspeaktoit.android.dictation.recordsAudio
 import kotlinx.coroutines.flow.StateFlow
@@ -124,25 +127,59 @@ private fun DictationTopBar(sessionActive: Boolean, actions: DictationActions) {
 
 @Composable
 private fun SharedAudioDialog(state: DictationUiState, actions: DictationActions) {
+    val offer = state.sharedAudio ?: return
+    val preview = offer.preview
+    val error = offer.error ?: preview?.failure
+    val model = state.sessionCloudModel
     AlertDialog(
         onDismissRequest = actions.onDismissSharedAudio,
         title = { Text(stringResource(R.string.shared_audio_title)) },
         text = {
-            Text(
-                stringResource(
-                    R.string.shared_audio_body,
-                    state.sessionCloudModel.provider.displayName,
-                    state.sessionCloudModel.displayName,
-                ),
-            )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.shared_audio_body, model.provider.displayName, model.displayName))
+                if (preview != null) {
+                    val unknown = stringResource(R.string.shared_unknown)
+                    Text(stringResource(
+                        R.string.shared_audio_details,
+                        preview.durationUs?.let { stringResource(R.string.shared_seconds, it / 1_000_000.0) } ?: unknown,
+                        preview.channels?.toString() ?: unknown, preview.format.extension.uppercase(), preview.codec ?: unknown,
+                    ))
+                    Text(stringResource(if (preview.decoderAvailable) R.string.shared_decoder else R.string.shared_decoder_unknown))
+                    if (error == null) Text(stringResource(R.string.shared_upload_format))
+                    Text(stringResource(
+                        R.string.shared_audio_price, preview.estimate(model.catalogId) ?: unknown,
+                        GeneratedCloudCatalog.IMPORT_PRICE_REVIEWED,
+                    ))
+                    if (state.sessionCleanupEnabled) {
+                        val cloud = state.sessionCleanupModel.provider?.takeIf { state.sessionLocalCleanupModelId == null }
+                        if (cloud != null) Text(stringResource(R.string.shared_cleanup_price, cloud.displayName))
+                    }
+                } else if (error == null) {
+                    Text(stringResource(R.string.shared_inspecting))
+                }
+                if (error != null) {
+                    val message = when {
+                        error == DictationFailure.Audio -> R.string.shared_unreadable
+                        error == DictationFailure.UnsupportedAudio && model.requiresPCM16WAV -> R.string.shared_pcm_required
+                        error == DictationFailure.UnsupportedAudio && preview != null -> R.string.shared_format_rejected
+                        else -> error.message()
+                    }
+                    Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+                }
+            }
         },
         confirmButton = {
-            TextButton(onClick = actions.onConfirmSharedAudio) {
+            TextButton(
+                onClick = actions.onConfirmSharedAudio, enabled = preview != null && error == null,
+                modifier = Modifier.testTag("sharedAudio.transcribe"),
+            ) {
                 Text(stringResource(R.string.action_transcribe))
             }
         },
         dismissButton = {
-            TextButton(onClick = actions.onDismissSharedAudio) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = actions.onDismissSharedAudio, modifier = Modifier.testTag("sharedAudio.cancel")) {
+                Text(stringResource(R.string.action_cancel))
+            }
         },
     )
 }
@@ -150,12 +187,25 @@ private fun SharedAudioDialog(state: DictationUiState, actions: DictationActions
 /** Says when a recording will use the system default because the chosen microphone is gone. */
 @Composable
 private fun MicrophoneFallbackNotice(state: DictationUiState) {
-    if (state.displayedMode?.recordsAudio != true || state.audioInputChoice !is AudioInputChoice.Unavailable) return
+    val fallback = state.displayedMode?.recordsAudio == true && state.audioInputChoice is AudioInputChoice.Unavailable
+    if (!fallback && state.dictation !is DictationState.Listening) return
+    val input = state.initialInput
+    val label = when {
+        fallback -> stringResource(R.string.microphone_unavailable)
+        input?.name == null -> stringResource(R.string.microphone_route_unknown)
+        input.mismatch -> stringResource(R.string.microphone_route_mismatch, input.name)
+        else -> stringResource(R.string.microphone_route_observed, input.name)
+    }
+    val tag = if (fallback) AutomationIds.DICTATION_MICROPHONE_FALLBACK else AutomationIds.DICTATION_MICROPHONE_OBSERVED
     Text(
-        stringResource(R.string.microphone_unavailable),
-        color = MaterialTheme.colorScheme.error,
+        label,
+        color = if (fallback || input?.mismatch == true) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
         modifier = Modifier
-            .testTag(AutomationIds.DICTATION_MICROPHONE_FALLBACK)
+            .testTag(tag)
             .semantics { liveRegion = LiveRegionMode.Polite },
     )
 }

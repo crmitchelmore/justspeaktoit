@@ -1,5 +1,6 @@
 package com.justspeaktoit.android.ui
 
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import com.justspeaktoit.android.local.LocalModelsState
 import com.justspeaktoit.android.local.ModelInstallState
 import com.justspeaktoit.android.local.PinnedModel
 import com.justspeaktoit.android.local.WhisperModel
+import com.justspeaktoit.android.settings.DictationProfile
 
 /**
  * Downloaded transcription models: size, download state and progress, and Download, Cancel, Remove and Use.
@@ -71,6 +73,7 @@ internal fun DownloadedModelsSection(local: LocalModelsState, sessionActive: Boo
         download = actions.onDownloadLocalModel,
         cancel = actions.onCancelModelDownload,
         remove = actions.onRemoveLocalModel,
+        discard = actions.onDiscardLocalPartial,
     )
     local.models.forEach { item ->
         DownloadedModelRow(item, selected = item.model.catalogId == local.selectedId, sessionActive, rowActions)
@@ -90,6 +93,7 @@ internal fun DownloadedCleanupSection(
     sessionActive: Boolean,
     otherLabel: String,
     actions: SettingsActions,
+    profiles: List<DictationProfile> = emptyList(),
 ) {
     Text(stringResource(R.string.settings_downloaded_cleanup_note), style = MaterialTheme.typography.bodyMedium)
     if (!local.runtimeAvailable) {
@@ -107,9 +111,13 @@ internal fun DownloadedCleanupSection(
         download = actions.onDownloadCleanupModel,
         cancel = actions.onCancelCleanupModelDownload,
         remove = actions.onRemoveCleanupModel,
+        discard = actions.onDiscardCleanupPartial,
     )
     local.models.forEach { item ->
-        DownloadedModelRow(item, selected = item.model.catalogId == local.selectedId, sessionActive, rowActions)
+        val profilesUsingModel = profiles.filter {
+            it.downloadedCleanupModelId(local.names.keys) == item.model.catalogId
+        }.map { it.name }
+        DownloadedModelRow(item, item.model.catalogId == local.selectedId, sessionActive, rowActions, profilesUsingModel)
     }
     val selected = local.selectedId ?: return
     if (cleanupEnabled && !local.ready) {
@@ -203,6 +211,7 @@ internal class DownloadedModelActions(
     val download: (String) -> Unit,
     val cancel: (String) -> Unit,
     val remove: (String) -> Unit,
+    val discard: (String) -> Unit,
 )
 
 /**
@@ -215,6 +224,7 @@ internal fun DownloadedModelRow(
     selected: Boolean,
     sessionActive: Boolean,
     actions: DownloadedModelActions,
+    profileNames: List<String> = emptyList(),
 ) {
     val context = LocalContext.current
     val id = item.model.catalogId
@@ -260,6 +270,27 @@ internal fun DownloadedModelRow(
                 .testTag(AutomationIds.downloadedModelState(id))
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
+        if (installed) {
+            Text(
+                stringResource(R.string.settings_downloaded_model_bytes, item.model.bytes),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (selected) Text(stringResource(R.string.settings_downloaded_model_replace))
+            if (profileNames.isNotEmpty()) {
+                Text(stringResource(R.string.settings_downloaded_model_profiles, profileNames.joinToString()))
+            }
+        }
+        if (state.partialBytes() > 0) {
+            Text(
+                stringResource(
+                    R.string.settings_downloaded_partial_details,
+                    state.partialBytes(),
+                    item.partialModifiedMillis?.let { DateUtils.getRelativeTimeSpanString(it) }
+                        ?: stringResource(R.string.settings_downloaded_age_unknown),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         if (state is ModelInstallState.Downloading && item.model.bytes > 0) {
             LinearProgressIndicator(
                 progress = { (state.bytes.toFloat() / item.model.bytes).coerceIn(0f, 1f) },
@@ -280,10 +311,10 @@ internal fun DownloadedModelRow(
             }
             if (installed || state.partialBytes() > 0) {
                 TextButton(
-                    onClick = { actions.remove(id) },
+                    onClick = { if (installed) actions.remove(id) else actions.discard(id) },
                     enabled = !(selected && sessionActive),
                     modifier = Modifier.testTag(AutomationIds.downloadedModelRemove(id)),
-                ) { Text(stringResource(R.string.action_remove)) }
+                ) { Text(stringResource(if (installed) R.string.action_remove else R.string.action_discard_partial)) }
             }
         }
     }

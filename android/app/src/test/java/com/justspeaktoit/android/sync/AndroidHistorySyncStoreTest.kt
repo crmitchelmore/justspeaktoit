@@ -74,6 +74,24 @@ class AndroidHistorySyncStoreTest {
     }
 
     @Test
+    fun previewDoesNotBindOrOfferRecordsAndRespectsTheLastAccount() = runBlocking {
+        val entries = MemoryEntries(listOf(local()))
+        val file = MemoryFile()
+        val store = store(entries, file)
+        assertEquals(HistorySyncPreview(1, 0, 1_000_000, 1_000_000), store.resumePreview())
+        assertNull(file.text)
+        store.signIn()
+        store.didAcknowledge(setOf(id))
+        assertEquals(0, store.resumePreview().uploads)
+        entries.list = listOf(local("edited"))
+        assertEquals(1, store.resumePreview().uploads)
+        store.signIn("_other")
+        val before = file.text
+        assertEquals(0, store.resumePreview().uploads)
+        assertEquals(before, file.text)
+    }
+
+    @Test
     fun testSwitchAndRelaunch_onlyNewRecordingsUploadAndSwitchBackResumesEdits() = runBlocking {
         val copyId = "11111111-2222-4333-8444-555555555555"
         val unsent = local("not offered yet").copy(id = "11111111-2222-4333-8444-555555555556")

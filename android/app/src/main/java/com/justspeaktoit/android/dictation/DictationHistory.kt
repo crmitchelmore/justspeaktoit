@@ -128,6 +128,10 @@ internal class DictationHistory(
 
     fun remove(id: String, retention: Retention): Job = update { store.remove(id, retention) }
 
+    fun removeRecording(entry: HistoryEntry, references: Int): Job = update(local = false) {
+        store.removeRecording(entry, recordingsDir, references)
+    }
+
     /** Clears History; [keepRecordings] keeps the entries holding audio so it can still be played. */
     fun clear(keepRecordings: Boolean = false, retention: Retention = Retention.Forever): Job =
         update { if (keepRecordings) store.clearKeepingRecordings(retention) else store.clear() }

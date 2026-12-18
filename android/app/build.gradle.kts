@@ -299,6 +299,8 @@ abstract class GenerateCloudCatalog : DefaultTask() {
             |
             |internal object GeneratedCloudCatalog {
             |    const val VERSION = $version
+            |    const val IMPORT_PRICE_REVIEWED = ${lit(json["importPriceReviewed"])}
+            |    val importRateMicrosPerHour = ${hints(json["importRateMicrosPerHour"])}.mapValues { it.value.toLong() }
             |
             |    val providers: List<CloudProviderSpec> = listOf(
             |${providers.trimEnd('\n')}

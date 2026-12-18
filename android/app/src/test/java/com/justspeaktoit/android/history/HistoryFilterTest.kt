@@ -27,6 +27,16 @@ class HistoryFilterTest {
         filter.matching(entries, london) { names[it] ?: it }.map { it.id }
 
     @Test
+    fun testRecordingFilter_UsesProbeResultsRatherThanPresenceOfPath() {
+        val present = entry("first").copy(audioPath = "first.wav")
+        val missing = entry("second").copy(audioPath = "second.wav")
+        val remote = entry("third").copy(originPlatform = "ios")
+        val filter = HistoryFilter(recordingOnly = true, availablePaths = setOf("first.wav"))
+        assertEquals(listOf("first"), ids(filter, listOf(present, missing, remote)))
+        assertTrue(ids(filter.copy(availablePaths = emptySet()), listOf(present)).isEmpty())
+    }
+
+    @Test
     fun testSearch_matchesTextModelKeyAndFriendlyNameIgnoringCaseAndSpaces() {
         val entries = listOf(
             entry("text", text = "Buy MILK tomorrow"),

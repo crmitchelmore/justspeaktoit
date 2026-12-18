@@ -414,6 +414,7 @@
     "enableSendToMac",
     "hardwareTriggerDestination",
     "hasCompletedOnboarding",
+    "hideAppPreviews",
     "historyFlushInterval",
     "holdThreshold",
     "hotKeyActivation",

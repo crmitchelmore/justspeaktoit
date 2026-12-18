@@ -4,11 +4,18 @@ import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -20,13 +27,18 @@ import androidx.compose.ui.unit.dp
 import com.justspeaktoit.android.R
 import com.justspeaktoit.android.sync.HistorySyncAvailability
 import com.justspeaktoit.android.sync.HistorySyncProblem
+import com.justspeaktoit.android.sync.HistorySyncPreview
 import com.justspeaktoit.android.sync.HistorySyncStatus
+import kotlinx.coroutines.launch
 
 /** Opt-in iCloud History sync through CloudKit Web Services, as on Windows and Linux. */
 @Composable
 internal fun HistorySyncSection(status: HistorySyncStatus, actions: SettingsActions) {
     if (status.availability == HistorySyncAvailability.Available) {
         Text(stringResource(R.string.settings_history_sync_note), style = MaterialTheme.typography.bodyMedium)
+        status.destination?.let {
+            Text(stringResource(R.string.history_sync_destination, it), style = MaterialTheme.typography.bodySmall)
+        }
     }
     val lines = status.displayLines()
     val message = lines.message?.let { stringResource(it) }
@@ -61,19 +73,61 @@ internal fun HistorySyncSection(status: HistorySyncStatus, actions: SettingsActi
                 Text(stringResource(R.string.settings_history_sync_sign_out))
             }
         } else {
-            Button(
-                onClick = actions.onSignInToHistorySync,
-                enabled = !status.signingIn,
-                modifier = Modifier.testTag(AutomationIds.SETTINGS_HISTORY_SYNC_SIGN_IN),
-            ) {
-                Text(stringResource(R.string.settings_history_sync_sign_in))
-            }
+            HistorySignIn(status, actions)
         }
     }
     if (status.signedIn) {
         Text(stringResource(R.string.settings_history_sync_sign_out_note), style = MaterialTheme.typography.bodySmall)
     }
     Text(stringResource(R.string.settings_history_sync_restore_note), style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun HistorySignIn(status: HistorySyncStatus, actions: SettingsActions) {
+    val scope = rememberCoroutineScope()
+    var loading by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<HistorySyncPreview?>(null) }
+    Button(
+        onClick = {
+            loading = true
+            scope.launch {
+                try {
+                    preview = actions.previewHistorySync()
+                } finally {
+                    loading = false
+                }
+            }
+        },
+        enabled = !status.signingIn && !loading,
+        modifier = Modifier.testTag(AutomationIds.SETTINGS_HISTORY_SYNC_SIGN_IN),
+    ) {
+        Text(stringResource(R.string.settings_history_sync_sign_in))
+    }
+    val snapshot = preview ?: return
+    val context = LocalContext.current
+    val dates = listOfNotNull(snapshot.oldestMs, snapshot.newestMs).map {
+        DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR)
+    }.distinct().joinToString(" – ")
+    AlertDialog(
+        onDismissRequest = { preview = null },
+        title = { Text(stringResource(R.string.settings_history_sync_sign_in)) },
+        text = { Text(stringResource(R.string.history_sync_preview, snapshot.uploads, snapshot.deletions, dates)) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    preview = null
+                    actions.onSignInToHistorySync()
+                },
+                modifier = Modifier.testTag(AutomationIds.SETTINGS_HISTORY_SYNC_CONFIRM),
+            ) { Text(stringResource(R.string.settings_history_sync_sign_in)) }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { preview = null },
+                modifier = Modifier.testTag(AutomationIds.SETTINGS_HISTORY_SYNC_CANCEL),
+            ) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }
 
 internal data class HistorySyncLines(@StringRes val message: Int?, val lastSuccessMs: Long?)

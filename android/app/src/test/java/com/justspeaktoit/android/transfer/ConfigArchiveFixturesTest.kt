@@ -1,6 +1,7 @@
 package com.justspeaktoit.android.transfer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -16,6 +17,26 @@ class ConfigArchiveFixturesTest {
     @get:Rule val folder = TemporaryFolder()
 
     private fun read(name: String): ArchiveContents = ConfigArchiveReader.read(fixture(name), folder.newFolder())
+
+    @Test
+    fun verify_onlyCountsCheckedAudioAndRemovesPrivateCopies() {
+        val staging = folder.newFolder()
+        val files = ConfigTransferFiles(staging)
+        val valid = files.verify { fixture("stored").inputStream() }
+        assertEquals(1, valid.verifiedAudio)
+        assertEquals(0, valid.notices)
+        assertEquals(1, valid.categories[TransferCategory.Settings])
+        assertFalse(staging.exists())
+        val partial = files.verify { fixture("bad-digest").inputStream() }
+        assertEquals(0, partial.verifiedAudio)
+        assertEquals(1, partial.skippedAudio)
+        assertEquals(1, partial.notices)
+        assertFalse(staging.exists())
+        val missing = files.verify { fixture("missing-category").inputStream() }
+        assertTrue(missing.categories.containsKey(TransferCategory.Settings))
+        assertEquals(null, missing.categories[TransferCategory.Settings])
+        assertFalse(staging.exists())
+    }
 
     @Test
     fun validArchives_readSettingsAndTheirRecording() {

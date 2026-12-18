@@ -34,6 +34,7 @@ class RawConfigurationTest {
         "analyticsConsent" to "Analytics opt-in is a consent choice.",
         "diagnosticsConsent" to "Crash-report consent is a consent choice.",
         "cloudSharingConsent" to "Per-provider sharing consent is given only in its own dialog, per device.",
+        "hideAppPreviews" to "Importing a document must not disable this device's privacy shield.",
         "autoCorrectionCandidates" to "Learned suggestions are app state, reviewed in Settings.",
         "hasCompletedOnboarding" to "First-run state, reopened from Settings > Setup guide, not a preference.",
         "preferredAudioInputUID" to "A device ID only means something on the phone that saved it.",

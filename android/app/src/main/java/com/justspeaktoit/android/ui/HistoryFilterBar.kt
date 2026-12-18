@@ -81,6 +81,12 @@ internal fun HistoryFilterBar(
                 label = { Text(stringResource(R.string.history_filter_errors_only)) },
                 modifier = Modifier.testTag(AutomationIds.HISTORY_FILTER_ERRORS),
             )
+            FilterChip(
+                selected = filter.recordingOnly,
+                onClick = { onChange(filter.copy(recordingOnly = !filter.recordingOnly)) },
+                label = { Text(stringResource(R.string.history_recording_available)) },
+                modifier = Modifier.testTag("historyRecordingOnly"),
+            )
             val today = LocalDate.now(ZoneId.systemDefault())
             OutlinedButton(
                 onClick = {

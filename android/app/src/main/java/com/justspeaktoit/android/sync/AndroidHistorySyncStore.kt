@@ -16,6 +16,8 @@ interface SyncHistoryEntries {
     suspend fun <T> update(transform: (List<HistoryEntry>) -> Pair<List<HistoryEntry>, T>): T
 }
 
+data class HistorySyncPreview(val uploads: Int, val deletions: Int, val oldestMs: Long?, val newestMs: Long?)
+
 /** How an Android History entry maps to the shared record (desktop `DesktopHistorySyncProjection`). */
 object HistorySyncProjection {
     const val ORIGIN_PLATFORM = "android"
@@ -126,6 +128,25 @@ class AndroidHistorySyncStore(
     private var unapplied = 0
 
     suspend fun state(): HistorySyncState = lock.withLock { current() }
+
+    /** Read against the last verified account without offering entries, binding owners or advancing a cursor. */
+    suspend fun resumePreview(): HistorySyncPreview {
+        val snapshot = state()
+        val owners = snapshot.historyOwners.toMutableMap()
+        val dates = entries.snapshot().mapNotNull { entry ->
+            val id = HistorySchema.canonicalId(entry.id) ?: return@mapNotNull null
+            if (!HistorySyncProjection.isSyncable(entry) || id in snapshot.deletions ||
+                !snapshot.claim(owners, id, entry.createdAtMs)
+            ) return@mapNotNull null
+            val previous = snapshot.history[id]
+            val fingerprint = HistorySyncProjection.fingerprint(HistorySyncProjection.entry(entry, entry.createdAtMs))
+            entry.createdAtMs.takeUnless { previous?.deletedElsewhere == true || previous?.acknowledged == fingerprint }
+        }
+        val deletes = snapshot.deletions.values.count {
+            it.cloudPending && it.account != null && it.account == snapshot.account
+        }
+        return HistorySyncPreview(dates.size, deletes, dates.minOrNull(), dates.maxOrNull())
+    }
 
     /** Saves [transform]'s state; the in-memory state changes only once it is written. */
     suspend fun updateState(transform: (HistorySyncState) -> HistorySyncState): HistorySyncState =

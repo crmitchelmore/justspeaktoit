@@ -3,6 +3,7 @@ package com.justspeaktoit.android.history
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 
 /**
@@ -171,6 +172,40 @@ class HistoryStore(
 
     fun remove(id: String, retention: Retention): List<HistoryEntry> =
         save(HistoryPolicy.prune(current(retention).filterNot { it.id == id }, now(), retention))
+
+    /** Called on the History writer. Never delete from a stale UI snapshot or a failed write. */
+    internal fun removeRecording(expected: HistoryEntry, directory: File, references: Int): List<HistoryEntry> {
+        val before = cached
+        val item = before.singleOrNull { it.id == expected.id } ?: throw IOException("History entry changed")
+        val path = item.audioPath ?: throw IOException("Recording link changed")
+        val audio = File(path)
+        val canonical = audio.canonicalFile
+        if (path != expected.audioPath || item.text.isBlank() || item.originPlatform != null ||
+            canonical.parentFile != directory.canonicalFile || canonical.name != audio.name || !audio.isFile
+        ) throw IOException("Could not verify recording ownership")
+        val others = before.count { other ->
+            other.id != item.id && other.audioPath?.let { File(it).canonicalFile == canonical } == true
+        }
+        if (others != references) throw IOException("Recording references changed")
+        if (others == 0 && audio.absoluteFile != File(directory, "${item.id}.wav").absoluteFile) {
+            throw IOException("Could not verify recording ownership")
+        }
+        val next = before.map { if (it.id == item.id) it.copy(audioPath = null) else it }
+        file.write(HistoryCodec.encode(next))
+        entries = next
+        dirty = false
+        if (others == 0) {
+            deleteAudio(path)
+            if (audio.exists()) {
+                entries = before
+                dirty = true
+                file.write(HistoryCodec.encode(before))
+                dirty = false
+                throw IOException("Could not remove recording")
+            }
+        }
+        return next
+    }
 
     fun clear(): List<HistoryEntry> = save(emptyList())
 

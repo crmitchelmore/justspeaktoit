@@ -72,6 +72,8 @@ class PcmFramer(private val frameBytes: Int, private val minimumTailBytes: Int) 
 
 /** Vocabulary bounds from SpeakCore's `TranscriptionKeywordPolicy` and `AssemblyAIModels`. */
 object LiveVocabulary {
+    fun metaTerms(words: List<String>): List<String> = bounded(words, count = 100, length = 100)
+
     /** Trimmed, non-empty, at most [length] characters, case-insensitively unique, at most [count]. */
     fun bounded(words: List<String>, count: Int, length: Int): List<String> {
         val seen = HashSet<String>()

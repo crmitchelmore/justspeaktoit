@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -41,6 +42,7 @@ import com.justspeaktoit.android.sync.AndroidHistorySync
 import com.justspeaktoit.android.telemetry.OptInSurface
 import com.justspeaktoit.android.telemetry.Telemetry
 import com.justspeaktoit.android.tips.PlayBillingTipStore
+import com.justspeaktoit.android.ui.BackupVerificationDialog
 import com.justspeaktoit.android.ui.CloudSharingConsentDialog
 import com.justspeaktoit.android.ui.ConsentDialog
 import com.justspeaktoit.android.onboarding.OnboardingGuide
@@ -103,9 +105,11 @@ class MainActivity : ComponentActivity() {
     private val exportConfiguration =
         registerForActivityResult(ActivityResultContracts.CreateDocument(ARCHIVE_TYPE)) { uri ->
             if (uri == null) return@registerForActivityResult
+            val resolver = applicationContext.contentResolver
             viewModel.exportConfiguration(
-                open = { contentResolver.openOutputStream(uri, "wt") },
+                open = { resolver.openOutputStream(uri, "wt") },
                 discard = { deleteDocument(uri) },
+                reopen = { resolver.openInputStream(uri) },
             )
         }
 
@@ -117,6 +121,7 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyPreviewPrivacy(prefs.hideAppPreviews)
         enableEdgeToEdge()
         publishShortcut()
         savedInstanceState?.getString(KEY_SCREEN)?.let { name ->
@@ -145,6 +150,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val verification by viewModel.backupVerification.collectAsStateWithLifecycle()
             val mic by permission
             var screen by screenState
             val privacyChoices by privacy
@@ -207,6 +213,8 @@ class MainActivity : ComponentActivity() {
                                 onDownloadCleanupModel = viewModel::downloadCleanupModel,
                                 onCancelCleanupModelDownload = viewModel::cancelCleanupModelDownload,
                                 onRemoveCleanupModel = viewModel::removeCleanupModel,
+                                onDiscardLocalPartial = viewModel::discardLocalPartial,
+                                onDiscardCleanupPartial = viewModel::discardCleanupPartial,
                                 onCleanupChanged = viewModel::setCleanupEnabled,
                                 onKeepAudioOnCancelChanged = viewModel::setKeepAudioOnCancel,
                                 onSilenceChanged = viewModel::setSilence,
@@ -235,6 +243,11 @@ class MainActivity : ComponentActivity() {
                                 onCleanupPromptChanged = viewModel::setCleanupPrompt,
                                 onSaveProfile = viewModel::saveProfile,
                                 onDeleteProfile = viewModel::deleteProfile,
+                                onHideAppPreviewsChanged = { hidden ->
+                                    prefs.hideAppPreviews = hidden
+                                    applyPreviewPrivacy(hidden)
+                                    refreshPrivacy()
+                                },
                                 onAnalyticsChanged = { optedIn ->
                                     telemetry.analytics.setOptedIn(optedIn, OptInSurface.Settings)
                                     refreshPrivacy()
@@ -267,6 +280,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenAppSettings = ::openAppSettings,
                                 onOpenKeyboardSettings = { startActivity(SetupSystem.keyboardSettingsIntent()) },
                                 onChooseMode = { screen = Screen.Dictation },
+                                previewHistorySync = viewModel::previewHistorySync,
                                 onSignInToHistorySync = {
                                     viewModel.signInToHistorySync { url ->
                                         AndroidHistorySync.openInBrowser(applicationContext, url)
@@ -305,6 +319,7 @@ class MainActivity : ComponentActivity() {
                                 onBack = { screen = Screen.Dictation },
                                 onRetention = viewModel::setRetention,
                                 onDelete = viewModel::deleteHistoryEntry,
+                                onDeleteRecording = viewModel::deleteHistoryRecording,
                                 onClear = viewModel::clearHistory,
                                 onTranscribe = viewModel::transcribeHistoryEntry,
                                 onRenameSpeaker = viewModel::renameSpeaker,
@@ -331,6 +346,11 @@ class MainActivity : ComponentActivity() {
                                 onChooseProfile = viewModel::chooseProfile,
                             ),
                         )
+                    }
+                    if (screen == Screen.Settings && state.cloudSharingPrompt == null) {
+                        verification?.let {
+                            BackupVerificationDialog(it, viewModel::verifySavedBackup, viewModel::dismissBackupVerification)
+                        }
                     }
                     // Asked once, on the main screen, never over a recording or another dialog.
                     state.cloudSharingPrompt?.let { prompt ->
@@ -410,8 +430,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun refreshPrivacy() {
-        privacy.value = PrivacyChoices(telemetry.analyticsEnabled, telemetry.diagnosticsEnabled)
+        privacy.value = PrivacyChoices(telemetry.analyticsEnabled, telemetry.diagnosticsEnabled, prefs.hideAppPreviews)
         consentPending.value = telemetry.needsConsentPrompt
+    }
+
+    private fun applyPreviewPrivacy(hidden: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!hidden)
+        } else if (hidden) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     override fun onResume() {

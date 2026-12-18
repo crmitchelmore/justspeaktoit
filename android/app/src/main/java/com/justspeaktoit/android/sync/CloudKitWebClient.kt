@@ -53,6 +53,7 @@ class CloudKitWebClient(
     private val sleep: suspend (Long) -> Unit = { delay(it) },
 ) {
     private val gate = Mutex()
+    internal val destination: String get() = "${config.container} (${config.environment})"
     private var generation = 0L
     private var token: String? = null
     private var tokenLoaded = false

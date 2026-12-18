@@ -196,7 +196,11 @@ private fun MicrophoneFallbackNotice(state: DictationUiState) {
         input.mismatch -> stringResource(R.string.microphone_route_mismatch, input.name)
         else -> stringResource(R.string.microphone_route_observed, input.name)
     }
-    val tag = if (fallback) AutomationIds.DICTATION_MICROPHONE_FALLBACK else AutomationIds.DICTATION_MICROPHONE_OBSERVED
+    val routeTag = if (fallback) {
+        Modifier.testTag(AutomationIds.DICTATION_MICROPHONE_FALLBACK)
+    } else {
+        Modifier.testTag(AutomationIds.DICTATION_MICROPHONE_OBSERVED)
+    }
     Text(
         label,
         color = if (fallback || input?.mismatch == true) {
@@ -204,9 +208,7 @@ private fun MicrophoneFallbackNotice(state: DictationUiState) {
         } else {
             MaterialTheme.colorScheme.onSurface
         },
-        modifier = Modifier
-            .testTag(tag)
-            .semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = routeTag.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 

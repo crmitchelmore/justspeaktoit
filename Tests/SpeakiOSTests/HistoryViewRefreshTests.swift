@@ -19,7 +19,8 @@ final class HistoryViewRefreshTests: XCTestCase {
             items: [restored, item(text: "same")], query: .none, availableOnly: [recording]
         )
         XCTAssertEqual(state.filteredItems.map(\.id), [original.id])
-        XCTAssertEqual(restored.recordingState(available: [], checking: false), .unavailable)
+        let missing = HistoryViewDerivedState(items: [restored], query: .none, availableOnly: [])
+        XCTAssertTrue(missing.filteredItems.isEmpty)
     }
 
     func testSharedRecording_UnlinksOnlyOneEntryAndRejectsStaleReferenceCount() throws {

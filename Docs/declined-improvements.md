@@ -171,7 +171,7 @@ give false confidence.
 | P298 | Show which Alpha each download will actually install | Stable release and website work in flight. |
 | P299 | Fit an Alpha test session to the available device and time | The QA flow changed in #2005; session estimates need calibration before choosing tests. |
 | P300 | Explain an unresolved paid allowance hold | Paid access is disabled and the policy for unsettled charges is undecided. |
-| X1 | Automatic You label from the microphone | Stereo capture: provider channel variance outweighs replacing manual You; double transcription costs are unjustified. |
+| X1 | "You" label via stereo capture (reject 2x second-transcription option) | Stereo capture: provider channel variance outweighs replacing manual You; double transcription costs are unjustified. |
 | X2 | Live speaker labels for four more providers | Four provider-specific live protocols add maintenance beyond the existing labelled routes. |
 | X3 | Provider speaker enrolment | Stores voiceprints with providers; privacy-risky and high maintenance. |
 | X7 | Linux Stable release channel | Adds release surface and likely owner store/Flathub action; Alpha suffices. |

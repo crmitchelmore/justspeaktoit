@@ -2,13 +2,13 @@
 import Foundation
 import SwiftUI
 
-package struct HistoryRecordingIdentity: Equatable, Sendable {
+public struct HistoryRecordingIdentity: Equatable, Sendable {
     let device: UInt64
     let inode: UInt64
     let size: UInt64
     let modified: Date
 
-    package init?(_ url: URL) {
+    public init?(_ url: URL) {
         guard url.isFileURL, let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
               (attributes[.referenceCount] as? NSNumber)?.intValue == 1,
@@ -23,7 +23,7 @@ package struct HistoryRecordingIdentity: Equatable, Sendable {
     }
 }
 
-package struct HistoryRecordingRemoval: View {
+public struct HistoryRecordingRemoval: View {
     let id: UUID
     let references: @MainActor () -> Int
     let remove: @MainActor (Int) async -> Bool
@@ -32,7 +32,7 @@ package struct HistoryRecordingRemoval: View {
     @State private var removing = false
     @State private var failed = false
 
-    package init(
+    public init(
         id: UUID, references: @escaping @MainActor () -> Int, remove: @escaping @MainActor (Int) async -> Bool
     ) {
         self.id = id
@@ -40,7 +40,7 @@ package struct HistoryRecordingRemoval: View {
         self.remove = remove
     }
 
-    package var body: some View {
+    public var body: some View {
         Button("Delete recording, keep transcript", role: .destructive) {
             otherReferences = references()
             confirming = true

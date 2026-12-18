@@ -1,6 +1,6 @@
 import Foundation
 
-package enum HistoryRecordingState: String, Sendable {
+public enum HistoryRecordingState: String, Sendable {
     case checking = "Checking recording…"
     case available = "Recording available here"
     case unavailable = "Recording missing or unreadable"
@@ -8,8 +8,8 @@ package enum HistoryRecordingState: String, Sendable {
     case unlinked = "No local recording linked"
 }
 
-package enum HistoryRecovery {
-    package static func summary(
+public enum HistoryRecovery {
+    public static func summary(
         audio: HistoryRecordingState, hasText: Bool, final: Bool?, delivery: String? = nil
     ) -> String {
         let action: String

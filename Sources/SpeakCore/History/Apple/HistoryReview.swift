@@ -3,7 +3,7 @@ import AVFoundation
 import SwiftUI
 
 extension HistoryRecordingState {
-    package static func probe(_ url: URL) -> Self {
+    public static func probe(_ url: URL) -> Self {
         guard url.isFileURL,
               let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
               values.isRegularFile == true, values.isSymbolicLink != true,
@@ -12,7 +12,7 @@ extension HistoryRecordingState {
     }
 }
 
-package struct HistoryCleanupReview: View {
+public struct HistoryCleanupReview: View {
     private let original: String
     private let polished: String
     private let itemID: UUID
@@ -20,13 +20,13 @@ package struct HistoryCleanupReview: View {
     @State private var diff: HistoryCleanupDiff?
     @State private var index = 0
 
-    package init(original: String, polished: String, itemID: UUID) {
+    public init(original: String, polished: String, itemID: UUID) {
         self.original = original
         self.polished = polished
         self.itemID = itemID
     }
 
-    package var body: some View {
+    public var body: some View {
         VStack(alignment: .leading) {
             Button(showing ? "Hide cleanup changes" : "Show cleanup changes") { showing.toggle() }
                 .accessibilityIdentifier("historyCleanupChanges-\(itemID)")

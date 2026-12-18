@@ -42,9 +42,9 @@ final class SyntheticEffects: WindowsControllerEffects, @unchecked Sendable {
 
     func seedNextLiveDraft(_ text: String) { lock.withLock { nextLiveDraft = text } }
 
-    func emitLiveTranscript(_ text: String) {
+    func emitLiveTranscript(_ text: String, displayText: String? = nil) {
         let client = lock.withLock { liveClient }
-        client?.emit(text)
+        client?.emit(text, displayText: displayText)
     }
 
     /// The next transcription returns `text` instead of `batchText`.
@@ -160,12 +160,13 @@ final class SyntheticCapture: WindowsRecordingCapture {
     func destroy() {}
 }
 
-final class SyntheticLiveClient: FinalizingStreamingTranscriptionClient {
+final class SyntheticLiveClient: FinalizingStreamingTranscriptionClient, StreamingTranscriptSnapshotProviding {
     let finalShape = TranscriptFinalShape.standaloneSegments
     private let finish: SelfTestGate
     private let startupDraft: String?
     private let lock = NSLock()
     private var onTranscript: ((String, Bool) -> Void)?
+    private var displayText: String?
 
     init(finish: SelfTestGate, startupDraft: String?) {
         self.finish = finish
@@ -177,9 +178,16 @@ final class SyntheticLiveClient: FinalizingStreamingTranscriptionClient {
         if let startupDraft { onTranscript(startupDraft, false) }
     }
 
-    func emit(_ text: String) {
-        let receiver = lock.withLock { onTranscript }
+    func emit(_ text: String, displayText: String?) {
+        let receiver = lock.withLock {
+            self.displayText = displayText
+            return onTranscript
+        }
         receiver?(text, false)
+    }
+
+    func transcriptSnapshot(captureDuration: TimeInterval) -> StreamingTranscriptSnapshot {
+        lock.withLock { StreamingTranscriptSnapshot(displayText: displayText) }
     }
 
     func sendAudio(_ audioData: Data) {}
@@ -188,6 +196,7 @@ final class SyntheticLiveClient: FinalizingStreamingTranscriptionClient {
 
     func finishAndWait() async -> String? {
         await finish.pass()
+        lock.withLock { displayText = nil }
         return SyntheticEffects.liveText
     }
 }

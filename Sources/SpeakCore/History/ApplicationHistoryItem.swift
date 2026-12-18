@@ -14,7 +14,7 @@ public struct ApplicationHistoryItem: Codable, Identifiable, Hashable, Sendable 
     public let postProcessedTranscription: String?
     public let recordingDuration: TimeInterval
     public let cost: ApplicationHistoryCost?
-    public package(set) var audioFileURL: URL?
+    public private(set) var audioFileURL: URL?
     public let networkExchanges: [ApplicationHistoryNetworkExchange]
     public let events: [ApplicationHistoryEvent]
     public let phaseTimestamps: ApplicationPhaseTimestamps
@@ -27,8 +27,12 @@ public struct ApplicationHistoryItem: Codable, Identifiable, Hashable, Sendable 
     public let latency: SessionLatencyMetrics?
     public let desktopHistory: AnyCodable?
     public var captureSource: AudioCaptureSource?
-    package var localDelivery: LocalDeliveryEvidence?
-    package var openingAudioDrops: Int?
+    public var localDelivery: LocalDeliveryEvidence?
+    public var openingAudioDrops: Int?
+
+    public mutating func unlinkRecording() {
+        audioFileURL = nil
+    }
 
     public init(
         id: UUID = UUID(), createdAt: Date = Date(), updatedAt: Date = Date(), modelsUsed: [String],

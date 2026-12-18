@@ -120,6 +120,7 @@ jobs:
       manifest: ${{ inputs.candidate }}
       submit: true
     secrets: inherit
+    # Write only lets windows-store.yml read the draft candidate release.
     permissions:
-      contents: read
+      contents: write
       actions: read

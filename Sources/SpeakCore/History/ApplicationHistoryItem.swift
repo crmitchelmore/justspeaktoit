@@ -14,7 +14,7 @@ public struct ApplicationHistoryItem: Codable, Identifiable, Hashable, Sendable 
     public let postProcessedTranscription: String?
     public let recordingDuration: TimeInterval
     public let cost: ApplicationHistoryCost?
-    public private(set) var audioFileURL: URL?
+    public package(set) var audioFileURL: URL?
     public let networkExchanges: [ApplicationHistoryNetworkExchange]
     public let events: [ApplicationHistoryEvent]
     public let phaseTimestamps: ApplicationPhaseTimestamps

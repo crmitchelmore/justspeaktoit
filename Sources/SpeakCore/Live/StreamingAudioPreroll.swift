@@ -6,7 +6,7 @@ package protocol OpeningAudioLossProviding: StreamingTranscriptionClient {
     var openingAudioDrops: Int { get }
 }
 
-public enum OpeningAudioLoss {
+public enum OpeningAudioLoss: Sendable {
     public static func count(_ client: (any StreamingTranscriptionClient)?) -> Int? {
         guard let value = (client as? OpeningAudioLossProviding)?.openingAudioDrops, value > 0 else { return nil }
         return value

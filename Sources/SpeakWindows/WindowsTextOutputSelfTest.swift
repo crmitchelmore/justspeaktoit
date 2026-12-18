@@ -294,7 +294,9 @@ private final class TextOutputWorkflow {
             throw selfTestFailure("closing did not cancel the native clipboard job")
         }
     }
+}
 
+extension TextOutputWorkflow {
     /// The native dialog's Apply callback, queued as the UI thread queues it.
     private func submitApply(_ options: WindowsTextOutputOptions) {
         let choice = options.nativeChoice

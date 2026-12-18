@@ -8,7 +8,7 @@ public enum HistoryRecordingState: String, Sendable {
     case unlinked = "No local recording linked"
 }
 
-public enum HistoryRecovery {
+public enum HistoryRecovery: Sendable {
     public static func summary(
         audio: HistoryRecordingState, hasText: Bool, final: Bool?, delivery: String? = nil
     ) -> String {
@@ -21,11 +21,12 @@ public enum HistoryRecovery {
             action = "Check the original device or recording folder."
         }
         let text: String
-        switch (hasText, final) {
-        case (false, _): text = "No text saved"
-        case (true, true): text = "Final text saved"
-        case (true, false): text = "Partial text saved · No final text recorded"
-        case (true, nil): text = "Text saved · Final status unknown"
+        if !hasText {
+            text = "No text saved"
+        } else if let final {
+            text = final ? "Final text saved" : "Partial text saved · No final text recorded"
+        } else {
+            text = "Text saved · Final status unknown"
         }
         return "\(action) \(audio.rawValue) · \(text) · \(delivery ?? "Delivery not verified")"
     }

@@ -4,6 +4,7 @@ import com.justspeaktoit.android.history.HistoryFile
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.IOException
 
 /**
  * What the server has acknowledged for one local entry, as DesktopCloudSyncState.HistoryEntryState.
@@ -36,8 +37,46 @@ data class HistorySyncState(
     val history: Map<String, HistoryEntrySyncState> = emptyMap(),
     val deletions: Map<String, HistoryDeletionIntent> = emptyMap(),
     val lastSuccessfulSyncMs: Long? = null,
+    /** Empty owner means local-only. CloudKit never returns an empty identity. */
+    val historyOwners: Map<String, String> = emptyMap(),
+    val historyCreatedAfterMs: Long? = null,
+    val pendingHistorySignInMs: Long? = null,
 ) {
-    fun forgetAccountData(): HistorySyncState = copy(cursor = null, history = emptyMap(), lastSuccessfulSyncMs = null)
+    /** Keep per-record acknowledgements and deleted-elsewhere marks, including legacy ones. */
+    fun forgetAccountData(): HistorySyncState = copy(
+        cursor = null,
+        lastSuccessfulSyncMs = null,
+        historyOwners = history.keys.associateWith { account.orEmpty() } + historyOwners,
+    )
+
+    fun bindAccount(name: String, now: Long): HistorySyncState {
+        if (name == account) return copy(pendingHistorySignInMs = null)
+        val firstUse = account == null && history.isEmpty() && historyOwners.isEmpty() &&
+            historyCreatedAfterMs == null && lastSuccessfulSyncMs == null && cursor == null &&
+            deletions.values.none { it.account != null }
+        return forgetAccountData().copy(
+            account = name,
+            historyCreatedAfterMs = if (firstUse) null else pendingHistorySignInMs ?: now,
+            pendingHistorySignInMs = null,
+        )
+    }
+
+    /** A missing creation time denotes a new download, not an existing local row. */
+    fun claim(owners: MutableMap<String, String>, id: String, createdAtMs: Long?): Boolean {
+        val owner = owners[id]
+        if (owner != null) return owner == account
+        if (account == null) return true
+        val backdated = createdAtMs != null && historyCreatedAfterMs != null && createdAtMs <= historyCreatedAfterMs
+        owners[id] = if (backdated) "" else account
+        return !backdated
+    }
+
+    fun deletionAccount(id: String): String? {
+        if (!enabled || pendingHistorySignInMs != null || history[id]?.deletedElsewhere == true) return null
+        val owner = historyOwners[id]
+        if (owner != null) return owner.takeIf { it == account }
+        return account.takeIf { historyCreatedAfterMs == null || id in history }
+    }
 }
 
 object HistorySyncStateCodec {
@@ -71,12 +110,15 @@ object HistorySyncStateCodec {
             .put("account", state.account ?: JSONObject.NULL)
             .put("cursor", state.cursor ?: JSONObject.NULL)
             .put("history", history)
+            .put("historyOwners", JSONObject(state.historyOwners))
+            .put("historyCreatedAfterMs", state.historyCreatedAfterMs ?: JSONObject.NULL)
+            .put("pendingHistorySignInMs", state.pendingHistorySignInMs ?: JSONObject.NULL)
             .put("deletions", deletions)
             .put("lastSuccessfulSyncMs", state.lastSuccessfulSyncMs ?: JSONObject.NULL)
             .toString()
     }
 
-    /** Null when the text is unreadable or from another version, so the caller can start again. */
+    /** Unreadable state must not turn an account switch into a first sign-in. */
     fun decode(text: String): HistorySyncState? {
         val root = try {
             JSONObject(text)
@@ -107,20 +149,34 @@ object HistorySyncStateCodec {
                 deletions[id] = HistoryDeletionIntent(id, revision, o.opt("account") as? String, o.opt("cloudPending") == true)
             }
         }
+        val account = root.opt("account") as? String
+        val owners = history.keys.associateWith { account.orEmpty() }.toMutableMap()
+        if (root.has("historyOwners")) {
+            val stored = root.optJSONObject("historyOwners") ?: return null
+            stored.keys().forEach { id ->
+                owners[id] = stored.opt(id) as? String ?: return null
+            }
+        }
         return HistorySyncState(
             enabled = root.opt("enabled") == true,
-            account = root.opt("account") as? String,
+            account = account,
             cursor = root.opt("cursor") as? String,
             history = history,
             deletions = deletions,
             lastSuccessfulSyncMs = (root.opt("lastSuccessfulSyncMs") as? Number)?.toLong(),
+            historyOwners = owners,
+            historyCreatedAfterMs = (root.opt("historyCreatedAfterMs") as? Number)?.toLong(),
+            pendingHistorySignInMs = (root.opt("pendingHistorySignInMs") as? Number)?.toLong(),
         )
     }
 }
 
 /** Reads and writes [HistorySyncState] through [file]; callers serialise access. */
 class HistorySyncStateFile(private val file: HistoryFile) {
-    fun load(): HistorySyncState = file.read()?.let(HistorySyncStateCodec::decode) ?: HistorySyncState()
+    fun load(): HistorySyncState {
+        val text = file.read() ?: return HistorySyncState()
+        return HistorySyncStateCodec.decode(text) ?: throw IOException("Unreadable History sync state")
+    }
 
     fun save(state: HistorySyncState) = file.write(HistorySyncStateCodec.encode(state))
 }

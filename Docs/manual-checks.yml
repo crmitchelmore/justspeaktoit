@@ -560,6 +560,22 @@ sessions:
           - "Force-stop and reopen the app."
         expected: "The prompt appears once with both switches off, dismissing it keeps both off, TalkBack reads each switch with its on or off state, search finds both, and the prompt does not return."
         final_gate: false
+      - id: "owner-history-account-switch"
+        issues:
+          - 1630
+          - 1741
+        title: "Keep History separate across Apple Accounts on Windows, Linux and Android"
+        minutes: 20
+        core: false
+        build: "Alpha builds with History account separation, two disposable Apple Accounts and independent clients for each in the same container"
+        steps:
+          - "On each platform use Settings \u203a iCloud Sync (History sync on Android) to sign in as A. Record a made-up phrase and sync a different phrase from A's other device."
+          - "Delete the first phrase on the other device. Sync and check the original recording is still playable here."
+          - "Sign out, sign in as B, record a third phrase, restart the app and sync."
+          - "Confirm all three remain local but only the third appears on B's other device."
+          - "Sign back in as A, record a fourth phrase and sync. Check A's other device."
+        expected: "A receives the fourth phrase but not B's phrase or the deleted recording. B never receives the first two. Neither switch removes local History."
+        final_gate: false
       - id: "android-icloud-restore"
         issues:
           - 1837

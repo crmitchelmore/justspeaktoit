@@ -102,7 +102,7 @@ The flags live in `Project.swift`; release selection is in
 | F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | Search ignores case and surrounding whitespace. iOS keeps History in the recorder toolbar and Settings in the sidebar. |
 | F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Includes the entire final local day. Android filters by Cloud model or recognition mode. |
 | F16 | History retry and audio playback | Yes | Yes | Yes | Yes | Yes | | Android keeps completed batch audio when “Keep recordings in History” is on. Failed downloaded-model transcriptions retain audio for retry. Cancelled recordings use a separate setting (F45). |
-| F17 | History sync | Yes | Yes | Yes | Yes | Yes | | Desktops and Android use CloudKit Web Services. Android shows the last success alongside sync errors. |
+| F17 | History sync | Yes | Yes | Yes | Yes | Yes | | Windows, Linux and Android use CloudKit Web Services and keep earlier History local when switching accounts. Android shows the last success alongside sync errors. |
 | F18 | Settings search | Yes | Yes | Yes | Yes | Yes | | Glossary and wordlist find vocabulary settings. Apple apps find provider balances and can clear recent settings. |
 | F19 | Command palette | Yes | N/A | Yes | Yes | N/A | | Windows and Linux explain History search depth and report failed navigation. |
 | F20 | Compare models | Yes | N/A | Yes | Yes | N/A | #1622 | Desktop-only by owner decision. |
@@ -302,6 +302,7 @@ The flags live in `Project.swift`; release selection is in
 - **Excluded:** none
 - **Gaps:** none
 - **Status:** Android shows the last successful sync alongside a problem, not the time of the failed attempt.
+- **Account changes:** On Windows, Linux and Android, a first sign-in can sync existing History. Switching accounts uploads only recordings made after signing in to the new account. Earlier local and downloaded transcripts remain usable; switching back resumes their original sync, retaining remote deletion marks. [Changing Apple ID](windows-cloudkit-sync.md#changing-apple-id).
 - **How:** Apple platforms use CloudKit; Windows, Linux and Android use CloudKit Web Services with the same record shape. A synced copy keeps its `originPlatform`; a local or imported record leaves it nil. Android is a Kotlin port of `SpeakDesktopSync` (opt-in sign-in through the browser and the same loopback callback, deletion tickets, tombstones and the comparison pass); records are audio-free on every platform.
 - **Refs:** `Sources/SpeakSync/HistoryChangeReconciler.swift`, `Sources/SpeakDesktopSync/DesktopHistorySyncStore.swift`, `Sources/SpeakDesktopHost/History/DesktopHostCloudSync.swift`, `Sources/SpeakApp/App/AppCloudSync.swift`, `Sources/SpeakWindows/WindowsCloudSync.swift`, `android/app/src/main/java/com/justspeaktoit/android/sync/`
 - **Sunset:** iPhone has moved into the shared `iCloud.com.justspeaktoit` container with a one-time migration from the legacy iPhone container. After the #1119 device checks pass on Stable, drop the legacy entitlement entry, `SyncContainerFamily.iOS`, the migration, the deprecated `SyncConfiguration.legacyFamily` properties and the `IOS_SHARED_CLOUD_CONTAINER` variable ([shared container](cloudkit-shared-container.md)).

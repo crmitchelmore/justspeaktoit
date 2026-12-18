@@ -141,7 +141,7 @@ public actor DesktopCloudSyncService {
     /// durable cloud-delete ticket only while History sync is opted in.
     public func deleteHistory(id: UUID, deleteAudio: Bool = true) async throws {
         let current = await state.current
-        let account = current.enabledFeatures.contains(.history) ? current.boundAccount : nil
+        let account = current.deletionAccount(for: id)
         try await historyStore.deleteLocal(id: id, deleteAudio: deleteAudio, cloudAccount: account)
     }
 
@@ -184,9 +184,22 @@ public actor DesktopCloudSyncService {
     /// Completes sign-in with the token the loopback callback received.
     public func completeSignIn(webAuthToken: String) async throws {
         let client = try requireClient()
-        try await client.storeWebAuthToken(webAuthToken)
+        // Persist ownership under the session gate before replacing the credential.
+        try await client.storeWebAuthToken(webAuthToken) { [historyStore] in
+            try await historyStore.noteSignIn()
+        }
         signedIn = true
         lastError = nil
+    }
+
+    func validateAccount(client: CloudKitWebServicesClient, fence: CloudKitWebSessionFence) async throws {
+        // Binding already resets both cursors in the same write as the ownership boundary.
+        let binding = try await CloudKitWebSyncAccount.validate(
+            client: client, store: state, accountBoundCursors: [], in: fence.session
+        )
+        if binding == .unchanged {
+            try await admitted(fence) { try await state.update { $0.pendingHistorySignIn = nil } }
+        }
     }
 
     /// Signs out on this device. History and imported keys stay; the account
@@ -249,9 +262,7 @@ public actor DesktopCloudSyncService {
         do {
             let session = await client.session()
             let fence = CloudKitWebSessionFence(client: client, session: session)
-            _ = try await CloudKitWebSyncAccount.validate(
-                client: client, store: state, accountBoundCursors: [state], in: session
-            )
+            try await validateAccount(client: client, fence: fence)
             if features.contains(.history) {
                 let consent = CloudKitWebSyncConsent(enabledFeatures: features)
                 try await syncHistory(client: client, fence: fence, consent: consent)
@@ -305,7 +316,14 @@ public actor DesktopCloudSyncService {
         let account = try await admitted(historyFence) { await state.current.boundAccount }
         guard let account else { throw CloudKitWebServicesError.authenticationRequired(redirectURL: nil) }
         try await historyStore.synchronizeDeletions(account: account, transport: transport, fence: historyFence)
-        await historyStore.beginPass()
+        try await admitted(historyFence) {
+            await historyStore.beginPass(account: account)
+            // The coordinator's initial count is best effort. A full replay must not
+            // overwrite edits made while away if observing them fails.
+            if await state.current.historyCursor == nil {
+                _ = try await historyStore.pendingEntries()
+            }
+        }
         await coordinator.sync(store: historyStore)
         // A deletion admitted while a snapshot upload was in flight must win
         // after that upload, not wait for a later launch to remove its server copy.

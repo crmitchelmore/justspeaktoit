@@ -131,6 +131,25 @@ class AndroidHistorySyncStore(
     suspend fun updateState(transform: (HistorySyncState) -> HistorySyncState): HistorySyncState =
         lock.withLock { commit(transform(current())) }
 
+    /** Include unfinished recordings too. A previous unvalidated session has no proven owner. */
+    suspend fun noteSignIn() {
+        lock.withLock {
+            val state = current()
+            val owners = state.historyOwners.toMutableMap()
+            if (state.account != null || state.pendingHistorySignInMs != null) {
+                for (entry in entries.snapshot()) {
+                    val id = HistorySchema.canonicalId(entry.id) ?: continue
+                    if (state.pendingHistorySignInMs != null) {
+                        owners.putIfAbsent(id, "")
+                    } else {
+                        state.claim(owners, id, entry.createdAtMs)
+                    }
+                }
+            }
+            commit(state.copy(historyOwners = owners, pendingHistorySignInMs = now()))
+        }
+    }
+
     override suspend fun loadCursor(): String? = state().cursor
 
     override suspend fun saveCursor(token: String) {
@@ -141,9 +160,12 @@ class AndroidHistorySyncStore(
         val snapshot = entries.snapshot()
         return lock.withLock {
             val state = current()
+            if (state.pendingHistorySignInMs != null) return@withLock emptyList()
             val stamp = now()
+            val owners = state.historyOwners.toMutableMap()
             val syncable = snapshot.filter {
-                HistorySyncProjection.isSyncable(it) && HistorySchema.canonicalId(it.id) !in state.deletions
+                val id = HistorySchema.canonicalId(it.id) ?: return@filter false
+                HistorySyncProjection.isSyncable(it) && id !in state.deletions && state.claim(owners, id, it.createdAtMs)
             }
             val history = state.history.toMutableMap()
             for (entry in syncable) {
@@ -159,7 +181,7 @@ class AndroidHistorySyncStore(
                     else -> previous
                 }
             }
-            val observed = if (history == state.history) state.history else commit(state.copy(history = history)).history
+            val observed = commit(state.copy(history = history, historyOwners = owners)).history
             syncable.mapNotNull { entry ->
                 val id = HistorySchema.canonicalId(entry.id) ?: return@mapNotNull null
                 val s = observed[id] ?: return@mapNotNull null
@@ -189,6 +211,7 @@ class AndroidHistorySyncStore(
                 return
             }
             val local = state.history[entry.id]
+            if (local?.deletedElsewhere == true) return
             // A newer local edit is waiting to upload; it wins.
             if (local != null && local.updatedAtMs > entry.updatedAtMs && local.acknowledged != local.observed) return
             // CloudKit's copy replaces whatever was offered, so a later acknowledgement must not mark it synced.
@@ -233,19 +256,25 @@ class AndroidHistorySyncStore(
         }
     }
 
-    fun beginPass() {
-        unapplied = 0
+    suspend fun beginPass() {
+        lock.withLock {
+            staged.clear()
+            offered.clear()
+            unapplied = 0
+        }
+        // Observe edits made while another account was active before replaying this account's feed.
+        pendingEntries()
     }
 
     /** Records local deletions, so they are sent to iCloud and a remote copy never comes back. */
     suspend fun recordDeletions(ids: Collection<String>) {
         lock.withLock {
             val state = current()
-            val account = if (state.enabled) state.account else null
             val added = ids.mapNotNull(HistorySchema::canonicalId).distinct().filter { it !in state.deletions }
             if (added.isEmpty()) return
             added.forEach(offered::remove)
             val deletions = state.deletions + added.associateWith {
+                val account = state.deletionAccount(it)
                 HistoryDeletionIntent(it, newRevision(), account, cloudPending = account != null)
             }
             commit(state.copy(deletions = deletions))
@@ -279,9 +308,18 @@ class AndroidHistorySyncStore(
     }
 
     private suspend fun apply(changes: Map<String, SyncableHistoryEntry?>) {
-        val deleted = current().deletions.keys
         val outcomes = try {
-            entries.update { list -> applied(list, changes.filterKeys { it !in deleted }) }
+            entries.update { list ->
+                val state = current()
+                val owners = state.historyOwners.toMutableMap()
+                val existing = list.associateBy { HistorySchema.canonicalId(it.id) }
+                val allowed = changes.filterKeys { id ->
+                    id !in state.deletions && state.claim(owners, id, existing[id]?.createdAtMs)
+                }
+                // A crash during the following History write cannot leave a download unowned.
+                commit(state.copy(historyOwners = owners))
+                if (allowed.isEmpty()) list to emptyMap() else applied(list, allowed)
+            }
         } catch (e: IOException) {
             // Nothing was saved, so the cursor stays before these changes and the next pass replays them.
             unapplied += changes.size

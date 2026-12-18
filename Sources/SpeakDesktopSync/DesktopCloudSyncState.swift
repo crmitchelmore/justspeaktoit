@@ -4,8 +4,8 @@ import SpeakSync
 /// What this device remembers about CloudKit sync between launches.
 ///
 /// Nothing here is a credential: the web auth token and the API-key sync key
-/// live in the platform credential store. Cursors and acknowledgements belong
-/// to one iCloud user (`boundAccount`) and are forgotten when another signs in.
+/// live in the platform credential store. Cursors belong to the bound user;
+/// History acknowledgements and deletion marks stay with their record's owner.
 public struct DesktopCloudSyncState: Codable, Equatable, Sendable {
     /// One local History record's sync bookkeeping.
     public struct HistoryEntry: Codable, Equatable, Sendable {
@@ -52,6 +52,12 @@ public struct DesktopCloudSyncState: Codable, Equatable, Sendable {
     /// Provenance survives account changes; old-account tombstones never upload to a new account.
     public var comparisonOwners: [UUID: String]?
     public var history: [UUID: HistoryEntry] = [:]
+    /// Absent in legacy state. An empty owner means local-only: CloudKit never returns an empty identity.
+    var historyOwners: [UUID: String]?
+    /// Unseen, backdated rows cannot be adopted by the account we switched to.
+    var historyCreatedAfter: Date?
+    /// The callback precedes account validation, sometimes by a restart.
+    var pendingHistorySignIn: Date?
     public var importedKeys: [String: ImportedKey] = [:]
     public var lastSuccessfulSync: Date?
 
@@ -59,14 +65,42 @@ public struct DesktopCloudSyncState: Codable, Equatable, Sendable {
 
     public var consent: CloudKitWebSyncConsent { CloudKitWebSyncConsent(enabledFeatures: enabledFeatures) }
 
-    /// Resets per-account progress, retaining comparison provenance so old deletions cannot transfer.
+    /// Resets per-account progress, retaining History and comparison provenance.
     public mutating func forgetAccountData() {
+        preserveHistoryOwners()
         historyCursor = nil
         comparisonCursor = nil
         comparisonAcknowledgements = nil
-        history = [:]
         importedKeys = [:]
         lastSuccessfulSync = nil
+    }
+
+    /// Older files kept only the bound account's observations. If the binding
+    /// was lost, an observation is still evidence against claiming that UUID.
+    mutating func preserveHistoryOwners() {
+        if historyOwners == nil { historyOwners = [:] }
+        for id in history.keys where historyOwners?[id] == nil {
+            historyOwners?[id] = boundAccount ?? ""
+        }
+    }
+
+    mutating func claimHistory(_ id: UUID, createdAt: Date?) -> Bool {
+        if historyOwners == nil { preserveHistoryOwners() }
+        if let owner = historyOwners?[id] { return owner == boundAccount }
+        guard let boundAccount else { return true }
+        if let createdAt, let historyCreatedAfter, createdAt <= historyCreatedAfter {
+            historyOwners?[id] = ""
+            return false
+        }
+        historyOwners?[id] = boundAccount
+        return true
+    }
+
+    func deletionAccount(for id: UUID) -> String? {
+        guard enabledFeatures.contains(.history), pendingHistorySignIn == nil,
+              history[id]?.deletedElsewhere != true else { return nil }
+        if let owner = historyOwners?[id] { return owner == boundAccount ? owner : nil }
+        return historyCreatedAfter == nil || history[id] != nil ? boundAccount : nil
     }
 }
 
@@ -178,14 +212,18 @@ public actor DesktopCloudSyncStateStore: SyncChangeTokenStore, CloudKitWebSyncAc
 
     public func boundAccountRecordName() async throws -> String? { state.boundAccount }
 
-    /// Binding a different user drops the previous user's acknowledgements,
-    /// so this device's History uploads to the new account instead of being
-    /// treated as already synced.
+    /// Only a genuine first binding may adopt pre-existing, unobserved History.
     public func bindAccount(recordName: String) async throws {
         try update { state in
             if state.boundAccount != recordName {
+                if state.boundAccount != nil || !state.history.isEmpty || state.historyOwners?.isEmpty == false
+                    || state.historyCreatedAfter != nil || state.lastSuccessfulSync != nil || state.historyCursor != nil
+                    || state.comparisonCursor != nil || !state.importedKeys.isEmpty || state.comparisonOwners != nil {
+                    state.historyCreatedAfter = state.pendingHistorySignIn ?? Date()
+                }
                 state.forgetAccountData()
             }
+            state.pendingHistorySignIn = nil
             state.boundAccount = recordName
         }
     }

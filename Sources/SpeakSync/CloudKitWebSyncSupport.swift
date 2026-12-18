@@ -145,8 +145,7 @@ public enum CloudKitWebSyncAccountBinding: Equatable, Sendable {
     /// No account was bound yet; this client syncs from the beginning.
     case firstUse
     /// A different iCloud user signed in. Account-bound cursors were cleared;
-    /// the host must also forget which local entries it had acknowledged, so
-    /// they upload to the new account instead of being treated as synced.
+    /// the host keeps local entries and acknowledgements scoped to their owner.
     case changed
 }
 

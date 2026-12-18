@@ -19,9 +19,7 @@ extension DesktopCloudSyncService {
         let revision = await state.claimKeyImportRevision()
         let session = await client.session()
         let fence = CloudKitWebSessionFence(client: client, session: session)
-        _ = try await CloudKitWebSyncAccount.validate(
-            client: client, store: state, accountBoundCursors: [state], in: session
-        )
+        try await validateAccount(client: client, fence: fence)
         let key = try await CloudKitWebKeySync.unlock(
             passphrase: passphrase, client: client, consent: CloudKitWebSyncConsent(enabledFeatures: [.apiKeys]),
             envelope: envelope, in: session

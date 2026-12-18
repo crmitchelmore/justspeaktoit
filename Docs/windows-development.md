@@ -1748,10 +1748,9 @@ What the Windows app does:
   again with another passphrase, overrides a turn-on that is still in progress.
 - Sync state (the cursor, the bound iCloud user, acknowledgements and which
   keys were imported) is in `%LOCALAPPDATA%\JustSpeakToIt\CloudSync\state.json`.
-  Signing out keeps it. If another Apple ID signs in, that state is reset and
-  nothing on this PC is deleted; every syncable History record then uploads to
-  the new account, both recordings made on this PC and transcripts downloaded
-  from the previous account. That second part is open for review; see
+  Signing out keeps it. When another Apple ID signs in, earlier recordings
+  and downloads stay local and only new recordings upload to that account.
+  Signing back in resumes sync for the original account's records. See
   [Changing Apple ID](windows-cloudkit-sync.md#changing-apple-id).
 
 The CloudKit API token is not a Mac credential. Apple apps use the operating

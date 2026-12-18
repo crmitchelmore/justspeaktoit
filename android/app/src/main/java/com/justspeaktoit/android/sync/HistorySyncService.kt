@@ -94,7 +94,7 @@ class HistorySyncService(
         } catch (e: IOException) {
             null
         } ?: return false
-        client.storeWebAuthToken(token)
+        client.storeWebAuthToken(token, store::noteSignIn)
         try {
             client.currentUserRecordName()
         } catch (e: CloudKitException.AuthenticationRequired) {
@@ -144,7 +144,7 @@ class HistorySyncService(
                         server.close()
                         throw HistorySyncProblemException(HistorySyncProblem.BrowserUnavailable)
                     }
-                    client.storeWebAuthToken(awaitCallback(server))
+                    client.storeWebAuthToken(awaitCallback(server), store::noteSignIn)
                 }
                 store.updateState { it.copy(enabled = true) }
             }
@@ -228,12 +228,10 @@ class HistorySyncService(
             val session = client.session()
             val admitted: suspend () -> Unit = { client.requireCurrent(session) }
             val account = client.currentUserRecordName(session)
-            admitted()
-            // Another Apple ID: this device's cursor and acknowledgements belong to the old one.
-            val bound = store.updateState {
-                if (it.account == account) it else it.forgetAccountData().copy(account = account)
+            client.requireCurrent(session) {
+                val bound = store.updateState { it.bindAccount(account, now()) }
+                _status.update { it.copy(lastSuccessfulSyncMs = bound.lastSuccessfulSyncMs) }
             }
-            _status.update { it.copy(lastSuccessfulSyncMs = bound.lastSuccessfulSyncMs) }
             client.createZone(HistorySchema.ZONE, session)
             val transport = transportFor(client, session)
             store.synchronizeDeletions(account, transport, admitted)

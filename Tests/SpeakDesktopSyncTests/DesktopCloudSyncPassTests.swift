@@ -51,7 +51,8 @@ final class DesktopCloudSyncPassTests: DesktopCloudSyncTestCase {
         XCTAssertFalse(feed.body.contains("syncToken"), "B's feed starts from the beginning, not A's cursor")
         let rebound = await state.current.boundAccount
         XCTAssertEqual(rebound, "_synthetic-user-b")
-        XCTAssertNotNil(server.recordFields(zone: syncZone, recordName: local.id.uuidString))
+        XCTAssertNil(server.recordFields(zone: syncZone, recordName: local.id.uuidString))
+        XCTAssertNil(server.recordFields(zone: syncZone, recordName: macID.uuidString))
     }
 
     func testTurningHistoryOffDuringAPassStopsItBeforeItUploads() async throws {

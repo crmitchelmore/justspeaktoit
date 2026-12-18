@@ -61,7 +61,8 @@ class CloudKitWebClient(
 
     suspend fun hasWebAuthToken(): Boolean = gate.withLock { loadedToken() != null }
 
-    suspend fun storeWebAuthToken(value: String) = gate.withLock {
+    suspend fun storeWebAuthToken(value: String, beforeSignIn: suspend () -> Unit = {}) = gate.withLock {
+        beforeSignIn()
         withContext(io) { tokens.save(value) }
         token = value
         tokenLoaded = true
@@ -71,8 +72,9 @@ class CloudKitWebClient(
     suspend fun signOut() = gate.withLock { rejectSession() }
 
     /** Throws [CloudKitException.SessionChanged] unless [session] is still the current one. */
-    suspend fun requireCurrent(session: Long) = gate.withLock {
+    suspend fun requireCurrent(session: Long, work: suspend () -> Unit = {}) = gate.withLock {
         if (session != generation) throw CloudKitException.SessionChanged()
+        work()
     }
 
     suspend fun currentUserRecordName(session: Long? = null): String {

@@ -23,10 +23,16 @@ func linuxMigrationEvent(
     let controller = holder.controller
     switch event {
     case .migrationInspect:
-        holder.enqueueSettings { await controller.beginMigrationInspection(URL(fileURLWithPath: value)) }
+        holder.enqueueSettings {
+            await controller.beginMigrationInspection(URL(fileURLWithPath: value), verifySavedBackup: slot == 1)
+        }
     case .migrationExport:
         holder.enqueueSettings {
-            await controller.beginMigrationExport(URL(fileURLWithPath: value), nativeFlags: slot)
+            await controller.beginMigrationExport(URL(fileURLWithPath: value), nativeFlags: slot) { destination in
+                guard jsti_window_offer_migration_verification(destination.path) == 0 else {
+                    throw DesktopHostError(message: "The backup verification prompt is unavailable.")
+                }
+            }
         }
     case .migrationRestore:
         holder.enqueueSettings {

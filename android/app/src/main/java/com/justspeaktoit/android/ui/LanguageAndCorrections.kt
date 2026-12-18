@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.justspeaktoit.android.R
+import com.justspeaktoit.android.cloud.CloudModel
+import com.justspeaktoit.android.cloud.recognitionTermPreview
 import com.justspeaktoit.android.corrections.CorrectionRule
 import com.justspeaktoit.android.corrections.PersonalCorrections
 import com.justspeaktoit.android.dictation.DictationLanguage
@@ -101,6 +103,27 @@ internal fun LanguageRow(languageId: String, onChoose: (String) -> Unit) {
     }
 }
 
+@Composable
+internal fun RecognitionTerms(model: CloudModel, rules: List<CorrectionRule>) {
+    if (rules.isEmpty()) return
+    val preview = remember(model, rules) {
+        recognitionTermPreview(model, rules.map { it.writeAs })
+    } ?: return
+    Text(
+        stringResource(R.string.recognition_term_request, model.displayName, preview.sent.joinToString()),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (preview.duplicates.isNotEmpty()) {
+        Text(stringResource(R.string.recognition_term_duplicates, preview.duplicates.joinToString()))
+    }
+    if (preview.invalid.isNotEmpty()) {
+        Text(stringResource(R.string.recognition_term_invalid, preview.invalid.joinToString()))
+    }
+    if (preview.overflow.isNotEmpty()) {
+        Text(stringResource(R.string.recognition_term_overflow, preview.overflow.joinToString()))
+    }
+}
+
 /** Lists, adds and removes personal corrections; every change is saved at once. */
 @Composable
 internal fun CorrectionsEditor(rules: List<CorrectionRule>, onChange: (List<CorrectionRule>) -> Unit) {
@@ -125,6 +148,14 @@ internal fun CorrectionsEditor(rules: List<CorrectionRule>, onChange: (List<Corr
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
+                if (index > 0) {
+                    val priorityLabel = stringResource(R.string.recognition_term_priority, rule.writeAs)
+                    TextButton(
+                        onClick = { onChange(rules.toMutableList().apply { add(0, removeAt(index)) }) },
+                        modifier = Modifier.testTag(AutomationIds.correctionPrioritize(index))
+                            .semantics { contentDescription = priorityLabel },
+                    ) { Text(stringResource(R.string.recognition_term_move_first)) }
+                }
                 IconButton(
                     onClick = { onChange(rules - rule) },
                     modifier = Modifier.testTag(AutomationIds.correctionRemove(index)),

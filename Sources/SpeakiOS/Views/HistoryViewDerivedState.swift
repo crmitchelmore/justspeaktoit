@@ -3,6 +3,34 @@ import Foundation
 import SpeakCore
 import SwiftUI
 
+extension iOSHistoryItem {
+    func recordingState(available: Set<UUID>, checking: Bool) -> HistoryRecordingState {
+        guard let recordingID = localRecordingID else {
+            return originPlatform.hasPrefix("ios") ? .unlinked : .synced
+        }
+        if available.contains(recordingID) { return .available }
+        return checking ? .checking : .unavailable
+    }
+}
+
+extension HistoryViewDerivedState {
+    @MainActor
+    static func playableRecordings(_ identifiers: Set<UUID>) async -> Set<UUID> {
+        guard !identifiers.isEmpty else { return [] }
+        let directory = AudioRecordingPersistence.recordingsDirectory
+        let worker = Task.detached(priority: .utility) {
+            let files = OfflineTranscriptUpgrader.Dependencies.listRecordingURLs(in: directory) ?? [:]
+            var found: Set<UUID> = []
+            for id in identifiers {
+                if Task.isCancelled { break }
+                if let url = files[id], HistoryRecordingState.probe(url) == .available { found.insert(id) }
+            }
+            return found
+        }
+        return await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+    }
+}
+
 /// History's view-only search and filter inputs. They narrow what is shown and never change stored entries.
 struct HistoryViewFilterKey: Equatable {
     let searchText: String
@@ -11,16 +39,18 @@ struct HistoryViewFilterKey: Equatable {
     let dateRangeEnabled: Bool
     let startDate: Date
     let endDate: Date
+    var recordingOnly = false
 
     /// Whether a model, error or date filter (not the search text) is narrowing the list.
     var hasActiveFilters: Bool {
-        errorsOnly || selectedModel != nil || dateRangeEnabled
+        errorsOnly || recordingOnly || selectedModel != nil || dateRangeEnabled
     }
 
     var filterSummary: String {
         var parts: [String] = []
         if let selectedModel { parts.append(ModelCatalog.friendlyName(for: selectedModel)) }
         if errorsOnly { parts.append("Errors only") }
+        if recordingOnly { parts.append(HistoryRecordingState.available.rawValue) }
         if dateRangeEnabled {
             let from = startDate.formatted(date: .abbreviated, time: .omitted)
             let through = max(startDate, endDate).formatted(date: .abbreviated, time: .omitted)
@@ -54,10 +84,16 @@ struct HistoryViewDerivedState {
         return seconds >= 60 ? "\(seconds / 60)m \(seconds % 60)s" : "\(seconds)s"
     }
 
-    init(items: [iOSHistoryItem], query: HistorySearchQuery) {
-        let newItems = query.isActive ? items.filter { query.matches($0.presentationItem) } : items
+    init(items: [iOSHistoryItem], query: HistorySearchQuery, availableOnly: Set<UUID>? = nil) {
+        let active = query.isActive || availableOnly != nil
+        let newItems = active ? items.filter { item in
+            if let availableOnly {
+                guard let recordingID = item.localRecordingID, availableOnly.contains(recordingID) else { return false }
+            }
+            return query.matches(item.presentationItem)
+        } : items
         filteredItems = newItems
-        sessionCount = query.isActive ? "\(newItems.count) of \(items.count)" : "\(items.count)"
+        sessionCount = active ? "\(newItems.count) of \(items.count)" : "\(items.count)"
         statistics = HistoryPresentationStatistics(items: newItems.map(\.presentationItem))
         availableModels = Set(items.map(\.model)).map { (id: $0, name: ModelCatalog.friendlyName(for: $0)) }
             .sorted { $0.name < $1.name }.map(\.id)

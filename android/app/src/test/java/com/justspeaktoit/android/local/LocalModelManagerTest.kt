@@ -84,6 +84,38 @@ class LocalModelManagerTest {
     }
 
     @Test
+    fun testDiscardPartial_preservesInstalledWeightsAndReportsProgressAge() {
+        val manager = manager()
+        store.partial(tiny).writeBytes(content.copyOf(500))
+        runBlocking { manager.refresh().join() }
+        assertEquals(store.partial(tiny).lastModified(), manager.models.value.single().partialModifiedMillis)
+        store.file(tiny).writeBytes(content)
+        runBlocking { manager.discardPartial(tiny.catalogId)?.join() }
+        assertFalse(store.partial(tiny).exists())
+        assertTrue(manager.isInstalled(tiny.catalogId))
+        assertEquals(ModelInstallState.Installed, manager.models.value.single().state)
+    }
+
+    @Test
+    fun testDiscardPartial_cannotRaceAResumedTransferInAnotherManager() {
+        val reading = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        blockFirstRead(reading, release)
+        val writer = manager()
+        runBlocking { writer.refresh().join() }
+        writer.download(tiny.catalogId, allowMobileData = false)
+        try {
+            assertTrue(reading.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+            assertNull(writer.discardPartial(tiny.catalogId))
+            runBlocking { withTimeout(TIMEOUT_MS) { manager().discardPartial(tiny.catalogId)?.join() } }
+            assertTrue(store.partial(tiny).isFile)
+        } finally {
+            release.countDown()
+        }
+        writer.awaitState(tiny.catalogId) { it == ModelInstallState.Installed }
+    }
+
+    @Test
     fun testRemove_deletesTheModelSoItMustBeDownloadedAgain() {
         val manager = manager()
         runBlocking { manager.refresh().join() }

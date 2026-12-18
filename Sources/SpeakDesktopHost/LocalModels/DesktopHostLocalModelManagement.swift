@@ -21,6 +21,7 @@ extension DesktopHostController where Platform: DesktopHostLocalModelPlatform {
         case .download: startDownload(spec)
         case .cancel: localModels.downloads[spec.catalogueID]?.cancel()
         case .remove: removeLocalModel(spec)
+        case .discardPartial: discardPartialDownload(spec)
         }
     }
 

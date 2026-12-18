@@ -23,11 +23,43 @@ data class ConfigTransferState(
     val generation: Int = 0,
 )
 
+internal sealed interface BackupVerification {
+    data object Offered : BackupVerification
+    data object Reading : BackupVerification
+    data object Unreadable : BackupVerification
+
+    /** An unreadable category has a null count, unlike an empty one. No record values leave staging. */
+    data class Report(
+        val version: Int,
+        val categories: Map<TransferCategory, Int?>,
+        val androidSettingsReadable: Boolean,
+        val verifiedAudio: Int,
+        val skippedAudio: Int,
+        val notices: Int,
+    ) : BackupVerification
+}
+
 /**
  * The private copy of a chosen archive and its staged recordings. Callers run one operation at a
  * time, on one thread, so a dismissal never deletes the files of a newer import.
  */
 internal class ConfigTransferFiles(private val dir: File) {
+    fun verify(open: () -> InputStream?): BackupVerification.Report {
+        try {
+            val contents = read(open)
+            return BackupVerification.Report(
+                version = contents.manifest.version,
+                categories = contents.manifest.categories.associateWith { contents.records[it]?.size },
+                androidSettingsReadable = contents.androidSettings != null,
+                verifiedAudio = contents.files.size,
+                skippedAudio = contents.notices.count { it.startsWith(TransferCategory.Recordings.title + ",") },
+                notices = contents.notices.size,
+            )
+        } finally {
+            if (!dir.deleteRecursively()) throw IOException("Could not remove private verification files.")
+        }
+    }
+
     /**
      * Copies the archive [open] returns and reads it, staging its recordings. Throws
      * [ConfigArchiveException] when it is not a readable export, and IOException when it cannot be

@@ -1,9 +1,29 @@
 import Foundation
 import SpeakCore
 import SpeakDesktop
+import SpeakTestSupport
 import XCTest
 
 final class DesktopLiveProjectionTests: XCTestCase {
+    func testRevisionReplayPreservesVisibleRecoveryOnFailure() async throws {
+        let client = DesktopProjectionTestClient()
+        let session = DesktopLiveSession(client: client)
+        session.start()
+        for step in try TranscriptRevision.replay() {
+            if step.event == "failure" {
+                client.fail()
+                let result = await session.finish()
+                XCTAssertEqual(result.phase, .failed)
+                XCTAssertEqual(result.text, step.text)
+            } else {
+                client.emit(step.text, final: step.event == "final", snapshot: StreamingTranscriptSnapshot(
+                    displayText: step.event == "blank" ? nil : step.text
+                ))
+            }
+            XCTAssertEqual(session.snapshot().text, step.visible, step.event)
+        }
+    }
+
     func testPartialThenExplicitEmptyProjectionRetractsEvenWithAnEmptyCallback() {
         let client = DesktopProjectionTestClient()
         let session = DesktopLiveSession(client: client)
@@ -43,7 +63,7 @@ final class DesktopLiveProjectionTests: XCTestCase {
         XCTAssertEqual(session.snapshot().text, "Locked. next")
     }
 
-    func testMetadataOnlyProjectionRetainsLegacySegmentAndEmptyInterimBehavior() {
+    func testMetadataOnlyProjectionDoesNotEraseVisibleInterim() {
         let client = DesktopProjectionTestClient()
         let session = DesktopLiveSession(client: client)
         session.start()
@@ -53,7 +73,7 @@ final class DesktopLiveProjectionTests: XCTestCase {
         client.emit("Maybe", snapshot: metadata)
         XCTAssertEqual(session.snapshot().text, "Yes. Yes. Maybe")
         client.emit("", snapshot: metadata)
-        XCTAssertEqual(session.snapshot().text, "Yes. Yes.")
+        XCTAssertEqual(session.snapshot().text, "Yes. Yes. Maybe")
     }
 
     func testHealthyFinishAdoptsTheAuthoritativeWholeSessionProjection() async {

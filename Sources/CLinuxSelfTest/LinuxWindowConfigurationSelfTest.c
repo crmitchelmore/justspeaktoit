@@ -212,6 +212,8 @@ static gboolean configuration_warm_approval_self_test(void) {
 }
 
 gboolean configuration_self_test(void) {
+    if (!jsti_configuration_count_valid(JSTI_MAXIMUM_CONFIGURATION_FIELDS) ||
+        jsti_configuration_count_valid(JSTI_MAXIMUM_CONFIGURATION_FIELDS + 1)) return FALSE;
     if (!configuration_empty_choice_self_test()) return FALSE;
     if (configuration_state()->rows == NULL || configuration_state()->rows->len < 10 ||
         configuration_state()->rows->len != configuration_state()->booleans->len ||

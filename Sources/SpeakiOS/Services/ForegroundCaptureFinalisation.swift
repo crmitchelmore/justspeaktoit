@@ -119,7 +119,8 @@ final class ForegroundCaptureFinalisation {
         // arrived; a blank one is ignored by the policy.
         CaptureOnboardingStore.shared.recordDictation(trigger: .inApp, transcript: result.text)
         let item = await historyManager.recordTranscriptionAndWait(
-            text: result.text, model: model, duration: result.duration, errorMessage: errorMessage
+            text: result.text, model: model, duration: result.duration, errorMessage: errorMessage,
+            localRecordingID: recordingID
         )
         if let item, let offlineIntendedModel, let recordingID {
             tagOfflineCapture(item, recordingID, offlineIntendedModel)

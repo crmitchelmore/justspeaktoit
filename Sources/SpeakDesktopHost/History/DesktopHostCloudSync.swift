@@ -74,6 +74,7 @@ package final class DesktopHostCloudSync<Platform: DesktopHostPlatform>: @unchec
     private let timing: DesktopHostCloudSyncTiming
     private let lock = NSLock()
     private var signIn: Task<Void, Never>?
+    private var cadence = DesktopSyncCadence()
     private weak var comparisonController: DesktopHostController<Platform>?
     private weak var connectionWarmController: DesktopHostController<Platform>?
 
@@ -146,7 +147,7 @@ package final class DesktopHostCloudSync<Platform: DesktopHostPlatform>: @unchec
         let interval = timing.interval
         work.start { [weak self] in
             while !Task.isCancelled {
-                await self?.runSync(announce: false)
+                await self?.poll()
                 try? await Task.sleep(for: interval)
             }
         }
@@ -169,12 +170,24 @@ package final class DesktopHostCloudSync<Platform: DesktopHostPlatform>: @unchec
     /// A local History change: sync soon. The service serialises passes and a
     /// change during a pass runs one follow-up pass.
     package func requestSync() {
+        lock.withLock { cadence.reset() }
         work.start { [weak self] in await self?.runSync(announce: false) }
+    }
+
+    package func windowActivated() {
+        if lock.withLock({ cadence.activate() }) { requestSync() }
+    }
+
+    private func poll() async {
+        guard let token = lock.withLock({ cadence.tick() }) else { return }
+        let idle = await runSync(announce: false)
+        lock.withLock { cadence.finish(token, unchanged: idle) }
     }
 
     // MARK: - Settings actions (from the UI thread)
 
     package func handle(_ action: Action) {
+        lock.withLock { cadence.reset() }
         switch action {
         case .apply(let history, let keys, let passphrase):
             work.start { [weak self] in await self?.apply(history: history, keys: keys, passphrase: passphrase) }
@@ -235,7 +248,8 @@ package final class DesktopHostCloudSync<Platform: DesktopHostPlatform>: @unchec
         await publish()
     }
 
-    private func runSync(announce: Bool) async {
+    @discardableResult
+    private func runSync(announce: Bool) async -> Bool {
         await connectionWarmController?.beginConnectionWarmCredentialWork()
         let report = await service.sync()
         await connectionWarmController?.endConnectionWarmCredentialWork()
@@ -248,6 +262,7 @@ package final class DesktopHostCloudSync<Platform: DesktopHostPlatform>: @unchec
             notify(summary)
         }
         await publish()
+        return report.unchangedPass
     }
 
     /// Shows a status line, unless shutdown has begun.
@@ -293,8 +308,17 @@ package final class DesktopHostCloudSync<Platform: DesktopHostPlatform>: @unchec
     /// reach the window after shutdown detached it.
     private func publish() async {
         await connectionWarmController?.invalidateConnectionPreWarming(resetCapture: true)
-        let status = await service.status()
-        work.ifRunning { native.present(status) }
+        var status = await service.status()
+        if status.destination != nil, !status.historyEnabled || !status.isSignedIn {
+            do {
+                let preview = try await service.historyPreview()
+                status.resumeSummary = "If using the same account: \(preview.summary)"
+            } catch {
+                status.resumeSummary = "Could not read pending History: \(error.localizedDescription)"
+            }
+        }
+        let presentation = status
+        work.ifRunning { native.present(presentation) }
         guard !work.isStopped else { return }
         await comparisonController?.refreshComparison()
     }

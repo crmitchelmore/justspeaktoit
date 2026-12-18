@@ -24,6 +24,7 @@ final class CartesiaLiveRun: LiveSendPumpRun, LiveFinishableRun, @unchecked Send
     var outgoing: [Data] = []
     /// Admitted PCM bytes, queued plus in flight, against `maximumBytes`.
     var admittedBytes = 0
+    var openingAudioDrops = 0
     let maximumBytes: Int
     /// Exactly one frame is with the transport at a time.
     var sending = false

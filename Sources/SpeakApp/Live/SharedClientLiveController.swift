@@ -18,7 +18,9 @@ final class SharedClientLiveController: NSObject, LiveTranscriptionController, E
   private var currentModel: String?
   private var externalAudioFeed: SystemAudioLiveFeed?
   private var client: StreamingTranscriptionClient?
+  var openingAudioDrops: Int? { OpeningAudioLoss.count(client) }
   private var audioEngine = AVAudioEngine()
+  var runningInput: AVAudioEngine { audioEngine }
   private var activeInputSession: AudioInputDeviceManager.SessionContext?
   private var startedAt: Date?
   private var run: SharedClientControllerRun?

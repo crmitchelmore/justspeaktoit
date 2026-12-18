@@ -17,6 +17,10 @@ void jsti::publishCaptureLevel(const int16_t *samples, size_t count) noexcept {
 
 float jsti::captureLevel() noexcept { return latestCaptureLevel.load(std::memory_order_relaxed); }
 
+const char *jsti_capture_input_id(const JSTICapture *capture) {
+    return capture && !capture->observedInput.empty() ? capture->observedInput.c_str() : nullptr;
+}
+
 namespace jsti_audio {
 thread_local const JSTICapture *activeCaptureCallback = nullptr;
 } // namespace jsti_audio
@@ -128,6 +132,13 @@ void JSTICapture::run(std::promise<std::string> ready) {
             report(loopback ? "The selected system audio endpoint is not an output." : "The selected endpoint is not a microphone. Choose an input device; no fallback was used.");
             return;
         }
+        // Published by the ready promise, immutable until the next start.
+        observedInput.clear();
+        LPWSTR identifier = nullptr;
+        if (!loopback && SUCCEEDED(device->GetId(&identifier)) && identifier) {
+            try { observedInput = jsti::utf8(identifier); } catch (...) { observedInput.clear(); }
+        }
+        CoTaskMemFree(identifier);
         result = device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void **>(&client.value));
         if (FAILED(result)) { report(audioError("Activating audio endpoint", result)); return; }
         WAVEFORMATEX format{};

@@ -46,6 +46,8 @@ final class KeyboardHandoffController: ObservableObject {
     var onDidInsert: ((String) -> Void)?
     var onIdleStatusChange: (() -> Void)?
     @Published private(set) var savedElsewhere: UUID?
+    @Published private(set) var pickupReceipt: String?
+    var wallTime: () -> Date = Date.init
 
     /// Only an explicit button tap may release a saved result for another
     /// field. The app commits History before publishing .completed.
@@ -55,6 +57,7 @@ final class KeyboardHandoffController: ObservableObject {
               let record = store.record(matching: id), record.phase == .completed,
               let target = record.targetDocumentIdentifier, target != currentDocumentIdentifier else { return }
         store.clear(requestID: id)
+        pickupReceipt = "Saved in History."
         savedElsewhere = nil
         requestID = nil
         presentation = .idle
@@ -166,8 +169,12 @@ final class KeyboardHandoffController: ObservableObject {
         self.markedText = newMarkedTextSession()
         self.markedTextWrittenAt = nil
 
+        pickupReceipt = nil
         if requestID == nil {
-            requestID = store.activeRecord()?.requestID
+            requestID = store.activeRecord(now: wallTime())?.requestID
+            if requestID == nil, !isSecureField, store.recentlyExpiredResultID(now: wallTime()) != nil {
+                pickupReceipt = "Pickup expired. Saved in History."
+            }
         }
         if requestID == nil {
             presentation = .idle
@@ -190,6 +197,7 @@ final class KeyboardHandoffController: ObservableObject {
             endCaptureIfNeeded(record)
         }
         savedElsewhere = nil
+        pickupReceipt = nil
         // Stop has committed the app-owned finalisation. Keep its nonce for
         // recovery on return, but never retain an inactive document callback.
         contextBeforeInput = { nil }
@@ -209,6 +217,10 @@ final class KeyboardHandoffController: ObservableObject {
 
     func updateDocumentContext(documentIdentifier: UUID, selectionChanged: Bool, isSecureField: Bool? = nil) {
         if let isSecureField { self.isSecureField = isSecureField }
+        if self.isSecureField {
+            savedElsewhere = nil
+            pickupReceipt = nil
+        }
         let previousDocument = currentDocumentIdentifier
         if previousDocument != documentIdentifier {
             // A different field. `textDocumentProxy` already points at it, so
@@ -249,6 +261,7 @@ final class KeyboardHandoffController: ObservableObject {
     }
 
     func start() {
+        pickupReceipt = nil
         if let active = store.activeRecord(), active.phase != .cancelled, active.phase != .failed {
             if requestID == nil { requestID = active.requestID }
             refresh()
@@ -401,10 +414,15 @@ final class KeyboardHandoffController: ObservableObject {
             }
             return
         }
-        guard let record = store.record(matching: requestID) else {
+        let date = wallTime()
+        guard let record = store.record(matching: requestID, now: date) else {
             applyMarkedText(markedText.abandon())
+            let expired = store.recentlyExpiredResultID(now: date) == requestID
+            if !isSecureField, expired || savedElsewhere == requestID {
+                pickupReceipt = expired ? "Pickup expired. Saved in History." : "Saved in History."
+            }
             savedElsewhere = nil
-            presentation = presentation == .targetChanged ? .idle : .error(.timedOut)
+            presentation = presentation == .targetChanged || expired ? .idle : .error(.timedOut)
             self.requestID = nil
             return
         }
@@ -416,11 +434,18 @@ final class KeyboardHandoffController: ObservableObject {
             // Merely observing a different window's record must never stop
             // its recorder. The originating keyboard handles focus changes.
             savedElsewhere = record.phase == .completed && !isSecureField ? requestID : nil
+            if savedElsewhere != nil {
+                let seconds = Int(ceil(record.expiresAt.timeIntervalSince(date)))
+                pickupReceipt = "Return to the original field within \(seconds)s. Saved in History."
+            } else {
+                pickupReceipt = nil
+            }
             liveTranscript = ""
             presentation = .targetChanged
             return
         }
         if savedElsewhere != nil { savedElsewhere = nil }
+        if pickupReceipt != nil { pickupReceipt = nil }
         requestProfile = record.profile
         liveTranscript = record.interimTranscript ?? ""
 

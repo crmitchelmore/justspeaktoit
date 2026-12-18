@@ -359,7 +359,7 @@ extension HistoryManager {
     waiters.forEach { $0.resume() }
   }
 
-  func applyMigrationSnapshot(_ snapshot: [HistoryItem]) async throws {
+  func applyMigrationSnapshot(_ snapshot: [HistoryItem], notifyChanges: Bool = true) async throws {
     await waitUntilLoaded()
     guard loadState.isReady, !persistence.isFlushing else {
       throw MigrationError.invalid("History is currently saving. Please retry the import.")
@@ -382,6 +382,7 @@ extension HistoryManager {
     cachedStatistics = statistics
     persistenceError = nil
     contentRevision &+= 1
+    guard notifyChanges else { return }
     for id in oldIDs.subtracting(snapshot.map(\.id)) { onItemRemoved?(id) }
     for item in snapshot where previous[item.id] != item { onItemAppended?(item) }
   }

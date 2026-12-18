@@ -69,7 +69,10 @@ enum IOSSettingsPage: String, CaseIterable, Identifiable, Hashable {
         case .postProcessing: return ["Post-Processing", "On-Device Cleanup Models", "Auto-Corrections"]
         case .apiKeys: return ["Subscription", "API Keys"]
         case .recording:
-            return ["Hardware Trigger", "Microphone", "Behavior", "Just Speak Keyboard", "Focus Capture Overrides"]
+            return [
+                "Hardware Trigger", "Microphone", "Recording Sounds", "Behavior", "Just Speak Keyboard",
+                "Focus Capture Overrides"
+            ]
         case .results: return ["Saved Results", "Recordings"]
         case .sync: return ["Sync", "Send to Mac"]
         case .privacy: return ["Troubleshooting", "Capture Health", "Privacy & Debugging"]

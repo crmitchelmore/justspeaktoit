@@ -76,6 +76,7 @@ final class SessionDelivery {
     switch liveFinalizationResult {
     case .applied:
       session.outputMethod = .accessibility
+      session.localDelivery = .observed
       host.recordInsertion(
         of: liveTextInserter.insertedText,
         range: liveTextInserter.lastInsertedRange,
@@ -85,6 +86,7 @@ final class SessionDelivery {
     case .deferred, .redirected, .clipboard:
       return await self.deliverOneShot(finalText, after: liveFinalizationResult, for: session, host: host)
     case .failed(let error):
+      session.localDelivery = .uncertain
       let remedy = DeliverySettingsRemedy.forLiveInsertionFailure(
         error,
         usedStreamingInsertion: usedStreamingInsertion,
@@ -115,6 +117,7 @@ final class SessionDelivery {
     let deliveryTarget = outputResult.redirectedTarget ?? session.outputTarget
     let deliveryRemedy = MainManager.remedy(forDelivery: outputResult, settings: self.settings)
     session.outputMethod = outputResult.method
+    session.localDelivery = outputResult.deliveryEvidence
     if let error = outputResult.error {
       await host.recordDeliveryFailure(
         error, headline: MainManager.deliveryFailureHeadline(for: error), remedy: deliveryRemedy,
@@ -157,7 +160,7 @@ final class SessionDelivery {
     if didInsertText {
       session.outputDelivered = Date()
       session.events.append(
-        HistoryEvent(kind: .outputDelivered, description: "Output delivered successfully")
+        HistoryEvent(kind: .outputDelivered, description: session.localDelivery?.caption ?? "Output attempted")
       )
     }
     let deliveryNote = Self.deliveryNote(for: outcome, destination: appName, on: session)
@@ -209,13 +212,16 @@ final class SessionDelivery {
     host: SessionCompletionHost
   ) {
     host.offerDeliveryRemedy(outcome.remedy)
+    let copyOrCheck = session.localDelivery == .uncertain || session.localDelivery == .copied
+    let message = session.openingAudioDrops != nil ? OpeningAudioLoss.warning
+      : (copyOrCheck ? session.localDelivery?.caption : nil)
     self.hud.finishSuccess(
-      message: MainManager.deliverySuccessMessage(
+      message: message ?? MainManager.deliverySuccessMessage(
         note: deliveryNote,
         stopRequested: session.stopRequested,
         delivered: session.outputDelivered
       ),
-      displayDuration: deliveryNote == nil ? nil : self.hud.failureDisplayDuration
+      displayDuration: deliveryNote == nil && message == nil ? nil : self.hud.failureDisplayDuration
     )
     host.publish(.completed(historyItem))
     if session.isLocalAutomationCapture {

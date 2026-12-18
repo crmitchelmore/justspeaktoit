@@ -41,6 +41,12 @@ final class AutomationToolArgumentsTests: XCTestCase {
     func testSameInputs_buildTheSameArgumentsFromMCPAndCLI() throws {
         let rows: [Row] = [
             Row(.startDictation, #"{"source":"system"}"#, ["listen", "--source", "system"]),
+            Row(.capabilities, "{}", ["capabilities"]),
+            Row(.stopCapture, #"{"capture_id":"7A1D2D4F-2B7A-4A6B-9C1E-2C9A0C8F6E11"}"#,
+                ["stop", "--capture-id", "7A1D2D4F-2B7A-4A6B-9C1E-2C9A0C8F6E11"]),
+            Row(.historyMetadata, #"{"limit":2}"#, ["history", "--metadata-only", "--last", "2"]),
+            Row(.previewTranscription, #"{"path":"/srv/a.m4a","timeout_seconds":10}"#,
+                ["transcribe", "/srv/a.m4a", "--dry-run", "--timeout", "10"]),
             Row(.history, #"{"limit":3}"#, ["history", "--last", "3"]),
             Row(.transcribeFile, #"{"path":"/srv/a.m4a","timeout_seconds":12.5}"#,
                 ["transcribe", "/srv/a.m4a", "--timeout", "12.5"]),

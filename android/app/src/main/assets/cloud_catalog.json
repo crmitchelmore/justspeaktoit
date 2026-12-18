@@ -305,6 +305,29 @@
     "inputTokenLimit" : 4000,
     "selectionId" : "android/local/GeminiNano"
   },
+  "importPriceReviewed" : "2026-11",
+  "importRateMicrosPerHour" : {
+    "assemblyai/universal-2" : 150000,
+    "assemblyai/universal-3-5-pro" : 210000,
+    "deepgram/base" : 870000,
+    "deepgram/enhanced" : 990000,
+    "deepgram/nova" : 348000,
+    "deepgram/nova-3" : 258000,
+    "elevenlabs/scribe_v2" : 200000,
+    "elevenlabs/scribe_v2_medical" : 200000,
+    "elevenlabs/scribe_v3" : 200000,
+    "gladia/solaria-1" : 612000,
+    "groq/whisper-large-v3-turbo" : 40000,
+    "mistral/voxtral-mini-transcribe-3-0" : 210000,
+    "mistral/voxtral-small-transcribe-3-0" : 240000,
+    "modulate/velma-2-stt-batch" : 30000,
+    "modulate/velma-2-stt-batch-english-vfast" : 25000,
+    "openai/gpt-transcribe" : 270000,
+    "revai/default" : 1200000,
+    "smallest/pulse-pro" : 240000,
+    "soniox/stt-async-v6" : 100000,
+    "xai/speech-to-text" : 100000
+  },
   "keywordPrompt" : {
     "maximumBytes" : 224,
     "maximumTerms" : 100

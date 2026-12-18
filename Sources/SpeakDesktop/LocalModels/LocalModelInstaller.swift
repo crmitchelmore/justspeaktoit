@@ -216,6 +216,27 @@ public struct LocalModelInstaller: Sendable {
         return file
     }
 
+    package func partialDescription(for item: Item, received: Int64, now: Date = Date()) -> String {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: partialURL(for: item).path)
+        let age = (attributes?[.modificationDate] as? Date).map { date -> String in
+            let minutes = Int(max(0, now.timeIntervalSince(date)) / 60)
+            if minutes < 60 { return "\(minutes) min ago" }
+            return minutes < 1_440 ? "\(minutes / 60) h ago" : "\(minutes / 1_440) d ago"
+        } ?? "unknown age"
+        return "\(received) bytes retained · \(age) · Resume may restart if the server declines a range request"
+    }
+
+    /// The caller must hold the same removal lease as for `remove`. A stale
+    /// paused-row action must never become permission to delete installed weights.
+    package func discardPartial(_ item: Item) throws {
+        guard Self.isSafeFileName(item.artifact.filename),
+              item.artifact.sha256.allSatisfy({ $0.isHexDigit }),
+              case .partial = state(of: item) else {
+            throw LocalModelInstallError.notInstalled("A paused download for \(item.displayName)")
+        }
+        try FileManager.default.removeItem(at: partialURL(for: item))
+    }
+
     /// Removes the installed file, its receipt and any partial download.
     public func remove(_ item: Item) throws {
         let directory = directory(for: item)

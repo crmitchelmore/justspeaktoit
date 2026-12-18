@@ -63,9 +63,9 @@ internal class BatchTranscriber(
             )
             CloudProvider.Reson8 -> reson8(model, key, audio, format, languageTag, call)
             CloudProvider.AssemblyAI -> assemblyAI(base, id, key, audio, languageTag, vocabulary, diarize, call)
-            CloudProvider.RevAI -> revAI(base, key, audio, format, languageTag, call)
+            CloudProvider.RevAI -> revAI(base, key, audio, format, languageTag, diarize, call)
             CloudProvider.Soniox -> soniox(base, id, key, audio, format, languageTag, vocabulary, call)
-            CloudProvider.Speechmatics -> speechmatics(base, id, key, audio, format, languageTag, vocabulary, call)
+            CloudProvider.Speechmatics -> speechmatics(base, id, key, audio, format, languageTag, vocabulary, diarize, call)
             CloudProvider.Cartesia -> BatchWire.cartesiaText(
                 send(BatchWire.cartesia(model, key, audio, format, languageTag), call),
             )
@@ -75,13 +75,14 @@ internal class BatchTranscriber(
             }
             CloudProvider.XAI -> {
                 requireAtMost(audio, BatchWire.XAI_MAX_AUDIO_BYTES, DictationFailure.UploadOver500MB)
-                BatchWire.xaiText(send(BatchWire.xai(model, key, audio, format, languageTag, vocabulary), call))
+                val request = BatchWire.xai(model, key, audio, format, languageTag, vocabulary, diarize)
+                BatchWire.xaiText(send(request, call), diarize)
             }
             CloudProvider.Meta -> meta(model, key, audio, languageTag, vocabulary, call)
-            CloudProvider.Gladia -> gladia(model, key, audio, format, languageTag, call)
+            CloudProvider.Gladia -> gladia(model, key, audio, format, languageTag, diarize, call)
             CloudProvider.Google -> unlessQuiet(audio) { gemini(key, audio, format, languageTag, call) }
             CloudProvider.OpenRouter -> unlessQuiet(audio) { openRouter(model, key, audio, format, languageTag, call) }
-            CloudProvider.Azure -> azure(model, key, audio, languageTag, vocabulary, call)
+            CloudProvider.Azure -> azure(model, key, audio, languageTag, vocabulary, diarize, call)
             CloudProvider.Alibaba -> alibaba(model, key, audio, languageTag, call)
             CloudProvider.StepFun -> stepFun(key, audio, format, languageTag, call)
             else -> throw CloudException(DictationFailure.Unavailable, "No batch route for ${model.provider.id}")
@@ -142,6 +143,7 @@ internal class BatchTranscriber(
         audio: File,
         format: SharedAudio.Format,
         languageTag: String?,
+        diarize: Boolean,
         call: CallHandle,
     ): String {
         val jobId = BatchWire.requiredString(send(BatchWire.revAISubmit(base, key, audio, format, languageTag), call), "id")
@@ -155,7 +157,7 @@ internal class BatchTranscriber(
                 }
             }
         }
-        return BatchWire.revAIText(send(BatchWire.revAITranscript(base, key, jobId), call))
+        return BatchWire.revAIText(send(BatchWire.revAITranscript(base, key, jobId), call), diarize)
     }
 
     private fun soniox(
@@ -208,10 +210,11 @@ internal class BatchTranscriber(
         format: SharedAudio.Format,
         languageTag: String?,
         vocabulary: List<String>,
+        diarize: Boolean,
         call: CallHandle,
     ): String {
         val jobId = BatchWire.requiredString(
-            send(BatchWire.speechmaticsSubmit(base, id, key, audio, format, languageTag, vocabulary), call),
+            send(BatchWire.speechmaticsSubmit(base, id, key, audio, format, languageTag, vocabulary, diarize), call),
             "id",
         )
         try {
@@ -220,7 +223,7 @@ internal class BatchTranscriber(
                     if (!done) pause.pause(BatchWire.SPEECHMATICS_POLL_MS, call)
                 }
             }
-            return BatchWire.speechmaticsText(send(BatchWire.speechmaticsTranscript(base, key, jobId), call))
+            return BatchWire.speechmaticsText(send(BatchWire.speechmaticsTranscript(base, key, jobId), call), diarize)
         } catch (e: Exception) {
             // An accepted job bills until it finishes, so one nobody will read is cancelled.
             val timedOut = e is CloudException && e.failure == DictationFailure.NetworkTimeout
@@ -255,16 +258,18 @@ internal class BatchTranscriber(
         audio: File,
         languageTag: String?,
         vocabulary: List<String>,
+        diarize: Boolean,
         call: CallHandle,
     ): String {
         val connection = AzureSpeechCredential.connection(key, azureEndpoint())
         BatchWire.requirePcm16Wav(
             audio, BatchWire.META_MAX_SECONDS, BatchWire.META_MAX_AUDIO_BYTES, DictationFailure.WavAudioLimit,
         )
-        val response = exchangeOk(BatchWire.azure(connection, model, audio, languageTag, vocabulary), call)
+        val labels = diarize && BatchWire.azureDiarizes(model.catalogId, audio.length())
+        val response = exchangeOk(BatchWire.azure(connection, model, audio, languageTag, vocabulary, labels), call)
         // As on the Mac, only 200 carries a transcript.
         if (response.status != 200) throw CloudException(DictationFailure.Server, "HTTP ${response.status}")
-        return BatchWire.azureText(response.body)
+        return BatchWire.azureText(response.body, labels)
     }
 
     private fun alibaba(model: CloudModel, key: String, audio: File, languageTag: String?, call: CallHandle): String {
@@ -330,15 +335,16 @@ internal class BatchTranscriber(
         audio: File,
         format: SharedAudio.Format,
         languageTag: String?,
+        diarize: Boolean,
         call: CallHandle,
     ): String {
         val base = model.provider.baseUrl
         val audioUrl = BatchWire.gladiaAudioUrl(send(BatchWire.gladiaUpload(base, key, audio, format), call))
-        val job = BatchWire.gladiaJob(send(BatchWire.gladiaSubmit(model, key, audioUrl, languageTag), call), base)
+        val job = BatchWire.gladiaJob(send(BatchWire.gladiaSubmit(model, key, audioUrl, languageTag, diarize), call), base)
         try {
             var text: String? = null
             poll((BatchWire.GLADIA_TIMEOUT_MS / BatchWire.GLADIA_POLL_MS).toInt(), "Gladia") {
-                text = BatchWire.gladiaResult(send(BatchWire.gladiaPoll(key, job), call))
+                text = BatchWire.gladiaResult(send(BatchWire.gladiaPoll(key, job), call), diarize)
                 (text != null).also { done -> if (!done) pause.pause(BatchWire.GLADIA_POLL_MS, call) }
             }
             return text.orEmpty()

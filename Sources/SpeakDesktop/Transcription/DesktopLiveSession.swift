@@ -33,6 +33,7 @@ public final class DesktopLiveSession: @unchecked Sendable {
     private var error: String?
     private var firstTranscript: ContinuousClock.Instant?
     public var firstTranscriptAt: ContinuousClock.Instant? { stateLock.withLock { firstTranscript } }
+    package var openingAudioDrops: Int? { OpeningAudioLoss.count(client) }
     private var finishingTask: Task<Snapshot, Never>?
     /// Confined to calls. Clients may also close themselves during finalisation.
     private var stopped = false
@@ -177,14 +178,9 @@ public final class DesktopLiveSession: @unchecked Sendable {
             if firstTranscript == nil, !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 firstTranscript = .now
             }
-            let next: String
-            if projection?.resolvedDisplayText != nil {
-                next = SharedTranscriptProjection.apply(
-                    eventText: transcript, isFinal: isFinal, snapshot: projection, accumulator: &accumulator
-                ) ?? accumulator.text
-            } else if isFinal {
-                next = accumulator.append(final: transcript)
-            } else { next = accumulator.display(withInterim: transcript) }
+            guard let next = SharedTranscriptProjection.apply(
+                eventText: transcript, isFinal: isFinal, snapshot: projection, accumulator: &accumulator
+            ) else { return }
             if next != text { text = next; revision += 1 }
             livePolish?.submit(text, immediately: isFinal)
         }

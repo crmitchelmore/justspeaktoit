@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +67,8 @@ import com.justspeaktoit.android.sendtomac.SendToMacActivity
 import com.justspeaktoit.android.sendtomac.SendToMacState
 import java.time.LocalDate
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class HistoryActions(
     val onBack: () -> Unit,
@@ -81,6 +84,7 @@ class HistoryActions(
     val onOpenInsights: () -> Unit = {},
     /** Renames a speaker label in an entry's transcript: entry id, label, new name. */
     val onRenameSpeaker: (String, String, String) -> Unit = { _, _, _ -> },
+    val onDeleteRecording: (HistoryEntry, Int) -> Unit = { _, _ -> },
 )
 
 /** The read-aloud voice and pronunciation dictionary History reads entries with. */
@@ -122,12 +126,22 @@ fun HistoryScreen(
     var searchText by rememberSaveable { mutableStateOf("") }
     var modelFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var errorsOnly by rememberSaveable { mutableStateOf(false) }
+    var recordingOnly by rememberSaveable { mutableStateOf(false) }
+    val recordings by produceState<Set<String>?>(null, entries, recordingOnly) {
+        value = null
+        value = withContext(Dispatchers.IO) {
+            entries.mapNotNull { it.audioPath }.distinct().filter(::historyRecordingAvailable).toSet()
+        }
+    }
+    val links = remember(entries) { entries.mapNotNull { it.audioPath }.groupingBy { it }.eachCount() }
     var fromEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var throughEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     val filter = HistoryFilter(
         searchText = searchText,
         model = modelFilter,
         errorsOnly = errorsOnly,
+        recordingOnly = recordingOnly,
+        availablePaths = recordings.orEmpty(),
         fromDay = fromEpochDay?.let(LocalDate::ofEpochDay),
         throughDay = throughEpochDay?.let(LocalDate::ofEpochDay),
     )
@@ -226,6 +240,7 @@ fun HistoryScreen(
                         searchText = next.searchText
                         modelFilter = next.model
                         errorsOnly = next.errorsOnly
+                        recordingOnly = next.recordingOnly
                         fromEpochDay = next.fromDay?.toEpochDay()
                         throughEpochDay = next.throughDay?.toEpochDay()
                     }
@@ -233,7 +248,10 @@ fun HistoryScreen(
                 if (filter.isActive) item(key = "historyFilterSummary") { FilterSummary(visible.size, entries.size) }
             }
             items(visible, key = { it.id }) { entry ->
-                HistoryCard(entry, transcribe, player, history, sendToMac, actions, recentSpeakerNames)
+                HistoryCard(
+                    entry, transcribe, player, history, sendToMac, actions, recentSpeakerNames, recordings,
+                    otherReferences = (entry.audioPath?.let { links[it] } ?: 1) - 1,
+                )
             }
         }
     }
@@ -314,6 +332,8 @@ private fun HistoryCard(
     sendToMac: SendToMacState,
     actions: HistoryActions,
     recentSpeakerNames: List<String>,
+    recordings: Set<String>?,
+    otherReferences: Int,
 ) {
     val context = LocalContext.current
     var reporting by rememberSaveable { mutableStateOf(false) }
@@ -360,7 +380,11 @@ private fun HistoryCard(
                     actions.onRenameSpeaker(entry.id, label, name)
                 }
             }
-            val audio = entry.audioPath
+            val audio = entry.audioPath?.takeIf { recordings?.contains(it) == true }
+            HistoryRecovery(entry, audio != null, recordings == null, otherReferences, transcribe.available) {
+                if (player.playingPath == audio) player.stop()
+                actions.onDeleteRecording(entry, otherReferences)
+            }
             if (audio != null && player.failedPath == audio) {
                 Text(
                     stringResource(R.string.history_play_failed),

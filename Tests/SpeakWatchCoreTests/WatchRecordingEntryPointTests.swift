@@ -89,6 +89,9 @@ final class WatchRecordingEntryPointTests: XCTestCase {
         return (process.terminationStatus, try String(contentsOf: log, encoding: .utf8))
     }
 
+}
+
+extension WatchRecordingEntryPointTests {
     private static let connectivityDouble = """
     import Foundation
     @_exported import Combine
@@ -105,6 +108,10 @@ final class WatchRecordingEntryPointTests: XCTestCase {
         public let file: WCSessionFile
         init(metadata: [String: Any]?) { file = WCSessionFile(metadata: metadata) }
     }
+    public final class WCSessionUserInfoTransfer {
+        public let userInfo: [String: Any]
+        init(userInfo: [String: Any]) { self.userInfo = userInfo }
+    }
     public final class WCSession {
         public static let `default` = WCSession()
         public static func isSupported() -> Bool { true }
@@ -113,6 +120,7 @@ final class WatchRecordingEntryPointTests: XCTestCase {
         public var isReachable = false
         public var activationCalls = 0
         public var outstandingFileTransfers: [WCSessionFileTransfer] = []
+        public private(set) var outstandingUserInfoTransfers: [WCSessionUserInfoTransfer] = []
         // Deliberately withhold completion until after the recording is queued.
         public func activate() { activationCalls += 1 }
         public func completeActivation(_ state: WCSessionActivationState, error: Error?) {
@@ -122,6 +130,13 @@ final class WatchRecordingEntryPointTests: XCTestCase {
         public func transferFile(_ url: URL, metadata: [String: Any]?) {
             precondition(activationState == .activated)
             outstandingFileTransfers.append(WCSessionFileTransfer(metadata: metadata))
+        }
+        @discardableResult
+        public func transferUserInfo(_ userInfo: [String: Any] = [:]) -> WCSessionUserInfoTransfer {
+            precondition(activationState == .activated)
+            let transfer = WCSessionUserInfoTransfer(userInfo: userInfo)
+            outstandingUserInfoTransfers.append(transfer)
+            return transfer
         }
     }
     """
@@ -237,6 +252,21 @@ final class WatchRecordingEntryPointTests: XCTestCase {
             store.retryPending()
             precondition(session.activationCalls == (failFirstActivation ? 2 : 1))
             precondition(session.outstandingFileTransfers.count == 1)
+            let id = persisted[0].id
+            precondition(!store.requestReceipt(id: id))
+            let transfer = session.outstandingFileTransfers.removeFirst()
+            store.session(session, didFinish: transfer, error: nil)
+            for await captures in store.$captures.values {
+                if captures.first?.status == .delivered { break }
+            }
+            // A second tap while the receipt request is queued must not repeat it or resend audio.
+            precondition(store.requestReceipt(id: id))
+            precondition(store.requestReceipt(id: id))
+            store.retryPending()
+            precondition(session.outstandingUserInfoTransfers.count == 1)
+            let request = session.outstandingUserInfoTransfers[0].userInfo
+            precondition(request.count == 1 && request[WatchCaptureAck.requestKey] as? String == id.uuidString)
+            precondition(session.outstandingFileTransfers.isEmpty)
             precondition(FileManager.default.fileExists(atPath: audio.path))
             print("headless entry passed")
         }

@@ -2,7 +2,7 @@
 # and the Manual QA results workflow. See Docs/manual-qa.md for the format.
 # Strict YAML subset: 2-space indents, double-quoted strings, integers, booleans.
 version: 1
-updated: "2026-12-17"
+updated: "2026-12-18"
 sessions:
   - id: "mac"
     device: "Mac"
@@ -12,6 +12,20 @@ sessions:
       - "Settings \u203a General: Accessibility Insertion = Insert at Cursor; Stream text while dictating (experimental) = on; post-processing off."
       - "A Streaming model with a working key is selected. Use made-up sentences only."
     items:
+      - id: "mac-review-recording-and-backup"
+        issues:
+          - 1628
+          - 1635
+        title: "Check a saved recording, verify a backup and keep just the words"
+        minutes: 5
+        core: false
+        build: "Mac Alpha with recording filters and saved ZIP verification"
+        steps:
+          - "Dictate a made-up sentence with cleanup on. In History turn on Recording available here and compare the original with the cleanup changes."
+          - "Export History with recordings but without keys in Data & Migration. Choose Verify saved backup and read the counts."
+          - "Return to the entry, cancel recording deletion once, then confirm it. Clear the filter and copy the transcript."
+        expected: "Verification reports the saved recording without changing History. Only confirmation removes it from the recording filter; the words are still available."
+        final_gate: false
       - id: "mac-forget-paired-phone"
         issues:
           - 1640
@@ -140,7 +154,8 @@ sessions:
           - "Mac and iPhone signed in to the same iCloud account, with iCloud sync on in both apps."
         steps:
           - "Install the latest Mac Alpha over the old one and open it. In Settings \u203a iCloud Sync, check \u201cSync History and comparisons with iCloud\u201d is on."
-          - "Record \u201cmac alpha sync one\u201d on the Mac."
+          - "Check both devices show the Alpha data group. Turn sync off on the Mac and record \u201cmac alpha sync one\u201d."
+          - "Turn it on, read the pending count and date, then cancel. Check nothing arrived on the phone. Repeat and choose Resume Sync."
           - "Within a minute, open History on the iPhone Alpha and pull to refresh."
           - "Record \u201ciphone alpha sync two\u201d on the iPhone, then open History on the Mac."
         expected: "Each recording appears in the other device's History within a minute, and recordings made before the update appear on both."
@@ -559,6 +574,22 @@ sessions:
           - "Turn both on with TalkBack running, then turn both off again."
           - "Force-stop and reopen the app."
         expected: "The prompt appears once with both switches off, dismissing it keeps both off, TalkBack reads each switch with its on or off state, search finds both, and the prompt does not return."
+        final_gate: false
+      - id: "owner-history-account-switch"
+        issues:
+          - 1630
+          - 1741
+        title: "Keep History separate across Apple Accounts on Windows, Linux and Android"
+        minutes: 20
+        core: false
+        build: "Alpha builds with History account separation, two disposable Apple Accounts and independent clients for each in the same container"
+        steps:
+          - "On each platform use Settings \u203a iCloud Sync (History sync on Android) to sign in as A. Record a made-up phrase and sync a different phrase from A's other device."
+          - "Delete the first phrase on the other device. Sync and check the original recording is still playable here."
+          - "Sign out. Check the displayed data group and pending counts. Cancel before signing in, then sign in as B, record a third phrase, restart the app and sync."
+          - "Confirm all three remain local but only the third appears on B's other device."
+          - "Sign back in as A, record a fourth phrase and sync. Check A's other device."
+        expected: "A receives the fourth phrase but not B's phrase or the deleted recording. B never receives the first two. Neither switch removes local History."
         final_gate: false
       - id: "android-icloud-restore"
         issues:
@@ -1007,6 +1038,21 @@ sessions:
       - "iOS Settings \u203a Action Button \u203a Controls: choose Transcribe Voice (Just Speak to It Alpha)."
       - "Have Notes open on a scratch note, AirPods in their case, and your Mac (same Apple ID, Handoff on) nearby."
     items:
+      - id: "iphone-cue-before-microphone"
+        testflight_build: "pending"
+        issues:
+          - 2000
+        title: "Hear the start sound without recording it"
+        minutes: 5
+        core: false
+        build: "TestFlight Alpha with Recording Sounds"
+        steps:
+          - "In Recording Sounds turn on Play Start and Stop Sounds. Choose a short, distinctive custom start sound and preview it."
+          - "Start a take in the app. Say a made-up phrase immediately after the cue ends, stop and play the saved recording."
+          - "Repeat from the Action Button, a recording shortcut and the app keyboard session, including a headset take."
+          - "Cancel during startup, then turn sounds off and record again."
+        expected: "The first spoken word survives, neither cue is in the recording, cancel does not play Stop and the last take is silent apart from speech."
+        final_gate: false
       - id: "iphone-imported-file-speaker-labels"
         issues:
           - 1994
@@ -1017,7 +1063,8 @@ sessions:
         prerequisites:
           - "A batch model marked Speakers with a working key (for example Deepgram Nova-3 or ElevenLabs Scribe)."
         steps:
-          - "Share a made-up two-person conversation audio file to Just Speak to It (or run the Transcribe Audio File shortcut on it)."
+          - "Share a made-up two-person audio file to Just Speak to It. Check the model, duration and price or unknown cost, cancel and confirm there is no new transcript."
+          - "Share again and confirm transcription."
           - "Open History, tap a speaker chip and choose Rename\u2026. Enter A:B, check Save is disabled, then correct the draft and Save."
           - "Tap the other chip and choose Mark as You, then check the item on the Mac after sync."
           - "Choose Mark as You for the first chip. Cancel the merge."
@@ -1616,7 +1663,7 @@ sessions:
         steps:
           - "With Full Access enabled, start a keyboard session in Just Speak. In an unsent Notes draft, tap Speak, wait for Listening, say a distinct phrase and hide the keyboard without tapping Stop. Wait ten seconds, then reopen the same field twice."
           - "Dictate a second phrase, tap Stop and immediately switch to a different draft while transcription is in progress. Check that it stays empty, then promptly return to the first draft. Check both phrases in Just Speak History."
-          - "Start another take in a disposable draft and force quit the host app, not Just Speak. Check that the take finishes without another tap and appears in History. The bounded keyboard session can stay ready."
+          - "Start another take in a disposable draft and force quit the host app, not Just Speak. Check that the take finishes without another tap and appears in History. After expiry, open the keyboard in another draft and check the recovery notice contains no dictated words."
           - "With a cloud batch model selected, turn off connectivity after speaking but before Stop. Wait for a provider failure, restore connectivity, then open Just Speak and check for recoverable audio."
         expected: "The first two phrases insert once each in the original draft only. Losing the host ends the take. A provider error is not reported as silence or inserted as partial text. Report the exact build, host app, model, message and whether recovery worked."
         final_gate: true
@@ -1912,7 +1959,7 @@ sessions:
           - "Make a short recording from the in-app mic with polish on, then one from the Action Button."
           - "In History tap Session details on each new entry."
           - "Long-press one entry, choose Create Issue with Details\u2026 and read the preview."
-          - "With VoiceOver on, swipe through the Session details rows."
+          - "With VoiceOver on, swipe through the Session details rows. Turn on Hide App Previews, reopen History and open the app switcher. Check no transcript is visible; return to the same entry."
         expected: "Each entry lists its trigger (Button or Automation), friendly model names per phase, recording length, transcript and post-processing times and a total. The issue preview has relative timings but no transcript text or dates. VoiceOver reads each row's title and value."
         final_gate: true
       - id: "iphone-history-filters"
@@ -2097,7 +2144,8 @@ sessions:
           - "Turn on iPhone Airplane Mode (Bluetooth and Wi-Fi off)."
           - "Tap the complication, say \"offline seven\", tap to stop."
           - "Tap the complication, say \"force quit eight\" for 5 s, then force-quit the watch app (side button, swipe, X)."
-          - "Reopen the watch app, then turn Airplane Mode off and wait 2 minutes."
+          - "Reopen the watch app. Inspect the waiting count, size and oldest capture, then turn Airplane Mode off and wait 2 minutes."
+          - "If a transfer needs attention, open its recovery advice. Check the waiting count falls as the phone acknowledges each recording."
           - "Open iPhone History."
         expected: "While offline the captures wait (never Failed or stuck Recording). After reconnecting both show In history, and iPhone History has exactly one entry each for \"offline seven\" and \"force quit eight\"."
         final_gate: true
@@ -2146,9 +2194,10 @@ sessions:
         core: false
         build: "Android Alpha with speaker labels for imported files"
         prerequisites:
-          - "A batch model from Deepgram, AssemblyAI or ElevenLabs with a working key."
+          - "A supported batch model from Rev.ai, Speechmatics, Gladia, xAI or Azure with a working key. Use a short, synthetic clip."
         steps:
-          - "Share a made-up two-person conversation audio file to Just Speak to It."
+          - "Share a made-up two-person audio file to Just Speak to It. Check the destination and estimated or unknown cost. Cancel; check there is no new transcript."
+          - "Share again, confirm and check the turns. Repeat with each available provider."
           - "Open History, tap a speaker chip under the transcript, enter a name and Save."
           - "Tap the other chip and choose This is me."
           - "Choose This is me for the first chip. Read the warning and select Merge."
@@ -2304,10 +2353,11 @@ sessions:
         steps:
           - "In Settings turn on Keep recordings in History, then make two Cloud dictations of a few seconds each."
           - "Open History, tap Play on the newest entry, then Stop before it ends. Play it again and start a dictation while it plays."
-          - "Tap Transcribe on one entry and check it keeps its Play button."
+          - "Tap Transcribe on one entry and check it keeps its Play button. Turn on Hide app previews, return to History and check Recents hides the words."
+          - "Enable Recording available here. Choose Delete recording, keep transcript on one take, confirm, then clear the filter. Check the words remain and only the other take plays."
           - "Turn the setting off, dictate once more, then tap Clear and choose Keep recordings."
           - "Tap Clear again and choose Delete all."
-        expected: "Each recording plays your own voice and Stop ends it at once; starting a dictation stops playback. The entry made with the setting off has no Play button and Clear with Keep recordings removes only it. Delete all empties History."
+        expected: "Each recording plays your own voice and Stop ends it at once; starting a dictation stops playback. Deleting audio leaves the words. Clear with Keep recordings removes the entries without audio and keeps the playable one. Delete all empties History."
         final_gate: false
       - id: "android-history-filters"
         issues:
@@ -2791,6 +2841,7 @@ sessions:
         build: "Just Speak to It for Android, the signed APK from an Alpha that includes the #1635 configuration export and import"
         steps:
           - "Settings \u203a Export and import: leave Include API keys off, tap Export and save the file to Downloads."
+          - "Tap Verify. Check the ZIP categories and recording counts without importing, and confirm History is unchanged."
           - "Change the cleanup prompt, delete a correction and a History entry, then tap Import and choose the saved file."
           - "Read the preview: counts for each category and no Import API keys switch. Tap Cancel and confirm nothing changed."
           - "Import the file again and tap Apply import; check the prompt, correction and History entry (with its recording) are back."
@@ -3596,6 +3647,7 @@ sessions:
         build: "Just Speak to It for Windows, an Alpha build that includes the #1635 desktop configuration backup"
         steps:
           - "Open Settings \u203a General \u203a Audio, output and backup, tick Saved audio, choose Save ZIP backup and answer No when asked to include API keys."
+          - "Answer Yes to Verify saved backup? Check the category and recording counts and confirm History is unchanged."
           - "Change a setting (for example Voice commands), add a pronunciation and delete a History entry with audio, then choose Restore backup and pick the first ZIP."
           - "Answer No when asked to restore API keys, read the preview, then cancel and confirm nothing changed."
           - "Restore the ZIP again, choose Merge and check the setting, pronunciation and History entry (with its audio) are back."
@@ -3977,6 +4029,7 @@ sessions:
         build: "Just Speak to It for Linux, an Alpha build that includes the #1635 desktop configuration backup"
         steps:
           - "Open Settings \u203a General \u203a Data backup, turn on Include saved recording audio, leave Include API keys off and choose Save backup."
+          - "Choose Verify. Check the category and recording counts and confirm History is unchanged."
           - "Change a setting (for example Voice commands), add a pronunciation and delete a History entry with audio, then choose Restore backup and pick the first ZIP."
           - "Read the preview, then cancel and confirm nothing changed."
           - "Restore the ZIP again, choose Merge and check the setting, pronunciation and History entry (with its audio) are back."

@@ -92,7 +92,7 @@ public enum WatchCaptureStatus: String, Codable, CaseIterable, Sendable {
         case .transferring:
             return next == .delivered || next == .failed || next == .transcribed
         case .delivered:
-            return next == .transcribed || next == .failed || next == .transferring
+            return next == .transcribed || next == .failed
         case .failed:
             return next == .transferring || next == .transcribed
         case .transcribed:
@@ -103,7 +103,7 @@ public enum WatchCaptureStatus: String, Codable, CaseIterable, Sendable {
     /// Recovery uses the transport's durable queue, not a persisted in-flight
     /// label whose completion callback may have been lost during process death.
     public func shouldRetryTransfer(hasOutstandingTransfer: Bool) -> Bool {
-        self != .transcribed && !hasOutstandingTransfer
+        self != .transcribed && self != .delivered && !hasOutstandingTransfer
     }
 
     /// Audio cleanup follows durable application acknowledgement only.
@@ -117,6 +117,8 @@ public struct WatchCaptureAck: Codable, Equatable, Sendable {
     /// Dictionary key under which the JSON-encoded ack is stored in the
     /// `transferUserInfo` payload.
     public static let userInfoKey = "watchCaptureAck"
+    /// A receipt lookup carries just the capture UUID, never the audio.
+    public static let requestKey = "watchCaptureAckRequest"
 
     public enum Outcome: String, Codable, Sendable {
         case transcribed

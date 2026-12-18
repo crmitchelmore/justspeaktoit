@@ -89,11 +89,12 @@ final class LegacyAppleRecognitionController {
     /// Starts legacy capture for `captureID`: the recogniser, the safety
     /// writer, the tap and the engine, then the first recognition task. The
     /// injected test recogniser replaces everything but the task.
-    func startCapture(captureID: UUID, language: String) throws {
+    func startCapture(captureID: UUID, language: String) async throws {
         if recognitionStart != nil {
             try requireInjectedCapabilityIfStrict()
         } else {
             let request = try prepare(language: language)
+            try await IOSRecordingCues.current?.beforeInput()
             // The safety writer opens before the tap and the engine, so the file
             // covers the very first buffers instead of starting a beat late
             // (issue #992); a writer failure is reported, never fatal (issue #950).

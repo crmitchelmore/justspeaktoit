@@ -6,9 +6,12 @@ namespace {
 // The audio cleanup confirmation and backup report waiting for the UI thread,
 // under WindowState::mutex.
 struct Housekeeping {
+    std::string importToken;
+    std::wstring importMessage;
     std::string audioCleanupToken;
     size_t audioCleanupCount = 0;
     std::wstring migrationReport;
+    std::string verificationPath;
 };
 Housekeeping housekeeping;
 } // namespace
@@ -18,15 +21,29 @@ void takeAudioCleanup(std::string &token, size_t &count) {
     count = housekeeping.audioCleanupCount;
 }
 
+void takeAudioImport(std::string &token, std::wstring &message) {
+    token.swap(housekeeping.importToken);
+    message.swap(housekeeping.importMessage);
+}
+
 std::wstring takeMigrationReport() {
     std::wstring report;
     report.swap(housekeeping.migrationReport);
     return report;
 }
 
+std::string takeMigrationVerificationPath() {
+    std::string path;
+    path.swap(housekeeping.verificationPath);
+    return path;
+}
+
 void retireHousekeeping() {
+    housekeeping.importToken.clear();
+    housekeeping.importMessage.clear();
     housekeeping.audioCleanupToken.clear();
     housekeeping.migrationReport.clear();
+    housekeeping.verificationPath.clear();
 }
 
 
@@ -140,6 +157,19 @@ void restoreMigrationBackup(HWND window) {
 }
 } // namespace jsti_window
 
+int32_t jsti_window_confirm_audio_import(const char *token, const char *message) {
+    std::wstring body;
+    if (!token || !*token || !message || !jsti::wide(message, body) || body.empty()) return -1;
+    std::lock_guard<std::mutex> lock(state.mutex);
+    if (!state.window || !housekeeping.importToken.empty()) return -1;
+    housekeeping.importToken = token;
+    housekeeping.importMessage = std::move(body);
+    if (PostMessageW(state.window, audioImportMessage, 0, 0)) return 0;
+    housekeeping.importToken.clear();
+    housekeeping.importMessage.clear();
+    return -1;
+}
+
 int jsti_window_confirm_audio_cleanup(const char *token, size_t count, char *error, size_t capacity) {
     std::wstring checked;
     if (!token || !jsti::wide(token, checked) || checked.empty() || count == 0) {
@@ -172,6 +202,24 @@ int jsti_window_confirm_migration_restore(const char *token, const char *text, i
     if (!PostMessageW(state.window, jsti::migrationRestore::message, 0, 0)) {
         jsti::migrationRestore::clear();
         return jsti::fail("Could not show the backup restore preview.", error, capacity);
+    }
+    return 0;
+}
+
+int jsti_window_offer_migration_verification(const char *path, char *error, size_t capacity) {
+    std::wstring checked;
+    if (!path || !jsti::wide(path, checked) || checked.empty()) {
+        return jsti::fail("The saved backup path is invalid.", error, capacity);
+    }
+    std::lock_guard<std::mutex> lock(state.mutex);
+    if (!state.window || !housekeeping.verificationPath.empty()) {
+        return jsti::fail("The backup verification prompt is unavailable.", error, capacity);
+    }
+    housekeeping.verificationPath = path;
+    if (!state.posted) state.posted = PostMessageW(state.window, updateMessage, 0, 0) != 0;
+    if (!state.posted) {
+        housekeeping.verificationPath.clear();
+        return jsti::fail("Could not show the backup verification prompt.", error, capacity);
     }
     return 0;
 }

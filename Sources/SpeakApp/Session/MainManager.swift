@@ -265,6 +265,7 @@ extension MainManager: SessionStartHost {
   /// Makes `session` current and resets the live preview, polish and insertion.
   func activate(_ session: ActiveSession) {
     retryStore.clear()
+    captureHealth.beginCapture()
     activeSession = session
     lastErrorMessage = nil
     pendingDeliveryRemedy = nil

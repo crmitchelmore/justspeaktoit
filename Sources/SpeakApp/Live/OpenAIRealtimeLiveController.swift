@@ -28,6 +28,7 @@ final class OpenAIRealtimeLiveController: NSObject, LiveTranscriptionController,
   private var externalAudioFeed: SystemAudioLiveFeed?
   private var activeInputSession: AudioInputDeviceManager.SessionContext?
   private var audioEngine = AVAudioEngine()
+  var runningInput: AVAudioEngine { audioEngine }
   private let logger = SpeakLogger.logger(category: "OpenAIRealtimeLiveController")
   private let audioProcessor = OpenAIRealtimeAudioProcessor(targetSampleRate: 24_000)
   private var hasFinished: Bool = false

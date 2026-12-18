@@ -52,6 +52,11 @@ public enum AutomationCommand: String, Codable, Sendable, CaseIterable {
     case listVoices = "list_voices"
     case getConfiguration = "get_configuration"
     case setConfiguration = "set_configuration"
+    // Distinct verbs: older hosts must never silently ignore a safety option.
+    case capabilities
+    case stopCapture = "stop_capture"
+    case historyMetadata = "get_history_metadata"
+    case previewTranscription = "preview_transcription"
 }
 
 /// Stable machine-readable failure codes.
@@ -172,16 +177,14 @@ public struct AutomationRequest: Codable, Sendable, Equatable {
         try self.validateOptionalIdentifier(self.profile, label: "profile")
         try self.validateOptionalIdentifier(self.provider, label: "provider")
 
-        if self.command != .awaitTranscript, self.captureID != nil || self.sinceID != nil {
-            throw AutomationError(code: .invalidArgument, message: "Capture cursors require await_transcript.")
-        }
+        try self.validateCaptureIdentifiers()
         try self.validateAudioSource()
         try self.validateSpeechFields()
         try self.validateConfigurationFields()
         switch self.command {
         case .awaitTranscript:
             try self.validateAwait()
-        case .transcribeFile:
+        case .transcribeFile, .previewTranscription:
             guard let path, !path.isEmpty else {
                 throw AutomationError(code: .invalidArgument, message: "transcribe_file requires a file path.")
             }
@@ -191,7 +194,7 @@ public struct AutomationRequest: Codable, Sendable, Equatable {
                     message: "File path exceeds \(AutomationLimits.maxPathLength) characters."
                 )
             }
-        case .history:
+        case .history, .historyMetadata:
             if let limit, limit < 1 || limit > AutomationLimits.maxHistoryLimit {
                 throw AutomationError(
                     code: .invalidArgument,
@@ -199,10 +202,21 @@ public struct AutomationRequest: Codable, Sendable, Equatable {
                 )
             }
         case .status, .startDictation, .stopDictation, .speakText, .listVoices, .getConfiguration,
-             .setConfiguration:
+             .setConfiguration, .capabilities, .stopCapture:
             break
         }
         return self
+    }
+
+    private func validateCaptureIdentifiers() throws {
+        guard self.command != .awaitTranscript else { return }
+        if self.command == .stopCapture {
+            guard let captureID, UUID(uuidString: captureID) != nil, self.sinceID == nil else {
+                throw AutomationError(code: .invalidArgument, message: "stop_capture requires a capture UUID.")
+            }
+        } else if self.captureID != nil || self.sinceID != nil {
+            throw AutomationError(code: .invalidArgument, message: "Unexpected capture or History cursor.")
+        }
     }
 
     /// History page size after defaulting and clamping.
@@ -306,6 +320,9 @@ public struct AutomationResult: Codable, Sendable, Equatable {
     public var source: String?
     /// Latest live preview transcript while a streaming session is active (`status`).
     public var liveText: String?
+    public var capabilities: AutomationCapabilities?
+    public var historyMetadata: AutomationHistoryMetadata?
+    public var filePreview: AutomationFilePreview?
 
     public init(
         text: String? = nil,

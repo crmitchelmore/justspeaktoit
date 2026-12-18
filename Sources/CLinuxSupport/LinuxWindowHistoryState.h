@@ -21,6 +21,7 @@ typedef struct HistoryPage {
     gint32 presented_variant;
     gboolean presented_switchable;
     GtkButton *retry;
+    GtkButton *transcribe_copy, *next_change;
     GtkButton *correction_results;
     GtkButton *export_button;
     GtkButton *issue_button;

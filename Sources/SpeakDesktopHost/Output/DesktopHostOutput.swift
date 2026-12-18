@@ -1,4 +1,5 @@
 import Foundation
+import SpeakCore
 import SpeakDesktop
 
 /// Text-output options and the field captured for a recording or explicit
@@ -86,27 +87,49 @@ extension DesktopHostController {
                     .cancelled, status: "Output cancelled. Check the original field before retrying."
                 )
                 : result
+            if case .recording = purpose {
+                await saveDelivery(completion, recordID: recordID, text: text)
+            }
             if outputSlot.id == identifier {
                 outputSlot = DesktopHostOutputState<Platform>(recordID: recordID, result: completion)
             }
             guard !Task.isCancelled, !closed else { return }
-            switch purpose {
-            case .recording:
+            if case .recording = purpose {
                 beginCorrectionObservation(
                     job: job, text: text, recordID: recordID, revision: learningRevision, completion: completion
                 )
-                // A newer dictation owns the HUD by now if one started; this finishes only its own.
-                finishHUD(recordID, completion.permitsAutomaticResume
-                    ? .success(completion.status) : .failure(completion.status, headline: "Check text output"))
-                guard recording == nil, selectedHistoryID == recordID else { return }
-            case .historyPaste:
-                guard canUseHistory else { return }
-            case .phoneTranscript:
-                guard recording == nil else { return }
             }
-            update(completion.status, state: 0)
+            presentDelivery(completion, purpose: purpose, recordID: recordID)
         }
         return Platform.isClipboard(job) ? .copying : .inserting
+    }
+
+    private func presentDelivery(
+        _ completion: DesktopTextOutputResult, purpose: DesktopHostOutputPurpose, recordID: UUID
+    ) {
+        var message = completion.disposition == .unconfirmedInsertion
+            ? "\(completion.deliveryEvidence.caption) \(completion.status)" : completion.status
+        switch purpose {
+        case .recording:
+            if history[recordID]?.openingAudioDrops != nil { message = "\(OpeningAudioLoss.warning) \(message)" }
+            // A newer dictation owns the HUD by now if one started; this finishes only its own.
+            finishHUD(recordID, completion.permitsAutomaticResume
+                ? .success(message) : .failure(message, headline: "Check text output"))
+            guard recording == nil, selectedHistoryID == recordID else { return }
+        case .historyPaste:
+            guard canUseHistory else { return }
+        case .phoneTranscript:
+            guard recording == nil else { return }
+        }
+        update(message, state: 0)
+    }
+
+    private func saveDelivery(_ result: DesktopTextOutputResult, recordID: UUID, text: String) async {
+        guard (try? await store.recordDelivery(result.deliveryEvidence, id: recordID, for: text)) == true,
+              var current = history[recordID], current.displayText == text else { return }
+        current.localDelivery = result.deliveryEvidence
+        indexHistory(current)
+        if !closed, canUseHistory { refreshHistory() }
     }
 
     func cancelOutput() {

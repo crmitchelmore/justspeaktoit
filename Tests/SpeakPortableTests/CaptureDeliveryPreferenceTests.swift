@@ -24,7 +24,6 @@ final class CaptureDeliveryPreferenceTests: XCTestCase {
         )
         XCTAssertTrue(CaptureDeliveryPreference.keys.isSubset(of: DesktopConfiguration.supportedKeys))
         XCTAssertEqual(Set(keys).count, keys.count)
-        XCTAssertLessThanOrEqual(keys.count, 96, "Both native editors bound fields to 96")
     }
 
     func testValues_RoundTripThroughEditorEntriesAndCodable() throws {

@@ -68,6 +68,15 @@ private struct MigrationContentView: View {
                         }
                     }
                     .disabled(controller.exportCategories.isEmpty)
+                    if let url = controller.savedExport {
+                        Button("Verify saved backup") { Task { await controller.verifySavedExport() } }
+                            .accessibilityIdentifier("settings.dataMigration.verify")
+                        Text("Reopen \(url.lastPathComponent) and check its contents without importing anything.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if let report = controller.verificationReport {
+                            Text(report).textSelection(.enabled)
+                        }
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
             }
             GroupBox("Import") {

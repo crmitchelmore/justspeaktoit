@@ -71,7 +71,7 @@ extension SettingsSearchCatalog {
                 "custom sound", "own sound", "choose sound file"
             ],
             settingKeys: ["recordingSoundsEnabled", "recordingSoundProfile", "recordingSoundVolume"],
-            platforms: .macOS
+            platforms: .apple
         ),
         SettingsSearchEntry(
             id: "general.fastStart", title: "Fast Start", section: .general, systemImage: "bolt.circle",

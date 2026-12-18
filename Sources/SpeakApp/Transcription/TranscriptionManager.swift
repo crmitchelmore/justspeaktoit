@@ -18,6 +18,7 @@ final class TranscriptionManager: ObservableObject {
 
   /// Owns the identity of the recording whose transcript is on screen.
   let displayScope = LiveTranscriptDisplayScope()
+  private(set) var openingAudioDrops: Int?
 
   /// Routes to whichever provider controller owns the current recording and
   /// publishes that ownership through `sessionSourceDidChange`, which is what
@@ -151,24 +152,6 @@ final class TranscriptionManager: ObservableObject {
     isLiveTranscribing = true
   }
 
-  // This receipt observes the configured Switching controller call only. Its
-  // internal provider/backend/fallback is opaque, including injected controllers.
-  static func performLiveInvocation(
-    model: String, language: String?, onDiagnostic: ((TranscriptionDiagnosticReceipt) -> Void)?,
-    start: () async throws -> Void
-  ) async throws {
-    try Task.checkCancellation()
-    onDiagnostic?(.handoff(RequestDiagnosticContext(
-      provenance: .observedHandoff, model: .project(model), mode: .live, language: .project(language)
-    )))
-    do {
-      try await start()
-    } catch {
-      onDiagnostic?(.failure(TranscriptionDiagnostics.failure(error, stage: .request)))
-      throw error
-    }
-  }
-
   func stopLiveTranscription() async throws -> TranscriptionResult {
     // Never replace an outstanding checked continuation: its caller would be
     // suspended forever, even after the replacement stop times out.
@@ -216,6 +199,14 @@ final class TranscriptionManager: ObservableObject {
 /// Batch routing and live-route lookups are owned by `BatchTranscriptionRouter`
 /// and `LiveTranscriptionRouter`; these are the entry points the session uses.
 extension TranscriptionManager {
+  var fileImportModel: String { batchRouter.offlineTranscriptionModel }
+
+  func automationFilePreview(
+    for request: AutomationRequest, consent: CloudSharingConsentStore
+  ) async -> AutomationFilePreview {
+    await batchRouter.automationFilePreview(for: request, consent: consent)
+  }
+
   func transcribeFile(at url: URL) async throws -> TranscriptionResult {
     try await transcribeFile(at: url, onDiagnostic: nil)
   }
@@ -269,6 +260,7 @@ extension TranscriptionManager {
   /// `SwitchingLiveTranscriber.sessionSourceDidChange` as the controller starts.
   func beginLiveTranscriptDisplaySession(source: AnyObject? = nil) {
     let sessionID = displayScope.begin()
+    openingAudioDrops = nil
     if let source {
       displayScope.bind(source: source)
     }
@@ -370,6 +362,7 @@ extension TranscriptionManager: LiveTranscriptionSessionDelegate {
     if published {
       endLiveTranscriptDisplaySession()
     }
+    openingAudioDrops = (session as? SharedClientLiveController)?.openingAudioDrops
     cont.resume(returning: result)
   }
 

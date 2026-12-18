@@ -43,12 +43,23 @@ public enum AutomationClientSetup {
     /// One example per automation verb, each runnable as shown.
     public static func usageExamples(command: String, shell: Shell) -> String {
         let speak = invocation(command, for: shell)
+        let listen: String
+        let stop: String
+        switch shell {
+        case .powerShell:
+            listen = "$capture = (\(speak) listen --json | ConvertFrom-Json).data.captureID"
+            stop = "if ($capture) { \(speak) stop --capture-id $capture }"
+        case .posix:
+            listen = "capture=$(\(speak) listen --json | jq -er '.data.captureID')"
+            stop = "\(speak) stop --capture-id \"$capture\""
+        }
         return [
+            "\(speak) capabilities --json",
             "\(speak) status",
-            "\(speak) listen",
-            "\(speak) stop",
-            "\(speak) history --last 5 --json",
-            "\(speak) transcribe \(shell == .powerShell ? "'C:\\path\\to\\audio.m4a'" : "~/audio.m4a")",
+            listen,
+            stop,
+            "\(speak) history --last 5 --metadata-only --json",
+            "\(speak) transcribe \(shell == .powerShell ? "'C:\\path\\to\\audio.m4a'" : "~/audio.m4a") --dry-run",
             "\(speak) --help"
         ].joined(separator: "\n")
     }

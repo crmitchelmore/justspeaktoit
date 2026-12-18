@@ -9,6 +9,8 @@ object RepoSources {
     /** A fixture shared with the Swift tests, for example `openrouter-browser/filter-cases.json`. */
     fun fixture(path: String): String = read("Tests/Fixtures/$path")
 
+    fun transcriptRevisions(): String = read("Tests/SpeakTestSupport/TranscriptRevisions.json")
+
     private fun read(path: String): String {
         var dir: File? = File("").absoluteFile
         while (dir != null) {

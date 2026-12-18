@@ -17,7 +17,7 @@ enum Control {
 enum Action { applyAction = 1, signInAction = 2, signOutAction = 3, syncNowAction = 4 };
 constexpr DWORD windowStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
 constexpr DWORD windowExStyle = WS_EX_DLGMODALFRAME | WS_EX_CONTROLPARENT;
-constexpr int minimumClientWidth = 560, minimumClientHeight = 380;
+constexpr int minimumClientWidth = 560, minimumClientHeight = 456;
 
 struct Configuration {
     std::wstring status;
@@ -44,13 +44,13 @@ void layout(HWND window) {
     auto at = [&](int value) { return scale(window, value); };
     const int margin = at(20), button = at(32), gap = at(10), width = static_cast<int>(bounds.right) - 2 * margin;
     auto move = [&](int id, int x, int y, int w, int h) { MoveWindow(GetDlgItem(window, id), x, y, w, h, TRUE); };
-    move(statusID, margin, at(14), width, at(48));
-    move(historyID, margin, at(70), width, at(24));
-    move(keysID, margin, at(100), width, at(24));
-    move(passphraseLabelID, margin + at(22), at(130), width - at(22), at(22));
-    move(passphraseID, margin + at(22), at(154), width - at(22), at(26));
+    move(statusID, margin, at(14), width, at(124));
+    move(historyID, margin, at(146), width, at(24));
+    move(keysID, margin, at(176), width, at(24));
+    move(passphraseLabelID, margin + at(22), at(206), width - at(22), at(22));
+    move(passphraseID, margin + at(22), at(230), width - at(22), at(26));
     const int top = static_cast<int>(bounds.bottom) - margin - button;
-    move(noteID, margin, at(190), width, std::max(at(40), top - gap - at(190)));
+    move(noteID, margin, at(266), width, std::max(at(40), top - gap - at(266)));
     const int buttonWidth = (width - 4 * gap) / 5;
     int x = margin;
     const int buttons[] = {signInID, signOutID, syncNowID, IDOK, IDCANCEL};

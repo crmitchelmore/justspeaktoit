@@ -481,6 +481,7 @@ let iosAppTarget: Target = .target(
     ],
     resources: [
         "SpeakiOSApp/Assets.xcassets",
+        .glob(pattern: "Resources/Sounds/**"),
         "SpeakiOSApp/Resources/LaunchScreen.storyboard",
         "SpeakiOSApp/PrivacyInfo.xcprivacy"
     ],

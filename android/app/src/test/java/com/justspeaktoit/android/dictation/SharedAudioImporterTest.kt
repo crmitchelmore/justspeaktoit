@@ -1,11 +1,13 @@
 package com.justspeaktoit.android.dictation
 
+import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudException
 import com.justspeaktoit.android.cloud.SharedAudio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -28,6 +30,25 @@ class SharedAudioImporterTest {
         runBlocking { importer.import(declared, target, { providerType }, open) }
 
     private fun failure(block: () -> Unit) = assertThrows(CloudException::class.java, block).failure
+
+    @Test
+    fun testPreview_pricesOnlyKnownPerMinuteModelsWithUsableDurations() {
+        val preview = SharedAudioPreview(SharedAudio.Format("wav", "audio/wav"), durationUs = 120_000_000)
+        assertEquals("\$0.0090", preview.estimate("openai/gpt-transcribe"))
+        assertNull(preview.estimate("azure/fast-transcription"))
+        assertNull(preview.estimate("google/gemini-2.5-flash"))
+        assertNull(preview.copy(durationUs = null).estimate("openai/gpt-transcribe"))
+    }
+
+    @Test
+    fun testPreview_blocksIncompatibleUploadsWithoutDependingOnTheLocalDecoder() {
+        val format = import("audio/webm", null) { ByteArrayInputStream(byteArrayOf(1, 2, 3)) }
+        val xai = CloudCatalog.batchTranscriptionModels.first { it.catalogId == "xai/speech-to-text" }
+        val preview = SharedAudioPreview.inspect(target, format, xai)
+        assertEquals(DictationFailure.UnsupportedAudio, preview.failure)
+        val live = SharedAudioPreview.inspect(target, format, CloudCatalog.liveTranscriptionModels.first())
+        assertEquals(DictationFailure.LiveOnlyModel, live.failure)
+    }
 
     @Test
     fun testGenericDeclaredType_usesTheProvidersTypeAndCopiesTheAudio() {

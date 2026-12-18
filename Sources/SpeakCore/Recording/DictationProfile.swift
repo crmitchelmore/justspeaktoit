@@ -365,7 +365,7 @@ public struct ProfileResolver: Sendable {
         }
     }
 
-    private static func normalized(_ raw: String?) -> String? {
+    static func normalized(_ raw: String?) -> String? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
               !trimmed.isEmpty else {
             return nil

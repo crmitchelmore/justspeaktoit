@@ -11,6 +11,7 @@ import com.justspeaktoit.android.cloud.CloudModel
 import com.justspeaktoit.android.cloud.CloudProvider
 import com.justspeaktoit.android.cloud.CloudSharingRequest
 import com.justspeaktoit.android.cloud.OpenRouterDiscoveryState
+import com.justspeaktoit.android.cloud.ObservedMicrophone
 import com.justspeaktoit.android.corrections.AutoCorrectionCandidate
 import com.justspeaktoit.android.corrections.AutoCorrectionLearningPolicy
 import com.justspeaktoit.android.corrections.CorrectionRule
@@ -31,7 +32,12 @@ import com.justspeaktoit.android.settings.RecordingSoundSettings
 import com.justspeaktoit.android.transfer.ConfigTransferState
 import java.util.Locale
 
-data class SharedAudioOffer(val uri: Uri, val mimeType: String?)
+data class SharedAudioOffer(
+    val uri: Uri,
+    val mimeType: String?,
+    val preview: SharedAudioPreview? = null,
+    val error: DictationFailure? = null,
+)
 
 /**
  * Optional cleanup of a final transcript by a cloud model, Gemini Nano or a downloaded model on the phone.
@@ -135,6 +141,7 @@ data class DictationUiState(
     val customSoundMessage: Pair<String, Boolean>? = null,
     /** The microphone Cloud and Downloaded recordings use; null is the system default. */
     val audioInputId: String? = null,
+    val initialInput: ObservedMicrophone? = null,
     val audioInputs: List<AudioInput> = emptyList(),
     /** Light, dark or the phone's; the Activity themes itself from this. */
     val appearance: AppAppearance = AppAppearance.System,

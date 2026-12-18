@@ -62,14 +62,12 @@ public actor CloudKitWebServicesClient {
 
     // MARK: - Sign-in session
 
-    /// The current sign-in session. Pass it to every request of one logical
-    /// operation, so they all run in that session or fail together.
+    /// Pin every request of one logical operation to this session.
     public func session() -> CloudKitWebSession {
         CloudKitWebSession(generation: sessionGeneration)
     }
 
-    /// Completes an interactive sign-in from the API token's sign-in callback,
-    /// `https://<callback>/?ckWebAuthToken=<token>`.
+    /// Completes an interactive sign-in from `https://<callback>/?ckWebAuthToken=<token>`.
     public func completeSignIn(callbackURL: URL) async throws {
         guard let token = Self.webAuthToken(fromCallback: callbackURL) else {
             throw CloudKitWebServicesError.authenticationRequired(redirectURL: nil)
@@ -77,22 +75,23 @@ public actor CloudKitWebServicesClient {
         try await storeWebAuthToken(token)
     }
 
-    /// Starts a session from a web auth token delivered another way (for
-    /// example `postMessage`). Operations begun before it cannot continue.
+    /// Starts a new session. Operations begun before it cannot continue.
     public func storeWebAuthToken(_ token: String) async throws {
+        try await storeWebAuthToken(token, beforeSignIn: {})
+    }
+
+    package func storeWebAuthToken(_ token: String, beforeSignIn: @Sendable () async throws -> Void) async throws {
         let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw CloudKitWebServicesError.authenticationRequired(redirectURL: nil) }
         try await acquire()
         defer { release() }
+        try await beforeSignIn()
         beginSession(token: trimmed)
         try await persist(trimmed)
     }
 
-    /// Ends the session on this device. It waits for an in-flight request, so
-    /// that request's rotated token cannot restore the session afterwards, and
-    /// operations begun before it fail instead of continuing signed out. If the
-    /// stored token cannot be cleared the error is thrown, but this process
-    /// stays signed out.
+    /// Waits for in-flight rotation before signing out, invalidating earlier
+    /// operations. A failed credential clear throws but leaves this process signed out.
     public func signOut() async throws {
         try await acquire()
         defer { release() }

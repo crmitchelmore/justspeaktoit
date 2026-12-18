@@ -370,3 +370,26 @@ void Decoder::close() {
     if (file) file->close();
 }
 } // namespace jsti::playback
+
+int32_t jsti_audio_inspect(const char *path, double *duration, int32_t *channels) {
+    using namespace jsti::playback;
+    try {
+        std::wstring origin;
+        if (!path || !duration || !channels || !localPath(path, origin)) return -1;
+        MediaPlatform platform;
+        platform.initialise();
+        jsti::Handle source;
+        uint64_t size = 0;
+        openSource(origin, 25000000, source, size);
+        const std::atomic<bool> cancelled{false};
+        Decoder decoder(cancelled, std::make_shared<ReadState>());
+        decoder.open(source, size, origin);
+        const auto ticks = decoder.durationTicks();
+        if (ticks > 0) *duration = static_cast<double>(ticks) / 10000000;
+        const auto format = decoder.nativeFloatFormat();
+        *channels = static_cast<int32_t>(format.channels);
+        return SUCCEEDED(decoder.configure(format)) ? 0 : -1;
+    } catch (...) {
+        return -1;
+    }
+}

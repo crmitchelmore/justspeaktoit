@@ -19,6 +19,9 @@ struct IOSDownloadedCleanupModelsList: View {
         }
 
         ForEach(manager.models, id: \.catalogueID) { model in
+            if manager.state(for: model) == .installed {
+                IOSDownloadReferenceLabel(identifier: model.catalogueID, settings: settings)
+            }
             IOSDownloadedModelRow(
                 model: Self.rowModel(model),
                 state: manager.state(for: model),

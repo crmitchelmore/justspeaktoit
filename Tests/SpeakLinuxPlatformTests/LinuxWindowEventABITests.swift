@@ -11,6 +11,7 @@ final class LinuxWindowEventABITests: XCTestCase {
     func testSharedEvents_matchNativeConstants() {
         let pairs: [(Shared, Int)] = [
             (.toggleRecording, Int(JSTI_EVENT_TOGGLE_RECORDING)), (.importAudio, Int(JSTI_EVENT_IMPORT)),
+            (.audioImportResponse, Int(JSTI_EVENT_AUDIO_IMPORT_RESPONSE)),
             (.copyTranscript, Int(JSTI_EVENT_COPY)), (.saveCredential, Int(JSTI_EVENT_SAVE_KEY)),
             (.selectModel, Int(JSTI_EVENT_SELECT_MODEL)), (.closing, Int(JSTI_EVENT_CLOSING)),
             (.ready, Int(JSTI_EVENT_READY)), (.selectHistory, Int(JSTI_EVENT_SELECT_HISTORY)),
@@ -31,6 +32,7 @@ final class LinuxWindowEventABITests: XCTestCase {
             (.quickVoice, Int(JSTI_EVENT_QUICK_VOICE)), (.pasteLastHistory, Int(JSTI_EVENT_PASTE_LAST_HISTORY)),
             (.speakClipboard, Int(JSTI_EVENT_SPEAK_CLIPBOARD)), (.speechPause, Int(JSTI_EVENT_SPEECH_PAUSE)),
             (.userAbsent, Int(JSTI_EVENT_USER_ABSENT)), (.historyIssueReport, Int(JSTI_EVENT_HISTORY_ISSUE_REPORT)),
+            (.windowActivated, Int(JSTI_EVENT_WINDOW_ACTIVATED)),
             (.issueReportInclude, Int(JSTI_EVENT_ISSUE_REPORT_INCLUDE)),
             (.issueReportCopy, Int(JSTI_EVENT_ISSUE_REPORT_COPY)),
             (.issueReportSave, Int(JSTI_EVENT_ISSUE_REPORT_SAVE)),
@@ -38,6 +40,7 @@ final class LinuxWindowEventABITests: XCTestCase {
             (.issueReportClose, Int(JSTI_EVENT_ISSUE_REPORT_CLOSE)),
             (.historyLoadMore, Int(JSTI_EVENT_HISTORY_LOAD_MORE)),
             (.historyRenameSpeaker, Int(JSTI_EVENT_HISTORY_RENAME_SPEAKER)),
+            (.historyReview, Int(JSTI_EVENT_HISTORY_REVIEW)),
             (.settingsSearch, Int(JSTI_EVENT_SETTINGS_SEARCH)),
             (.settingsSearchOpen, Int(JSTI_EVENT_SETTINGS_SEARCH_OPEN)),
             (.systemResourceRelease, Int(JSTI_EVENT_SYSTEM_RESOURCE_RELEASE)),

@@ -22,6 +22,7 @@ actor IOSHistoryPersistence {
         case replaceIfUntouched(iOSHistoryItem, fingerprint: String, filedAt: Date)
         case processed(UUID, String, String?, IOSPostProcessingDetails? = nil)
         case error(UUID, String)
+        case unlink(IOSHistoryRecordingRemoval)
         case remove(UUID), clear
         case remote(iOSHistoryItem), remoteDelete(UUID)
     }
@@ -169,7 +170,7 @@ private final class IOSHistoryPersistenceWorker: @unchecked Sendable {
             else { return Effects(durable: false) }
             upsert(item)
             return saveSnapshot()
-        case .processed, .error:
+        case .processed, .error, .unlink:
             return updateFields(operation)
         case .remove(let id):
             let (durable, removed) = remove([id])
@@ -202,6 +203,7 @@ private final class IOSHistoryPersistenceWorker: @unchecked Sendable {
 
     private func updateFields(_ operation: IOSHistoryPersistence.Operation) -> Effects {
         switch operation {
+        case .unlink(let request): return unlink(request)
         case let .processed(id, text, error, details):
             guard let item = rows.first(where: { $0.id == id }) else { return Effects(durable: state.isReady) }
             upsert(item.withPostProcessed(text).withError(error).withPostProcessingDetails(details))
@@ -212,6 +214,23 @@ private final class IOSHistoryPersistenceWorker: @unchecked Sendable {
         default: preconditionFailure("Only row field operations enter this helper")
         }
         return saveSnapshot()
+    }
+
+    private func unlink(_ request: IOSHistoryRecordingRemoval) -> Effects {
+        guard state.isReady, let index = rows.firstIndex(where: { $0.id == request.id }),
+              rows[index].localRecordingID == request.recording,
+              rows[index].presentationItem.bestTranscription != nil,
+              rows.filter({ $0.localRecordingID == request.recording }).count == request.references + 1,
+              let action = request.prepare() else { return Effects(durable: false) }
+        let before = rows[index]
+        rows[index] = before.linkingRecording(nil)
+        state.remember(rows[index])
+        let result = saveSnapshot()
+        if result.durable && request.finish(action) { return result }
+        rows[index] = before
+        state.remember(before)
+        if result.durable { _ = saveSnapshot() }
+        return Effects(durable: false)
     }
 
     private func receiveRemote(_ item: iOSHistoryItem) -> Effects {

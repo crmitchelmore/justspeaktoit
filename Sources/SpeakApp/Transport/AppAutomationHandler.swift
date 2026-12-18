@@ -146,15 +146,24 @@ final class AppAutomationHandler: AutomationCommandHandling, AutomationSpeechHos
     }
 
     func automationStopDictation() async throws -> AutomationResult {
+        try await self.stop(expected: nil)
+    }
+
+    private func stop(expected: UUID?) async throws -> AutomationResult {
         guard let session = self.main.activeSession else {
             throw AutomationError.noDictationRunning
+        }
+        // endSession claims captureRuntime.beginEnding on this same actor
+        // before its first suspension. Reprocessing can reuse a History UUID.
+        if let expected, session.id != expected || !session.isLocalAutomationCapture || self.main.isEndingSession {
+            throw AutomationError.captureChanged
         }
         let sessionID = session.id
         let captureSource = session.captureSource
         await self.main.endSession(trigger: .automation)
 
         switch self.main.state {
-        case .completed(let item):
+        case .completed(let item) where item.id == sessionID:
             var result = AutomationResult(
                 text: Self.transcript(of: item),
                 model: item.modelUsages.first?.modelIdentifier ?? item.modelsUsed.first,
@@ -185,6 +194,39 @@ final class AppAutomationHandler: AutomationCommandHandling, AutomationSpeechHos
         item.postProcessedTranscription?.isEmpty == false
             ? item.postProcessedTranscription ?? ""
             : item.rawTranscription ?? ""
+    }
+}
+
+extension AppAutomationHandler: AutomationInspectionHost {
+    func automationCapabilities() -> AutomationCapabilities {
+        let sources: [AudioCaptureSource]
+        if #available(macOS 14.2, *) { sources = AudioCaptureSource.allCases } else { sources = [.mic] }
+        return AutomationCapabilities(
+            sources: sources, supportsAwait: true, configuration: self.configuration != nil,
+            writesAllowed: self.allowsConfigurationChanges()
+        )
+    }
+
+    func automationStopCapture(_ id: UUID) async throws -> AutomationResult {
+        try await self.stop(expected: id)
+    }
+
+    func automationHistoryMetadata(limit: Int) async -> AutomationHistoryMetadata {
+        await self.history.waitUntilLoaded()
+        return AutomationHistoryMetadata(entries: self.history.allItems.prefix(limit).map { Self.metadata(of: $0) })
+    }
+
+    static func metadata(of item: HistoryItem) -> AutomationHistoryMetadata.Entry {
+        .init(
+            id: item.id, createdAt: item.createdAt, failed: !item.errors.isEmpty,
+            completed: item.rawTranscription != nil || item.postProcessedTranscription != nil,
+            durationSeconds: item.recordingDuration,
+            model: item.modelUsages.first?.modelIdentifier ?? item.modelsUsed.first
+        )
+    }
+
+    func automationFilePreview(for request: AutomationRequest) async -> AutomationFilePreview {
+        await self.transcription.automationFilePreview(for: request, consent: self.main.cloudSharingConsent)
     }
 }
 #endif

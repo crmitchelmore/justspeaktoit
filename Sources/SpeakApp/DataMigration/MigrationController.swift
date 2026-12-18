@@ -16,6 +16,8 @@ final class MigrationController: ObservableObject {
     @Published var busy = false
     @Published var status = ""
     @Published var report: [String] = []
+    @Published private(set) var savedExport: URL?
+    @Published private(set) var verificationReport: String?
     @Published var hasRecovery = false
     @Published var importedModels = false
     @Published var recordingItems: [HistoryItem] = []
@@ -69,7 +71,9 @@ final class MigrationController: ObservableObject {
             && conflicts.allSatisfy { conflictChoices[$0.id] != nil }
             && unresolvedPaths.isEmpty && !unresolvedDevice && unresolvedModelDestinations.isEmpty
     }
+}
 
+extension MigrationController {
     func export() async {
         guard !busy, !exportCategories.isEmpty else {
             return
@@ -81,16 +85,35 @@ final class MigrationController: ObservableObject {
             return
         }
         await perform("Exporting selected data…") {
+            self.savedExport = nil
+            self.verificationReport = nil
             let snapshot = try await self.store.snapshot(categories: self.exportCategories,
                                                          scopes: [
                                                              "history": self.historyScope,
                                                              "recordings": self.recordingScope
                                                          ])
             try await Task.detached { try MigrationArchive.write(snapshot, to: url) }.value
+            self.savedExport = url
             self.report = snapshot.notices
             self.status = "Export saved: \(url.lastPathComponent)"
         }
     }
+
+    func verifySavedExport() async {
+        guard let url = savedExport else { return }
+        await perform("Reading saved backup…") {
+            self.verificationReport = nil
+            do {
+                let result = try await Task.detached { try MigrationArchive.verify(url) }.value
+                self.verificationReport = result
+                self.status = "Backup check finished. Nothing was imported."
+            } catch {
+                self.verificationReport = "Could not verify the saved backup. \(error.localizedDescription)"
+                self.status = "Backup check failed. Nothing was imported."
+            }
+        }
+    }
+
     func openImport() async {
         guard !busy else {
             return

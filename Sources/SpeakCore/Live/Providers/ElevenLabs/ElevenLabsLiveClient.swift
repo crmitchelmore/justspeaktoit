@@ -141,8 +141,10 @@ public final class ElevenLabsLiveClient: FinalizingStreamingTranscriptionClient,
     public func start(onTranscript: @escaping (String, Bool) -> Void, onError: @escaping (Error) -> Void) {
         synchronized {
             let opening = run.phase == .idle ? preroll.drain() : []
+            let drops = run.phase == .idle ? preroll.snapshot.droppedChunkCount : 0
             close(run)
             let active = ElevenLabsLiveRun(sampleRate: sampleRate)
+            active.openingAudioDrops = drops
             run = active
             active.onTranscript = onTranscript
             active.onError = onError
@@ -351,7 +353,10 @@ extension ElevenLabsLiveClient {
         active.outgoing.removeAll(keepingCapacity: false)
         active.sendBudget.reset()
         active.sending = false
-        if active === run { preroll.reset() }
+        if active === run {
+            active.openingAudioDrops += preroll.snapshot.droppedChunkCount
+            preroll.reset()
+        }
         let waiters = active.waiters
         active.waiters.removeAll()
         let transcript = active.transcript

@@ -57,6 +57,27 @@ public final class RecordingSoundPlayer {
     player.play()
   }
 
+  #if os(iOS)
+  /// Wait for actual playback, not the nominal file duration. An interrupted
+  /// or stalled player must not resume after the input tap has been admitted.
+  public func playBeforeCapture(volume: Float) async throws {
+    try Task.checkCancellation()
+    guard let player = player(for: .start) else { return }
+    player.currentTime = 0
+    player.volume = RecordingFeedbackDefaults.gain(for: volume)
+    guard player.play() else { return }
+    defer { player.stop() }
+    let deadline = ContinuousClock.now.advanced(by: .seconds(CustomRecordingSoundPolicy.maximumDuration + 0.25))
+    while player.isPlaying && ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+  }
+
+  public func stopAll() {
+    for entry in players.values { entry.player.stop() }
+  }
+  #endif
+
   private func player(for sound: RecordingSound) -> AVAudioPlayer? {
     let custom = customSounds?.url(for: sound)
     let bundled = Bundle.main.url(forResource: resourceName(for: sound), withExtension: sound.fileExtension)

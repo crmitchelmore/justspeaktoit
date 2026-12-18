@@ -317,7 +317,7 @@ object BatchWire {
         val speechModels = assemblyAISpeechModels(catalogId)
         val json = JSONObject().put("audio_url", audioUrl).put("speech_models", JSONArray(speechModels))
         if (diarize) json.put("speaker_labels", true)
-        val terms = bounded(vocabulary, count = 100, length = 50)
+        val terms = assemblyAITerms(vocabulary)
         if (terms.isNotEmpty()) {
             if (ASSEMBLYAI_UNIVERSAL_35_PRO in speechModels) {
                 json.put("keyterms_prompt", JSONArray(terms))
@@ -517,8 +517,15 @@ object BatchWire {
     )
 
     /** Every element's value, joined with spaces exactly as the shared client does. */
-    fun revAIText(body: String): String = parse {
-        JSONObject(body).optJSONArray("monologues").objects()
+    fun revAIText(body: String, diarize: Boolean = false): String = parse {
+        val monologues = JSONObject(body).optJSONArray("monologues").objects()
+        if (diarize) {
+            SpeakerTranscript.labelled(monologues.map { turn ->
+                val text = turn.optJSONArray("elements").objects().mapNotNull { it.string("value") }.joinToString("")
+                SpeakerTranscript.Piece(turn.speaker(), " $text")
+            })?.let { return@parse it }
+        }
+        monologues
             .flatMap { it.optJSONArray("elements").objects() }
             .mapNotNull { it.string("value") }
             .joinToString(" ")
@@ -606,10 +613,13 @@ object BatchWire {
     const val SPEECHMATICS_POLL_MS = 2_000L
     const val SPEECHMATICS_TIMEOUT_MS = 900_000L
 
-    fun speechmaticsConfig(catalogId: String, languageTag: String?, vocabulary: List<String>): String {
+    fun speechmaticsConfig(
+        catalogId: String, languageTag: String?, vocabulary: List<String>, diarize: Boolean = false,
+    ): String {
         val transcription = JSONObject()
             .put("language", languageCode(languageTag) ?: "auto")
             .put("operating_point", if (catalogId == SPEECHMATICS_STANDARD) "standard" else "enhanced")
+        if (diarize) transcription.put("diarization", "speaker")
         val terms = bounded(vocabulary, count = 100, length = 100)
         if (terms.isNotEmpty()) {
             transcription.put("additional_vocab", JSONArray(terms.map { JSONObject().put("content", it) }))
@@ -625,8 +635,9 @@ object BatchWire {
         format: SharedAudio.Format,
         languageTag: String?,
         vocabulary: List<String>,
+        diarize: Boolean = false,
     ): Request = form(
-        listOf("config" to speechmaticsConfig(catalogId, languageTag, vocabulary)), "data_file",
+        listOf("config" to speechmaticsConfig(catalogId, languageTag, vocabulary, diarize)), "data_file",
         "recording.${format.extension}", format.mimeType, audio,
         mapOf("Authorization" to "Bearer $apiKey"), "$baseUrl/v2/jobs",
     )
@@ -668,22 +679,34 @@ object BatchWire {
      * `json-v2` items: punctuation attaches to the previous word without a space, unless it attaches
      * to the next one (an opening bracket), which takes the space before it instead.
      */
-    fun speechmaticsText(body: String): String = parse {
+    fun speechmaticsText(body: String, diarize: Boolean = false): String = parse {
         val items = JSONObject(body).getJSONArray("results").objects()
         val text = StringBuilder()
+        val pieces = mutableListOf<SpeakerTranscript.Piece>()
+        val opening = StringBuilder()
         var attachesToFollowing = false
         for (item in items) {
-            val content = item.optJSONArray("alternatives")?.optJSONObject(0)?.string("content") ?: continue
+            val alternative = item.optJSONArray("alternatives")?.optJSONObject(0) ?: continue
+            val content = alternative.string("content") ?: continue
             val isPunctuation = item.string("type") == "punctuation"
             if (isPunctuation && item.string("attaches_to") != "next") {
                 text.append(content)
+                if (diarize) pieces += SpeakerTranscript.Piece(null, content)
                 continue
             }
-            if (text.isNotEmpty() && !attachesToFollowing) text.append(' ')
-            text.append(content)
+            val spacing = if (text.isNotEmpty() && !attachesToFollowing) " " else ""
+            text.append(spacing).append(content)
             attachesToFollowing = isPunctuation
+            if (!diarize) continue
+            // An opening bracket belongs to the next word's speaker, even across turns.
+            opening.append(spacing).append(content)
+            if (!isPunctuation) {
+                pieces += SpeakerTranscript.Piece(alternative.speaker(), opening.toString())
+                opening.clear()
+            }
         }
-        text.toString()
+        if (opening.isNotEmpty()) pieces += SpeakerTranscript.Piece(null, opening.toString())
+        SpeakerTranscript.labelled(pieces) ?: text.toString()
     }
 
     // endregion
@@ -851,9 +874,11 @@ object BatchWire {
         format: SharedAudio.Format,
         languageTag: String?,
         vocabulary: List<String>,
+        diarize: Boolean = false,
     ): Request {
         if (format.extension == "webm") throw CloudException(DictationFailure.UnsupportedAudio, "xAI cannot read WebM")
         val fields = mutableListOf("model" to XAI_MODEL)
+        if (diarize) fields += "diarize" to "true"
         languageHint(model, languageTag)?.let {
             fields += "language" to it
             fields += "format" to "true"
@@ -866,10 +891,11 @@ object BatchWire {
     }
 
     /** `text`, else each channel's text on its own line, else the words. */
-    fun xaiText(body: String): String = parse {
+    fun xaiText(body: String, diarize: Boolean = false): String = parse {
         val json = JSONObject(body)
         val channels = json.optJSONArray("channels").objects()
         val words = json.optJSONArray("words")?.objects() ?: channels.flatMap { it.optJSONArray("words").objects() }
+        if (diarize) labelledText(words)?.let { return@parse it }
         listOf(
             json.string("text"),
             channels.mapNotNull { it.string("text")?.trim()?.takeIf(String::isNotEmpty) }.joinToString("\n"),
@@ -892,7 +918,9 @@ object BatchWire {
     )
 
     /** One language pins the transcription; none, or one Gladia does not list, detects it per utterance. */
-    fun gladiaSubmit(model: CloudModel, apiKey: String, audioUrl: String, languageTag: String?): Request {
+    fun gladiaSubmit(
+        model: CloudModel, apiKey: String, audioUrl: String, languageTag: String?, diarize: Boolean = false,
+    ): Request {
         val languages = listOfNotNull(languageHint(model, languageTag))
         val json = JSONObject()
             .put("audio_url", audioUrl)
@@ -901,6 +929,7 @@ object BatchWire {
                 "language_config",
                 JSONObject().put("languages", JSONArray(languages)).put("code_switching", languages.isEmpty()),
             )
+        if (diarize) json.put("diarization", true)
         return Request(
             "POST",
             "${model.provider.baseUrl}/v2/pre-recorded",
@@ -939,7 +968,7 @@ object BatchWire {
      * The transcript once `status` is `done`, else null; throws when the job failed. The transcript
      * is `full_transcript`, or the utterances' text when Gladia left it out.
      */
-    fun gladiaResult(body: String): String? {
+    fun gladiaResult(body: String, diarize: Boolean = false): String? {
         val json = try {
             JSONObject(body)
         } catch (e: JSONException) {
@@ -948,6 +977,7 @@ object BatchWire {
         return when (json.string("status")) {
             "done" -> parse {
                 val transcription = json.getJSONObject("result").getJSONObject("transcription")
+                if (diarize) labelledText(transcription.optJSONArray("utterances").objects())?.let { return@parse it }
                 transcription.string("full_transcript")
                     ?: transcription.optJSONArray("utterances").objects().joinToString(" ") { it.requireString("text") }
             }
@@ -977,7 +1007,7 @@ object BatchWire {
             .put("audioEncoding", "WAV")
             .put("mode", "ENDPOINTING")
             .put("model", modelName(model.catalogId).removeSuffix("-streaming"))
-        val keywords = bounded(vocabulary, count = 100, length = 100)
+        val keywords = metaTerms(vocabulary)
         if (keywords.isNotEmpty()) settings.put("keywords", JSONArray(keywords))
         languageHint(model, languageTag)?.let { settings.put("languageBias", JSONArray(listOf(it))) }
         val boundary = boundary()
@@ -1244,9 +1274,17 @@ object BatchWire {
     /** Azure takes recordings smaller than 300 MB; the WAV check keeps Android's far below it. */
     const val AZURE_MAX_AUDIO_BYTES = 300_000_000L
 
+    /** The caller has validated canonical PCM; Azure limits speaker labels to four hours. */
+    fun azureDiarizes(catalogId: String, wavBytes: Long): Boolean =
+        catalogId in setOf(AZURE_FAST, AZURE_MAI_2, AZURE_MAI_25) &&
+            wavBytes - WavFormat.HEADER_BYTES in 1L..(240L * 60 * WavFormat.BYTES_PER_SECOND)
+
     /** Only the MAI models set `enhancedMode`. */
-    fun azureDefinition(catalogId: String, languageTag: String?, vocabulary: List<String>): JSONObject {
+    fun azureDefinition(
+        catalogId: String, languageTag: String?, vocabulary: List<String>, diarize: Boolean = false,
+    ): JSONObject {
         val definition = JSONObject()
+        if (diarize) definition.put("diarization", JSONObject().put("enabled", true).put("maxSpeakers", 10))
         val enhanced = when (catalogId) {
             AZURE_FAST -> null
             AZURE_MAI_25 -> "MAI-Transcribe-2.5"
@@ -1276,12 +1314,13 @@ object BatchWire {
         audio: File,
         languageTag: String?,
         vocabulary: List<String>,
+        diarize: Boolean = false,
     ): Request {
         val boundary = "Azure-" + UUID.randomUUID().toString().uppercase(Locale.ROOT)
         val head = "--$boundary\r\n" +
             "Content-Disposition: form-data; name=\"definition\"\r\n" +
             "Content-Type: application/json\r\n\r\n" +
-            azureDefinition(model.catalogId, languageTag, vocabulary) + "\r\n" +
+            azureDefinition(model.catalogId, languageTag, vocabulary, diarize) + "\r\n" +
             "--$boundary\r\n" +
             "Content-Disposition: form-data; name=\"audio\"; filename=\"recording.wav\"\r\n" +
             "Content-Type: audio/wav\r\n\r\n"
@@ -1295,12 +1334,13 @@ object BatchWire {
     }
 
     /** `combinedPhrases`, else every phrase, joined with spaces; a reply with neither is not a transcript. */
-    fun azureText(body: String): String = parse {
+    fun azureText(body: String, diarize: Boolean = false): String = parse {
         val root = JSONObject(body)
         fun texts(name: String): List<String>? = root.optJSONArray(name)?.let { array ->
             (0 until array.length()).map { array.optJSONObject(it)?.requireString("text") ?: unexpected() }
         }
         val phrases = texts("phrases")
+        if (diarize) labelledText(root.optJSONArray("phrases").objects())?.let { return@parse it }
         (texts("combinedPhrases") ?: phrases ?: unexpected()).joinToString(" ")
     }
 
@@ -1480,6 +1520,15 @@ object BatchWire {
 
     // Android's getString() coerces null, numbers and objects to text; only a real string counts.
     private fun JSONObject.string(name: String): String? = opt(name) as? String
+
+    private fun JSONObject.speaker(): String? = when (val value = opt("speaker")) {
+        is Number, is String -> value.toString()
+        else -> null
+    }
+
+    private fun labelledText(items: List<JSONObject>): String? = SpeakerTranscript.labelled(
+        items.map { SpeakerTranscript.Piece(it.speaker(), " " + it.string("text").orEmpty()) },
+    )
 
     private fun JSONObject.requireString(name: String): String =
         string(name) ?: throw CloudException(DictationFailure.Server, "Missing $name")

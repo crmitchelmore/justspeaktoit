@@ -34,6 +34,65 @@ class HistoryTest {
     }
 
     @Test
+    fun testDeleteRecording_PersistsUnlinkBeforeDeletingAndNeverDeletesSharedBytes() {
+        val root = kotlin.io.path.createTempDirectory("history-unlink").toFile()
+        try {
+            val audio = java.io.File(root, "first.wav").apply { writeBytes(byteArrayOf(1, 2)) }
+            val first = entry("first", 0).copy(audioPath = audio.absolutePath)
+            val second = entry("second", 0).copy(audioPath = audio.absolutePath)
+            val file = MemoryFile()
+            val store = HistoryStore(file, deleteAudio = { java.io.File(it).delete() })
+            store.add(first, Retention.Forever)
+            file.failWrites = true
+            assertThrows(java.io.IOException::class.java) { store.removeRecording(first, root, references = 0) }
+            assertTrue(audio.exists())
+            assertEquals(first, store.cached.single())
+            file.failWrites = false
+            store.add(second, Retention.Forever)
+            assertThrows(java.io.IOException::class.java) { store.removeRecording(first, root, references = 0) }
+            val kept = store.removeRecording(first, root, references = 1)
+            assertTrue(audio.exists())
+            assertEquals(second, kept.single { it.id == "second" })
+            assertEquals(first.copy(audioPath = null), kept.single { it.id == "first" })
+            assertEquals(kept, HistoryCodec.decode(requireNotNull(file.text)))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testLastRecording_RestoresLinkOnFailureAndKeepsWordsOnSuccess() {
+        val root = kotlin.io.path.createTempDirectory("history-last-recording").toFile()
+        try {
+            val audio = java.io.File(root, "local.wav").apply { writeBytes(byteArrayOf(1, 2)) }
+            val row = entry("local", 0).copy(audioPath = audio.absolutePath)
+            val file = MemoryFile()
+            var canDelete = false
+            val store = HistoryStore(file, deleteAudio = { if (canDelete) java.io.File(it).delete() })
+            store.add(row, Retention.Forever)
+            assertThrows(java.io.IOException::class.java) { store.removeRecording(row, root, references = 0) }
+            assertEquals(row, store.cached.single())
+            assertEquals(row, HistoryCodec.decode(requireNotNull(file.text)).single())
+            canDelete = true
+            val result = store.removeRecording(row, root, references = 0)
+            assertTrue(!audio.exists())
+            assertEquals(row.copy(audioPath = null), result.single())
+            assertEquals(result, HistoryCodec.decode(requireNotNull(file.text)))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testCleanupReview_IncludesPunctuationAndTrailingInsertion() {
+        val edits = HistoryCleanupDiff.changes("Hi, Zoë!", "Hi Zoë?")
+        assertEquals(listOf(",", "!"), edits.map { it.before })
+        assertEquals(listOf("", "?"), edits.map { it.after })
+        assertEquals(listOf(3, 8), edits.map { it.position })
+        assertEquals(" more.", HistoryCleanupDiff.changes("One", "One more.").single().after)
+    }
+
+    @Test
     fun testCodec_roundTripsAllFields() {
         val entries = listOf(
             HistoryEntry("a", 1, "Cloud", "openai/gpt-transcribe", HistoryStatus.Completed, "Hi \"there\"", null, true),

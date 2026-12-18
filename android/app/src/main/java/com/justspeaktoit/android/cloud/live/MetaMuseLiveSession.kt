@@ -19,7 +19,7 @@ internal class MetaMuseLiveSession(
 ) : LiveSession(scheduler, sockets, listener, checkNotNull(model.live).sampleRate) {
     private val route = checkNotNull(model.live)
     private val resampler = Pcm16Resampler(16_000, route.sampleRate)
-    private val keywords = LiveVocabulary.bounded(words, count = 100, length = 100)
+    private val keywords = LiveVocabulary.metaTerms(words)
     private val turns = linkedMapOf<Long, String>()
     private var draft = ""
     private var retried = false

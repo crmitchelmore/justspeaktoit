@@ -52,7 +52,7 @@ unsigned pagesOf(int identifier) {
     case setupMicrophoneID: case setupModelID: case setupShortcutID: case setupOutputID:
         return page(dashboardPage);
     case searchLabelID: case searchID: case clearSearchID: case historyFiltersID:
-    case issueReportID: case historySpeakersID: case historyDeleteID: case historyClearID: case 93: case historyID:
+    case historyReviewID: case issueReportID: case historySpeakersID: case historyDeleteID: case historyClearID: case 93: case historyID:
     case historyDetailID:
     case variantLabelID: case variantID: case retryID: case exportID: case openAudioID: case playbackLabelID:
     case playbackTimeID: case playPauseID: case historySessionsID: case historyErrorsID: case historyAverageID:
@@ -380,8 +380,9 @@ void layoutHistory(HWND window, const RECT &content) {
     setLabel(window, exportID, L"&Export...");
     actions += row + squeezedActionRowGap;
     place(window, historyDeleteID, cell(0, actions, 3));
-    const RECT issueStart = cell(1, actions, 3);
-    place(window, issueReportID, RECT{issueStart.left, actions, right, actions + row});
+    place(window, historyReviewID, cell(1, actions, 3));
+    place(window, issueReportID, cell(2, actions, 3));
+    setLabel(window, issueReportID, L"Report issue...");
 }
 
 // A settings card: `rows` controls, top to bottom, with a description.

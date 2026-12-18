@@ -81,6 +81,9 @@ struct IOSDownloadedModelsList: View {
         }
 
         ForEach(manager.models(for: mode), id: \.id) { model in
+            if manager.state(for: model) == .installed {
+                IOSDownloadReferenceLabel(identifier: model.id, settings: settings)
+            }
             IOSDownloadedModelRow(
                 model: model,
                 state: manager.state(for: model),
@@ -243,7 +246,7 @@ struct IOSDownloadedModelRow: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(model.displayName)
-                .accessibilityValue(accessibilityState)
+                .accessibilityValue(detail.replacingOccurrences(of: " · ", with: ", "))
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
                 .accessibilityIdentifier("downloadedModelRow.\(suffix)")
                 Spacer()
@@ -380,10 +383,6 @@ struct IOSDownloadedModelRow: View {
         }
         if !isRecommended { parts.append("May be slow on \(DeviceCopy.thisDevice)") }
         return parts.joined(separator: " · ")
-    }
-
-    private var accessibilityState: String {
-        detail.replacingOccurrences(of: " · ", with: ", ")
     }
 
     private func announce(_ newState: IOSLocalModelInstallState) {

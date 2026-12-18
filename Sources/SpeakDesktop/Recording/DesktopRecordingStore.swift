@@ -12,12 +12,12 @@ public actor DesktopRecordingStore {
             case postProcessingModelIdentifier, postProcessingFailure, languageIdentifier, profileName, profileNotes
             case originPlatform, migrationMetadata, recordedDuration, importedCost, importedModelIdentifiers
             case localAudio, captureSource, importedFile
-            case livePolishResult
+            case livePolishResult, localDelivery, openingAudioDrops
         }
 
         public let id: UUID
         public let createdAt: Date
-        public let audioFilename: String
+        public internal(set) var audioFilename: String
         /// Local descriptive provenance, usable only with a separately verified ownership registration.
         public internal(set) var localAudio: DesktopRecordingAudioReference?
         public var captureSource: AudioCaptureSource?
@@ -34,6 +34,8 @@ public actor DesktopRecordingStore {
         public var postProcessingModelIdentifier: String?
         public var postProcessingFailure: String?
         public var livePolishResult: LivePolishSession.Result?
+        package var localDelivery: LocalDeliveryEvidence?
+        package var openingAudioDrops: Int?
         /// Provider language the recording was transcribed with (`nil` means
         /// detection), so a retry repeats the original request exactly.
         public var languageIdentifier: String?
@@ -118,6 +120,16 @@ public actor DesktopRecordingStore {
     public func save(_ record: Record) throws {
         try requireRetained(record.id)
         try write(record, to: directory.appendingPathComponent(record.id.uuidString + ".json"))
+    }
+
+    /// Output can finish after another capture starts or this row is removed.
+    /// Never re-save an old snapshot over a retry or resurrect a deleted row.
+    package func recordDelivery(_ delivery: LocalDeliveryEvidence, id: UUID, for text: String) throws -> Bool {
+        var current = try record(id: id)
+        guard !current.isSyncedCopy, current.displayText == text else { return false }
+        current.localDelivery = delivery
+        try save(current)
+        return true
     }
 
     public func records() throws -> [Record] {

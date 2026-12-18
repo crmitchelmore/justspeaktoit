@@ -171,6 +171,36 @@ int32_t jsti_window_confirm_audio_cleanup(const char *token, size_t count) {
     return post(audio_cleanup_confirmation_apply, confirmation, audio_cleanup_confirmation_free);
 }
 
+static void audio_import_answer(AdwMessageDialog *dialog, const char *response, gpointer data) {
+    emit(JSTI_EVENT_AUDIO_IMPORT_RESPONSE, data, g_str_equal(response, "transcribe") ? 1 : 0);
+    gtk_window_destroy(GTK_WINDOW(dialog));
+}
+
+static void audio_import_present(gpointer data) {
+    gchar **preview = data;
+    if (!ui.window || ui.closing) return;
+    GtkWidget *dialog = adw_message_dialog_new(ui.window, "Transcribe this recording?", preview[1]);
+    gtk_widget_set_name(dialog, "audio-import-preview");
+    adw_message_dialog_add_response(ADW_MESSAGE_DIALOG(dialog), "cancel", "Cancel");
+    adw_message_dialog_add_response(ADW_MESSAGE_DIALOG(dialog), "transcribe", "Transcribe");
+    adw_message_dialog_set_default_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
+    adw_message_dialog_set_close_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
+    gchar *token = g_strdup(preview[0]);
+    g_object_set_data_full(G_OBJECT(dialog), "audio-import-token", token, g_free);
+    g_signal_connect(dialog, "response", G_CALLBACK(audio_import_answer), token);
+    gtk_window_present(GTK_WINDOW(dialog));
+}
+
+static void audio_import_free(gpointer data) { g_strfreev(data); }
+
+int32_t jsti_window_confirm_audio_import(const char *token, const char *message) {
+    if (!token || !g_uuid_string_is_valid(token) || !message || !g_utf8_validate(message, -1, NULL)) return -1;
+    gchar **preview = g_new0(gchar *, 3);
+    preview[0] = g_strdup(token);
+    preview[1] = g_strdup(message);
+    return post(audio_import_present, preview, audio_import_free);
+}
+
 GtkWidget *migration_report_dialog(const char *text) {
     GtkWidget *dialog = adw_message_dialog_new(ui.window, "Backup inspection (read only)", text);
     adw_message_dialog_add_response(ADW_MESSAGE_DIALOG(dialog), "close", "Close");

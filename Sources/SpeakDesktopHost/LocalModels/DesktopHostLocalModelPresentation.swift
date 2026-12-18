@@ -72,7 +72,8 @@ extension DesktopHostLocalModelHost where Platform: DesktopHostLocalModelPlatfor
                 detail = "\(size) \u{00B7} Downloaded and verified"
             case .partial(let received, let total):
                 state = .paused
-                detail = "\(size) \u{00B7} \(received * 100 / max(total, 1))% downloaded, paused"
+                let retained = installer.partialDescription(for: .init(spec), received: received)
+                detail = "\(size) · \(retained) · \(received * 100 / max(total, 1))% downloaded, paused"
                 label = "download paused"
             case .notInstalled:
                 state = .notDownloaded
@@ -80,9 +81,15 @@ extension DesktopHostLocalModelHost where Platform: DesktopHostLocalModelPlatfor
                 label = "download in Local models"
             }
         }
-        let about = "\(spec.summary) Weights (\(spec.quantization), \(spec.artifact.license) licence) "
+        var about = "\(spec.summary) Weights (\(spec.quantization), \(spec.artifact.license) licence) "
             + "from \(spec.artifact.provenance), pinned by SHA-256 "
             + "\(spec.artifact.sha256.prefix(12))\u{2026} and verified after download."
+        if state == .downloaded {
+            var identifiers = [spec.catalogueID]
+            if spec.decoder == .whisper { identifiers.append(DesktopLocalStreaming.liveModelID(for: spec)) }
+            let warning = localDownloadReferences(identifiers).map { DesktopHostModels.uiText($0) + " " } ?? ""
+            about = "\(warning)\(spec.artifact.byteCount) bytes of model data. " + about
+        }
         return (DesktopHostLocalModelRow(name: spec.displayName, detail: detail, about: about, state: state), label)
     }
 

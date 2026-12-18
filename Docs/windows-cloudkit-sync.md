@@ -173,11 +173,10 @@ What remains:
   from Apple's redirect without a value Apple echoes. It has to know a sign-in
   is in progress, hold a token for its own Apple ID issued through this app's
   API token, and arrive before Apple's redirect. If it wins, this PC is signed
-  in to that account and, as [Changing Apple ID](#changing-apple-id)
-  describes, an enabled History sync uploads local History there. Closing
-  that race needs a per-attempt value from Apple, or a confirmation before
-  uploading to a newly bound account (the open product decision in that
-  section).
+  in to that account. As [Changing Apple ID](#changing-apple-id) describes,
+  an enabled History sync can then upload new recordings there, and on a
+  first sign-in can also upload existing History. Closing that race needs
+  a per-attempt value from Apple.
 - **Not yet verified on real desktops.** On Windows the owner check is
   compiled and tested only in CI, against WinHTTP in the test process. A
   browser whose networking process
@@ -300,27 +299,32 @@ What remains:
 
 ## Changing Apple ID
 
-Signing out keeps this PC's sync state, so signing back in as the same Apple
-ID resumes where it stopped. Each pass, and turning key import on, first
-compares the signed-in user with the bound one. A different user resets the
-state kept for the previous one: the History cursor, acknowledgements, the
-marks for recordings deleted on its Mac, which API keys were imported, and the
-last sync time. Nothing is deleted from History or Credential Manager, and the
-previous account's iCloud data is untouched. Linux behaves the same, with the
-Secret Service keyring in place of Credential Manager and `linux` as the
-origin of its own recordings.
+**Windows, Linux and Android.** Signing out keeps History
+and sync state. A first sign-in can still sync existing History. After an
+Apple ID change, only recordings made after signing in to the new account
+upload there. Earlier recordings and downloaded transcripts remain visible
+and usable locally. Editing one does not transfer it. Signing back in to its
+original account resumes sync for that account's records, including local
+edits. There is no transfer prompt or button.
 
-What then reaches the new account is a product decision still open for
-review. Current behaviour, by kind of record:
+The app records the sign-in boundary before the first sync pass. Each pass
+(and enabling desktop key import) validates the account. A switch resets
+cursors, imported-key bookkeeping and the last sync time, **not** the owner,
+acknowledgement or deleted-elsewhere mark stored against each History UUID.
+The app also remembers recordings not yet offered for upload. Older sync
+files associate observed UUIDs with the previously bound account. Missing
+ownership evidence after a switch leaves backdated rows local-only.
+`originPlatform` describes a transcript, never an account.
 
-- **Recordings made on this PC** (audio here, origin `windows`) upload to the
-  new account, as on a first sign-in. A recording the previous account had
-  deleted on its Mac, and this PC kept, loses that mark and uploads too.
-- **Transcripts downloaded from the previous account** (audio-less copies of
-  its Mac History) also upload, keeping the Mac as their origin, so that
-  account's Mac transcripts appear in the new account. Switching back resets
-  again and carries the other account's copies the same way. Records are
-  matched by ID, so nothing is duplicated; the newer copy wins.
+An incoming edit or tombstone for another account's UUID cannot replace or
+remove its local copy. A recording kept after a remote deletion stays off
+iCloud even after switching back. Existing cloud-delete tickets still run
+only for their original account. Deleting another account's local copy
+does not create a cloud-delete ticket in the active account.
+
+On Windows and Linux, credential handling is unchanged (Credential Manager
+on Windows, the Secret Service keyring on Linux):
+
 - **API keys**: saved values stay in Credential Manager. The new account's
   keys import as new, a deletion there removes no key saved before the switch,
   and keys saved by hand are no longer told apart from imported ones. The
@@ -356,7 +360,7 @@ Kotlin in `android/app/src/main/java/com/justspeaktoit/android/sync/`:
   or device to device only); the next launch validates it and resumes sync, or
   falls back to sign-in if expired (#1837, [Play submission](android-play-store-submission.md)).
 - **Sync.** `HistorySyncCoordinator`, the record codec, the comparison pass,
-  fingerprints, deletion tickets and tombstones follow
+  fingerprints, [account ownership](#changing-apple-id), deletion tickets and tombstones follow
   `SpeakSync` and `DesktopHistorySyncStore`; state is in `history-sync.json`
   in the app's files. A pass runs at launch, on return to the app, two
   seconds after a local change and from Sync now. Records carry no audio, as
@@ -367,7 +371,7 @@ Kotlin in `android/app/src/main/java/com/justspeaktoit/android/sync/`:
 
 | Capability | Status |
 |---|---|
-| Change notifications | Not available to web clients for these subscriptions; Windows polls every five minutes and after each saved transcript. |
+| Change notifications | Web clients poll every five minutes. After three unchanged passes Windows and Linux poll every 15 minutes (six polls rather than twelve in the first idle hour). Activating the window while backed off, saving locally or choosing Sync now starts a pass immediately and restores the usual cadence. |
 | Expired cursor | No documented error code identifies an expired `syncToken`; it surfaces as a sync error. |
 | Loopback callback | Resolved (#1815): CloudKit Console refuses `http://` callbacks, so the token's callback is `https://justspeaktoit.com/cloudkit-sign-in`, which forwards the token to `http://127.0.0.1:47823/cloudkit-sign-in`. Sign-in therefore needs justspeaktoit.com to be up. See [Sign-in callback](#sign-in-callback). |
 | Callback binding | Apple echoes no per-attempt value, so the callback is taken only from this user's processes as a top-level navigation; a web page that races Apple's redirect with a suppressed referrer is not refused. See [Sign-in callback](#sign-in-callback). |

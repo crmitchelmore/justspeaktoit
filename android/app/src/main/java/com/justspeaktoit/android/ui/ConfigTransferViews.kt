@@ -5,6 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -21,6 +24,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.justspeaktoit.android.R
+import com.justspeaktoit.android.transfer.BackupVerification
 import com.justspeaktoit.android.transfer.ConfigTransferState
 import com.justspeaktoit.android.transfer.ImportPreview
 import com.justspeaktoit.android.transfer.TransferCategory
@@ -29,6 +33,65 @@ import java.text.DateFormat
 import java.util.Date
 
 private const val SHOWN_NOTICES = 8
+
+@Composable
+internal fun BackupVerificationDialog(state: BackupVerification, verify: () -> Unit, dismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.transfer_check_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).semantics { liveRegion = LiveRegionMode.Polite },
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                when (state) {
+                    BackupVerification.Offered -> Text(stringResource(R.string.transfer_check_offer))
+                    BackupVerification.Reading -> Text(stringResource(R.string.settings_transfer_working))
+                    BackupVerification.Unreadable -> Text(stringResource(R.string.transfer_check_failed))
+                    is BackupVerification.Report -> {
+                        Text(stringResource(R.string.transfer_check_version, state.version))
+                        if (state.categories.isEmpty()) Text(stringResource(R.string.transfer_check_empty))
+                        state.categories.forEach { (category, count) ->
+                            val title = stringResource(categoryTitle(category))
+                            Text(
+                                if (count == null) stringResource(R.string.transfer_check_missing, title)
+                                else stringResource(R.string.transfer_check_count, title, count),
+                            )
+                        }
+                        if (!state.androidSettingsReadable) {
+                            Text(stringResource(R.string.transfer_check_android_missing), color = MaterialTheme.colorScheme.error)
+                        }
+                        val recordings = TransferCategory.Recordings
+                        if (recordings in state.categories && state.categories[recordings] == null) {
+                            Text(stringResource(R.string.transfer_check_audio_unknown))
+                        } else {
+                            Text(stringResource(R.string.transfer_check_audio, state.verifiedAudio, state.skippedAudio))
+                        }
+                        if (state.notices > 0) {
+                            Text(
+                                stringResource(R.string.transfer_check_incomplete, state.notices),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        Text(stringResource(R.string.transfer_check_limit))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (state == BackupVerification.Offered) {
+                Button(onClick = verify, modifier = Modifier.testTag(AutomationIds.SETTINGS_TRANSFER_VERIFY)) {
+                    Text(stringResource(R.string.transfer_check_verify))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = dismiss, modifier = Modifier.testTag(AutomationIds.SETTINGS_TRANSFER_VERIFY_CLOSE)) {
+                Text(stringResource(R.string.transfer_check_close))
+            }
+        },
+    )
+}
 
 /**
  * Exports the configuration archive the Mac and iPhone also read, and imports one after showing

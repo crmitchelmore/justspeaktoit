@@ -149,6 +149,7 @@ public final class AssemblyAILiveClient: FinalizingStreamingTranscriptionClient,
             while !active.budget.admit(data.count) {
                 guard active.awaitingBegin, !active.outgoing.isEmpty else { fail(stalledError, active); return }
                 active.budget.release(active.outgoing.removeFirst().count)
+                active.openingAudioDrops += 1
             }
             active.hasAudio = true
             active.outgoing.append(contentsOf: active.framer.append(data))

@@ -16,6 +16,9 @@ interface LiveTranscriptListener {
     /** The whole session's text so far. Each call replaces the previous one. */
     fun onPartial(text: String)
 
+    /** Explicit empty provider snapshot, distinct from a blank callback. */
+    fun onRetraction() = onPartial("")
+
     /** Called exactly once, unless the session was cancelled. */
     fun onEnd(outcome: LiveOutcome)
 }
@@ -173,7 +176,7 @@ abstract class LiveSession(
         val text = transcript()
         if (text == lastPartial) return
         lastPartial = text
-        listener.onPartial(text)
+        if (text.isEmpty()) listener.onRetraction() else listener.onPartial(text)
     }
 
     protected fun after(delayMs: Long, task: () -> Unit) {

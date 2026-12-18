@@ -13,12 +13,19 @@ import Foundation
 /// One capture as tracked (and persisted) on the watch. The persisted queue is
 /// a JSON array of these, so the coding keys are a storage format.
 public struct WatchCapture: Identifiable, Codable, Equatable, Sendable {
+    public enum FailureSource: String, Codable, Sendable {
+        case transfer
+        case phone
+    }
+
     public let id: UUID
     public let createdAt: Date
     public let duration: TimeInterval
     public var status: WatchCaptureStatus
     /// Failure reason surfaced in the list, when `status == .failed`.
     public var message: String?
+    /// Older queues didn't distinguish these. Never guess from a localized message.
+    public var failureSource: FailureSource?
 
     public init(
         id: UUID,
@@ -32,6 +39,27 @@ public struct WatchCapture: Identifiable, Codable, Equatable, Sendable {
         self.duration = duration
         self.status = status
         self.message = message
+    }
+}
+
+/// Counts only retained, unacknowledged captures. Missing sizes aren't reported as zero.
+public struct WatchCaptureBacklog: Equatable, Sendable {
+    public let oldest: WatchCapture
+    public let count: Int
+    public let bytes: Int64?
+    public let lowSpace: Bool
+
+    public init?(
+        captures: [WatchCapture], availableBytes: Int?,
+        fileSize: (UUID) -> Int?
+    ) {
+        let waiting = captures.filter { !$0.status.canReleaseAudio }
+        guard let first = waiting.min(by: { $0.createdAt < $1.createdAt }) else { return nil }
+        oldest = first
+        count = waiting.count
+        let sizes = waiting.compactMap { fileSize($0.id) }
+        bytes = sizes.count == count ? sizes.reduce(Int64(0)) { $0 + Int64($1) } : nil
+        lowSpace = availableBytes.map { $0 < 100 * 1024 * 1024 } ?? false
     }
 }
 
@@ -158,9 +186,9 @@ public final class WatchCaptureQueue {
     /// A transport transfer finished, successfully when `error` is nil.
     public func transferFinished(id: UUID, error: Error?) {
         // An early transcription acknowledgement wins over any late callback.
-        guard let capture = captures.first(where: { $0.id == id }), !capture.status.isTerminal else { return }
+        guard let capture = captures.first(where: { $0.id == id }), capture.status == .transferring else { return }
         if let error {
-            transition(id, to: .failed, message: error.localizedDescription)
+            transition(id, to: .failed, message: error.localizedDescription, failure: .transfer)
             scheduleBoundedRetry(for: id)
             return
         }
@@ -181,14 +209,27 @@ public final class WatchCaptureQueue {
             retryAttempts[ack.id] = nil
             removeFile(audioURL(ack.id))
         case .failed:
-            transition(ack.id, to: .failed, message: ack.message ?? "Transcription failed on iPhone")
+            retryAttempts[ack.id] = nil
+            transition(
+                ack.id, to: .failed, message: ack.message ?? "Transcription failed on iPhone", failure: .phone
+            )
         }
+    }
+
+    /// Only an explicit retry may resend a file the phone rejected or whose failure predates classification.
+    @discardableResult
+    public func retryFailed(id: UUID) -> Bool {
+        guard captures.contains(where: { $0.id == id && $0.status == .failed }) else { return false }
+        retryAttempts[id] = nil
+        startTransfer(for: id, explicit: true)
+        return captures.contains { $0.id == id && $0.status == .transferring }
     }
 
     // MARK: - State transitions
 
-    private func startTransfer(for id: UUID) {
+    private func startTransfer(for id: UUID, explicit: Bool = false) {
         guard let capture = captures.first(where: { $0.id == id }) else { return }
+        if capture.status == .failed, capture.failureSource != .transfer, !explicit { return }
         guard transport.isActivated else { return }
         guard capture.status.shouldRetryTransfer(hasOutstandingTransfer: transport.hasOutstandingTransfer(for: id))
         else { return }
@@ -196,22 +237,29 @@ public final class WatchCaptureQueue {
         let url = audioURL(capture.id)
         guard fileExists(url) else { return }
 
+        guard capture.status == .transferring || transition(capture.id, to: .transferring) else { return }
         let envelope = WatchCaptureEnvelope(
             id: capture.id,
             createdAt: capture.createdAt,
             duration: capture.duration
         )
         transport.transferFile(url, envelope: envelope)
-        transition(capture.id, to: .transferring)
     }
 
     @discardableResult
-    private func transition(_ id: UUID, to status: WatchCaptureStatus, message: String? = nil) -> Bool {
+    private func transition(
+        _ id: UUID, to status: WatchCaptureStatus, message: String? = nil,
+        failure: WatchCapture.FailureSource? = nil
+    ) -> Bool {
         guard let index = captures.firstIndex(where: { $0.id == id }) else { return false }
-        guard captures[index].status.canTransition(to: status) else { return false }
+        let phoneRejected = captures[index].status == .failed && failure == .phone
+        guard captures[index].status.canTransition(to: status) || phoneRejected else { return false }
         let previous = captures[index]
-        captures[index].status = status
-        captures[index].message = message
+        var updated = previous
+        updated.status = status
+        updated.message = message
+        updated.failureSource = failure
+        captures[index] = updated
         guard persist(captures) else {
             captures[index] = previous
             return false
@@ -227,6 +275,7 @@ public final class WatchCaptureQueue {
         guard attempt <= Self.maxTransferRetries else { return }
         retryAttempts[id] = attempt
         scheduleRetry(pow(2.0, Double(attempt))) { [weak self] in
+            guard self?.retryAttempts[id] == attempt else { return }
             self?.startTransfer(for: id)
         }
     }

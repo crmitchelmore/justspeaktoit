@@ -86,7 +86,7 @@ extension DesktopHostCloudSync where Platform == WindowsHostPlatform {
     /// runs, so the dialog cannot be given this window's context again after
     /// shutdown detached it.
     private static func present(_ status: DesktopCloudSyncStatus, context: WindowsSyncContext) {
-        status.summary.withCString { text in
+        status.settingsSummary.withCString { text in
             var view = JSTICloudSyncView(
                 status: text,
                 available: status.unavailableReason == nil ? 1 : 0,

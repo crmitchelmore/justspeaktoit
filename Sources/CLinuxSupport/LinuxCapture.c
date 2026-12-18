@@ -207,6 +207,16 @@ int32_t jsti_capture_start(jsti_capture *capture, char *error, size_t capacity) 
     return 0;
 }
 
+int32_t jsti_capture_input_id(jsti_capture *capture, char *identifier, size_t capacity) {
+    if (!capture || !capture->pulse.loop || !identifier || !capacity) return -1;
+    pa_threaded_mainloop_lock(capture->pulse.loop);
+    const char *device = capture->running && capture->stream && pa_stream_get_state(capture->stream) == PA_STREAM_READY
+        ? pa_stream_get_device_name(capture->stream) : NULL;
+    int32_t result = device && g_strlcpy(identifier, device, capacity) < capacity ? 0 : -1;
+    pa_threaded_mainloop_unlock(capture->pulse.loop);
+    return result;
+}
+
 int32_t jsti_capture_stop(jsti_capture *capture, char *error, size_t capacity) {
     pa_threaded_mainloop_lock(capture->pulse.loop);
     if (jsti_pcm_writer_is_current(capture->writer)) {

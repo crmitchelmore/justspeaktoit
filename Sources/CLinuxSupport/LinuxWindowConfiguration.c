@@ -348,7 +348,7 @@ gboolean configuration_choices_valid(const char *choices, const char *value) {
 static int32_t set_configuration(const JSTIConfigurationField *fields, size_t count,
                                       const char *const *recovered_keywords, size_t recovered_count,
                                       JSTIConfigurationCallback callback, void *context, const char *revision) {
-    if (fields == NULL || count == 0 || count > JSTI_MAXIMUM_CONFIGURATION_FIELDS ||
+    if (fields == NULL || !jsti_configuration_count_valid(count) ||
         callback == NULL || recovered_count > 1000 ||
         (recovered_count > 0 && recovered_keywords == NULL) ||
         (revision != NULL && (revision[0] == '\0' || strlen(revision) > 64))) return -1;

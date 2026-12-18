@@ -11,7 +11,9 @@ extension DesktopHostController {
     /// Records matching the current search, newest first. Filtering changes
     /// only which rows are shown; records and transcripts are never modified.
     func visibleHistory() -> [DesktopRecordingStore.Record] {
-        DesktopHistorySearch.filter(Array(history.values), query: historyQuery, constraints: historyFilter) { record in
+        let records = historyFilterDraft.recordingOnly == true
+            ? history.values.filter { historyCache.available.contains($0.id) } : Array(history.values)
+        return DesktopHistorySearch.filter(records, query: historyQuery, constraints: historyFilter) { record in
             historySearchText[record.id] ?? DesktopHistorySearch.searchText(for: record)
         }
     }
@@ -35,6 +37,10 @@ extension DesktopHostController {
 
     package func refreshHistory(selectRecord: Bool = false) {
         guard !closed else { return }
+        if historyFilterDraft.recordingOnly == true, historyCache.scannedRevision != historyCache.revision {
+            scheduleRecordingScan()
+            return
+        }
         refreshHistory(visible: visibleHistory(), selectRecord: selectRecord)
     }
 
@@ -47,9 +53,10 @@ extension DesktopHostController {
         paletteHistory.items = CommandPaletteHistoryItem.newest(history.values) { record in
             historySearchText[record.id] ?? DesktopHistorySearch.searchText(for: record)
         }
-        Platform.historyInsights(
-            all: DesktopHistoryInsights(records: history.values), visible: DesktopHistoryInsights(records: visible)
-        )
+        let all = historyCache.insights ?? DesktopHistoryInsights(records: history.values)
+        historyCache.insights = all
+        Platform.historyInsights(all: all, visible: visible.count == history.count
+            ? all : DesktopHistoryInsights(records: visible))
         if let selected = selectedHistoryID, !visible.contains(where: { $0.id == selected }) {
             // The displayed record no longer matches the search. Drop the stale
             // text and action target rather than acting on a hidden record.
@@ -80,27 +87,36 @@ extension DesktopHostController {
         }
     }
 
-    package func selectHistory(_ identifier: String) {
+    package func selectHistory(_ identifier: String) async {
         guard canUseHistory, let id = UUID(uuidString: identifier),
               let record = history[id], isVisible(id) else { return }
         // A different record is displayed: the previous record's playback ends
         // and its late progress reports are rejected by the record-bound window.
+        let revision = historyCache.revision
+        let audio = await store.recordingState(record)
+        guard revision == historyCache.revision, canUseHistory, isVisible(id) else { return }
         playback.stop(unless: id)
         if selectedHistoryID != id { stopReadAloud() }
         selectedHistoryID = id
         transcript = record.text(for: .processed) ?? ""
         let status = record.historyFailureCaption
+            ?? record.localDelivery.map { "Saved transcript. \($0.caption)" }
             ?? (record.hasTranscriptVariants
                 ? "Saved transcript. Transcript version switches between the processed and original text."
                 : "Saved transcript. Retry uses this recording’s original model.")
         transcriptVariant = .processed
-        Platform.historyPresentation(record, variant: .processed, status: status + profileContext(record))
+        let retry = audio == .available ? "\(OpeningAudioLoss.retry) " : ""
+        let warning = record.openingAudioDrops == nil ? "" : "\(OpeningAudioLoss.warning) \(retry)"
+        let recovery = recoveryCaption(record, audio: audio)
+        Platform.historyPresentation(
+            record, variant: .processed, status: warning + recovery + status + profileContext(record)
+        )
     }
 
     /// Selects a record chosen in the command palette, which has already shown
     /// the History page. A History search or filter that hides it stays as the
     /// user set it; the status says how to see the record instead.
-    package func revealHistory(_ identifier: String) {
+    package func revealHistory(_ identifier: String) async {
         guard !closed else { return }
         guard let id = UUID(uuidString: identifier), history[id] != nil else {
             update("That recording is no longer in History.")
@@ -114,7 +130,7 @@ extension DesktopHostController {
             update("That recording is hidden by the History search or filters. Clear them to see it.")
             return
         }
-        selectHistory(identifier)
+        await selectHistory(identifier)
         refreshHistory(selectRecord: true)
     }
 
@@ -122,6 +138,7 @@ extension DesktopHostController {
     /// is stale; honouring it would display text for a row that is not shown.
     package func isVisible(_ id: UUID) -> Bool {
         guard let record = history[id] else { return false }
+        if historyFilterDraft.recordingOnly == true, !historyCache.available.contains(id) { return false }
         let searchText = historySearchText[id] ?? DesktopHistorySearch.searchText(for: record)
         return DesktopHistorySearch.matches(query: historyQuery, searchText: searchText)
             && DesktopHistorySearch.matches(record, constraints: historyFilter)
@@ -137,7 +154,7 @@ extension DesktopHostController {
         refreshHistory()
     }
 
-    package func applyHistoryFilters(_ payload: String) {
+    package func applyHistoryFilters(_ payload: String) async {
         guard !closed else { return }
         do {
             let draft = try JSONDecoder().decode(DesktopHistoryFilter.self, from: Data(payload.utf8))
@@ -148,8 +165,16 @@ extension DesktopHostController {
                 )
             }
             let query = try draft.query()
+            historyCache.scan?.cancel()
             historyFilterDraft = draft
-            filterHistory(query)
+            historyFilter = query
+            historyPage.reset()
+            if draft.recordingOnly == true {
+                scheduleRecordingScan()
+                await historyCache.scan?.value
+            } else {
+                refreshHistory()
+            }
         } catch {
             Platform.historyFilters(
                 models: historyFilterModels(), selection: historyFilterDraft
@@ -231,10 +256,9 @@ extension DesktopHostController {
             if let onDeviceReadiness { return onDeviceReadiness(model) }
             return Platform.localReadiness(model, host: self)
         case .liveOnly:
-            return "This used a live model. Open its audio, then choose Batch and import it to transcribe again."
+            return "This used a live model. Choose Transcribe a copy with… to use a batch model."
         case .unavailable:
-            return "This recording\u{2019}s model is not available in this version. Open its audio, then import it "
-                + "with a current model to transcribe it again."
+            return "This recording’s model is not available in this version. Choose Transcribe a copy with… instead."
         }
     }
 

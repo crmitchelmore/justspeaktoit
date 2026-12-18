@@ -111,6 +111,7 @@ final class SessionCompletionPipeline {
     guard host.sessionProcessingShouldContinue(session) else { return false }
     session.transcriptionEnded = Date()
     session.transcriptionResult = result
+    session.openingAudioDrops = transcription.openingAudioDrops
     session.modelsUsed.insert(result.modelIdentifier)
     session.modelUsages.append(ModelUsage(modelIdentifier: result.modelIdentifier, phase: .transcriptionLive))
     session.events.append(

@@ -6,6 +6,30 @@ import SpeakSync
 import SpeakTestSupport
 import XCTest
 
+final class DesktopCloudSyncPreviewTests: DesktopCloudSyncTestCase {
+    func testResumePreviewIsReadOnlyAndScopedToTheLastAccount() async throws {
+        let (service, state) = try await signedInService()
+        let local = try await localRecording(text: "private")
+        let before = await state.current
+        let requestCount = server.requestLog.count
+        let initial = try await service.historyPreview()
+        XCTAssertEqual(initial, HistorySyncPreview(dates: [local.createdAt], deletions: 0))
+        let after = await state.current
+        XCTAssertEqual(before, after)
+        XCTAssertEqual(requestCount, server.requestLog.count)
+        let sent = await service.sync()
+        XCTAssertFalse(sent.unchangedPass)
+        let synced = try await service.historyPreview()
+        XCTAssertEqual(synced.uploads, 0)
+        try await service.deleteHistory(id: local.id, deleteAudio: false)
+        let deleted = try await service.historyPreview()
+        XCTAssertEqual(deleted.deletions, 1)
+        try await state.bindAccount(recordName: "other")
+        let other = try await service.historyPreview()
+        XCTAssertEqual(other.deletions, 0)
+    }
+}
+
 final class DesktopCloudSyncHistoryTests: DesktopCloudSyncTestCase {
     // MARK: - Configuration
 
@@ -169,23 +193,83 @@ final class DesktopCloudSyncHistoryTests: DesktopCloudSyncTestCase {
         XCTAssertFalse(updated.isSyncedCopy)
     }
 
-    func testAnotherAppleIDGetsThisDevicesHistoryUploadedAfresh() async throws {
-        let local = try await localRecording(text: "belongs to this pc")
-        let (service, state) = try await signedInService()
+    func testSwitchAndRelaunch_OnlyNewRecordingsUploadAndPreviousHistoryStaysLocal() async throws {
+        let downloaded = UUID()
+        seedMacHistory(server, id: downloaded, raw: "A's Mac", updatedAt: fixtureDate(50))
+        var local = try await localRecording(text: "A's recording")
+        let (service, _) = try await signedInService()
         _ = await service.sync()
-        let firstUser = await state.current.boundAccount
-        XCTAssertEqual(firstUser, "_synthetic-user-a")
+        let unsent = try await localRecording(text: "A's unsent recording")
 
+        try await service.signOut()
         server.switchUser(to: "_synthetic-user-b")
         try await service.completeSignIn(webAuthToken: server.completeSignIn())
-        let before = server.requestLog.filter { $0 == "private/records/modify" }.count
-        let report = await service.sync()
+        let second = try await localRecording(text: "B's recording")
+        let (reopened, _) = try makeService()
+        await reopened.prepare()
+        let report = await reopened.sync()
 
         XCTAssertNil(report.error)
-        let bound = await state.current.boundAccount
-        XCTAssertEqual(bound, "_synthetic-user-b")
-        XCTAssertGreaterThan(server.requestLog.filter { $0 == "private/records/modify" }.count, before)
+        XCTAssertEqual(server.liveRecordNames(zone: syncZone), [second.id.uuidString])
+        let copy = try await records.record(id: downloaded)
+        XCTAssertEqual(copy.displayText, "A's Mac")
+        local.processedText = "Edited while B was active"
+        try await records.save(local)
+        _ = await reopened.sync()
+        XCTAssertEqual(server.liveRecordNames(zone: syncZone), [second.id.uuidString])
+
+        try await reopened.signOut()
+        server.switchUser(to: "_synthetic-user-a")
+        try await reopened.completeSignIn(webAuthToken: server.completeSignIn())
+        let returned = await reopened.sync()
+        XCTAssertNil(returned.error)
+        XCTAssertNil(server.recordFields(zone: syncZone, recordName: second.id.uuidString))
+        XCTAssertNotNil(server.recordFields(zone: syncZone, recordName: unsent.id.uuidString))
+        let fields = try XCTUnwrap(server.recordFields(zone: syncZone, recordName: local.id.uuidString))
+        XCTAssertEqual(fields["postProcessedText"]?.value as? String, local.processedText)
+    }
+
+    func testSwitch_DifferentAccountCannotEditOrDeleteAnOwnedUUID() async throws {
+        let downloaded = UUID()
+        seedMacHistory(server, id: downloaded, raw: "A's Mac", updatedAt: fixtureDate(50))
+        let local = try await localRecording(text: "A's recording")
+        let (service, _) = try await signedInService()
+        _ = await service.sync()
+        server.switchUser(to: "_synthetic-user-b")
+        seedMacHistory(server, id: downloaded, raw: "collision", updatedAt: fixtureDate(60))
+        server.seedDeletion(zone: syncZone, recordName: downloaded.uuidString)
+        seedMacHistory(server, id: local.id, raw: "B's version", updatedAt: fixtureDate(60))
+        try await service.completeSignIn(webAuthToken: server.completeSignIn())
+        let result = await service.sync()
+        XCTAssertNil(result.error)
+        let retained = try await records.record(id: downloaded)
+        let original = try await records.record(id: local.id)
+        XCTAssertEqual(retained.displayText, "A's Mac")
+        XCTAssertEqual(original.displayText, "A's recording")
+        try await service.deleteHistory(id: local.id)
+        _ = await service.sync()
         XCTAssertNotNil(server.recordFields(zone: syncZone, recordName: local.id.uuidString))
+    }
+
+    func testLegacyDeletedElsewhereMark_SurvivesSwitchAndSwitchBack() async throws {
+        let local = try await localRecording(text: "kept after remote deletion")
+        var legacy = DesktopCloudSyncState()
+        legacy.boundAccount = "_synthetic-user-a"
+        legacy.enabledFeatures = [.history]
+        legacy.history[local.id] = .init(
+            acknowledged: nil, observed: "", updatedAt: fixtureDate(1), deletedElsewhere: true
+        )
+        try JSONEncoder().encode(legacy).write(to: stateURL)
+        let (service, _) = try makeService()
+        for account in ["_synthetic-user-b", "_synthetic-user-a"] {
+            server.switchUser(to: account)
+            try await service.completeSignIn(webAuthToken: server.completeSignIn())
+            let report = await service.sync()
+            XCTAssertNil(report.error)
+            XCTAssertTrue(server.liveRecordNames(zone: syncZone).isEmpty)
+            let retained = try await records.record(id: local.id)
+            XCTAssertEqual(retained.displayText, local.displayText)
+        }
     }
 
     func testAnExpiredSessionSignsOutAndAsksToSignInAgain() async throws {

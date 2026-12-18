@@ -171,7 +171,7 @@ public final class OpenAIRealtimeLiveTranscriber: ObservableObject {
             if let startCaptureAudio {
                 try startCaptureAudio()
             } else {
-                try startAudioEngine()
+                try await startAudioEngine()
             }
         } catch {
             transcriber?.stop()
@@ -408,7 +408,7 @@ public final class OpenAIRealtimeLiveTranscriber: ObservableObject {
         )
     }
 
-    private func startAudioEngine() throws {
+    private func startAudioEngine() async throws {
         let inputNode = captureInput.inputNode
         let nativeFormat = inputNode.outputFormat(forBus: 0)
         guard let outputFormat = audioProcessor.prepareOutputFormat(
@@ -428,6 +428,7 @@ public final class OpenAIRealtimeLiveTranscriber: ObservableObject {
         // The safety writer opens before the tap and the engine, so the file
         // covers the very first buffers instead of starting a beat late
         // (issue #992); a writer failure is reported, never fatal (issue #950).
+        try await IOSRecordingCues.current?.beforeInput()
         recordingLoss.startWriter(audioRecorder, format: nativeFormat)
         let run = LiveTapPCMProcessor.Run(
             recorder: audioRecorder,

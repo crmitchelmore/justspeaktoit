@@ -15,6 +15,8 @@ void models_refresh_actions(gboolean idle);
 /* The selected rows' display names, or NULL. */
 const char *models_model_name(void);
 const char *models_microphone_name(void);
+GtkWidget *models_batch_picker(void);
+gint32 models_batch_choice(GtkDropDown *picker);
 /* Window close: the catalogue goes with the window. */
 void models_close(void);
 #pragma GCC visibility pop

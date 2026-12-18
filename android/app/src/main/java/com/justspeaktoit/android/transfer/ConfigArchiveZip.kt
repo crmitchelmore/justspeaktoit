@@ -204,6 +204,7 @@ internal object ConfigArchiveReader {
     /** Copies a recording's declared audio to private staging; false when it is missing or damaged. */
     private fun stage(source: Source, record: ArchiveRecord, staging: File, staged: MutableMap<String, File>): Boolean {
         val path = record.file ?: return false
+        val expectedDigest = record.digest ?: return false
         if (!ArchiveFormat.safeAudioPath(path) || path in staged) return false
         val entry = source.regular(path) ?: return false
         val target = File(staging, "${UUID.randomUUID()}.${ArchiveFormat.extension(path)}")
@@ -213,7 +214,7 @@ internal object ConfigArchiveReader {
             throw ConfigArchiveException("Could not stage the import's recordings.", e)
         }
         val ok = try {
-            output.use { copyVerified(source.zip, entry, it) == record.digest }
+            output.use { copyVerified(source.zip, entry, it) == expectedDigest }
         } catch (e: StagingWriteFailure) {
             target.delete()
             throw ConfigArchiveException("Could not stage the import's recordings.", e.cause)

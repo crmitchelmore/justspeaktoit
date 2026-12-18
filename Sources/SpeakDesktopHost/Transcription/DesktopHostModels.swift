@@ -137,12 +137,14 @@ package enum DesktopHostModels {
 
 /// Imported audio accepted by every desktop host.
 package enum DesktopHostImport {
+    package static let maxAudioFileBytes = 25_000_000
+
     package static func validate(_ source: URL) throws {
         let values = try source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard values.isRegularFile == true, values.isSymbolicLink != true else {
             throw DesktopHostError(message: "Choose a regular audio file to import.")
         }
-        guard let size = values.fileSize, size > 0, size <= 25_000_000 else {
+        guard let size = values.fileSize, size > 0, size <= maxAudioFileBytes else {
             throw DesktopHostError(message: "Choose a non-empty audio file no larger than 25 MB.")
         }
         guard ["wav", "mp3", "mp4", "m4a", "aac", "flac", "ogg", "opus", "webm"]

@@ -19,7 +19,8 @@ extension DesktopHostController {
     package func beginMigrationExport(
         _ destination: URL, selection: DesktopMigrationBackup.Selection,
         using adapter: DesktopMigrationBackup.Adapter? = nil,
-        configuration: DesktopMigrationBackup.Configuration? = nil
+        configuration: DesktopMigrationBackup.Configuration? = nil,
+        offerVerification: (@Sendable (URL) throws -> Void)? = nil
     ) {
         guard !closed else { return }
         guard canUseHistory, migrationWork.exportTask == nil, audioCleanupConfirmation == nil else {
@@ -63,9 +64,27 @@ extension DesktopHostController {
                 finishOperation()
             }
             guard !closed else { return }
-            showSelectedHistory(
-                status: migrationExportStatus(outcome, selection: selection, destination: destination), state: 0
+            reportMigrationExport(
+                outcome, selection: selection, destination: destination, offerVerification: offerVerification
             )
+        }
+    }
+
+    private func reportMigrationExport(
+        _ outcome: DesktopMigrationBackup.Outcome, selection: DesktopMigrationBackup.Selection,
+        destination: URL, offerVerification: (@Sendable (URL) throws -> Void)?
+    ) {
+        let status = migrationExportStatus(outcome, selection: selection, destination: destination)
+        showSelectedHistory(status: status, state: 0)
+        switch outcome {
+        case .saved, .savedWithWarning:
+            do {
+                try offerVerification?(destination)
+            } catch {
+                showSelectedHistory(status: status + " Use Inspect backup to check the saved file.", state: 0)
+            }
+        case .cancelled, .failed:
+            break
         }
     }
 
@@ -91,11 +110,14 @@ extension DesktopHostController {
 extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
     /// The native export entry: flags 1 audio, 2 app profiles, 4 settings and
     /// vocabulary, 8 API keys.
-    package func beginMigrationExport(_ destination: URL, nativeFlags: Int) {
+    package func beginMigrationExport(
+        _ destination: URL, nativeFlags: Int, offerVerification: (@Sendable (URL) throws -> Void)? = nil
+    ) {
         do {
             let selection = try DesktopMigrationBackup.Selection(nativeFlags: nativeFlags)
             beginMigrationExport(
-                destination, selection: selection, configuration: try migrationBackupConfiguration(selection)
+                destination, selection: selection, configuration: try migrationBackupConfiguration(selection),
+                offerVerification: offerVerification
             )
         } catch {
             update("Could not save backup: \(error.localizedDescription)")

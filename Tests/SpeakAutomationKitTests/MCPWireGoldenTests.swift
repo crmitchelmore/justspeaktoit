@@ -40,8 +40,10 @@ final class MCPWireGoldenTests: XCTestCase {
     }
 
     func testToolsList_keepsItsBytes() {
-        self.assertReply(
-            #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+        self.assertReply(#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#, Self.toolsListBytes)
+    }
+
+    private static let toolsListBytes: String =
             #"{"id":2,"jsonrpc":"2.0","result":{"tools":[{"description":"Await an identified active local Mac capt"#
             + #"ure. No recording start or phone\/Watch sync.","inputSchema":{"properties":{"capture_id":{"format":""#
             + #"uuid","type":"string"},"since_id":{"format":"uuid","type":"string"},"timeout_seconds":{"exclusiveMin"#
@@ -59,7 +61,8 @@ final class MCPWireGoldenTests: XCTestCase {
             + #" per call id.","inputSchema":{"properties":{"source":{"description":"Audio source: mic (default), sy"#
             + #"stem, or both. System and mixed capture require macOS 14.2+, Windows or Linux.","enum":["mic","syste"#
             + #"m","both"],"type":"string"}},"type":"object"},"name":"start_dictation"},{"descripti"#
-            + #"on":"Stop the active dictation session and return its transcript.","inputSchema":{"properties":{},"t"#
+            + #"on":"Stop dictation. Pass capture_id from start_dictation to protect a replacement.","inputSchema":{"#
+            + #""properties":{"capture_id":{"format":"uuid","type":"string"}},"t"#
             + #"ype":"object"},"name":"stop_dictation"},{"description":"Speak text aloud with the app's voices, or s"#
             + #"ave it as an audio file. Returns once playback finishes and the file is complete.","inputSchema":{"p"#
             + #"roperties":{"language":{"description":"automatic or a voice language ID, e.g. en-US.","type":"string"#
@@ -88,9 +91,19 @@ final class MCPWireGoldenTests: XCTestCase {
             + #" on in the app.","inputSchema":{"properties":{"changes":{"description":"Setting key to new value, e."#
             + #"g. {\"ttsSpeed\": 1.2}. Use get_configuration for keys and allowed values.","type":"object"},"dry_ru"#
             + #"n":{"description":"Validate without changing anything.","type":"boolean"}},"required":["changes"],"t"#
-            + #"ype":"object"},"name":"set_configuration"}]}}"#
-        )
-    }
+            + #"ype":"object"},"name":"set_configuration"},{"description":"List the running app's supported commands,"#
+            + #" capture sources, grants and limits.","inputSchema":{"properties":{},"type":"object"},"name":"capa"#
+            + #"bilities"},{"description":"Stop only the named active capture and return its transcript.","inputSch"#
+            + #"ema":{"properties":{"capture_id":{"format":"uuid","type":"string"}},"required":["capture_id"],"typ"#
+            + #"e":"object"},"name":"stop_capture"},{"description":"Return recent History IDs, dates, statuses, dur"#
+            + #"ations and models without text.","inputSchema":{"properties":{"limit":{"description":"How many entr"#
+            + #"ies to return (default 10).","maximum":200,"minimum":1,"type":"integer"}},"type":"object"},"name":"#
+            + #""get_history_metadata"},{"description":"Check file, route, setup and limits locally. No upload, His"#
+            + #"tory write or service guarantee.","inputSchema":{"properties":{"path":{"description":"Absolute audio"#
+            + #" file path (up to 4096 characters). The app accepts up to 536870912 bytes; providers may allow less."#
+            + #"","maxLength":4096,"minLength":1,"type":"string"},"timeout_seconds":{"description":"Positive deadli"#
+            + #"ne in seconds, capped at 3600.","exclusiveMinimum":0,"type":"number"}},"required":["path"],"type":""#
+            + #"object"},"name":"preview_transcription"}]}}"#
 
     /// Ids are echoed with the JSON type they arrived with on every platform.
     func testPingIDs_areEchoedWithTheirJSONType() {

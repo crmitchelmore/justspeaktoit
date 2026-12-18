@@ -13,6 +13,8 @@ public enum DataMigrationHistoryValue {
         object.removeValue(forKey: "diagnosticContext")
         object.removeValue(forKey: "requestContext")
         object.removeValue(forKey: "requestFailure")
+        object.removeValue(forKey: "localDelivery")
+        object.removeValue(forKey: "openingAudioDrops")
         if let audioURL { object["audioFileURL"] = .string(audioURL.absoluteString) }
         if let id { object["id"] = .string(id) }
         object["desktopHistory"] = redactedDesktop(object["desktopHistory"], audioOnly: audioOnly, id: id)
@@ -35,6 +37,8 @@ public enum DataMigrationHistoryValue {
     ) -> AnyCodable.JSONValue? {
         if case .object(var desktop) = source {
             desktop.removeValue(forKey: "migrationMetadata")
+            desktop.removeValue(forKey: "localDelivery")
+            desktop.removeValue(forKey: "openingAudioDrops")
             if desktop["audioFilename"] != nil { desktop["audioFilename"] = .string("") }
             if let id { desktop["id"] = .string(id) }
             if case .object(var result) = desktop["result"] {
@@ -43,7 +47,11 @@ public enum DataMigrationHistoryValue {
                 desktop["result"] = .object(result)
             }
             if audioOnly {
-                for key in ["result", "processedText", "failure", "postProcessingFailure"] {
+                for key in [
+                    "result", "processedText", "correctedText", "livePolishResult",
+                    "lexiconSummary", "lexiconDirectives", "lexiconContextTags",
+                    "failure", "postProcessingFailure"
+                ] {
                     desktop.removeValue(forKey: key)
                 }
             }

@@ -159,27 +159,6 @@ extension ContentView {
         }
     }
 
-    /// Shown while a Transcribe started from the launch prompt runs, so the
-    /// tap visibly does something (issue #1617).
-    @ViewBuilder var recoveryProgressBanner: some View {
-        if let inFlight = recoveryInFlight, recovery.recovering == inFlight {
-            HStack(spacing: 8) {
-                ProgressView()
-                Text("Transcribing interrupted recording…")
-                    .font(.subheadline)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(.regularMaterial, in: Capsule())
-            .padding(.top, 8)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("captureRecoveryProgress")
-            .onAppear {
-                AccessibilityNotification.Announcement("Transcribing interrupted recording").post()
-            }
-        }
-    }
-
     func chrome(_ content: some View) -> some View {
         let titleMode: NavigationBarItem.TitleDisplayMode =
             usesInlineDensityLayout || verticalSizeClass == .compact ? .inline : .automatic
@@ -294,6 +273,16 @@ extension ContentView {
                     errorMessage = newError
                     showingError = true
                 }
+            }
+            .alert(item: $sharedImporter.review) { review in
+                Alert(
+                    title: Text("Transcribe shared recording?"),
+                    message: Text(review.message),
+                    primaryButton: .default(Text("Transcribe")) {
+                        Task { await sharedImporter.drain(approved: review) }
+                    },
+                    secondaryButton: .cancel(Text("Not now"))
+                )
             }
             // A shared recording that could not be transcribed is reported,
             // never swallowed. Successes need no alert: they are in History.

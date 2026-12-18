@@ -37,6 +37,15 @@ struct HistoryCompactHeader: View {
       .speakTooltip("Show sessions with errors")
       .accessibilityIdentifier("historyErrorsOnlyToggle")
 
+      Toggle(isOn: self.$list.recordingOnly) {
+        Label("Recording available here", systemImage: "waveform")
+          .labelStyle(.iconOnly)
+      }
+      .toggleStyle(.button)
+      .controlSize(.small)
+      .speakTooltip("Recording available here")
+      .accessibilityIdentifier("historyRecordingOnlyToggle")
+
       Toggle(isOn: self.$list.dateRangeEnabled) {
         Label("Date range", systemImage: self.list.dateRangeEnabled ? "calendar.badge.checkmark" : "calendar")
           .labelStyle(.iconOnly)

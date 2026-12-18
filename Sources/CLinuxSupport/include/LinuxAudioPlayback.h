@@ -16,6 +16,8 @@ int32_t jsti_audio_decode(
     const char *path, uint32_t sample_rate, jsti_capture_audio_fn chunk, void *context, const volatile int32_t *cancelled,
     char *error, size_t error_capacity);
 
+int32_t jsti_audio_inspect(const char *path, double *duration, int32_t *channels);
+
 /* ---------------------------------------------------------------- playback */
 
 int32_t jsti_audio_decode_bounded(

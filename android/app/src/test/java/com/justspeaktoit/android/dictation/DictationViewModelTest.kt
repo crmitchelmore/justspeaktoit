@@ -28,6 +28,7 @@ import com.justspeaktoit.android.settings.DictationProfile
 import com.justspeaktoit.android.settings.RawConfigurationValues
 import com.justspeaktoit.android.settings.RecordingSoundProfile
 import com.justspeaktoit.android.settings.RecordingSoundSettings
+import com.justspeaktoit.android.transfer.BackupVerification
 import com.justspeaktoit.android.transfer.TransferOutcome
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -810,6 +811,55 @@ class DictationViewModelTest {
         h.onMain { applied = vm.applyConfiguration(mapOf("history_retention" to "Week")) }
         assertFalse(applied)
         assertEquals(before, h.prefs.retention)
+    }
+
+    @Test
+    fun testVerifySavedBackup_reportsAndroidSettingsWithoutRestoringThem() {
+        val vm = h.ready()
+        val archive = ByteArrayOutputStream()
+        h.onMain {
+            vm.setRetention(Retention.Off)
+            vm.exportConfiguration({ archive }, {}) { ByteArrayInputStream(archive.toByteArray()) }
+        }
+        h.awaitState { it.transfer.outcome == TransferOutcome.Exported }
+        h.onMain {
+            vm.setRetention(Retention.Month)
+            vm.verifySavedBackup()
+        }
+        h.awaitState { !it.transfer.busy }
+        val report = vm.backupVerification.value as BackupVerification.Report
+        assertTrue(report.androidSettingsReadable)
+        assertEquals(2, report.version)
+        assertNull(vm.state.value.transfer.preview)
+        h.onMain { vm.applyConfigurationImport() }
+        assertEquals(Retention.Month, h.prefs.retention)
+        assertEquals(0, vm.state.value.transfer.generation)
+    }
+
+    @Test
+    fun testVerifySavedBackup_reopensOnlyOnRequestAndCannotApplyAnImport() {
+        val vm = h.ready()
+        val archive = folder.newFile()
+        var opens = 0
+        h.onMain {
+            vm.exportConfiguration({ archive.outputStream() }, { archive.delete() }) {
+                opens++
+                archive.inputStream()
+            }
+        }
+        h.awaitState { it.transfer.outcome == TransferOutcome.Exported }
+        assertEquals(BackupVerification.Offered, vm.backupVerification.value)
+        assertEquals(0, opens)
+        archive.writeText("the provider returned a truncated file")
+        h.onMain { vm.verifySavedBackup() }
+        h.awaitState { !it.transfer.busy }
+        assertEquals(1, opens)
+        assertEquals(BackupVerification.Unreadable, vm.backupVerification.value)
+        assertEquals("the provider returned a truncated file", archive.readText())
+        assertNull(vm.state.value.transfer.preview)
+        h.onMain { vm.applyConfigurationImport() }
+        assertEquals(0, vm.state.value.transfer.generation)
+        assertEquals(TransferOutcome.Exported, vm.state.value.transfer.outcome)
     }
 
     @Test

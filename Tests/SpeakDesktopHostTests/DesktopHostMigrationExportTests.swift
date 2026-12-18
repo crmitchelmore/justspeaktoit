@@ -54,8 +54,10 @@ final class DesktopHostMigrationExportTests: XCTestCase {
         try existing.write(to: fixture.destination)
         _ = try await fixture.seed()
         await fixture.controller.beginMigrationExport(
-            fixture.destination, includeAudio: false, using: fixture.adapter()
-        )
+            fixture.destination, selection: .init(includeAudio: false), using: fixture.adapter()
+        ) { _ in
+            XCTFail("A failed export must not offer to verify a pre-existing ZIP.")
+        }
         await fixture.finish()
         XCTAssertEqual(try Data(contentsOf: fixture.destination), existing)
         let children = try FileManager.default.contentsOfDirectory(atPath: fixture.root.path)

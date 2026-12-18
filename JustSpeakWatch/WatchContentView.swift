@@ -6,6 +6,8 @@ import SwiftUI
 struct WatchContentView: View {
     @EnvironmentObject private var captureStore: WatchCaptureStore
     @EnvironmentObject private var recorder: WatchAudioRecorder
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var backlog: WatchCaptureBacklog?
 
     var body: some View {
         NavigationStack {
@@ -22,10 +24,18 @@ struct WatchContentView: View {
                     if let issue = captureStore.storageIssue {
                         storageNotice(issue)
                     }
+                    if let backlog {
+                        backlogLink(backlog)
+                    }
                     capturesList
                 }
             }
             .navigationTitle("Just Speak")
+            .task(id: scenePhase == .active ? captureStore.captures : []) {
+                guard scenePhase == .active else { return }
+                let summary = await captureStore.backlog()
+                if !Task.isCancelled { backlog = summary }
+            }
         }
     }
 
@@ -86,11 +96,91 @@ struct WatchContentView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 ForEach(captureStore.captures) { capture in
-                    WatchCaptureRow(capture: capture)
+                    if capture.status == .failed || capture.status == .delivered {
+                        NavigationLink {
+                            WatchCaptureRecovery(id: capture.id)
+                        } label: {
+                            WatchCaptureRow(capture: capture)
+                        }
+                        .accessibilityIdentifier("watchCaptureRecovery-\(capture.id)")
+                    } else {
+                        WatchCaptureRow(capture: capture)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func backlogLink(_ summary: WatchCaptureBacklog) -> some View {
+        NavigationLink {
+            WatchCaptureRecovery(id: summary.oldest.id)
+        } label: {
+            VStack(alignment: .leading) {
+                Text("\(summary.count) waiting · \(summary.sizeText)")
+                Text("Oldest: \(summary.oldest.createdAt, style: .relative) ago")
+                if summary.lowSpace {
+                    Text("Space is low. Open Just Speak on your phone to finish imports.")
+                        .foregroundStyle(.orange)
+                }
+            }
+            .font(.footnote)
+        }
+        .accessibilityHint("Opens the oldest waiting capture")
+        .accessibilityIdentifier("watchOldestWaitingCapture")
+    }
+}
+
+private extension WatchCaptureBacklog {
+    var sizeText: String {
+        bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Size unavailable"
+    }
+}
+
+private struct WatchCaptureRecovery: View {
+    @EnvironmentObject private var store: WatchCaptureStore
+    let id: UUID
+    @State private var notice: String?
+
+    var body: some View {
+        ScrollView {
+            if let capture = store.captures.first(where: { $0.id == id }) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(capture.createdAt.formatted(date: .abbreviated, time: .shortened))
+                    WatchCaptureRow(capture: capture)
+                    if capture.status == .failed {
+                        failure(capture)
+                    } else if capture.status == .delivered {
+                        Text("Open Just Speak on your phone. Check Settings › Results & Recordings for waiting imports.")
+                        Button("Check status") {
+                            notice = store.requestReceipt(id: id) ? "Status requested." : "Try again when connected."
+                        }
+                        .accessibilityIdentifier("watchRequestReceipt")
+                    }
+                    if let notice { Text(notice) }
+                }
+                .onChange(of: capture.status) { notice = nil }
+            } else {
+                Text("No longer in the queue.")
+            }
+        }
+        .navigationTitle("Capture")
+    }
+
+    @ViewBuilder
+    private func failure(_ capture: WatchCapture) -> some View {
+        switch capture.failureSource {
+        case .transfer:
+            Text("Transfer failed. Bring your phone nearby and try again.")
+        case .phone:
+            Text("Phone import failed. Check storage, model and API key in Just Speak, then resend the Watch copy.")
+        case nil:
+            Text("Check History on your phone before retrying this older capture.")
+        }
+        Button(capture.failureSource == .transfer ? "Retry transfer" : "Resend recording") {
+            if !store.retryFailed(id: id) { notice = "Couldn’t queue the audio. Check the connection and storage." }
+        }
+        .accessibilityIdentifier("watchRetryFailedCapture")
     }
 }
 

@@ -47,10 +47,31 @@ final class WindowsAutomationHost: AutomationSpeechHost, AutomationCaptureSource
     }
 }
 
+extension WindowsAutomationHost: AutomationInspectionHost {
+    func automationCapabilities() async -> AutomationCapabilities {
+        AutomationCapabilities(
+            sources: AudioCaptureSource.allCases, supportsAwait: false, configuration: false,
+            writesAllowed: false, maxFileBytes: DesktopHostImport.maxAudioFileBytes
+        )
+    }
+
+    func automationHistoryMetadata(limit: Int) async -> AutomationHistoryMetadata {
+        await controller.automationHistoryMetadata(limit: limit)
+    }
+
+    func automationStopCapture(_ id: UUID) async throws -> AutomationResult {
+        try await controller.automationStopDictation(expected: id)
+    }
+
+    func automationFilePreview(for request: AutomationRequest) async -> AutomationFilePreview {
+        await controller.windowsFilePreview(request)
+    }
+}
+
 extension WindowsAppController {
     /// Newest first, from every saved record rather than the visible search.
     func automationHistory(limit: Int) -> [AutomationHistoryEntry] {
-        history.values.sorted { $0.createdAt > $1.createdAt }.prefix(limit).map { record in
+        DesktopHistorySearch.ordered(Array(history.values)).prefix(limit).map { record in
             let text = record.displayText ?? ""
             return AutomationHistoryEntry(
                 id: record.id.uuidString, text: text, createdAt: record.createdAt,
@@ -60,13 +81,22 @@ extension WindowsAppController {
         }
     }
 
+    private var automationFileModel: String {
+        settings.batchModel ?? (WindowsModels.isLive(settings.model)
+            ? ModelCatalog.defaultBatchTranscriptionModel : settings.model)
+    }
+
+    func windowsFilePreview(_ request: AutomationRequest) -> AutomationFilePreview {
+        let model = automationFileModel
+        return desktopFilePreview(request, model: model, supported: DesktopTranscription.provider(for: model) != nil)
+    }
+
     /// Transcribes the file with the remembered batch model, like the Mac's
     /// automation transcription: nothing is added to History and nothing is
     /// inserted or copied.
     func automationTranscribe(_ url: URL) async throws -> AutomationResult {
         guard !closed else { throw AutomationError(code: .appUnavailable, message: "Just Speak to It is closing.") }
-        let model = settings.batchModel ?? (WindowsModels.isLive(settings.model)
-            ? ModelCatalog.defaultBatchTranscriptionModel : settings.model)
+        let model = automationFileModel
         guard DesktopTranscription.provider(for: model) != nil else {
             throw AutomationError(code: .transcriptionFailed, message: "Choose a batch transcription model first.")
         }
@@ -115,10 +145,11 @@ extension WindowsAppController {
     }
 
     /// Stops the active session and returns its saved transcript.
-    func automationStopDictation() async throws -> AutomationResult {
+    func automationStopDictation(expected: UUID? = nil) async throws -> AutomationResult {
         guard canStopDictationSession, let id = dictationSessionID else {
             throw AutomationError.noDictationRunning
         }
+        if let expected, expected != id { throw AutomationError.captureChanged }
         let owned = hasOwnedDictation
         await toggle(
             target: nil, modelIndex: selectedIndex(), deviceID: selectedMicrophone(), targetExecutablePath: nil,

@@ -13,6 +13,13 @@ public struct DesktopCloudSyncStatus: Equatable, Sendable {
     public var isSyncing: Bool
     public var lastSuccessfulSync: Date?
     public var lastError: String?
+    public var destination: String?
+    package var resumeSummary: String?
+
+    public var settingsSummary: String {
+        guard let destination else { return summary }
+        return [summary, destination, resumeSummary].compactMap { $0 }.joined(separator: "\n")
+    }
 
     public var summary: String {
         if let unavailableReason { return unavailableReason }
@@ -34,6 +41,7 @@ public struct DesktopCloudSyncStatus: Equatable, Sendable {
 
 /// What one sync pass did.
 public struct DesktopCloudSyncReport: Equatable, Sendable {
+    package var unchangedPass = false
     public var historyChanges: [DesktopHistorySyncChange] = []
     public var importedKeys: [String] = []
     public var removedKeys: [String] = []
@@ -141,7 +149,7 @@ public actor DesktopCloudSyncService {
     /// durable cloud-delete ticket only while History sync is opted in.
     public func deleteHistory(id: UUID, deleteAudio: Bool = true) async throws {
         let current = await state.current
-        let account = current.enabledFeatures.contains(.history) ? current.boundAccount : nil
+        let account = current.deletionAccount(for: id)
         try await historyStore.deleteLocal(id: id, deleteAudio: deleteAudio, cloudAccount: account)
     }
 
@@ -159,6 +167,11 @@ public actor DesktopCloudSyncService {
             lastError: lastError
         )
         status.comparisonEnabled = current.enabledFeatures.contains(.comparisonRounds)
+        if let config = resolution.configuration {
+            status.destination = SyncDestination.description(
+                container: config.containerIdentifier, environment: config.environment.rawValue
+            )
+        }
         return status
     }
 
@@ -184,9 +197,22 @@ public actor DesktopCloudSyncService {
     /// Completes sign-in with the token the loopback callback received.
     public func completeSignIn(webAuthToken: String) async throws {
         let client = try requireClient()
-        try await client.storeWebAuthToken(webAuthToken)
+        // Persist ownership under the session gate before replacing the credential.
+        try await client.storeWebAuthToken(webAuthToken) { [historyStore] in
+            try await historyStore.noteSignIn()
+        }
         signedIn = true
         lastError = nil
+    }
+
+    func validateAccount(client: CloudKitWebServicesClient, fence: CloudKitWebSessionFence) async throws {
+        // Binding already resets both cursors in the same write as the ownership boundary.
+        let binding = try await CloudKitWebSyncAccount.validate(
+            client: client, store: state, accountBoundCursors: [], in: fence.session
+        )
+        if binding == .unchanged {
+            try await admitted(fence) { try await state.update { $0.pendingHistorySignIn = nil } }
+        }
     }
 
     /// Signs out on this device. History and imported keys stay; the account
@@ -198,6 +224,10 @@ public actor DesktopCloudSyncService {
     }
 
     // MARK: - Choices
+
+    package func historyPreview() async throws -> HistorySyncPreview {
+        try await historyStore.resumePreview()
+    }
 
     public func setHistoryEnabled(_ enabled: Bool) async throws {
         try await state.update { state in
@@ -225,6 +255,8 @@ public actor DesktopCloudSyncService {
         }
         syncing = true
         defer { syncing = false }
+        let before = await state.current
+        let deletionRevision = await historyStore.deletionRevision
         var passes = 0
         repeat {
             followUpRequested = false
@@ -232,6 +264,15 @@ public actor DesktopCloudSyncService {
             guard signedIn, !features.isEmpty else { break }
             await runPass(client: client, features: features, report: &report)
             passes += 1
+            if passes == 1, report.error == nil, report.importedKeys.isEmpty, report.removedKeys.isEmpty {
+                let after = await state.current
+                let deleted = await historyStore.deletionRevision != deletionRevision
+                report.unchangedPass = !deleted && before.boundAccount == after.boundAccount
+                    && before.history == after.history
+                    && before.comparisonAcknowledgements == after.comparisonAcknowledgements
+            } else {
+                report.unchangedPass = false
+            }
         } while followUpRequested && passes < HistorySyncCoordinator.maxCoalescedPasses
         return report
     }
@@ -249,9 +290,7 @@ public actor DesktopCloudSyncService {
         do {
             let session = await client.session()
             let fence = CloudKitWebSessionFence(client: client, session: session)
-            _ = try await CloudKitWebSyncAccount.validate(
-                client: client, store: state, accountBoundCursors: [state], in: session
-            )
+            try await validateAccount(client: client, fence: fence)
             if features.contains(.history) {
                 let consent = CloudKitWebSyncConsent(enabledFeatures: features)
                 try await syncHistory(client: client, fence: fence, consent: consent)
@@ -305,7 +344,14 @@ public actor DesktopCloudSyncService {
         let account = try await admitted(historyFence) { await state.current.boundAccount }
         guard let account else { throw CloudKitWebServicesError.authenticationRequired(redirectURL: nil) }
         try await historyStore.synchronizeDeletions(account: account, transport: transport, fence: historyFence)
-        await historyStore.beginPass()
+        try await admitted(historyFence) {
+            await historyStore.beginPass(account: account)
+            // The coordinator's initial count is best effort. A full replay must not
+            // overwrite edits made while away if observing them fails.
+            if await state.current.historyCursor == nil {
+                _ = try await historyStore.pendingEntries()
+            }
+        }
         await coordinator.sync(store: historyStore)
         // A deletion admitted while a snapshot upload was in flight must win
         // after that upload, not wait for a later launch to remove its server copy.

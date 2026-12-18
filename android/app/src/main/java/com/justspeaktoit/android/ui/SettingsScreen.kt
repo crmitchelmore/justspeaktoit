@@ -92,6 +92,7 @@ import com.justspeaktoit.android.settings.SettingsSearchRecents
 import com.justspeaktoit.android.settings.SettingsSearchResult
 import com.justspeaktoit.android.sync.HistorySyncAvailability
 import com.justspeaktoit.android.sync.HistorySyncStatus
+import com.justspeaktoit.android.sync.HistorySyncPreview
 import com.justspeaktoit.android.tips.TipJarUiState
 import com.justspeaktoit.android.ui.theme.supportsDynamicColor
 
@@ -129,6 +130,7 @@ class SettingsActions(
     val onSaveProfile: (DictationProfile) -> Unit = {},
     val onDeleteProfile: (String) -> Unit = {},
     val onAnalyticsChanged: (Boolean) -> Unit = {},
+    val onHideAppPreviewsChanged: (Boolean) -> Unit = {},
     val onDiagnosticsChanged: (Boolean) -> Unit = {},
     val onWithdrawCloudSharing: (String) -> Unit = {},
     val onTip: (String) -> Unit = {},
@@ -161,6 +163,7 @@ class SettingsActions(
     /** Opens the dictation screen, where the mode is chosen and the on-device model downloaded. */
     val onChooseMode: () -> Unit = {},
     val onSignInToHistorySync: () -> Unit = {},
+    val previewHistorySync: suspend () -> HistorySyncPreview? = { null },
     val onSignOutOfHistorySync: () -> Unit = {},
     val onSyncHistoryNow: () -> Unit = {},
     /** Pairs with the named Mac using the six-digit code it shows. */
@@ -180,6 +183,8 @@ class SettingsActions(
     val onDownloadCleanupModel: (String) -> Unit = {},
     val onCancelCleanupModelDownload: (String) -> Unit = {},
     val onRemoveCleanupModel: (String) -> Unit = {},
+    val onDiscardLocalPartial: (String) -> Unit = {},
+    val onDiscardCleanupPartial: (String) -> Unit = {},
 )
 
 /** The app-wide theme choice: light, dark or the phone's, and wallpaper colours where supported. */
@@ -385,6 +390,7 @@ fun SettingsScreen(
                     state.dictation.isActive,
                     CleanupModelPicker.selectionLabel(state.cleanupModel),
                     actions,
+                    profiles = state.profiles,
                 )
             }
             CleanupPromptField(
@@ -548,6 +554,7 @@ fun SettingsScreen(
 
             HorizontalDivider()
             SectionTitle(R.string.settings_corrections_title, anchor("android.personalCorrections"))
+            RecognitionTerms(state.sessionCloudModel, state.corrections)
             CorrectionsEditor(state.corrections, actions.onCorrectionsChanged)
 
             HorizontalDivider()
@@ -624,6 +631,13 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = anchor("android.privacy").semantics { heading() },
             )
+            ConsentSwitchRow(
+                R.string.settings_hide_previews_title,
+                privacy.hideAppPreviews,
+                actions.onHideAppPreviewsChanged,
+                anchor("android.hideAppPreviews").testTag(AutomationIds.SETTINGS_HIDE_PREVIEWS),
+            )
+            Text(stringResource(R.string.settings_hide_previews_note), style = MaterialTheme.typography.bodyMedium)
             ConsentSwitchRow(
                 R.string.settings_analytics_title,
                 privacy.analytics,

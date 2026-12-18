@@ -100,6 +100,13 @@ final class MacHistorySyncAdapter: HistorySyncDelegate {
 
     // MARK: - HistorySyncDelegate
 
+    var resumePreview: HistorySyncPreview? {
+        guard historyManager.loadState == .ready else { return nil }
+        let dates = historyManager.allItems.compactMap { syncedIDs.contains($0.id) ? nil : $0.createdAt }
+        // Apple clients attempt deletes immediately; disabled sync doesn't queue them.
+        return HistorySyncPreview(dates: dates, deletions: 0)
+    }
+
     func pendingEntries() -> [SyncableHistoryEntry] {
         historyManager.allItems
             .filter { !syncedIDs.contains($0.id) }

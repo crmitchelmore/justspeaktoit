@@ -15,6 +15,7 @@ package protocol DesktopHostLocalModelHost<Platform>: Actor {
     var localModels: Platform.LocalModelsState { get set }
     /// Whether the runtime may use the GPU when it next loads.
     var localUseGPU: Bool { get }
+    func localDownloadReferences(_ identifiers: [String]) -> String?
     /// True once the host has shut down; nothing is presented after that.
     var closed: Bool { get }
     func update(_ status: String, transcript: String?, state: Int32)
@@ -24,6 +25,13 @@ package protocol DesktopHostLocalModelHost<Platform>: Actor {
 
 extension DesktopHostController: DesktopHostLocalModelHost {
     package var localUseGPU: Bool { settings.localUseGPU ?? true }
+
+    package func localDownloadReferences(_ identifiers: [String]) -> String? {
+        DownloadReferences(identifiers: identifiers).summary(
+            batch: settings.localModel, streaming: settings.localLiveModel,
+            cleanup: settings.postProcessing?.modelIdentifier, profiles: profiles
+        )
+    }
 
     package func refreshModelPicker() { publishModelCatalog(modelCatalog.snapshot) }
 }

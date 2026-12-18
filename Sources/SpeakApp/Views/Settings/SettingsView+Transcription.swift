@@ -132,6 +132,12 @@ extension SettingsView {
           text: settingsBinding(\AppSettings.assemblyAIKeyterms)
         )
         .textFieldStyle(.roundedBorder)
+        if !settings.assemblyAIKeyterms.isEmpty {
+          Text(RecognitionTermPreview.meta(settings.assemblyAIKeyterms).summary)
+            .font(.caption)
+            .textSelection(.enabled)
+            .accessibilityIdentifier("metaKeywordPreview")
+        }
       }
     }
     .speakTooltip("Add vocabulary hints for Meta Muse Voice Transcribe.")

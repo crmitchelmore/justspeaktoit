@@ -60,6 +60,9 @@ final class CartesiaLiveStreamingTests: XCTestCase {
         fixture.socket.open()
         XCTAssertEqual(fixture.socket.binary, Array(frames.dropFirst()))
         XCTAssertTrue(fixture.log.errors.isEmpty)
+        XCTAssertEqual(OpeningAudioLoss.count(fixture.client), 1)
+        fixture.start()
+        XCTAssertNil(OpeningAudioLoss.count(fixture.client))
     }
 
     func testStartupTrimCountsThePartialFrameTheFramerHolds() {

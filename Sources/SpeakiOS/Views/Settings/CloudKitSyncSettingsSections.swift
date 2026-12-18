@@ -13,6 +13,8 @@ struct CloudKitSyncSettingsSection: View {
     @ObservedObject private var syncState = HistorySyncEngine.shared.state
     @ObservedObject private var historyManager = iOSHistoryManager.shared
     @State private var isSyncing = false
+    @State private var preview: HistorySyncPreview?
+    @State private var showingPreview = false
 
     var body: some View {
         let availability = SyncAvailability.current(iCloudCloudKitAvailable: syncState.isCloudAvailable)
@@ -20,12 +22,37 @@ struct CloudKitSyncSettingsSection: View {
         // The per-device switch: off keeps History on this iPhone only.
         Toggle(isOn: Binding(
             get: { syncEngine.isSyncEnabled },
-            set: { newValue in syncEngine.setSyncEnabled(newValue) }
+            set: { enabled in
+                if enabled {
+                    preview = historyManager.resumePreview
+                    showingPreview = true
+                } else {
+                    syncEngine.setSyncEnabled(false)
+                }
+            }
         )) {
             Label("iCloud History Sync", systemImage: "icloud")
         }
         .accessibilityIdentifier("iCloudHistorySyncToggle")
         .task { await historyManager.loadIfNeededAndWait() }
+        .alert("Resume iCloud sync?", isPresented: $showingPreview) {
+            Button("Cancel", role: .cancel) {}
+                .accessibilityIdentifier("cancelHistorySyncResume")
+            if preview != nil {
+                Button("Resume Sync") { syncEngine.setSyncEnabled(true) }
+                    .accessibilityIdentifier("confirmHistorySyncResume")
+            }
+        } message: {
+            if let preview {
+                Text("\(preview.summary) Counts can change before sync.")
+            } else {
+                Text("History isn’t ready. Try again when it has loaded.")
+            }
+        }
+
+        Text(SyncConfiguration.historyDestination)
+            .font(.caption)
+            .foregroundStyle(.secondary)
 
         if !syncEngine.isSyncEnabled {
             Text(PrivacyStorageDisclosure.historySyncOff)

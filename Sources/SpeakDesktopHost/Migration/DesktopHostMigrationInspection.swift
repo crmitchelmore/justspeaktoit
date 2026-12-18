@@ -23,7 +23,9 @@ extension DesktopHostPlatform {
 
 extension DesktopHostController {
     /// Admission only; the reader and staging cleanup never occupy the settings queue.
-    package func beginMigrationInspection(_ source: URL, using inspector: DesktopHostMigrationInspector? = nil) {
+    package func beginMigrationInspection(
+        _ source: URL, verifySavedBackup: Bool = false, using inspector: DesktopHostMigrationInspector? = nil
+    ) {
         guard !closed else { return }
         guard canUseHistory, migrationWork.inspectionTask == nil, audioCleanupConfirmation == nil else {
             let state: Int32
@@ -40,7 +42,7 @@ extension DesktopHostController {
         activeOperations += 1
         update("Inspecting backup... No application data will be changed.", state: 2)
         let store = store
-        let comparison = inspector.digests.map { digests in
+        let comparison = (verifySavedBackup ? nil : inspector.digests).map { digests in
             DesktopMigrationInspection.Comparison(digests: digests, current: {
                 try await store.migrationSnapshot(categories: $0, digests: digests)
             })

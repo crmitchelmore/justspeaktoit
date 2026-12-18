@@ -138,7 +138,8 @@ enum JSTILocalModelAction {
     JSTI_LOCAL_MODEL_CANCEL = 2,
     JSTI_LOCAL_MODEL_REMOVE = 3,
     JSTI_LOCAL_MODEL_GPU_ON = 4,
-    JSTI_LOCAL_MODEL_GPU_OFF = 5
+    JSTI_LOCAL_MODEL_GPU_OFF = 5,
+    JSTI_LOCAL_MODEL_DISCARD_PARTIAL = 6
 };
 typedef struct JSTILocalModelRow {
     const char *name;

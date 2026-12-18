@@ -175,7 +175,7 @@ let portablePackage = Package(
         .target(name: "SpeakDesktopSync", dependencies: ["SpeakDesktop", "SpeakSync", "SpeakCore"]),
         .target(
             name: "SpeakTestSupport", path: "Tests/SpeakTestSupport",
-            resources: [.copy("MigrationArchiveFixtures")]
+            resources: [.copy("MigrationArchiveFixtures"), .copy("TranscriptRevisions.json")]
         ),
         .testTarget(
             name: "SpeakDesktopTests",
@@ -602,7 +602,7 @@ let package = portableCoreBuild ? portablePackage : Package(
         .target(
             name: "SpeakTestSupport",
             path: "Tests/SpeakTestSupport",
-            resources: [.copy("MigrationArchiveFixtures")]
+            resources: [.copy("MigrationArchiveFixtures"), .copy("TranscriptRevisions.json")]
         ),
         .testTarget(
             name: "SpeakCoreTests",

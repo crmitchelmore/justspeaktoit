@@ -60,8 +60,7 @@ public struct MCPRequestHandler {
         case "tools/list":
             return Self.encode(JSONRPCResponse(id: identifier, result: MCPToolList(tools: Self.toolDefinitions)))
         case "tools/call":
-            return self.callToolResponse(id: identifier, toolName: message.toolName, rawData: data,
-                                         cancellation: cancellation)
+            return self.callToolResponse(id: identifier, message: message, rawData: data, cancellation: cancellation)
         default:
             return Self.encode(Self.errorResponse(
                 id: identifier,
@@ -71,9 +70,31 @@ public struct MCPRequestHandler {
         }
     }
 
+    /// A misspelled safety option must not stop an unrelated capture, upload
+    /// a file or fetch full text. Other tools retain their existing decoding.
+    private static func validateSensitiveArguments(_ message: JSONRPCRequest) -> AutomationError? {
+        guard let name = message.toolName, let arguments = message.params?["arguments"],
+              let command = AutomationCommand(rawValue: name),
+              [.stopDictation, .transcribeFile, .history].contains(command),
+              let tool = Self.toolDefinitions.first(where: { $0.name == name }),
+              case .object(let properties)? = tool.inputSchema["properties"] else { return nil }
+        guard case .object(let fields) = arguments, fields.keys.allSatisfy({ properties[$0] != nil }) else {
+            return AutomationError(code: .invalidArgument, message: "Unexpected arguments for \(name). "
+                + "For protected operations use stop_capture, preview_transcription or get_history_metadata.")
+        }
+        if command == .stopDictation, fields["capture_id"] == .null {
+            return AutomationError(code: .invalidArgument, message: "capture_id must be a capture UUID.")
+        }
+        return nil
+    }
+
     private func callToolResponse(
-        id: MCPJSONValue, toolName: String?, rawData: Data, cancellation: AutomationRequestCancellation?
+        id: MCPJSONValue, message: JSONRPCRequest, rawData: Data, cancellation: AutomationRequestCancellation?
     ) -> String {
+        if let error = Self.validateSensitiveArguments(message) {
+            return Self.encode(JSONRPCResponse(id: id, result: Self.toolFailure(error)))
+        }
+        let toolName = message.toolName
         let isAwait = toolName == AutomationCommand.awaitTranscript.rawValue
         let identity = isAwait ? Self.awaitIdentity(in: rawData) : nil
         if isAwait, identity == nil {
@@ -129,7 +150,7 @@ public struct MCPRequestHandler {
             }
             let error = response.error
                 ?? AutomationError(code: .internalError, message: "The app reported a failure without a reason.")
-            return Self.toolFailure(error)
+            return Self.toolFailure(CLIRunner.compatibleError(error, command: request.command))
         } catch let error as AutomationError {
             return Self.toolFailure(error)
         } catch {

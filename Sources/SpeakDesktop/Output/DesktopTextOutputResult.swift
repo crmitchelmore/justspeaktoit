@@ -1,4 +1,5 @@
 import Foundation
+import SpeakCore
 
 /// Delivery evidence, separate from the localized status or successful key submission.
 public struct DesktopTextOutputResult: Equatable, Sendable {
@@ -23,5 +24,15 @@ public struct DesktopTextOutputResult: Equatable, Sendable {
 
     public var permitsAutomaticResume: Bool {
         disposition == .confirmedInsertion || disposition == .copied
+    }
+
+    package var deliveryEvidence: LocalDeliveryEvidence {
+        switch disposition {
+        case .confirmedInsertion: return .confirmed
+        case .observedInsertion: return .observed
+        case .copied, .recoveryCopy: return .copied
+        case .unconfirmedInsertion, .cancelled: return .uncertain
+        case .failed: return .failed
+        }
     }
 }

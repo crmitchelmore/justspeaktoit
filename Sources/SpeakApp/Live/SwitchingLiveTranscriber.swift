@@ -20,6 +20,9 @@ final class SwitchingLiveTranscriber: LiveTranscriptionController {
   }
 
   var stopCompletionTimeout: TimeInterval { activeController?.stopCompletionTimeout ?? 10 }
+  var renderedInputDevice: UInt32? {
+    (activeController as? LiveInputObservation)?.renderedInputDevice
+  }
 
   /// Notified whenever ownership of the live session moves to another
   /// controller (or is released on stop), so transcript display state can be

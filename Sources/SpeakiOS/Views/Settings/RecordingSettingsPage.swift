@@ -39,6 +39,10 @@ struct RecordingSettingsPage: View {
             MicrophonePicker()
         }
 
+        SearchableSettingsSection("Recording Sounds") {
+            RecordingSoundSettings()
+        }
+
         SearchableSettingsSection("Behavior") {
             Toggle(isOn: $settings.autoStartRecording) {
                 Label("Auto-Start Recording", systemImage: "mic.badge.plus")
@@ -148,6 +152,7 @@ struct ResultsSettingsPage: View {
         }
 
         SearchableSettingsSection("Recordings") {
+            WatchImportBacklogLink()
             NavigationLink {
                 RecordingsView()
             } label: {

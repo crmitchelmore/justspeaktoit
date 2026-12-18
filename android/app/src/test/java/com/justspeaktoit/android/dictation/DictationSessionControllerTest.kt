@@ -5,6 +5,8 @@ import com.justspeaktoit.android.cloud.CleanupModel
 import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudProvider
 import com.justspeaktoit.android.cloud.DictationStylePreset
+import com.justspeaktoit.android.cloud.ObservedMicrophone
+import com.justspeaktoit.android.cloud.RepoSources
 import com.justspeaktoit.android.cloud.RequestReleasedException
 import com.justspeaktoit.android.cloud.SharedAudio
 import com.justspeaktoit.android.cloud.live.LiveOutcome
@@ -35,6 +37,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -157,6 +160,21 @@ class DictationSessionControllerTest {
         onMain { controller.start(SessionPlan.Cloud(CloudCatalog.defaultTranscriptionModel, "en-GB")) }
         await(states) { it.dictation is DictationState.Listening }
         return recorders.last
+    }
+
+    @Test
+    fun testFirstInputObservationOnlyBelongsToItsRecording() {
+        val recorder = startCloud()
+        val observed = ObservedMicrophone("USB", true)
+        recorder.onLevel(CaptureLevel(0f, 0.6, 0.1, observed))
+        await(states) { it.initialInput == observed }
+        recorder.onLevel(CaptureLevel(0f, 0.6, 0.2, ObservedMicrophone("Built-in", false)))
+        assertEquals(observed, onMain { states.value.initialInput })
+        onMain { controller.cancel() }
+        await(states) { !it.releasingMicrophone && it.dictation is DictationState.Idle }
+        startCloud()
+        recorder.onLevel(CaptureLevel(0f, 0.6, 0.3, observed))
+        assertNull(onMain { states.value.initialInput })
     }
 
     @Test
@@ -545,6 +563,30 @@ class DictationSessionControllerTest {
         onMain { controller.start(SessionPlan.Cloud(model, "en-GB")) }
         if (awaitListening) await(states) { it.dictation is DictationState.Listening }
         return live.last
+    }
+
+    @Test
+    fun testRevisionReplay_keepsTheVisibleDraftInFailedHistory() {
+        val client = startLive(CloudProvider.OpenAI)
+        ViewModelHarness.await(client.connected)
+        val steps = JSONArray(RepoSources.transcriptRevisions())
+        repeat(steps.length()) { index ->
+            val step = steps.getJSONObject(index)
+            val text = step.getString("text")
+            val visible = step.getString("visible")
+            when (step.getString("event")) {
+                "erase" -> client.listener.onRetraction()
+                "failure" -> {
+                    client.listener.onEnd(LiveOutcome.Failed(DictationFailure.Network, text))
+                    val failed = await(states) { it.dictation is DictationState.Failed }.dictation as DictationState.Failed
+                    assertEquals(visible, failed.unfinishedText)
+                    assertEquals(visible, await(history) { it.isNotEmpty() }.single().text)
+                    return@repeat
+                }
+                else -> client.listener.onPartial(text)
+            }
+            onMain { assertEquals(visible, (states.value.dictation as DictationState.Listening).partial) }
+        }
     }
 
     @Test

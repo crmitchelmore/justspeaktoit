@@ -6,6 +6,42 @@ import SpeakCore
 
 final class IOSTranscriptionSessionTests: XCTestCase {
     @MainActor
+    func testRecordingCues_gateInputOnceAndOnlySignalStopAfterProvenCapture() async throws {
+        var events: [String] = []
+        let run = IOSRecordingCues {
+            events.append("cue began")
+            await Task.yield()
+            events.append("cue ended")
+        } stop: {
+            events.append("stop")
+        }
+        try await IOSRecordingCues.$current.withValue(run) {
+            try await RecordingStartupOperation().run {
+                try await IOSRecordingCues.current?.beforeInput()
+                try await IOSRecordingCues.current?.beforeInput()
+                events.append("tap")
+                run.noteInput()
+            }
+        }
+        run.finish()
+        run.finish()
+        XCTAssertEqual(events, ["cue began", "cue ended", "tap", "stop"])
+    }
+
+    @MainActor
+    func testCancelledOrUnprovenRecordingNeverPlaysStop() async throws {
+        let cancelled = IOSRecordingCues(start: {}, stop: { XCTFail("Cancelled capture") })
+        try await cancelled.beforeInput()
+        cancelled.noteInput()
+        cancelled.cancel()
+        cancelled.finish()
+
+        let unproven = IOSRecordingCues(start: {}, stop: { XCTFail("No microphone buffers") })
+        try await unproven.beforeInput()
+        unproven.finish()
+    }
+
+    @MainActor
     func testEverySelectableLiveModelResolvesAndConstructsThroughSharedFactory() throws {
         var checkedModelIDs: Set<String> = []
 

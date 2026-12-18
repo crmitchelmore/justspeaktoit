@@ -80,6 +80,33 @@ gboolean backup_choice_active(const BackupChoice *choice, GObject *parent) {
         storage_page()->backup_chooser == choice->cancelled && !g_cancellable_is_cancelled(choice->cancelled);
 }
 
+static void verify_backup_response(AdwMessageDialog *dialog, const char *response, gpointer data) {
+    (void)data;
+    if (g_str_equal(response, "verify") && ui.window != NULL && !ui.closing &&
+        gtk_window_get_transient_for(GTK_WINDOW(dialog)) == ui.window) {
+        emit(JSTI_EVENT_MIGRATION_INSPECT, g_object_get_data(G_OBJECT(dialog), "jsti-saved-backup"), 1);
+    }
+    gtk_window_destroy(GTK_WINDOW(dialog));
+}
+
+static void offer_backup_verification(gpointer path) {
+    if (ui.window == NULL || ui.closing) return;
+    GtkWidget *widget = adw_message_dialog_new(ui.window, "Verify saved backup?",
+        "Reopen the saved ZIP and check its contents without importing anything. Large backups can take a while.");
+    AdwMessageDialog *dialog = ADW_MESSAGE_DIALOG(widget);
+    g_object_set_data_full(G_OBJECT(dialog), "jsti-saved-backup", g_strdup(path), g_free);
+    adw_message_dialog_add_responses(dialog, "close", "Not now", "verify", "Verify", NULL);
+    adw_message_dialog_set_default_response(dialog, "close");
+    adw_message_dialog_set_close_response(dialog, "close");
+    g_signal_connect(dialog, "response", G_CALLBACK(verify_backup_response), NULL);
+    gtk_window_present(GTK_WINDOW(dialog));
+}
+
+int32_t jsti_window_offer_migration_verification(const char *path) {
+    if (path == NULL || !g_path_is_absolute(path) || !g_utf8_validate(path, -1, NULL)) return -1;
+    return post(offer_backup_verification, g_strdup(path), g_free);
+}
+
 void backup_emit_path(const BackupChoice *choice, const char *path) {
     const gint32 events[] = {JSTI_EVENT_MIGRATION_EXPORT, JSTI_EVENT_MIGRATION_INSPECT, JSTI_EVENT_MIGRATION_RESTORE};
     if (choice->action < 0 || choice->action >= (gint)G_N_ELEMENTS(events)) {

@@ -36,8 +36,11 @@ import com.justspeaktoit.android.tips.TipJarStatus
 import com.justspeaktoit.android.tips.TipJarUiState
 import com.justspeaktoit.android.tips.TipMessage
 
-/** The user's telemetry choices as Settings shows them; both off until the user turns them on. */
-data class PrivacyChoices(val analytics: Boolean = false, val diagnostics: Boolean = false)
+data class PrivacyChoices(
+    val analytics: Boolean = false,
+    val diagnostics: Boolean = false,
+    val hideAppPreviews: Boolean = false,
+)
 
 /** A labelled switch row: the whole row toggles, and TalkBack reads one switch with the title as its name. */
 @Composable

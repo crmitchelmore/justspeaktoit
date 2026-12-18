@@ -92,6 +92,7 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
                     + " Showing saved keywords only; automatic hints are retained."
             }
         }
+        if notice == nil { notice = shutdownSummary(model: model) }
         let basis = DesktopHostConfigurationEditorBasis(
             id: id, model: model, preferences: snapshot.preferences,
             pronunciationWords: words, projectedKeyterms: entries[index], notice: notice
@@ -103,6 +104,27 @@ extension DesktopHostController where Platform: DesktopHostReadAloudPlatform {
             qualityEnabled: snapshot.qualityEnabled, basis: basis,
             recordingSoundProfileTitle: recordingSoundProfileTitle
         )
+    }
+
+    private func shutdownSummary(model: String) -> String? {
+        let voice = voiceOutputSettings()
+        let groups = SavedModelShutdown.groups(
+            transcription: model, profiles: profiles,
+            defaultVoice: voice.voiceID, favoriteVoices: voice.favoriteVoices ?? []
+        )
+        guard !groups.isEmpty else { return nil }
+        // The native status line is shared with the main window. Keep private profile names out of it.
+        return groups.compactMap { group -> String? in
+            guard let first = group.first else { return nil }
+            let decisions = group.filter { $0.retirement.successorID == nil }
+            let automatic = group.count - decisions.count
+            let targets = Set(decisions.map { choice in
+                if choice.profileID != nil { return "Profiles" }
+                return choice.retirement.mode == .speech ? "Read aloud" : "Transcription"
+            })
+            let action = targets.isEmpty ? "" : "; choose replacements in " + targets.sorted().joined(separator: ", ")
+            return "Shutdown \(first.retirement.shutdownDay) UTC: \(automatic) automatic changes\(action)."
+        }.joined(separator: " ")
     }
 }
 

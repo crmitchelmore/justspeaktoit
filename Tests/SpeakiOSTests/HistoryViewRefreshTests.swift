@@ -8,6 +8,44 @@ import XCTest
 
 @MainActor
 final class HistoryViewRefreshTests: XCTestCase {
+    func testRecordingFilter_UsesOnlyLocalIdentityAndPreservesItAcrossEdits() throws {
+        let recording = UUID()
+        let original = item(text: "same")
+        let linked = original.linkingRecording(recording).withPostProcessed("Same.")
+        let restored = try JSONDecoder().decode(iOSHistoryItem.self, from: JSONEncoder().encode(linked))
+        XCTAssertEqual(restored.localRecordingID, recording)
+        XCTAssertNil(iOSHistoryItem(historyRecord: restored.historyRecord).localRecordingID)
+        let state = HistoryViewDerivedState(
+            items: [restored, item(text: "same")], query: .none, availableOnly: [recording]
+        )
+        XCTAssertEqual(state.filteredItems.map(\.id), [original.id])
+        let missing = HistoryViewDerivedState(items: [restored], query: .none, availableOnly: [])
+        XCTAssertTrue(missing.filteredItems.isEmpty)
+    }
+
+    func testSharedRecording_UnlinksOnlyOneEntryAndRejectsStaleReferenceCount() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let recording = UUID()
+        let first = item(text: "First").linkingRecording(recording)
+        let second = item(text: "Second").linkingRecording(recording)
+        let store = IOSHistoryPersistence(fileURL: directory.appendingPathComponent("history.json"))
+        _ = store.synchronously(.upsert(first), revision: 1)
+        _ = store.synchronously(.upsert(second), revision: 2)
+        let stale = store.synchronously(.unlink(.init(
+            id: first.id, recording: recording, references: 0, directory: directory
+        )), revision: 3)
+        XCTAssertFalse(stale.durable)
+        let unlinked = store.synchronously(.unlink(.init(
+            id: first.id, recording: recording, references: 1, directory: directory
+        )), revision: 4)
+        XCTAssertTrue(unlinked.durable)
+        XCTAssertEqual(unlinked.rows.first { $0.id == first.id }?.transcription, "First")
+        XCTAssertNil(unlinked.rows.first { $0.id == first.id }?.localRecordingID)
+        XCTAssertEqual(unlinked.rows.first { $0.id == second.id }?.localRecordingID, recording)
+    }
+
     func testDuration_rejectsUnrepresentableSecondsWithoutRoundingNormalValuesUp() {
         XCTAssertEqual(HistoryViewDerivedState.duration(.greatestFiniteMagnitude), "—")
         XCTAssertEqual(HistoryViewDerivedState.duration(.infinity), "—")

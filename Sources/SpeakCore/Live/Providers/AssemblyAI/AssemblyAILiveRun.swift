@@ -27,6 +27,7 @@ final class AssemblyAILiveRun: @unchecked Sendable {
     var hasAudio = false
     var finalAfterForce = false
     var outgoing: [Data] = []
+    var openingAudioDrops = 0
     var sending = false
     var sendID: UInt64 = 0
     var framer: AssemblyAIPCMFramer

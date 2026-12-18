@@ -15,12 +15,13 @@ directly between them:
 
 | Verb | Shortcuts action | CLI | MCP tool |
 | --- | --- | --- | --- |
+| capabilities | — | `speak capabilities` | `capabilities` |
 | listen | Start Dictation | `speak listen [--source mic\|system\|both]` | `start_dictation` |
 | await (local Mac) | — | `speak await --capture-id <uuid>` | `await_transcript` |
 | status | — | `speak status` | `status` |
-| stop | Stop Dictation | `speak stop` | `stop_dictation` |
-| transcribe | Transcribe Audio File | `speak transcribe <file>` | `transcribe_file` |
-| history | Get Last Transcription | `speak history` | `get_history` |
+| stop | Stop Dictation | `speak stop [--capture-id <uuid>]` | `stop_dictation`, `stop_capture` |
+| transcribe | Transcribe Audio File | `speak transcribe <file> [--dry-run]` | `transcribe_file`, `preview_transcription` |
+| history | Get Last Transcription | `speak history [--metadata-only]` | `get_history`, `get_history_metadata` |
 | say | — | `speak say <text>` | `speak_text` |
 | voices | — | `speak voices` | `list_voices` |
 | config get | — | `speak config get [<key>...] [--prefix <p>]` | `get_configuration` |
@@ -349,11 +350,12 @@ bundle; the universal (Intel-compatible) legacy download still does, at
 ### Commands
 
 ```text
-speak transcribe <file> [--json] [--timeout <seconds>]
+speak capabilities [--json]
+speak transcribe <file> [--dry-run] [--json] [--timeout <seconds>]
 speak await --capture-id <uuid> [--since-id <uuid>] [--timeout <seconds>] [--json]
 speak listen [--source mic|system|both] [--json]
-speak stop [--json]
-speak history [--last <n>] [--json]
+speak stop [--capture-id <uuid>] [--json]
+speak history [--last <n>] [--metadata-only] [--json]
 speak say [<text>... | -f <file> | -] [-o <file>] [--play] [--json] [--timeout <seconds>]
           [--provider <id>] [--model <id>] [--voice <id|name>]
           [--speed <n>] [--pitch <semitones>] [--quality <q>] [--language <id>]
@@ -364,6 +366,44 @@ speak status [--json]
 speak mcp
 speak --help | --version
 ```
+
+### Check the running app before acting
+
+`speak capabilities --json` (MCP `capabilities` with `{}`) returns
+`data.capabilities`: `commands`, `captureSources`, `grants` and `limits`.
+Use this snapshot rather than the CLI version or MCP `tools/list`, which
+describe the client. For example, `await_transcript` requires the Mac host.
+The `automation` grant lets the client reach the app; `write_settings` is
+separate from support for `set_configuration` validation. Source support
+does not imply microphone permission or that a device is connected. No
+settings values, credential inventory, provider consents or live text are included.
+
+```bash
+speak capabilities --json | jq '.data.capabilities'
+speak history --metadata-only --last 5 --json | jq '.data.historyMetadata.entries'
+speak transcribe memo.m4a --dry-run --json | jq '.data.filePreview'
+```
+
+`historyMetadata.version` is `1`. Each entry is built in the app before
+encoding and contains only `id`, `createdAt`, `status` (`pending`, `completed`
+or `failed`), and, when known, `durationSeconds` and `model`. Even these
+timestamps and model choices can be private. The ordinary `history` command
+still includes text.
+
+`filePreview.fileAccepted` reports local file checks, independently of
+`missingSetup`. A successful command means the inspection ran, not that the
+file passed. Check `fileProblem`, `model`, `route` (`local` or `remote`) and
+`maxAudioFileBytes`. Preview checks local setup such as consent and the
+presence of a key or downloaded model. It does not contact providers, decode
+the audio, validate a key online, or write History. It cannot guarantee that
+the service will accept the file, or reserve a route or transcription slot.
+Actual transcription rechecks the current file and settings.
+
+These operations and capture-qualified Stop use distinct wire commands:
+`capabilities`, `get_history_metadata`, `preview_transcription` and `stop_capture`.
+An older host that cannot decode one reports `unsupported_command` through
+the new CLI/MCP. Update both ends; do not retry with a less restrictive verb.
+Older scripts and ordinary v1 commands keep their existing response shapes.
 
 ### Text to speech (`speak say`)
 
@@ -443,10 +483,23 @@ speak transcribe ~/Downloads/memo.m4a | pbcopy
 Dictate a commit message and review the transcript before using it:
 
 ```bash
-speak listen
+capture=$(speak listen --json | jq -er '.data.captureID') || exit 1
 # ... talk ...
-speak stop
+speak stop --capture-id "$capture"
 ```
+
+On Windows PowerShell:
+
+```powershell
+$capture = (speak listen --json | ConvertFrom-Json).data.captureID
+# ... talk ...
+if ($capture) { speak stop --capture-id $capture }
+```
+
+The app checks the UUID when admitting Stop. If that recording has ended or
+another has replaced it, the command fails with `not_recording` and leaves
+the replacement alone. For interactive use, `speak stop` still stops whichever
+recording is active.
 
 Pull the last five transcriptions as JSON:
 
@@ -548,10 +601,14 @@ of the client's PATH (replace `<you>` with your user name, or use
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |
+| `capabilities` | — | Running host commands, capture sources, grants and limits |
+| `preview_transcription` | `path` (required), `timeout_seconds` | `filePreview` without sending audio |
 | `transcribe_file` | `path` (required, 1–4096 characters), `timeout_seconds` | Transcript text |
+| `get_history_metadata` | `limit` (1–200, default 10) | Versioned `historyMetadata`, no transcript |
 | `get_history` | `limit` (1–200, default 10) | Recent transcriptions, newest first |
 | `start_dictation` | Optional `source`: `mic` (default), `system` or `both` (system and mixed capture on macOS 14.2+, Windows and Linux) | Confirmation once the session is live |
-| `stop_dictation` | — | Transcript of the finished session |
+| `stop_dictation` | Optional `capture_id` (UUID) | Transcript of the finished session |
+| `stop_capture` | Required `capture_id` (UUID) | Transcript only for the named recording |
 | `status` | — | App state and active local capture identity, when present |
 | `await_transcript` | `capture_id` (required), `since_id`, `timeout_seconds` (>0–600; default 60) | Exact successful local capture and frozen History entry |
 | `speak_text` | `text` (required), `provider`, `model`, `voice`, `speed`, `pitch`, `quality`, `language`, `path`, `play`, `timeout_seconds` | Voice and model used and the file written, once playback has finished |
@@ -559,9 +616,21 @@ of the client's PATH (replace `<you>` with your user name, or use
 | `get_configuration` | `keys`, `prefix` | Current settings, their schema (type, default, allowed values or range, platforms) and which API keys are stored |
 | `set_configuration` | `changes` (required object), `dry_run` | What changed or would change, ignored keys and warnings |
 
-For `transcribe_file`, provide the absolute path to a local audio file. The app
-checks the file size before dispatch and accepts up to 512 MiB (536870912 bytes);
-the provider may impose a lower limit. For both `transcribe_file` and `speak_text`,
+Example `tools/call` params (replace the UUID with `start_dictation`'s
+`structuredContent.captureID`):
+
+```json
+{"name":"stop_capture","arguments":{"capture_id":"c62042b9-e153-4e58-9d76-9a53099e4605"}}
+```
+
+For metadata only, use `{"name":"get_history_metadata","arguments":{"limit":5}}`.
+For a dry run, use `{"name":"preview_transcription","arguments":{"path":"/home/me/memo.wav"}}`.
+Do not send safety flags to older tools that might ignore them.
+
+For `transcribe_file` and `preview_transcription`, provide the absolute path
+to a local audio file. The protocol ceiling is 512 MiB (536870912 bytes);
+Windows and Linux also require a nonempty regular audio file no larger than
+25,000,000 bytes. A provider may impose a lower limit. For these tools and `speak_text`,
 `timeout_seconds` must be positive. The app caps values above 3600 rather than
 rejecting them.
 
@@ -574,14 +643,14 @@ The app's settings are described by one shared schema in SpeakCore
 (`Sources/SpeakCore/SettingsConfiguration/`): each key's type, default, allowed
 values or range, platforms, and whether it is read-only or sensitive. The same
 document backs Settings › General › Advanced › **Edit raw configuration** on
-the Mac. Windows and Linux (#1608) serve the same tools through `speak` and MCP
-with their own field list, derived from the portable desktop preferences
+the Mac. Windows and Linux (#1608) have their own field list, derived from the portable desktop preferences
 (`SettingsSchema+Desktop.swift`), so the keys there are the desktop preference
 names (`showHUD`, `preferredLocale`, `holdThreshold`). `get_configuration`
 reports which schema the host uses in `platform`. Their Preferences › General ›
 **Edit raw configuration** window (#1670) edits the same document through
 `DesktopHostRawConfiguration.swift`, needs no automation grant, and keeps
-read-only keys with a warning.
+read-only keys with a warning. Linux serves the settings tools; the Windows
+named-pipe adapter currently does not expose them, so check `capabilities` first.
 The iPhone has no automation server, but Settings › General › **Edit raw
 configuration** edits, validates, imports and exports the same document format
 over its own field list (`SettingsSchema+iOS.swift`, keyed by the iOS settings

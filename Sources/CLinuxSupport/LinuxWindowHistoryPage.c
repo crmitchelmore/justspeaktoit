@@ -2,6 +2,7 @@
  * transcript and buttons, export, delete and the functions the rest of the
  * window uses instead of the page state (LinuxWindowHistoryPage.h). */
 #include "LinuxWindowHistoryState.h"
+#include "LinuxWindowModelsPage.h"
 
 static void on_search(GtkSearchEntry *entry, gpointer data) {
     (void)data;
@@ -68,6 +69,39 @@ static void on_version(GObject *object, GParamSpec *spec, gpointer data) {
 static void on_retry(GtkButton *button, gpointer data) {
     (void)button; (void)data;
     if (history_page()->selected_id != NULL) emit(JSTI_EVENT_RETRY_HISTORY, history_page()->selected_id, 0);
+}
+
+static void on_copy_response(AdwMessageDialog *dialog, const char *response, gpointer data) {
+    if (g_strcmp0(response, "transcribe") == 0) {
+        gint32 slot = models_batch_choice(GTK_DROP_DOWN(data));
+        if (slot >= 0) emit(JSTI_EVENT_HISTORY_REVIEW, g_object_get_data(G_OBJECT(dialog), "history-id"), slot);
+    }
+    gtk_window_destroy(GTK_WINDOW(dialog));
+}
+
+static void on_history_review(GtkButton *button, gpointer data) {
+    (void)data;
+    const char *id = history_page()->selected_id;
+    if (ui.state != JSTI_STATE_IDLE || !id) return;
+    if (button == history_page()->next_change) {
+        if (g_strcmp0(id, history_page()->presented_id) != 0) return;
+        emit(JSTI_EVENT_HISTORY_REVIEW, id, -1);
+        return;
+    }
+    GtkWidget *picker = models_batch_picker();
+    GtkWidget *dialog = adw_message_dialog_new(ui.window, "Transcribe a copy with…",
+        "This creates a separate recording without changing your default model. Cloud providers may charge.");
+    adw_message_dialog_set_extra_child(ADW_MESSAGE_DIALOG(dialog), picker);
+    g_object_set_data_full(G_OBJECT(dialog), "history-id", g_strdup(id), g_free);
+    adw_message_dialog_add_responses(ADW_MESSAGE_DIALOG(dialog), "cancel", "Cancel", "transcribe", "Transcribe", NULL);
+    adw_message_dialog_set_response_enabled(ADW_MESSAGE_DIALOG(dialog), "transcribe",
+        models_batch_choice(GTK_DROP_DOWN(picker)) >= 0);
+    adw_message_dialog_set_default_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
+    adw_message_dialog_set_close_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
+    g_signal_connect(dialog, "response", G_CALLBACK(on_copy_response), picker);
+    gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
+    gtk_window_set_destroy_with_parent(GTK_WINDOW(dialog), TRUE);
+    gtk_window_present(GTK_WINDOW(dialog));
 }
 
 static void on_correction_results(GtkButton *button, gpointer data) {
@@ -260,6 +294,8 @@ static void history_delete_response(AdwMessageDialog *dialog, const char *respon
     const char *identifiers = g_object_get_data(G_OBJECT(dialog), "jsti-history-delete-ids");
     if (g_strcmp0(response, "keep-audio") == 0 || g_strcmp0(response, "delete-audio") == 0) {
         emit(JSTI_EVENT_HISTORY_DELETE, identifiers, g_strcmp0(response, "delete-audio") == 0 ? 1 : 0);
+    } else if (g_strcmp0(response, "keep-text") == 0) {
+        emit(JSTI_EVENT_HISTORY_REVIEW, identifiers, -2);
     }
     gtk_window_destroy(GTK_WINDOW(dialog));
 }
@@ -271,8 +307,9 @@ GtkWidget *history_delete_dialog(const char *identifiers, gboolean clear) {
         "Remove all %u History entries, including hidden and filtered entries? "
         "You can keep their saved audio or delete owned recording files too. "
         "This cannot be undone. If History sync is enabled, synced text will also be deleted.", count)
-        : g_strdup("Remove this History entry? Its saved audio will be kept. "
-                   "This cannot be undone. If History sync is enabled, its synced text will also be deleted.");
+        : g_strdup("Delete entry removes the text here and from sync, keeping the audio. "
+                   "Delete recording keeps the text but permanently prevents playback and retry. "
+                   "Shared or unverified audio will not be deleted.");
     GtkWidget *dialog = adw_message_dialog_new(ui.window, clear ? "Clear History?" : "Delete History entry?", body);
     g_free(body);
     gtk_window_set_modal(GTK_WINDOW(dialog), TRUE);
@@ -284,6 +321,9 @@ GtkWidget *history_delete_dialog(const char *identifiers, gboolean clear) {
     if (clear) {
         adw_message_dialog_add_response(ADW_MESSAGE_DIALOG(dialog), "delete-audio", "Clear History and recordings");
         adw_message_dialog_set_response_appearance(ADW_MESSAGE_DIALOG(dialog), "delete-audio", ADW_RESPONSE_DESTRUCTIVE);
+    } else {
+        adw_message_dialog_add_response(ADW_MESSAGE_DIALOG(dialog), "keep-text", "Delete recording, keep transcript");
+        adw_message_dialog_set_response_appearance(ADW_MESSAGE_DIALOG(dialog), "keep-text", ADW_RESPONSE_DESTRUCTIVE);
     }
     adw_message_dialog_set_default_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
     adw_message_dialog_set_close_response(ADW_MESSAGE_DIALOG(dialog), "cancel");
@@ -402,6 +442,16 @@ GtkWidget *build_history(GtkTextBuffer *buffer) {
     gtk_box_append(GTK_BOX(actions), GTK_WIDGET(history_page()->export_button));
     gtk_box_append(GTK_BOX(actions), GTK_WIDGET(history_page()->open_audio));
     gtk_box_append(GTK_BOX(history_page()->detail), actions);
+    GtkWidget *review = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    history_page()->transcribe_copy = GTK_BUTTON(gtk_button_new_with_label("Transcribe a copy with…"));
+    history_page()->next_change = GTK_BUTTON(gtk_button_new_with_label("Next cleanup change"));
+    gtk_widget_set_name(GTK_WIDGET(history_page()->transcribe_copy), "historyTranscribeCopy");
+    gtk_widget_set_name(GTK_WIDGET(history_page()->next_change), "historyNextChange");
+    g_signal_connect(history_page()->transcribe_copy, "clicked", G_CALLBACK(on_history_review), NULL);
+    g_signal_connect(history_page()->next_change, "clicked", G_CALLBACK(on_history_review), NULL);
+    gtk_box_append(GTK_BOX(review), GTK_WIDGET(history_page()->transcribe_copy));
+    gtk_box_append(GTK_BOX(review), GTK_WIDGET(history_page()->next_change));
+    gtk_box_append(GTK_BOX(history_page()->detail), review);
     gtk_widget_set_halign(GTK_WIDGET(history_page()->issue_button), GTK_ALIGN_END);
     gtk_widget_set_size_request(GTK_WIDGET(history_page()->issue_button), -1, 44);
     gtk_box_append(GTK_BOX(history_page()->detail), GTK_WIDGET(history_page()->issue_button));
@@ -496,6 +546,8 @@ void refresh_history_actions(gboolean idle, gboolean has_text, gboolean copyable
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->version), switchable && idle);
     gtk_widget_set_visible(GTK_WIDGET(history_page()->version), switchable);
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->retry), idle && has_record);
+    gtk_widget_set_sensitive(GTK_WIDGET(history_page()->transcribe_copy), idle && has_record);
+    gtk_widget_set_sensitive(GTK_WIDGET(history_page()->next_change), idle && switchable);
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->correction_results), idle && presented);
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->export_button), idle && presented && has_text);
     gtk_widget_set_sensitive(GTK_WIDGET(history_page()->issue_button), idle && presented);

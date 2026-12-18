@@ -7,6 +7,27 @@ import UIKit
 
 @MainActor
 final class WatchCaptureImportPipelineTests: XCTestCase {
+    func testWatchReceiptLookup_replaysCompletedImportWithoutResendingOrRetranscribing() throws {
+        let fixture = try RetryFixture()
+        defer { fixture.cleanUp() }
+        let pipeline = fixture.pipeline()
+        let acks = AckRecorder()
+        pipeline.sendAck = { acks.append($0) }
+        let id = UUID()
+        pipeline.journal.parkJob(captureID: id, fileExtension: "m4a", createdAt: Date(), duration: 1)
+        pipeline.checkReceipt(for: id)
+        XCTAssertTrue(acks.values.isEmpty)
+        XCTAssertTrue(pipeline.journal.completeJobReportingDurability(
+            captureID: id, acknowledgement: WatchCaptureAckRecord(captureID: id, outcome: .transcribed)
+        ))
+        pipeline.handleAckTransferFinished(ack: WatchCaptureAck(id: id, outcome: .failed), delivered: true)
+        XCTAssertEqual(pipeline.journal.pendingAcks().first?.outcome, .transcribed)
+        pipeline.handleAckTransferFinished(ack: WatchCaptureAck(id: id, outcome: .transcribed), delivered: true)
+        XCTAssertTrue(pipeline.journal.pendingAcks().isEmpty)
+        pipeline.checkReceipt(for: id)
+        XCTAssertEqual(acks.values, [WatchCaptureAck(id: id, outcome: .transcribed)])
+    }
+
     func testArrivalsDuringImport_scheduleOneFiniteFollowupWithFreshCleanupAndAckReplay() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("watch-import-passes-\(UUID().uuidString)", isDirectory: true)

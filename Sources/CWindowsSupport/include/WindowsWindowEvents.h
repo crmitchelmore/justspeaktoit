@@ -71,6 +71,7 @@ enum JSTIWindowEvent {
     JSTI_EVENT_VOICE_EDIT = 114,
     JSTI_EVENT_SPEECH_PAUSE = 116, /* exact active speech only; never starts History audio */
     JSTI_EVENT_USER_ABSENT = 131, /* Outside comparison events 100-109 and 120-129. */
+    JSTI_EVENT_WINDOW_ACTIVATED = 132,
     JSTI_EVENT_HISTORY_ISSUE_REPORT = 150, /* Exact selected History ID. */
     JSTI_EVENT_ISSUE_REPORT_INCLUDE = 151, /* ticket; index 0/1. */
     JSTI_EVENT_ISSUE_REPORT_COPY = 152, /* ticket. */
@@ -81,6 +82,7 @@ enum JSTIWindowEvent {
     JSTI_EVENT_HISTORY_LOAD_MORE = 156,
     /* Name a speaker: History UUID, label and name, newline-separated. */
     JSTI_EVENT_HISTORY_RENAME_SPEAKER = 157,
+    JSTI_EVENT_HISTORY_REVIEW = 158, /* UUID; -2 delete audio, -1 next change, >=0 copy model slot */
     /* Settings search box (160-161 were unused): SETTINGS_SEARCH carries the whole
      * query on every edit and when the empty box gains focus (answer with recent
      * destinations); reply with jsti_window_set_settings_search_results.
@@ -100,7 +102,8 @@ enum JSTIWindowEvent {
      * model_index 1 allows, 0 is not now; WITHDRAW's text is the provider identifier. */
     JSTI_EVENT_CLOUD_CONSENT_RESPONSE = 190,
     JSTI_EVENT_CLOUD_SHARING_WITHDRAW = 191,
-    JSTI_EVENT_STOP_BACKGROUND_RECORDING = 192
+    JSTI_EVENT_STOP_BACKGROUND_RECORDING = 192,
+    JSTI_EVENT_AUDIO_IMPORT_RESPONSE = 196
 };
 
 /* Runs on the UI thread. text is borrowed until callback returns. model_index

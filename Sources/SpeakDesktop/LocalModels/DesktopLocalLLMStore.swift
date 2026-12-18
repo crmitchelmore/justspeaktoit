@@ -11,6 +11,8 @@ public actor DesktopLocalLLMStore: DesktopLocalLLMEngine {
         public let inUse: Bool
         public let downloading: Bool
         public let removing: Bool
+        package var partialDescription: String?
+        package var removalDescription: String?
     }
     private let store: HuggingFaceGGUFStore
     private let installer: LocalModelInstaller
@@ -49,12 +51,16 @@ public actor DesktopLocalLLMStore: DesktopLocalLLMEngine {
         return all.map { model in
             let metadata = models.first { $0.id == model.id }
             let owner = metadata?.storageIdentifier ?? model.id
-            return Row(
+            var row = Row(
                 model: model, metadata: metadata,
                 state: metadata.map { installer.state(of: item($0)) } ?? .notInstalled,
                 inUse: ownership.isInUse(owner), downloading: ownership.isDownloading(owner),
                 removing: ownership.isRemoving(owner)
             )
+            if let metadata, !row.downloading, case .partial(let received, _) = row.state {
+                row.partialDescription = installer.partialDescription(for: item(metadata), received: received)
+            }
+            return row
         }
     }
 
@@ -91,6 +97,16 @@ public actor DesktopLocalLLMStore: DesktopLocalLLMEngine {
         guard !ownership.isInUse(owner), ownership.beginDownload(owner) else { throw LocalLLMError.busy }
         defer { ownership.endDownload(owner) }
         _ = try await installer.install(item(model), progress: progress)
+    }
+
+    package func discardPartial(_ identifier: String) async throws {
+        guard !closed else { throw LocalLLMError.closed }
+        let model = try spec(identifier)
+        guard ownership.beginRemoval(model.storageIdentifier) else { throw LocalLLMError.busy }
+        defer { ownership.endRemoval(model.storageIdentifier) }
+        let installer = installer
+        let item = item(model)
+        try await Task.detached { try installer.discardPartial(item) }.value
     }
 
     /// No model remains cached by the runtime after a run; its file lease is

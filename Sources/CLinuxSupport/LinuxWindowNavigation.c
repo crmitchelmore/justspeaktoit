@@ -164,6 +164,8 @@ void action_window_active(GObject *object, GParamSpec *spec, gpointer data) {
     if (!gtk_window_is_active(GTK_WINDOW(object))) {
         ui.cancel_key_held = FALSE;
         jsti_action_shortcuts_reset();
+    } else {
+        jsti_window_emit(JSTI_EVENT_WINDOW_ACTIVATED, "", 0);
     }
 }
 

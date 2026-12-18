@@ -79,6 +79,42 @@ public struct ModelComparisonScore: Identifiable, Hashable, Sendable {
 /// averaged over every round where the model produced a value, judged or
 /// not, because those measurements do not depend on the user's verdict.
 public enum ModelComparisonScoreboard {
+    /// A round, not a filename or a possibly absent hash, identifies a shared recording.
+    /// A failed lane never awards its opponent a win, even if the round was ranked.
+    public static func pairedSummary(
+        rounds: [ModelComparisonRound], selected: [(id: String, name: String)]
+    ) -> String {
+        guard selected.count == 2, selected[0].id != selected[1].id else {
+            return "Select exactly two models to compare their results on the same recordings."
+        }
+        let left = selected[0]
+        let right = selected[1]
+        var samples = 0
+        var leftWins = 0
+        var rightWins = 0
+        var leftFailures = 0
+        var rightFailures = 0
+        for round in rounds where round.isValid {
+            let pair = round.entries.filter { $0.modelID == left.id || $0.modelID == right.id }
+            guard pair.count == 2,
+                  let first = pair.first(where: { $0.modelID == left.id }),
+                  let second = pair.first(where: { $0.modelID == right.id }) else { continue }
+            samples += 1
+            if first.didFail { leftFailures += 1 }
+            if second.didFail { rightFailures += 1 }
+            guard !first.didFail, !second.didFail,
+                  let firstRank = round.rank(for: first.id), let secondRank = round.rank(for: second.id) else {
+                continue
+            }
+            if firstRank < secondRank { leftWins += 1 } else { rightWins += 1 }
+        }
+        let firstName = left.name == right.name ? left.id : left.name
+        let secondName = left.name == right.name ? right.id : right.name
+        return "Head to head · \(samples) shared samples · \(leftWins + rightWins) judged with both successful\n"
+            + "\(firstName): \(leftWins) wins, \(leftFailures) failures\n"
+            + "\(secondName): \(rightWins) wins, \(rightFailures) failures"
+    }
+
     public static func scores(for rounds: [ModelComparisonRound]) -> [ModelComparisonScore] {
         var accumulators: [String: Accumulator] = [:]
         for round in rounds where round.isValid {

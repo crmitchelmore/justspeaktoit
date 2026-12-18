@@ -143,7 +143,8 @@ extension TranscriptionRecordingService {
         }
         let captureDetails = IOSCaptureDetails(
             trigger: currentTrigger, isBatch: isBatch, recordingStarted: recordingStarted,
-            recordingEnded: recordingEnded, transcriptionEnded: Date()
+            recordingEnded: recordingEnded, transcriptionEnded: Date(),
+            localRecordingID: deliveringSession?.safetyRecordingID
         )
         currentTrigger = nil
         // The overrides belong to the run that just ended; the next capture

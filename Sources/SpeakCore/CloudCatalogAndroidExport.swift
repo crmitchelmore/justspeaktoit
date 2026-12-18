@@ -195,6 +195,8 @@ extension CloudCatalogAndroidExport {
         let version: Int
         let providers: [Provider]
         let transcriptionModels: [Model]
+        let importPriceReviewed: String
+        let importRateMicrosPerHour: [String: Int]
         let liveTranscriptionModels: [LiveModel]
         /// History can arrive from any host, including models Android cannot request.
         let speakerHistoryModelIds: [String]
@@ -220,6 +222,10 @@ extension CloudCatalogAndroidExport {
             version: 1,
             providers: providers,
             transcriptionModels: transcriptionModels.map(exported),
+            importPriceReviewed: TranscriptionPricing.lastReviewed,
+            importRateMicrosPerHour: Dictionary(uniqueKeysWithValues: transcriptionModels.compactMap { model in
+                TranscriptionPricing.importRateMicrosPerHour(modelID: model.id).map { (model.id, $0) }
+            }),
             liveTranscriptionModels: liveTranscriptionModels.compactMap(exportedLive),
             speakerHistoryModelIds: SpeakerDiarization.batchModelIDs.union(SpeakerDiarization.liveModelIDs).sorted(),
             legacySpeakerHistoryPrefixes: [

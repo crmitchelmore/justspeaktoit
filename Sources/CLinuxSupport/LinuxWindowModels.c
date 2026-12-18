@@ -8,6 +8,29 @@ ModelsPage *models_page(void) { return &models_state; }
 
 guint model_mode(gboolean local, gboolean live) { return (local ? 2 : 0) + (live ? 1 : 0); }
 
+GtkWidget *models_batch_picker(void) {
+    Models *models = models_page()->model_catalog;
+    GtkStringList *names = gtk_string_list_new(NULL);
+    GArray *slots = g_array_new(FALSE, FALSE, sizeof(gint32));
+    for (guint index = 0; models && index < models->slots->len; index++) {
+        Slot slot = g_array_index(models->slots, Slot, index);
+        if (slot.live) continue;
+        gtk_string_list_append(names, g_ptr_array_index(models->names, index));
+        g_array_append_val(slots, slot.global);
+    }
+    GtkWidget *picker = gtk_drop_down_new(G_LIST_MODEL(names), NULL);
+    g_object_set_data_full(G_OBJECT(picker), "batch-slots", slots, (GDestroyNotify)g_array_unref);
+    gtk_widget_set_name(picker, "historyCopyModel");
+    jsti_accessible_set_name(picker, "Batch model");
+    return picker;
+}
+
+gint32 models_batch_choice(GtkDropDown *picker) {
+    GArray *slots = g_object_get_data(G_OBJECT(picker), "batch-slots");
+    guint index = gtk_drop_down_get_selected(picker);
+    return index < slots->len ? g_array_index(slots, gint32, index) : -1;
+}
+
 gint32 selected_model_slot(void) {
     guint position = adw_combo_row_get_selected(models_page()->model_row);
     if (models_page()->model_slots == NULL || position == GTK_INVALID_LIST_POSITION || position >= models_page()->model_slots->len) {

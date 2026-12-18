@@ -11,6 +11,7 @@ final class WindowsWindowEventABITests: XCTestCase {
     func testSharedEvents_matchNativeConstants() {
         let pairs: [(Shared, JSTIWindowEvent)] = [
             (.toggleRecording, JSTI_EVENT_TOGGLE_RECORDING), (.importAudio, JSTI_EVENT_IMPORT_AUDIO),
+            (.audioImportResponse, JSTI_EVENT_AUDIO_IMPORT_RESPONSE),
             (.copyTranscript, JSTI_EVENT_COPY_TRANSCRIPT), (.saveCredential, JSTI_EVENT_SAVE_CREDENTIAL),
             (.selectModel, JSTI_EVENT_MODEL_CHANGED), (.closing, JSTI_EVENT_CLOSING), (.ready, JSTI_EVENT_READY),
             (.selectHistory, JSTI_EVENT_HISTORY_SELECTED), (.retryHistory, JSTI_EVENT_HISTORY_RETRY),
@@ -28,10 +29,12 @@ final class WindowsWindowEventABITests: XCTestCase {
             (.quickVoice, JSTI_EVENT_QUICK_VOICE), (.pasteLastHistory, JSTI_EVENT_PASTE_LAST_HISTORY),
             (.speakClipboard, JSTI_EVENT_SPEAK_CLIPBOARD), (.speechPause, JSTI_EVENT_SPEECH_PAUSE),
             (.userAbsent, JSTI_EVENT_USER_ABSENT), (.historyIssueReport, JSTI_EVENT_HISTORY_ISSUE_REPORT),
+            (.windowActivated, JSTI_EVENT_WINDOW_ACTIVATED),
             (.issueReportInclude, JSTI_EVENT_ISSUE_REPORT_INCLUDE), (.issueReportCopy, JSTI_EVENT_ISSUE_REPORT_COPY),
             (.issueReportSave, JSTI_EVENT_ISSUE_REPORT_SAVE), (.issueReportOpen, JSTI_EVENT_ISSUE_REPORT_OPEN),
             (.issueReportClose, JSTI_EVENT_ISSUE_REPORT_CLOSE), (.historyLoadMore, JSTI_EVENT_HISTORY_LOAD_MORE),
             (.historyRenameSpeaker, JSTI_EVENT_HISTORY_RENAME_SPEAKER),
+            (.historyReview, JSTI_EVENT_HISTORY_REVIEW),
             (.settingsSearch, JSTI_EVENT_SETTINGS_SEARCH), (.settingsSearchOpen, JSTI_EVENT_SETTINGS_SEARCH_OPEN),
             (.systemResourceRelease, JSTI_EVENT_SYSTEM_RESOURCE_RELEASE),
             (.systemResourcesReleaseAll, JSTI_EVENT_SYSTEM_RESOURCES_RELEASE_ALL),

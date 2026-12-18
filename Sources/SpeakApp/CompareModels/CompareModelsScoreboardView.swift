@@ -20,6 +20,12 @@ struct CompareModelsScoreboardView: View {
                         + "will rise to the top.")
                         .foregroundStyle(.secondary)
                 } else {
+                    Text(ModelComparisonScoreboard.pairedSummary(
+                        rounds: store.rounds,
+                        selected: controller.selectedUsableCandidates.map { ($0.modelID, $0.displayName) }
+                    ))
+                    .font(.callout)
+                    .accessibilityIdentifier("compareModelsPairedScore")
                     scoreboardTable
                     HStack {
                         CompareModelsExportMenu(

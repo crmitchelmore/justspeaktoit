@@ -105,6 +105,8 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
     private let onChanges: @Sendable ([DesktopHistorySyncChange]) async -> Void
     /// Fingerprints of the content handed to the transport, by record.
     private var offered: [UUID: String] = [:]
+    private var passAccount: String?
+    private(set) var deletionRevision: UInt64 = 0
     private var unreported: [DesktopHistorySyncChange] = []
     /// Remote changes received since the last commit that could not be saved.
     private var unapplied = 0
@@ -123,22 +125,62 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
         self.onChanges = onChanges
     }
 
-    /// Throws when History or the sync state cannot be read or saved, so the
-    /// pass fails visibly instead of finishing with nothing uploaded.
+    /// Pin even unfinished or not-yet-offered recordings before a new identity
+    /// can claim them. A superseded, unvalidated session has no known owner.
+    func noteSignIn() async throws {
+        let current = await state.current
+        let snapshot = current.boundAccount != nil || current.pendingHistorySignIn != nil
+            ? try await records.readableRecords() : []
+        try await state.update { state in
+            state.preserveHistoryOwners()
+            for record in snapshot where state.historyOwners?[record.id] == nil {
+                if state.pendingHistorySignIn != nil {
+                    state.historyOwners?[record.id] = ""
+                } else {
+                    _ = state.claimHistory(record.id, createdAt: record.createdAt)
+                }
+            }
+            state.pendingHistorySignIn = Date()
+        }
+    }
+
+    func resumePreview() async throws -> HistorySyncPreview {
+        var snapshot = await state.current
+        let all = try await records.readableRecords()
+        var deletions = 0
+        if let account = snapshot.boundAccount {
+            deletions = await records.pendingCloudDeletions(account: account).count
+        }
+        let dates = all.compactMap { record -> Date? in
+            guard DesktopHistorySyncProjection.isSyncable(record),
+                  snapshot.claimHistory(record.id, createdAt: record.createdAt) else { return nil }
+            let previous = snapshot.history[record.id]
+            guard previous?.deletedElsewhere != true else { return nil }
+            let entry = DesktopHistorySyncProjection.entry(for: record, updatedAt: record.createdAt, origin: origin)
+            return previous?.acknowledged == DesktopHistorySyncProjection.fingerprint(entry) ? nil : record.createdAt
+        }
+        return HistorySyncPreview(dates: dates, deletions: deletions)
+    }
+
     public func pendingEntries() async throws -> [SyncableHistoryEntry] {
         let all = try await records.readableRecords()
         let syncable = all.filter(DesktopHistorySyncProjection.isSyncable)
         let stamp = DesktopHistorySyncProjection.roundedToMilliseconds(now())
+        let account = passAccount
         let observed: [UUID: DesktopCloudSyncState.HistoryEntry] = try await state.update { state in
+            guard state.pendingHistorySignIn == nil, account == nil || account == state.boundAccount else { return [:] }
+            var pending: [UUID: DesktopCloudSyncState.HistoryEntry] = [:]
             for record in syncable {
+                guard state.claimHistory(record.id, createdAt: record.createdAt) else { continue }
                 let fingerprint = DesktopHistorySyncProjection.fingerprint(
                     DesktopHistorySyncProjection.entry(for: record, updatedAt: stamp, origin: origin)
                 )
                 if var entry = state.history[record.id] {
-                    guard entry.observed != fingerprint else { continue }
-                    entry.observed = fingerprint
-                    entry.updatedAt = max(stamp, entry.updatedAt)
-                    state.history[record.id] = entry
+                    if entry.observed != fingerprint {
+                        entry.observed = fingerprint
+                        entry.updatedAt = max(stamp, entry.updatedAt)
+                        state.history[record.id] = entry
+                    }
                 } else {
                     // First sight: a record that predates sync keeps its
                     // creation time, so any existing remote copy wins.
@@ -148,13 +190,15 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
                         updatedAt: DesktopHistorySyncProjection.roundedToMilliseconds(record.createdAt)
                     )
                 }
+                guard let entry = state.history[record.id], !entry.deletedElsewhere,
+                      entry.acknowledged != entry.observed else { continue }
+                pending[record.id] = entry
             }
-            return state.history
+            return pending
         }
         var pending: [SyncableHistoryEntry] = []
         for record in syncable {
-            guard let entry = observed[record.id], !entry.deletedElsewhere,
-                  entry.acknowledged != entry.observed else { continue }
+            guard let entry = observed[record.id] else { continue }
             pending.append(DesktopHistorySyncProjection.entry(for: record, updatedAt: entry.updatedAt, origin: origin))
             offered[record.id] = entry.observed
         }
@@ -173,7 +217,10 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
             }
             return
         }
+        let existing = await records.existingRecord(id: entry.id)
+        guard await claimRemote(entry.id, existing: existing) else { return }
         let current = await state.current.history[entry.id]
+        guard current?.deletedElsewhere != true else { return }
         if let current, current.updatedAt > entry.updatedAt, current.acknowledged != current.observed {
             // A newer local edit is waiting to upload; it wins.
             return
@@ -181,7 +228,6 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
         // CloudKit's copy replaces whatever this device offered for upload, so
         // a later acknowledgement must not mark the offered content as synced.
         offered[entry.id] = nil
-        let existing = await records.existingRecord(id: entry.id)
         let record = Self.merge(entry, into: existing)
         do {
             try await records.save(record)
@@ -207,6 +253,9 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
 
     public func didDeleteRemoteEntry(id: UUID) async {
         guard await !records.isDeleted(id: id) else { return }
+        let existing = await records.existingRecord(id: id)
+        guard await claimRemote(id, existing: existing) else { return }
+        offered[id] = nil
         do {
             let removed: Bool
             do {
@@ -218,6 +267,7 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
                 // failing the commit would hold the cursor here for good.
                 removed = false
             }
+
             if removed {
                 try await state.update { $0.history[id] = nil }
                 unreported.append(.removed(id))
@@ -238,6 +288,17 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
         } catch {
             // Not applied: the commit fails and the next pass replays it.
             unapplied += 1
+        }
+    }
+
+    /// Save the owner before touching History: a crash between the two writes
+    /// must not leave a downloaded transcript available to a different account.
+    private func claimRemote(_ id: UUID, existing: DesktopRecordingStore.Record?) async -> Bool {
+        do {
+            return try await state.update { $0.claimHistory(id, createdAt: existing?.createdAt) }
+        } catch {
+            unapplied += 1
+            return false
         }
     }
 
@@ -286,7 +347,9 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
     /// save and its commit saved no cursor past that change, so the change is
     /// fetched and decided again; its failure must not fail this pass, which
     /// may belong to another account. Passes over one store never overlap.
-    func beginPass() {
+    func beginPass(account: String? = nil) {
+        passAccount = account
+        offered.removeAll()
         unapplied = 0
     }
 
@@ -308,6 +371,7 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
             // Requests take the client's gate themselves; never send one while
             // holding the local-work fence's non-reentrant gate.
             try await transport.delete(entryID: attempt.id)
+            deletionRevision &+= 1
             try await fence.admit(isolation: self) {
                 try await records.acknowledgeCloudDeletion(attempt)
             }
@@ -322,34 +386,4 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
         return (error as? CocoaError)?.code == .fileReadCorruptFile
     }
 
-    /// Builds the local record for a remote entry. A recording made here keeps
-    /// its audio, model and diagnostics; only the synced text changes.
-    static func merge(
-        _ entry: SyncableHistoryEntry,
-        into existing: DesktopRecordingStore.Record?
-    ) -> DesktopRecordingStore.Record {
-        var record = existing ?? DesktopRecordingStore.Record(
-            syncedID: entry.id,
-            createdAt: entry.createdAt,
-            modelIdentifier: entry.model,
-            originPlatform: entry.originPlatform
-        )
-        if let raw = entry.rawTranscription {
-            let previous = record.result
-            record.result = TranscriptionResult(
-                text: raw,
-                segments: previous?.text == raw ? (previous?.segments ?? []) : [],
-                confidence: previous?.confidence,
-                duration: previous?.duration ?? entry.duration,
-                modelIdentifier: previous?.modelIdentifier ?? entry.model,
-                cost: previous?.cost,
-                rawPayload: previous?.rawPayload,
-                debugInfo: previous?.debugInfo
-            )
-        } else if record.isSyncedCopy {
-            record.result = nil
-        }
-        record.processedText = entry.postProcessedText
-        return record
-    }
 }

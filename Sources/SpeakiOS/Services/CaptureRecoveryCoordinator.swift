@@ -291,7 +291,7 @@ public final class CaptureRecoveryCoordinator: ObservableObject {
             duration: 0,
             wordCount: text.split(whereSeparator: \.isWhitespace).count,
             originPlatform: Self.recoveredOrigin
-        ))
+        ).linkingRecording(finding.run))
     }
 
     private func fail(_ finding: CaptureRecoveryFinding, _ message: String) {

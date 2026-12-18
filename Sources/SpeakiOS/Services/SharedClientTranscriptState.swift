@@ -28,10 +28,20 @@ final class SharedClientTranscriptState: @unchecked Sendable {
 
     var snapshot: Snapshot { lock.withLock { currentSnapshot } }
 
-    func receive(_ value: String, isFinal: Bool) -> Snapshot? {
-        lock.withLock {
+    func receive(_ value: String, isFinal: Bool, projection: StreamingTranscriptSnapshot? = nil) -> Snapshot? {
+        let projected = projection?.resolvedDisplayText?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard projected != nil || !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return lock.withLock {
             guard !closed else { return nil }
-            if isFinal {
+            if let projected {
+                // A visible draft is not a confirmed final (notably Gladia).
+                if let confirmed = projection?.confirmedText {
+                    accumulator.replace(with: confirmed)
+                } else if isFinal || projected.isEmpty {
+                    accumulator.replace(with: projected)
+                }
+                if error == nil || text.isEmpty { text = projected }
+            } else if isFinal {
                 accumulator.append(final: value)
                 if error == nil || text.isEmpty { text = accumulator.text }
             } else {

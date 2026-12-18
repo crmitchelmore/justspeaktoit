@@ -48,7 +48,7 @@ extension DesktopHostController {
             update("A local cleanup model operation is running. Cancel it or wait for it to finish.")
             return
         }
-        guard [1, 2, 4].contains(action) else {
+        guard [1, 2, 4, 5].contains(action) else {
             update("Unknown local cleanup model action.")
             return
         }
@@ -80,6 +80,9 @@ extension DesktopHostController {
                 case 2:
                     try await localCleanup.remove(identifier)
                     localCleanupNotice = "Downloaded weights removed. Model reference and History names are retained."
+                case 5:
+                    try await localCleanup.discardPartial(identifier)
+                    localCleanupNotice = "Partial download discarded. The model reference and selection are unchanged."
                 default:
                     let imported = try await localCleanup.resolve(repository: repository, filename: filename)
                     localCleanupNotice =
@@ -104,8 +107,17 @@ extension DesktopHostController {
 
     package func publishLocalCleanup() async {
         guard !closed, localCleanupPresenting, let localCleanup else { return }
-        let rows = await localCleanup.rows()
+        var rows = await localCleanup.rows()
         guard !closed else { return }
+        let aliases = Dictionary(grouping: rows, by: { $0.metadata?.storageIdentifier })
+        for index in rows.indices {
+            guard let metadata = rows[index].metadata, case .installed = rows[index].state,
+                  let group = aliases[metadata.storageIdentifier] else { continue }
+            let warning = localDownloadReferences(group.map(\.model.id))
+                .map { DesktopHostModels.uiText($0) + " " } ?? ""
+            rows[index].removalDescription = warning
+                + "\(metadata.byteCount) bytes of model data used by \(group.count) saved reference(s)."
+        }
         let runtime: String
         if let directory = DesktopHostLocalCleanup.runtimeDirectory {
             do {

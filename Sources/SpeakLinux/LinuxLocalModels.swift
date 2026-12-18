@@ -94,7 +94,7 @@ func linuxLocalModelEvent(
         return true
     case .localModelDownload: action = .download
     case .localModelCancel: action = .cancel
-    case .localModelRemove: action = .remove
+    case .localModelRemove: action = value == "partial" ? .discardPartial : .remove
     case .localModelGPU:
         holder.enqueueSettings { await controller.setLocalUseGPU(slot == 1) }
         return true

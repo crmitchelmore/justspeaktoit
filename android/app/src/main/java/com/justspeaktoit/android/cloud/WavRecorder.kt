@@ -162,7 +162,12 @@ internal object Microphone {
  * [normalized] on SpeakCore's 0..1 silence scale (not a number while paused), and [atSeconds] of
  * audio written so far.
  */
-data class CaptureLevel(val meter: Float, val normalized: Double, val atSeconds: Double)
+data class CaptureLevel(
+    val meter: Float,
+    val normalized: Double,
+    val atSeconds: Double,
+    val initialInput: ObservedMicrophone? = null,
+)
 
 /** A microphone capture to one file; [WavRecorder] in production. */
 interface AudioRecorder {
@@ -205,6 +210,7 @@ class WavRecorder(
     private val maxSeconds: Int = 600,
     /** The microphone the user chose, or null for the system default. */
     private val input: InputRoute? = null,
+    private val preferredInputId: String? = null,
 ) : AudioRecorder {
     @Volatile private var running = false
 
@@ -268,9 +274,10 @@ class WavRecorder(
                 bytes.asShortBuffer().put(chunk, 0, read)
                 out.write(bytes.array(), 0, read * 2)
                 sink?.invoke(bytes.array().copyOf(read * 2))
+                val route = if (written == 0L) ObservedMicrophone.read(audio, preferredInputId) else null
                 written += read * 2
                 val meter = WavFormat.level(chunk, read)
-                onLevel(CaptureLevel(meter, WavFormat.normalizedLevel(chunk, read), seconds(written)))
+                onLevel(CaptureLevel(meter, WavFormat.normalizedLevel(chunk, read), seconds(written), route))
                 if (written >= limit) {
                     running = false
                     onLimitReached()

@@ -13,6 +13,21 @@ public enum SyncConfiguration {
     /// The CloudKit container identifier: one value for every platform (#1119).
     public static let containerIdentifier = ReleaseTrain.current.cloudContainer
 
+    public static var historyDestination: String {
+        #if os(macOS)
+        guard hasCloudKitEntitlement else { return "This build has no iCloud access." }
+        let environment = SecTaskCreateFromSelf(nil).flatMap {
+            SecTaskCopyValueForEntitlement(
+                $0, "com.apple.developer.icloud-container-environment" as CFString, nil
+            ) as? String
+        }
+        #else
+        // The public iOS SDK does not expose the signing environment.
+        let environment: String? = nil
+        #endif
+        return SyncDestination.description(container: containerIdentifier, environment: environment)
+    }
+
     /// The container this platform used before `containerIdentifier`, which
     /// the one-time migration copies from; `nil` where nothing moved.
     #if os(iOS)

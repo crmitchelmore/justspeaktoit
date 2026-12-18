@@ -17,6 +17,7 @@ final class ElevenLabsLiveRun: @unchecked Sendable {
     var connection: (any StreamingWebSocketConnection)?
     /// The `session_started` frame has arrived; audio may now be sent.
     var ready = false
+    var openingAudioDrops = 0
     /// Frames admitted but not yet handed to the transport, in capture order.
     var outgoing: [Outbound] = []
     var sending = false

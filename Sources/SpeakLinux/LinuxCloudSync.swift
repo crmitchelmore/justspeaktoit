@@ -67,7 +67,7 @@ extension DesktopHostCloudSync where Platform == LinuxHostPlatform {
     /// Hands the iCloud sync group its state; the shared flow calls this only
     /// while sync runs.
     private static func present(_ status: DesktopCloudSyncStatus) {
-        status.summary.withCString { text in
+        status.settingsSummary.withCString { text in
             var view = JSTICloudSyncView(
                 status: text,
                 available: status.unavailableReason == nil ? 1 : 0,

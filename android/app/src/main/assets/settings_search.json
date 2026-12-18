@@ -627,6 +627,25 @@
       "title" : "Privacy"
     },
     {
+      "id" : "android.hideAppPreviews",
+      "keywords" : [
+        "privacy",
+        "app switcher",
+        "recents",
+        "screenshot",
+        "shield",
+        "history",
+        "credentials"
+      ],
+      "section" : "about",
+      "sectionTitle" : "Privacy",
+      "settingKeys" : [
+        "hideAppPreviews"
+      ],
+      "summary" : "Hide transcripts and settings in Recents.",
+      "title" : "Hide app previews"
+    },
+    {
       "id" : "android.cloudSharing",
       "keywords" : [
         "ai providers",

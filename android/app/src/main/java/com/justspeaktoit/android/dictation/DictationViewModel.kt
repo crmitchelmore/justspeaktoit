@@ -14,6 +14,7 @@ import com.justspeaktoit.android.cloud.BalanceDirectory
 import com.justspeaktoit.android.cloud.CleanupModel
 import com.justspeaktoit.android.cloud.CloudCatalog
 import com.justspeaktoit.android.cloud.CloudClient
+import com.justspeaktoit.android.cloud.CloudException
 import com.justspeaktoit.android.cloud.CloudModel
 import com.justspeaktoit.android.cloud.CloudSharedDataKind
 import com.justspeaktoit.android.cloud.DictationStylePreset
@@ -69,6 +70,7 @@ import com.justspeaktoit.android.sync.HistorySyncAvailability
 import com.justspeaktoit.android.sync.HistorySyncService
 import com.justspeaktoit.android.sync.HistorySyncStatus
 import com.justspeaktoit.android.sync.SyncHistoryEntries
+import com.justspeaktoit.android.transfer.BackupVerification
 import com.justspeaktoit.android.transfer.ConfigArchiveException
 import com.justspeaktoit.android.transfer.ConfigExporter
 import com.justspeaktoit.android.transfer.ConfigImportApplier
@@ -77,6 +79,7 @@ import com.justspeaktoit.android.transfer.ConfigTransferFiles
 import com.justspeaktoit.android.transfer.ConfigTransferState
 import com.justspeaktoit.android.transfer.ImportPlan
 import com.justspeaktoit.android.transfer.TransferOutcome
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -172,6 +175,9 @@ class DictationViewModel internal constructor(
         resources,
     )
     private val sharedAudioImporter = SharedAudioImporter(capture, timings.importMs)
+    private val sharedAudioCache = cacheDir
+    private var inspection: Job? = null
+    private var stagedShare: Pair<File, CloudModel>? = null
     private val localModels = localModelSetup?.manager(scope, io)
 
     /** Transcribes with a downloaded model; never substitutes another engine. */
@@ -312,6 +318,11 @@ class DictationViewModel internal constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val transferIo = io.limitedParallelism(1)
     private val transferFiles = ConfigTransferFiles(File(cacheDir, "config-transfer"))
+    // An export can run while an unrelated import preview still owns its staged audio.
+    private val verificationFiles = ConfigTransferFiles(File(cacheDir, "config-verification"))
+    private val verification = MutableStateFlow<BackupVerification?>(null)
+    internal val backupVerification = verification.asStateFlow()
+    private var reopenExport: (() -> InputStream?)? = null
     private val importApplier = ConfigImportApplier(prefs, secrets, recordingsDir, transferIo) { retention, change ->
         historyOwner.importEntries(retention, change)
     }
@@ -399,6 +410,7 @@ class DictationViewModel internal constructor(
             _state.update {
                 it.copy(
                     dictation = s.dictation,
+                    initialInput = s.initialInput,
                     cleanup = s.cleanup,
                     cleanupOnDevice = s.cleanupOnDevice,
                     cleanupFailure = s.cleanupFailure,
@@ -531,34 +543,73 @@ class DictationViewModel internal constructor(
      * the user's cloud credit by sending audio here.
      */
     fun offerSharedAudio(uri: Uri, mimeType: String?) {
-        if (_state.value.dictation.isActive) return
+        if (_state.value.dictation.isActive || _state.value.cloudSharingPrompt != null) return
+        dismissSharedAudio()
         if (!sharedAudioSource.accepts(uri)) {
             session.rejectSharedAudio(_state.value.sessionCloudModel)
             return
         }
-        _state.update { it.copy(sharedAudio = SharedAudioOffer(uri, mimeType)) }
+        val offer = SharedAudioOffer(uri, mimeType)
+        val model = _state.value.sessionCloudModel
+        _state.update { it.copy(sharedAudio = offer) }
+        inspection = scope.launch {
+            val file = File(sharedAudioCache, "preview-${java.util.UUID.randomUUID()}")
+            var retained = false
+            try {
+                val format = sharedAudioImporter.import(
+                    mimeType, file, providerType = { sharedAudioSource.type(uri) }, open = { sharedAudioSource.open(uri) },
+                )
+                val preview = withContext(io) { SharedAudioPreview.inspect(file, format, model) }
+                if (_state.value.sharedAudio !== offer) return@launch
+                stagedShare = file to model
+                retained = true
+                _state.update { it.copy(sharedAudio = offer.copy(preview = preview)) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val failure = (error as? CloudException)?.failure ?: DictationFailure.Audio
+                if (_state.value.sharedAudio === offer) {
+                    _state.update { it.copy(sharedAudio = offer.copy(error = failure)) }
+                }
+            } finally {
+                if (!retained) capture.delete(file)
+            }
+        }
     }
 
     fun dismissSharedAudio() {
+        inspection?.cancel()
+        stagedShare?.first?.let { file -> scope.launch { capture.delete(file) } }
+        stagedShare = null
         _state.update { it.copy(sharedAudio = null) }
     }
 
     fun confirmSharedAudio() {
         val offer = _state.value.sharedAudio ?: return
+        val preview = offer.preview ?: return
+        if (preview.failure != null) return
+        val (staged, model) = stagedShare ?: return
+        val selected = _state.value.sessionCloudModel
+        if (model != selected) {
+            // A sharing app can hand out a single-use URI. Recheck the same bytes, not the sender.
+            val checking = offer.copy(preview = null)
+            _state.update { it.copy(sharedAudio = checking) }
+            inspection = scope.launch {
+                val revised = withContext(io) { SharedAudioPreview.inspect(staged, preview.format, selected) }
+                if (_state.value.sharedAudio !== checking) return@launch
+                stagedShare = staged to selected
+                _state.update { it.copy(sharedAudio = checking.copy(preview = revised)) }
+            }
+            return
+        }
         _state.update { it.copy(sharedAudio = null) }
         val requests = _state.value.cloudSharingRequests(audioToCloud = true)
         if (asksCloudSharing(requests, PendingCloudSend.SharedAudio(offer))) return
         // Confirming takes priority over an optional cleanup; the transcript is already in History.
         session.cancelCleanup()
         val current = _state.value
-        session.transcribeSharedAudio(current.sessionCloudModel, current.languageTag) { file ->
-            sharedAudioImporter.import(
-                offer.mimeType,
-                file,
-                providerType = { sharedAudioSource.type(offer.uri) },
-                open = { sharedAudioSource.open(offer.uri) },
-            )
-        }
+        stagedShare = null
+        session.transcribeSharedAudio(model, current.languageTag, staged) { preview.format }
     }
 
     fun chooseMode(mode: RecognitionMode) = selector.chooseMode(mode)
@@ -956,6 +1007,10 @@ class DictationViewModel internal constructor(
         localModels?.remove(id)
     }
 
+    fun discardLocalPartial(id: String) {
+        localModels?.discardPartial(id)
+    }
+
     /**
      * Cleans up with a downloaded model instead of the cloud one, from the next cleanup; null goes back to
      * the cloud model. A profile's own cloud cleanup model still wins for its sessions.
@@ -978,6 +1033,10 @@ class DictationViewModel internal constructor(
     /** Deletes a downloaded cleanup model; it stays chosen, and cleanup is skipped until it is back. */
     fun removeCleanupModel(id: String) {
         cleanupModels?.remove(id)
+    }
+
+    fun discardCleanupPartial(id: String) {
+        cleanupModels?.discardPartial(id)
     }
 
     fun setDownloadModelsOnMobileData(allowed: Boolean) {
@@ -1141,6 +1200,12 @@ class DictationViewModel internal constructor(
         historyOwner.refresh(retention, capture::recoverable)
     }
 
+    fun deleteHistoryRecording(entry: HistoryEntry, references: Int) {
+        val current = _state.value
+        if (current.dictation.isActive || current.transcribingEntryId != null) return
+        historyOwner.removeRecording(entry, references)
+    }
+
     fun deleteHistoryEntry(id: String) {
         val retention = _state.value.retention
         val service = sync
@@ -1179,6 +1244,8 @@ class DictationViewModel internal constructor(
             historyOwner.clear(keepRecordings, retention)
         }
     }
+
+    suspend fun previewHistorySync() = sync?.resumePreview()
 
     /** Opens Apple's sign-in page with [openBrowser], then syncs History with iCloud. */
     fun signInToHistorySync(openBrowser: (String) -> Boolean) {
@@ -1306,8 +1373,13 @@ class DictationViewModel internal constructor(
      * [discard] removes the partly written file so it is never mistaken for a backup.
      */
     fun exportConfiguration(open: () -> OutputStream?, discard: () -> Unit) {
+        exportConfiguration(open, discard, reopen = null)
+    }
+
+    internal fun exportConfiguration(open: () -> OutputStream?, discard: () -> Unit, reopen: (() -> InputStream?)?) {
         val transfer = _state.value.transfer
         if (transfer.busy) return
+        dismissBackupVerification()
         updateTransfer { it.copy(busy = true, outcome = null, detail = null) }
         scope.launch {
             val history = historyOwner.snapshot(_state.value.retention)
@@ -1330,9 +1402,43 @@ class DictationViewModel internal constructor(
                 if (!written) discard()
                 written
             }
+            if (ok && reopen != null) {
+                reopenExport = reopen
+                verification.value = BackupVerification.Offered
+            }
             updateTransfer {
                 it.copy(busy = false, outcome = if (ok) TransferOutcome.Exported else TransferOutcome.ExportFailed)
             }
+        }
+    }
+
+    internal fun dismissBackupVerification() {
+        reopenExport = null
+        verification.value = null
+    }
+
+    internal fun verifySavedBackup() {
+        val open = reopenExport ?: return
+        if (_state.value.transfer.busy) return
+        reopenExport = null
+        verification.value = BackupVerification.Reading
+        updateTransfer { it.copy(busy = true) }
+        scope.launch {
+            val report = withContext(transferIo) {
+                try {
+                    verificationFiles.verify(open)
+                } catch (_: ConfigArchiveException) {
+                    BackupVerification.Unreadable
+                } catch (_: IllegalArgumentException) {
+                    BackupVerification.Unreadable
+                } catch (_: IOException) {
+                    BackupVerification.Unreadable
+                } catch (_: SecurityException) {
+                    BackupVerification.Unreadable
+                }
+            }
+            verification.compareAndSet(BackupVerification.Reading, report)
+            updateTransfer { it.copy(busy = false) }
         }
     }
 
@@ -1473,6 +1579,8 @@ class DictationViewModel internal constructor(
     }
 
     override fun onCleared() {
+        inspection?.cancel()
+        stagedShare?.first?.delete()
         handsFree.disarm()
         interruptionWatch.stop()
         if (foregroundPhase != null) foreground.hide()
@@ -1505,8 +1613,11 @@ class DictationViewModel internal constructor(
                 engine = AndroidSpeechEngine(application),
                 recorders = { file, onLevel, onLimitReached, onCaptureFailed ->
                     // A saved microphone that is not connected records from the system default, as Settings says.
-                    val input = prefs.audioInputId?.let(inputs::route)
-                    WavRecorder(file, onLevel, onLimitReached, onCaptureFailed, input = input)
+                    val preferred = prefs.audioInputId
+                    WavRecorder(
+                        file, onLevel, onLimitReached, onCaptureFailed,
+                        input = preferred?.let(inputs::route), preferredInputId = preferred,
+                    )
                 },
                 cloud = CloudClient(
                     azureEndpoint = { secrets.read(AzureSpeechCredential.ENDPOINT_SECRET).orEmpty() },

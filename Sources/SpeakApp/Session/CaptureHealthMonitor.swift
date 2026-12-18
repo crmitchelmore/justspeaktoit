@@ -11,6 +11,20 @@ final class CaptureHealthMonitor {
   private let settings: AppSettings
   private let hud: HUDManager
   private var cancellables: Set<AnyCancellable> = []
+  private var preferredAtStart: String?
+  private var initialInput: ObservedMicrophone?
+
+  func beginCapture() {
+    preferredAtStart = devices.selectedDeviceUID ?? settings.preferredAudioInputUID
+    initialInput = nil
+  }
+
+  func observeInput(deviceID: UInt32?) {
+    guard initialInput == nil else { return }
+    let device = devices.devices.first { $0.deviceID == deviceID }
+    initialInput = ObservedMicrophone(preferred: preferredAtStart, observed: device?.id, name: device?.displayName)
+    pushCaptureHealthIfActive()
+  }
 
   init(
     permissions: PermissionsManager,
@@ -133,7 +147,8 @@ final class CaptureHealthMonitor {
       noInputDevicesAvailable: devices.devices.isEmpty,
       inputDeviceName: deviceName,
       providerLabel: providerLabel,
-      latencyTier: latencyTier
+      latencyTier: latencyTier,
+      initialInput: initialInput
     )
   }
 

@@ -1,0 +1,120 @@
+{
+  "appVersion": "1.4.0",
+  "appBuild": "private-build-label",
+  "cases": [
+    {
+      "name": "settings",
+      "input": {"source": "settings", "models": 0, "failures": 0, "events": 0, "omit": []},
+      "expected": {
+        "schemaVersion": 1, "contextState": "missingLegacyContext",
+        "environment": {"platform": "macOS", "architecture": "arm64", "channel": "development", "appVersion": "1.4.0", "microphonePermission": "unknown"},
+        "recordedModels": [], "failures": [], "timeline": [], "omittedSections": [],
+        "truncated": {"recordedModels": 0, "failures": 0, "timeline": 0}
+      }
+    },
+    {
+      "name": "legacy record without admission",
+      "input": {"source": "legacy", "model": "openai/gpt-transcribe", "models": 1, "failures": 0, "events": 0, "omit": []},
+      "expected": {
+        "schemaVersion": 1, "contextState": "missingLegacyContext",
+        "environment": {"platform": "macOS", "architecture": "arm64", "channel": "development", "appVersion": "1.4.0", "microphonePermission": "unknown"},
+        "recordedModels": [{"classification": "builtIn", "identifier": "openai/gpt-transcribe"}],
+        "failures": [], "timeline": [], "omittedSections": [],
+        "truncated": {"recordedModels": 0, "failures": 0, "timeline": 0}
+      }
+    },
+    {
+      "name": "custom model and rate limit",
+      "input": {"source": "history", "model": "private-host/private-model", "models": 1, "failures": 1, "events": 1, "omit": []},
+      "expected": {
+        "schemaVersion": 1, "contextState": "admission",
+        "environment": {"platform": "macOS", "architecture": "arm64", "channel": "development", "appVersion": "1.4.0", "microphonePermission": "unknown"},
+        "context": {
+          "provenance": "admission", "model": {"classification": "customOrUnknown"},
+          "postProcessingModel": {"classification": "unavailable"}, "mode": "batch",
+          "origin": "unknown", "language": {}, "destination": "unknown", "options": {}
+        },
+        "recordedModels": [{"classification": "customOrUnknown"}],
+        "failures": [{"stage": "request", "code": "unavailable", "domain": "provider", "httpStatus": 429}],
+        "timeline": [{"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30}],
+        "omittedSections": [],
+        "truncated": {"recordedModels": 0, "failures": 0, "timeline": 0}
+      },
+      "android": {"timeline": []}
+    },
+    {
+      "name": "overflow with user-removed environment",
+      "input": {"source": "history", "model": "private-host/private-model", "models": 10, "failures": 9, "events": 19, "omit": ["environment"]},
+      "expected": {
+        "schemaVersion": 1, "contextState": "admission",
+        "context": {
+          "provenance": "admission", "model": {"classification": "customOrUnknown"},
+          "postProcessingModel": {"classification": "unavailable"}, "mode": "batch",
+          "origin": "unknown", "language": {}, "destination": "unknown", "options": {}
+        },
+        "recordedModels": [
+          {"classification": "customOrUnknown"}, {"classification": "customOrUnknown"},
+          {"classification": "customOrUnknown"}, {"classification": "customOrUnknown"},
+          {"classification": "customOrUnknown"}, {"classification": "customOrUnknown"},
+          {"classification": "customOrUnknown"}, {"classification": "customOrUnknown"}
+        ],
+        "failures": [
+          {"stage": "request", "code": "unavailable", "domain": "provider", "httpStatus": 429},
+          {"stage": "request", "code": "unavailable", "domain": "provider", "httpStatus": 429},
+          {"stage": "request", "code": "unavailable", "domain": "provider", "httpStatus": 429},
+          {"stage": "request", "code": "unavailable", "domain": "provider", "httpStatus": 429},
+          {"stage": "request", "code": "unavailable", "domain": "provider", "httpStatus": 429},
+          {"stage": "request", "code": "unavailable", "domain": "provider", "httpStatus": 429},
+          {"stage": "request", "code": "unavailable", "domain": "provider", "httpStatus": 429},
+          {"stage": "request", "code": "unavailable", "domain": "provider", "httpStatus": 429}
+        ],
+        "timeline": [
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30},
+          {"stage": "request", "outcome": "failed", "elapsedMilliseconds": 30}
+        ],
+        "omittedSections": ["environment"], "omissionReason": "userRemoved",
+        "truncated": {"recordedModels": 2, "failures": 1, "timeline": 3}
+      },
+      "android": {"timeline": [], "truncatedTimeline": 0}
+    },
+    {
+      "name": "partial omission hides overflow and model identity",
+      "input": {"source": "history", "model": "openai/gpt-transcribe", "models": 10, "failures": 9, "events": 19, "omit": ["timeline", "failures", "models"]},
+      "expected": {
+        "schemaVersion": 1, "contextState": "admission",
+        "environment": {"platform": "macOS", "architecture": "arm64", "channel": "development", "appVersion": "1.4.0", "microphonePermission": "unknown"},
+        "context": {
+          "provenance": "admission", "model": {"classification": "unavailable"},
+          "postProcessingModel": {"classification": "unavailable"}, "mode": "batch",
+          "origin": "unknown", "language": {}, "destination": "unknown", "options": {}
+        },
+        "omittedSections": ["models", "failures", "timeline"], "omissionReason": "userRemoved",
+        "truncated": {"recordedModels": 0, "failures": 0, "timeline": 0}
+      }
+    },
+    {
+      "name": "user removed all sections",
+      "input": {"source": "history", "model": "openai/gpt-transcribe", "models": 10, "failures": 9, "events": 19, "omit": ["environment", "models", "options", "failures", "timeline"]},
+      "expected": {
+        "schemaVersion": 1, "contextState": "userRemoved",
+        "omittedSections": ["environment", "models", "options", "failures", "timeline"],
+        "omissionReason": "userRemoved",
+        "truncated": {"recordedModels": 0, "failures": 0, "timeline": 0}
+      }
+    }
+  ]
+}

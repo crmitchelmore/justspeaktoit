@@ -3,6 +3,7 @@ package com.justspeaktoit.android.dictation
 import com.justspeaktoit.android.cloud.CleanupModel
 import com.justspeaktoit.android.cloud.CleanupPolicy
 import com.justspeaktoit.android.cloud.CloudModel
+import com.justspeaktoit.android.cloud.ObservedMicrophone
 import com.justspeaktoit.android.cloud.RecordingRecovery
 import com.justspeaktoit.android.cloud.RequestReleasedException
 import com.justspeaktoit.android.cloud.SharedAudio
@@ -43,6 +44,7 @@ internal data class SessionState(
     val releasingMicrophone: Boolean = false,
     /** A Cloud capture paused while another app briefly holds audio focus. */
     val paused: Boolean = false,
+    val initialInput: ObservedMicrophone? = null,
 )
 
 /** Settings a session reads when it needs them, so a change during the session applies to its end. */
@@ -159,7 +161,7 @@ internal class DictationSessionController(
         get() = state.dictation is DictationState.Starting || state.dictation is DictationState.Listening
 
     fun start(plan: SessionPlan) {
-        change { it.copy(cleanup = CleanupStatus.None, originalTranscript = null) }
+        change { it.copy(cleanup = CleanupStatus.None, originalTranscript = null, initialInput = null) }
         cloudPlan = plan as? SessionPlan.Cloud
         localPlan = plan as? SessionPlan.Local
         sessionModelId = cloudPlan?.model?.catalogId ?: localPlan?.modelId
@@ -251,9 +253,13 @@ internal class DictationSessionController(
     fun transcribeSharedAudio(
         model: CloudModel,
         languageTag: String,
+        staged: File? = null,
         copyIn: suspend (File) -> SharedAudio.Format,
     ) {
-        if (state.dictation.isActive || state.cleanup == CleanupStatus.Running) return
+        if (state.dictation.isActive || state.cleanup == CleanupStatus.Running) {
+            if (staged != null) scope.launch { capture.delete(staged) }
+            return
+        }
         change { it.copy(cleanup = CleanupStatus.None, originalTranscript = null) }
         sessionModelId = model.catalogId
         // A shared recording can contain literal commands and speaker turns; it isn't dictation.
@@ -261,7 +267,7 @@ internal class DictationSessionController(
         dispatch(DictationEvent.Start(RecognitionMode.Cloud))
         dispatch(DictationEvent.StopRequested)
         work = scope.launch {
-            val file = File(cacheDir, "shared-${System.nanoTime()}")
+            val file = staged ?: File(cacheDir, "shared-${System.nanoTime()}")
             val event = try {
                 requests.transcribe(model, file, languageTag, DictationFailure.MissingKey, vocabulary()) {
                     copyIn(file)
@@ -311,6 +317,13 @@ internal class DictationSessionController(
         val started = capture.start(
             onLevel = { level ->
                 _level.value = level.meter
+                level.initialInput?.let { input ->
+                    scope.launch {
+                        if (recording?.let(capture::owns) == true && isCapturing && state.initialInput == null) {
+                            change { it.copy(initialInput = input) }
+                        }
+                    }
+                }
                 if (silence?.observe(level.normalized, level.atSeconds) == true) {
                     scope.launch { if (recording?.let(capture::owns) == true) stop() }
                 }
@@ -330,6 +343,13 @@ internal class DictationSessionController(
         val run = LiveRun(plan.model)
         val listener = object : LiveTranscriptListener {
             override fun onPartial(text: String) {
+                if (text.isBlank()) return
+                project(text)
+            }
+
+            override fun onRetraction() = project("")
+
+            private fun project(text: String) {
                 scope.launch { if (live === run && state.dictation.isActive) dispatch(DictationEvent.Partial(text)) }
             }
 

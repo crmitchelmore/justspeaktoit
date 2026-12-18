@@ -7,6 +7,7 @@ import Foundation
 package enum DesktopNativeWindowEvent: Int32, CaseIterable, Sendable {
     case toggleRecording = 1      // text: microphone ID; index: model slot
     case importAudio = 2          // text: path; index: model slot
+    case audioImportResponse = 196 // text: preview UUID; index: 1 transcribes
     case copyTranscript = 3       // text: selected record ID, or empty
     case saveCredential = 4       // text: key; index: model slot
     case selectModel = 5          // index: model slot
@@ -34,7 +35,7 @@ package enum DesktopNativeWindowEvent: Int32, CaseIterable, Sendable {
     case audioCleanup = 94
     case audioCleanupResponse = 95       // text: confirmation UUID; index: 1 confirms
     case migrationExport = 96            // text: ZIP destination; index: option bits
-    case migrationInspect = 97           // text: ZIP source
+    case migrationInspect = 97           // text: ZIP source; index: 1 verifies a saved ZIP without a local comparison
     case migrationRestore = 98           // text: ZIP source
     case migrationRestoreResponse = 99   // text: preview token; index: choice
     case quickVoice = 110
@@ -42,6 +43,7 @@ package enum DesktopNativeWindowEvent: Int32, CaseIterable, Sendable {
     case speakClipboard = 113
     case speechPause = 116
     case userAbsent = 131
+    case windowActivated = 132
     case historyIssueReport = 150        // text: History UUID
     case issueReportInclude = 151        // text: preview ticket; index: included
     case issueReportCopy = 152
@@ -50,6 +52,7 @@ package enum DesktopNativeWindowEvent: Int32, CaseIterable, Sendable {
     case issueReportClose = 155
     case historyLoadMore = 156
     case historyRenameSpeaker = 157      // text: History UUID, label and name on separate lines
+    case historyReview = 158             // text: UUID; index: -2 delete audio, -1 next change, >=0 copy model slot
     case settingsSearch = 160            // text: query
     case settingsSearchOpen = 161        // index: chosen row
     case systemResourceRelease = 170     // text: the row's id

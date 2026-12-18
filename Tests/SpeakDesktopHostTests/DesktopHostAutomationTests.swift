@@ -129,6 +129,42 @@ final class DesktopHostAutomationTests: XCTestCase {
         }
     }
 
+    func testFilePreview_UsesProfileWithoutSendingAndRealCommandRechecksFile() async throws {
+        let fixture = AutomationFixtureEffects()
+        try await use(fixture)
+        let model = "openai/whisper-1"
+        try await controller.automationFixtureProfile(DictationProfile(
+            name: "Private profile", transcriptionModelID: model, polishEnabled: false,
+            transcriptionRouting: .remoteBatch
+        ))
+        let file = directory.appendingPathComponent("preview.wav")
+        try Data([1, 2, 3]).write(to: file)
+        let preview = await AutomationCommandDispatcher.response(
+            to: .init(command: .previewTranscription, path: file.path), host: controller
+        )
+        let details = try XCTUnwrap(preview.result?.filePreview)
+        XCTAssertTrue(details.fileAccepted)
+        XCTAssertEqual(details.model, model)
+        XCTAssertEqual(details.route, "remote")
+        XCTAssertTrue(details.missingSetup.isEmpty)
+        let json = try XCTUnwrap(String(data: AutomationCoding.encoder().encode(preview), encoding: .utf8))
+        XCTAssertFalse(json.contains("synthetic-profile-key"))
+        XCTAssertFalse(json.contains("Private profile"))
+        try Data().write(to: file)
+        let changed = await AutomationCommandDispatcher.response(
+            to: .init(command: .transcribeFile, path: file.path), host: controller
+        )
+        XCTAssertFalse(changed.ok)
+        let rejected = await AutomationCommandDispatcher.response(
+            to: .init(command: .previewTranscription, path: file.path), host: controller
+        )
+        XCTAssertEqual(rejected.result?.filePreview?.fileAccepted, false)
+        XCTAssertNotNil(rejected.result?.filePreview?.fileProblem)
+        XCTAssertTrue(fixture.requests.isEmpty)
+        let records = try await controller.store.records()
+        XCTAssertTrue(records.isEmpty)
+    }
+
     func testFileTranscription_UsesInjectedEffectsWithoutHistoryOrOutput() async throws {
         let file = directory.appendingPathComponent("synthetic.wav")
         try Data(repeating: 0, count: 128).write(to: file)

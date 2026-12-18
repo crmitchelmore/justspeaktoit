@@ -7,7 +7,10 @@ import SwiftUI
 /// Encrypted API-Key Sync keeps its own card. Off means no CloudKit traffic
 /// for either store, so both stay on this Mac.
 struct ICloudSyncSettingsCard: View {
+  @EnvironmentObject private var environment: AppEnvironment
   @ObservedObject private var historySync = HistorySyncEngine.shared
+  @State private var showingPreview = false
+  @State private var preview: HistorySyncPreview?
 
   var body: some View {
     SettingsCard(title: "iCloud Sync", systemImage: "icloud", tint: Color.brandLagoon) {
@@ -16,12 +19,37 @@ struct ICloudSyncSettingsCard: View {
           "Sync History and comparisons with iCloud",
           isOn: Binding(
             get: { historySync.isSyncEnabled },
-            set: { newValue in setSyncEnabled(newValue) }
+            set: { enabled in
+              if enabled {
+                preview = environment.historySyncAdapter?.resumePreview
+                showingPreview = true
+              } else {
+                setSyncEnabled(false)
+              }
+            }
           )
         )
         .tint(Color.brandLagoon)
         .settingsControlChrome()
         .accessibilityIdentifier("iCloudDataSyncToggle")
+        .alert("Resume iCloud sync?", isPresented: $showingPreview) {
+          Button("Cancel", role: .cancel) {}
+            .accessibilityIdentifier("cancelHistorySyncResume")
+          if preview != nil {
+            Button("Resume Sync") { setSyncEnabled(true) }
+              .accessibilityIdentifier("confirmHistorySyncResume")
+          }
+        } message: {
+          if let preview {
+            Text("\(preview.summary) Comparison results also resume. Counts can change before sync.")
+          } else {
+            Text("History isn’t ready. Try again when it has loaded.")
+          }
+        }
+
+        Text(SyncConfiguration.historyDestination)
+          .font(.caption)
+          .foregroundStyle(.secondary)
 
         Text(historySync.isSyncEnabled ? Self.onCaption : Self.offCaption)
           .font(.caption)

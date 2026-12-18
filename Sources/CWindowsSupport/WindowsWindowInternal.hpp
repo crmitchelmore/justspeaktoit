@@ -164,6 +164,7 @@ constexpr int sourceLabelID = 89;
 constexpr int localModelsID = 174;
 constexpr int historyFiltersID = 460;
 constexpr int historyDeleteID = 461, historyClearID = 462;
+constexpr int historyReviewID = 458;
 constexpr int issueReportID = 492;
 // Name speakers: names a speaker of the selected, speaker-labelled record.
 constexpr int historySpeakersID = 459;

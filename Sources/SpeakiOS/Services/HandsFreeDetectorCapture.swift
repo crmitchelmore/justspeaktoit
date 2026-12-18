@@ -57,6 +57,7 @@ final class HandsFreeDetectorCapture {
             throw HandsFreeDetectorCaptureError.microphoneUnavailable
         }
         do {
+            IOSRecordingCues.prepareDetector(self)
             try input.installTap { node in
                 try node.installTapSafely(onBus: 0, bufferSize: 4096, format: inputFormat) { [preRoll] buffer, _ in
                     preRoll.append(buffer)

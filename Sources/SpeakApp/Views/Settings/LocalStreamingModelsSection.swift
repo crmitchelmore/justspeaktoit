@@ -209,6 +209,9 @@ struct LocalStreamingModelsSection: View, LocalModelRowPresenting {
           Text("WhisperKit / Core ML · \(localModelSizeLabel(for: model))")
             .font(.caption2.monospacedDigit())
             .foregroundStyle(.tertiary)
+          if state == .installed {
+            DownloadReferenceLabel(identifiers: [model.id, streamingID])
+          }
         }
         Spacer()
         VStack(alignment: .trailing, spacing: 8) {

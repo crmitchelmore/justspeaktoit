@@ -8,11 +8,15 @@ extension CommandLineParser {
     static let options: [AutomationCommand: Set<Option>] = [
         .awaitTranscript: [.json, .timeout, .captureID, .sinceID],
         .startDictation: [.json, .source],
-        .stopDictation: [.json],
-        .history: [.json, .last],
+        .stopDictation: [.json, .captureID],
+        .stopCapture: [.json, .captureID],
+        .history: [.json, .last, .metadataOnly],
+        .historyMetadata: [.json, .last],
+        .capabilities: [.json],
         .status: [.json],
         .listVoices: [.json, .provider],
         .transcribeFile: [.json, .timeout],
+        .previewTranscription: [.json, .timeout],
         .speakText: [
             .json, .timeout, .voice, .output, .play, .file, .provider, .model, .speed, .pitch, .quality, .language
         ],
@@ -23,6 +27,7 @@ extension CommandLineParser {
     /// The argument a command's positional words supply.
     static let positionalArgument: [AutomationCommand: AutomationToolArguments.CodingKeys] = [
         .transcribeFile: .path,
+        .previewTranscription: .path,
         .speakText: .text,
         .getConfiguration: .keys,
         .setConfiguration: .changes
@@ -33,7 +38,7 @@ extension CommandLineParser.Option {
     /// The MCP argument this flag sets, or nil for CLI-only flags.
     var argument: AutomationToolArguments.CodingKeys? {
         switch self {
-        case .json, .file: nil
+        case .json, .file, .metadataOnly: nil
         case .timeout: .timeoutSeconds
         case .last: .limit
         case .captureID: .captureID
@@ -172,6 +177,7 @@ extension CommandLineParser {
         switch option {
         case .play: plan.play = true
         case .dryRun: plan.dryRun = true
+        case .metadataOnly: plan.command = .historyMetadata
         default: plan.json = true
         }
     }

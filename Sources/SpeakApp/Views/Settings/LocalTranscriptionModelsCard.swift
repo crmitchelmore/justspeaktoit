@@ -198,6 +198,9 @@ private extension LocalTranscriptionModelsCard {
         Text(localModelSizeLabel(for: model))
           .font(.caption2.monospacedDigit())
           .foregroundStyle(.tertiary)
+        if state == .installed {
+          DownloadReferenceLabel(identifiers: [model.id, WhisperKitStreamingModel.id(for: model)])
+        }
         if localModels.usesLegacyStorage(model) {
           Text("Removing this legacy installation keeps its shared cache. "
             + "Download again afterward to manage its storage.")

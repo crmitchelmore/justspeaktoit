@@ -94,6 +94,35 @@ final class WatchCaptureStore: NSObject, ObservableObject {
         queue.retryPending()
     }
 
+    func retryFailed(id: UUID) -> Bool {
+        queue.retryFailed(id: id)
+    }
+
+    func requestReceipt(id: UUID) -> Bool {
+        let session = WCSession.default
+        guard session.activationState == .activated,
+              captures.contains(where: { $0.id == id && $0.status == .delivered }) else { return false }
+        let key = WatchCaptureAck.requestKey
+        if !session.outstandingUserInfoTransfers.contains(where: { $0.userInfo[key] as? String == id.uuidString }) {
+            session.transferUserInfo([key: id.uuidString])
+        }
+        return true
+    }
+
+    func backlog() async -> WatchCaptureBacklog? {
+        let snapshot = captures
+        let files = Dictionary(uniqueKeysWithValues: snapshot.filter { !$0.status.canReleaseAudio }.map {
+            ($0.id, WatchAudioRecorder.fileURL(for: $0.id))
+        })
+        return await Task.detached(priority: .utility) {
+            let free = try? files.values.first?.resourceValues(forKeys: [.volumeAvailableCapacityKey])
+                .volumeAvailableCapacity
+            return WatchCaptureBacklog(captures: snapshot, availableBytes: free) { id in
+                try? files[id]?.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            }
+        }.value
+    }
+
     // MARK: - Persistence
 
     /// Every queue mutation funnels through here. A failed or refused write

@@ -21,6 +21,25 @@ final class ModelRetirementTests: XCTestCase {
             : ModelCatalog.normalizedBatchTranscriptionModel(id, at: date)
     }
 
+    func testSavedChoices_groupByDeadlineAndSuppressOnlyAutomaticMigrations() throws {
+        let automatic = "openai/gpt-4o-transcribe"
+        let deadline = try XCTUnwrap(ModelRetirements.retirement(for: automatic)?.shutdownDate)
+        let manual = DictationProfile(name: "Notes", transcriptionModelID: " openai/whisper-1 ")
+        let mismatched = DictationProfile(
+            name: "Local", transcriptionModelID: automatic, transcriptionRouting: .localBatch
+        )
+        let groups = SavedModelShutdown.groups(
+            transcription: automatic, profiles: [manual, mismatched],
+            defaultVoice: "openai/alloy", favoriteVoices: ["openai/alloy", "openai/alloy"], at: beforeAll
+        )
+        XCTAssertEqual(groups.map { $0.first?.retirement.shutdownDay }, ["2027-01-06", "2027-02-26"])
+        XCTAssertEqual(groups.map(\.count), [2, 2])
+        XCTAssertEqual(groups.last?.last?.profileID, manual.id)
+        let remaining = SavedModelShutdown.groups(transcription: automatic, profiles: [manual], at: deadline)
+        XCTAssertEqual(remaining.flatMap { $0 }.map(\.profileID), [manual.id])
+        XCTAssertTrue(SavedModelShutdown.groups(transcription: "custom/openai/whisper-1", at: deadline).isEmpty)
+    }
+
     func testScheduledModels_stayKeptAndLabelledBeforeShutdown() {
         for retirement in transcription {
             let option = catalogue(for: retirement.mode, at: beforeAll).first { $0.id == retirement.id }

@@ -60,6 +60,18 @@ class BatchWireTest {
     }
 
     @Test
+    fun testVocabularyPreview_followsTheSelectedProviderLimits() {
+        val model = CloudModel("assemblyai/universal-2", "Universal", CloudProvider.AssemblyAI, "universal-2", "language")
+        val words = listOf("Acme", "ACME", "x".repeat(60)) + (1..100).map { it.toString() }
+        val preview = requireNotNull(recognitionTermPreview(model, words))
+        assertEquals(listOf("ACME"), preview.duplicates)
+        assertEquals(listOf("x".repeat(60)), preview.invalid)
+        assertEquals(listOf("100"), preview.overflow)
+        assertEquals(assemblyAITerms(words), preview.sent)
+        assertNull(recognitionTermPreview(model.copy(provider = CloudProvider.OpenRouter), words))
+    }
+
+    @Test
     fun testMultipart_sendsTrailingFieldsAfterTheFile() {
         val parts = CloudWire.multipart(emptyList(), "f", "a.wav", "audio/wav", "B", listOf("x" to "1"))
         assertEquals("\r\n--B\r\nContent-Disposition: form-data; name=\"x\"\r\n\r\n1\r\n--B--\r\n", String(parts.tail))
@@ -453,6 +465,48 @@ class BatchWireTest {
     }
 
     @Test
+    fun testMoreImportedFiles_keepSpeakerTurnsWithoutChangingOrdinaryDictation() {
+        val turns = """[{"speaker":4,"text":"Hi"},{"speaker":2,"text":"Hello"}]"""
+        val labelled = "Speaker 1: Hi\nSpeaker 2: Hello"
+        val xai = """{"text":"original","channels":[{"words":$turns}]}"""
+        assertEquals("original", BatchWire.xaiText(xai))
+        assertEquals(labelled, BatchWire.xaiText(xai, true))
+        val azure = """{"combinedPhrases":[{"text":"original"}],"phrases":$turns}"""
+        assertEquals("original", BatchWire.azureText(azure))
+        assertEquals(labelled, BatchWire.azureText(azure, true))
+        val gladia = """{"status":"done","result":{"transcription":{"full_transcript":"original","utterances":$turns}}}"""
+        assertEquals("original", BatchWire.gladiaResult(gladia))
+        assertEquals(labelled, BatchWire.gladiaResult(gladia, true))
+        assertEquals("original", BatchWire.gladiaResult(gladia.replace("\"speaker\":2", "\"speaker\":4"), true))
+        val rev = """{"monologues":[{"speaker":8,"elements":[{"value":"Hi"},{"value":"!"}]},
+            {"speaker":3,"elements":[{"value":"Hello"}]}]}"""
+        assertEquals("Speaker 1: Hi!\nSpeaker 2: Hello", BatchWire.revAIText(rev, true))
+        val speechmatics = """{"results":[{"alternatives":[{"content":"Hi","speaker":"S1"}]},
+            {"type":"punctuation","attaches_to":"next","alternatives":[{"content":"("}]},
+            {"alternatives":[{"content":"Hello","speaker":"S2"}]},
+            {"type":"punctuation","alternatives":[{"content":")"}]}]}"""
+        assertEquals("Speaker 1: Hi\nSpeaker 2: (Hello)", BatchWire.speechmaticsText(speechmatics, true))
+    }
+
+    @Test
+    fun testImportedDiarization_requestsProviderFlagsAndRespectsAzureLimits() {
+        val xai = BatchWire.xai(catalogue("xai/speech-to-text"), "k", audio, m4a, null, emptyList(), true)
+        assertTrue("diarize" to "true" in formFields(xai))
+        val gladia = BatchWire.gladiaSubmit(catalogue("gladia/solaria-1"), "k", "url", null, true)
+        assertTrue(json(gladia).getBoolean("diarization"))
+        val config = JSONObject(BatchWire.speechmaticsConfig("speechmatics/standard", null, emptyList(), true))
+        assertEquals("speaker", config.getJSONObject("transcription_config").getString("diarization"))
+        val maximum = WavFormat.HEADER_BYTES + 240L * 60 * WavFormat.BYTES_PER_SECOND
+        for (model in listOf(BatchWire.AZURE_FAST, BatchWire.AZURE_MAI_2, BatchWire.AZURE_MAI_25)) {
+            assertTrue(BatchWire.azureDiarizes(model, maximum))
+            assertFalse(BatchWire.azureDiarizes(model, maximum + 2))
+            val definition = BatchWire.azureDefinition(model, null, emptyList(), true)
+            assertTrue(definition.getJSONObject("diarization").getBoolean("enabled"))
+        }
+        assertFalse(BatchWire.azureDiarizes("azure/mai-transcribe-1.5", 4096))
+    }
+
+    @Test
     fun testXAIText_fallsBackFromTextToChannelsToWords() {
         assertEquals("Hi", BatchWire.xaiText("""{"text":" Hi "}"""))
         assertEquals("a\nb", BatchWire.xaiText("""{"text":"","channels":[{"text":"a"},{"text":"b"}]}"""))
@@ -610,7 +664,10 @@ class BatchWireTest {
 
     @Test
     fun testParsers_reportAMalformedResponseAsAServerFailure() {
-        for (parse in listOf<(String) -> String>(BatchWire::deepgramText, BatchWire::revAIText, BatchWire::speechmaticsText)) {
+        val parsers = listOf<(String) -> String>(
+            BatchWire::deepgramText, { BatchWire.revAIText(it) }, { BatchWire.speechmaticsText(it) },
+        )
+        for (parse in parsers) {
             assertEquals(DictationFailure.Server, assertThrows(CloudException::class.java) {
                 val _ = parse("not json")
             }.failure)

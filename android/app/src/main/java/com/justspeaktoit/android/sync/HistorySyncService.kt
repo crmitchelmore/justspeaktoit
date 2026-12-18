@@ -35,6 +35,7 @@ data class HistorySyncStatus(
     val syncing: Boolean = false,
     val lastSuccessfulSyncMs: Long? = null,
     val problem: HistorySyncProblem? = null,
+    val destination: String? = null,
 )
 
 class HistorySyncProblemException(val problem: HistorySyncProblem) : Exception(problem.name)
@@ -57,6 +58,7 @@ class HistorySyncService(
 ) {
     private val _status = MutableStateFlow(
         HistorySyncStatus(
+            destination = client?.destination,
             availability = when (unavailable) {
                 null -> if (client == null) HistorySyncAvailability.MissingToken else HistorySyncAvailability.Available
                 CloudKitUnavailable.MissingToken -> HistorySyncAvailability.MissingToken
@@ -65,6 +67,15 @@ class HistorySyncService(
         ),
     )
     val status: StateFlow<HistorySyncStatus> = _status.asStateFlow()
+
+    suspend fun resumePreview(): HistorySyncPreview? = withContext(io) {
+        try {
+            store.resumePreview()
+        } catch (e: IOException) {
+            _status.update { it.copy(problem = HistorySyncProblem.Storage) }
+            null
+        }
+    }
 
     private val guard = Any()
     private var syncing = false
@@ -94,7 +105,7 @@ class HistorySyncService(
         } catch (e: IOException) {
             null
         } ?: return false
-        client.storeWebAuthToken(token)
+        client.storeWebAuthToken(token, store::noteSignIn)
         try {
             client.currentUserRecordName()
         } catch (e: CloudKitException.AuthenticationRequired) {
@@ -144,7 +155,7 @@ class HistorySyncService(
                         server.close()
                         throw HistorySyncProblemException(HistorySyncProblem.BrowserUnavailable)
                     }
-                    client.storeWebAuthToken(awaitCallback(server))
+                    client.storeWebAuthToken(awaitCallback(server), store::noteSignIn)
                 }
                 store.updateState { it.copy(enabled = true) }
             }
@@ -228,12 +239,10 @@ class HistorySyncService(
             val session = client.session()
             val admitted: suspend () -> Unit = { client.requireCurrent(session) }
             val account = client.currentUserRecordName(session)
-            admitted()
-            // Another Apple ID: this device's cursor and acknowledgements belong to the old one.
-            val bound = store.updateState {
-                if (it.account == account) it else it.forgetAccountData().copy(account = account)
+            client.requireCurrent(session) {
+                val bound = store.updateState { it.bindAccount(account, now()) }
+                _status.update { it.copy(lastSuccessfulSyncMs = bound.lastSuccessfulSyncMs) }
             }
-            _status.update { it.copy(lastSuccessfulSyncMs = bound.lastSuccessfulSyncMs) }
             client.createZone(HistorySchema.ZONE, session)
             val transport = transportFor(client, session)
             store.synchronizeDeletions(account, transport, admitted)

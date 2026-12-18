@@ -58,6 +58,15 @@ struct AssemblyAIPreprocessingSettings: View, AppSettingsBindingProviding {
                         text: settingsBinding(\AppSettings.assemblyAIKeyterms)
                     )
                     .textFieldStyle(.roundedBorder)
+                    if !settings.assemblyAIKeyterms.isEmpty || !settings.assemblyAIIgnoredPronunciationTerms.isEmpty {
+                        Text(RecognitionTermPreview.assemblyAIStreaming(
+                            settings.liveClientOptions.assemblyAIKeyterms,
+                            ignoredSeeds: settings.assemblyAIIgnoredPronunciationTerms
+                        ).summary)
+                        .font(.caption)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("assemblyAIKeywordPreview")
+                    }
                 }
             }
             .speakTooltip("Add domain-specific terms to improve Universal-3.6 Pro recognition accuracy.")

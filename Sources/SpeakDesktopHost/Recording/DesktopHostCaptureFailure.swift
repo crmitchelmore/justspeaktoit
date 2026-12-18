@@ -29,6 +29,7 @@ extension DesktopHostController {
         }
         if let live, var partial = record {
             let snapshot = live.cancel()
+            partial.openingAudioDrops = live.openingAudioDrops
             partial.result = liveResult(snapshot.text, record: partial, duration: stopped?.duration ?? 0)
             record = partial
         }

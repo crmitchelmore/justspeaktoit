@@ -16,9 +16,12 @@ data class HistoryFilter(
     val errorsOnly: Boolean = false,
     val fromDay: LocalDate? = null,
     val throughDay: LocalDate? = null,
+    val recordingOnly: Boolean = false,
+    val availablePaths: Set<String> = emptySet(),
 ) {
     val isActive: Boolean
-        get() = searchText.isNotBlank() || model != null || errorsOnly || fromDay != null || throughDay != null
+        get() = searchText.isNotBlank() || model != null || errorsOnly || fromDay != null || throughDay != null ||
+            recordingOnly
 
     /**
      * The entries that satisfy every active constraint, in their stored order. [modelName] gives the
@@ -34,6 +37,7 @@ data class HistoryFilter(
         val requestedModel = model?.lowercase(Locale.ROOT)
         val range = dayRange(zone)
         return entries.filter { entry ->
+            if (recordingOnly && (entry.audioPath == null || entry.audioPath !in availablePaths)) return@filter false
             if (errorsOnly && !hasError(entry)) return@filter false
             if (range != null && entry.createdAtMs !in range) return@filter false
             val key = modelKey(entry)

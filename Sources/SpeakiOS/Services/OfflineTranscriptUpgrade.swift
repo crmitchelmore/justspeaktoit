@@ -72,7 +72,7 @@ enum OfflineTranscriptUpgradePolicy {
                 ApplicationPhaseTimestamps(recordingStarted: $0.recordingStarted, recordingEnded: $0.recordingEnded)
             },
             trigger: item.trigger
-        )
+        ).linkingRecording(item.localRecordingID)
     }
 }
 

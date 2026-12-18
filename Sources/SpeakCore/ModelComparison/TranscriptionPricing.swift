@@ -13,6 +13,20 @@ public enum TranscriptionPricing {
     /// When the table below was last checked against provider pricing pages.
     public static let lastReviewed = "2026-11"
 
+    /// File previews cannot infer a token count or billing region. Unlike Compare,
+    /// don't approximate either one, or assume a provider's default for an unknown model.
+    static func importRateMicrosPerHour(modelID: String) -> Int? {
+        if modelID == XAISpeechToText.batchCatalogID {
+            return NSDecimalNumber(decimal: XAISpeechToText.restCostPerHourOfAudio * 1_000_000).intValue
+        }
+        guard !modelID.hasPrefix("azure/"), !modelID.hasPrefix("alibaba/"),
+              !modelID.hasPrefix("google/"), !modelID.hasPrefix("openai/gpt-4o"),
+              !OpenRouterInlineAudioTranscriptionClient.batchCatalogIDs.contains(modelID),
+              ModelCatalog.scheduledBatchTranscription.contains(where: { $0.id == modelID }),
+              let rate = pricePerMinuteUSD(modelID: modelID), rate > 0 else { return nil }
+        return Int((NSDecimalNumber(decimal: rate).doubleValue * 60_000_000).rounded())
+    }
+
     /// Estimated US-dollar cost of transcribing `durationSeconds` of audio
     /// with `modelID`, or `nil` when no rate is known.
     public static func estimatedCostUSD(modelID: String, durationSeconds: Double) -> Decimal? {

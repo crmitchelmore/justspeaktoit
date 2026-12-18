@@ -56,6 +56,16 @@ private func microphonesChanged(
 }
 
 extension WindowsNative {
+    static func microphoneName(for identifier: String) -> String? {
+        let list = MicrophoneList()
+        do {
+            try NativeCallbackContext.withScoped(list) { context in
+                try checked { jsti_audio_devices_enumerate(microphoneFound, context, $0, $1) }
+            }
+            return list.devices.first { $0.id == identifier }?.name
+        } catch { return nil }
+    }
+
     static func createCapture(
         callbacks: UnsafeMutableRawPointer, deviceID: String, sampleRate: Int = 16_000,
         frameMilliseconds: Int = 100

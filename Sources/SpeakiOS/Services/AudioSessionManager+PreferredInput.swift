@@ -19,6 +19,27 @@ final class PreferredAudioInputStatus: ObservableObject {
     static let shared = PreferredAudioInputStatus()
 
     @Published private(set) var fallback: Fallback?
+    @Published private(set) var initialInput: ObservedMicrophone?
+    private var pendingInput: UUID?
+
+    func beginInputObservation() -> UUID {
+        let token = UUID()
+        pendingInput = token
+        initialInput = nil
+        return token
+    }
+
+    func observeFirstInput(_ token: UUID, preferred: String?) {
+        guard pendingInput == token else { return }
+        pendingInput = nil
+        let inputs = AVAudioSession.sharedInstance().currentRoute.inputs
+        let input = inputs.count == 1 ? inputs.first : nil
+        let observation = ObservedMicrophone(preferred: preferred, observed: input?.uid, name: input?.portName)
+        initialInput = observation
+        if observation.mismatch, fallback == nil {
+            UIAccessibility.post(notification: .announcement, argument: observation.caption)
+        }
+    }
 
     /// The notice to show, while the saved choice is still the one that was missing.
     func notice(forSavedUID uid: String?) -> String? {

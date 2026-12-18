@@ -4,6 +4,26 @@ import SpeakDesktop
 
 // Moved from the Windows host, which shares it with Linux.
 extension DesktopHostController where Platform: DesktopHostLocalModelPlatform {
+    func discardPartialDownload(_ spec: WhisperCppModel) {
+        guard !localModelInUse(spec.catalogueID), localModels.ownership.beginRemoval(spec.catalogueID) else {
+            update("Wait for the current model operation to finish before discarding progress.")
+            return
+        }
+        let installer = localInstaller
+        let item = LocalModelInstaller.Item(spec)
+        activeOperations += 1
+        Task { [self] in
+            do {
+                try await Task.detached { try installer.discardPartial(item) }.value
+                update("Discarded the partial download for \(spec.displayName).")
+            } catch { update("Progress was not discarded: \(error.localizedDescription)") }
+            localModels.ownership.endRemoval(spec.catalogueID)
+            publishLocalModels()
+            finishOperation()
+        }
+        publishLocalModels()
+    }
+
     /// Refuses a model in use, whichever model the app has selected. Otherwise
     /// deletes it and frees the runtime's cache off this actor, so a running
     /// recognition cannot hold up cancellation, recording or settings.

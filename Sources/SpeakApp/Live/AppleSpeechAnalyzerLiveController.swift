@@ -12,6 +12,7 @@ final class AppleSpeechAnalyzerLiveController: LiveTranscriptionController {
   private let appSettings: AppSettings
   private let audioDeviceManager: AudioInputDeviceManager
   private var audioEngine = AVAudioEngine()
+  var runningInput: AVAudioEngine { audioEngine }
   private var analyzerSession: Any?
   /// Identity of the analyzer run currently allowed to publish transcript text.
   /// See `LiveTranscriptionRun.Token`: the update handler is an argument to the

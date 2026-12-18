@@ -50,6 +50,7 @@ public final class AutomationRequestCoordinator: @unchecked Sendable {
     private var completionOrder: [Key] = []
     private var inFlight: [Key: Task<AutomationResponse, Never>] = [:]
     private var completions: [Key: AutomationCompletion] = [:]
+    private var stopTargets: [Key: UUID] = [:]
     private let maxInFlightRequests: Int
 
     public init() {
@@ -90,6 +91,7 @@ public final class AutomationRequestCoordinator: @unchecked Sendable {
             self.completions.removeAll()
             self.completed.removeAll()
             self.completionOrder.removeAll()
+            self.stopTargets.removeAll()
             return running
         }
         for work in orphaned {
@@ -124,6 +126,12 @@ public final class AutomationRequestCoordinator: @unchecked Sendable {
     private func admit(_ request: AutomationRequest) -> Admission {
         let key = Key(id: request.id, command: request.command)
         return self.lock.withLock {
+            if let target = self.stopTargets[key], request.captureID.flatMap(UUID.init(uuidString:)) != target {
+                return .answered(.failure(
+                    id: request.id, command: request.command,
+                    error: AutomationError(code: .invalidArgument, message: "This request ID names another capture.")
+                ))
+            }
             if let cached = self.completed[key] {
                 return .answered(cached)
             }
@@ -165,6 +173,9 @@ public final class AutomationRequestCoordinator: @unchecked Sendable {
     /// Caller holds the lock until the run is registered, before `finish` can reach it.
     private func startCommand(_ request: AutomationRequest, key: Key, handler: @escaping Handler) -> Admission {
         let generation = self.generation
+        if request.command == .stopCapture {
+            self.stopTargets[key] = request.captureID.flatMap(UUID.init(uuidString:))
+        }
         let completion = AutomationCompletion()
         let work = Task { [weak self] () -> AutomationResponse in
             let response = await handler(request)
@@ -187,6 +198,7 @@ public final class AutomationRequestCoordinator: @unchecked Sendable {
             self.completionOrder.append(key)
             while self.completionOrder.count > Self.maxRememberedRequests {
                 let evicted = self.completionOrder.removeFirst()
+                self.stopTargets.removeValue(forKey: evicted)
                 self.completed.removeValue(forKey: evicted)
             }
             return true

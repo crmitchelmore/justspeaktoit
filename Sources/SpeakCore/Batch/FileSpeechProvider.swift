@@ -7,6 +7,10 @@ public enum FileSpeechProvider: String, CaseIterable, Sendable {
     case reson8
     case stepfun
 
+    var uploadFormats: Set<String> {
+        self == .stepfun ? ["ogg", "mp3", "wav", "m4a"] : ["wav", "mp3", "flac", "ogg", "opus", "m4a", "webm"]
+    }
+
     public static let reson8LiveID = Reson8Model.resonant1.liveID
     /// Resonant-1's wire value. Each Reson8 ID sends its own `Reson8Model`.
     public static let reson8WireModel = Reson8Model.resonant1.rawValue

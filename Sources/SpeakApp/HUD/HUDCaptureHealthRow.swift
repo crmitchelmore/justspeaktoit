@@ -16,7 +16,6 @@ struct HUDCaptureHealthRow: View {
             ? (colorScheme == .dark ? Color.red.opacity(0.9) : Color.red)
             : .secondary
         let micIcon = micWarning ? "mic.slash.fill" : "mic.fill"
-        let deviceLabel = health.noInputDevicesAvailable ? "No microphone connected" : health.inputDeviceName
         let usesAccessibilityLayout = dynamicTypeSize.isAccessibilitySize
         let rowLayout = usesAccessibilityLayout
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
@@ -28,19 +27,13 @@ struct HUDCaptureHealthRow: View {
                     .foregroundStyle(micColor)
                     .accessibilityLabel("Microphone permission: \(microphonePermissionLabel)")
 
-                Text(health.noInputDevicesAvailable ? deviceLabel : "Preferred: \(deviceLabel)")
+                Text(health.inputLabel)
                     .font(.caption2)
                     .foregroundStyle(health.noInputDevicesAvailable ? micColor : .secondary)
                     .lineLimit(usesAccessibilityLayout ? 3 : 1)
                     .truncationMode(.tail)
-                    .help(
-                        health.noInputDevicesAvailable
-                            ? "No microphone connected. Connect a microphone to record."
-                            : "Preferred microphone: \(deviceLabel). Changes apply to new recording sessions."
-                    )
-                    .accessibilityLabel(
-                        health.noInputDevicesAvailable ? deviceLabel : "Preferred microphone: \(deviceLabel)"
-                    )
+                    .help(health.inputHelp)
+                    .accessibilityLabel(health.inputLabel)
             }
 
             if !usesAccessibilityLayout {

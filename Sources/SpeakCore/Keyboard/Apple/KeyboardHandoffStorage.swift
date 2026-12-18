@@ -42,6 +42,18 @@ extension KeyboardHandoffStore {
 // MARK: - Merged view
 
 extension KeyboardHandoffStore {
+    /// An expired completion disappears from the claim API. Keep only a short
+    /// status window for a keyboard that was dismissed before it completed.
+    public func recentlyExpiredResultID(now: Date = Date()) -> UUID? {
+        lock.withLock {
+            guard let intent = readIntentUnlocked(), let status = readStatusUnlocked(),
+                  status.requestID == intent.requestID, status.phase == .completed else { return nil }
+            let expiry = max(intent.expiresAt, status.expiresAt)
+            guard expiry <= now, now.timeIntervalSince(expiry) < Self.resultLifetime else { return nil }
+            return intent.requestID
+        }
+    }
+
     func readIntentUnlocked() -> IntentRecord? {
         guard let data = defaults?.data(forKey: Self.intentKey),
               let intent = try? JSONDecoder().decode(IntentRecord.self, from: data),

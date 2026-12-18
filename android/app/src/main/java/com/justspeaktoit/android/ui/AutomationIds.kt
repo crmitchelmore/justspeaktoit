@@ -79,8 +79,11 @@ object AutomationIds {
     const val API_KEYS_FILTER = "settings.apiKeysFilter"
     const val SETTINGS_PRIVACY_POLICY = "settings.privacyPolicy"
     const val SETTINGS_ANALYTICS = "settings.analytics"
+    const val SETTINGS_HIDE_PREVIEWS = "settings.hideAppPreviews"
     const val SETTINGS_DIAGNOSTICS = "settings.diagnostics"
     const val SETTINGS_TRANSFER_EXPORT = "settings.configTransfer.export"
+    const val SETTINGS_TRANSFER_VERIFY = "settings.configTransfer.verify"
+    const val SETTINGS_TRANSFER_VERIFY_CLOSE = "settings.configTransfer.verify.close"
     const val SETTINGS_TRANSFER_IMPORT = "settings.configTransfer.import"
     const val SETTINGS_TRANSFER_EXPORT_KEYS = "settings.configTransfer.exportKeys"
     const val SETTINGS_TRANSFER_IMPORT_KEYS = "settings.configTransfer.importKeys"
@@ -188,6 +191,8 @@ object AutomationIds {
 
     const val SETTINGS_HISTORY_SYNC_STATUS = "settings.historySync.status"
     const val SETTINGS_HISTORY_SYNC_SIGN_IN = "settings.historySync.signIn"
+    const val SETTINGS_HISTORY_SYNC_CONFIRM = "settings.historySync.confirm"
+    const val SETTINGS_HISTORY_SYNC_CANCEL = "settings.historySync.cancel"
     const val SETTINGS_HISTORY_SYNC_SIGN_OUT = "settings.historySync.signOut"
     const val SETTINGS_HISTORY_SYNC_NOW = "settings.historySync.syncNow"
 
@@ -251,6 +256,7 @@ object AutomationIds {
     fun soundProfile(id: String) = "settings.recordingSounds.profile.$id"
     const val SETTINGS_MICROPHONE_UNAVAILABLE = "settings.microphone.unavailable"
     const val DICTATION_MICROPHONE_FALLBACK = "dictation.microphone.fallback"
+    const val DICTATION_MICROPHONE_OBSERVED = "dictation.microphone.observed"
 
     /** One per microphone choice, keyed by its `AudioInput.id`; `default` is the system default. */
     fun microphone(id: String?) = "settings.microphone.${id ?: "default"}"
@@ -268,6 +274,7 @@ object AutomationIds {
 
     /** One per correction, keyed by its position in the list, never by the user's own text. */
     fun correctionRemove(index: Int) = "settings.corrections.remove.$index"
+    fun correctionPrioritize(index: Int) = "settings.corrections.prioritize.$index"
     const val READ_ALOUD_VOICE = "settings.readAloudVoice"
     const val READ_ALOUD_VOICE_CANCEL = "settings.readAloudVoice.cancel"
 

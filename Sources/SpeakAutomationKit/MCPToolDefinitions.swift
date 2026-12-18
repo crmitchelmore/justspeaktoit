@@ -6,6 +6,34 @@ extension MCPRequestHandler {
         "description": .string("Positive deadline in seconds, capped at \(Int(AutomationLimits.maxTimeout)).")
     ]
 
+    private static let fileSchema: MCPJSONValue = [
+        "type": "object",
+        "properties": [
+            "path": [
+                "type": "string", "minLength": 1, "maxLength": .integer(Int64(AutomationLimits.maxPathLength)),
+                "description": .string(
+                    "Absolute audio file path (up to \(AutomationLimits.maxPathLength) characters). "
+                        + "The app accepts up to \(AutomationLimits.maxAudioFileBytes) bytes; "
+                        + "providers may allow less."
+                )
+            ],
+            "timeout_seconds": Self.cappedTimeout
+        ],
+        "required": ["path"]
+    ]
+
+    private static let historySchema: MCPJSONValue = [
+        "type": "object",
+        "properties": [
+            "limit": [
+                "type": "integer",
+                "minimum": 1,
+                "maximum": .integer(Int64(AutomationLimits.maxHistoryLimit)),
+                "description": .string("How many entries to return (default \(AutomationLimits.defaultHistoryLimit)).")
+            ]
+        ]
+    ]
+
     static let toolDefinitions: [MCPToolDefinition] = [
         MCPToolDefinition(
             name: AutomationCommand.awaitTranscript.rawValue,
@@ -30,38 +58,12 @@ extension MCPRequestHandler {
         MCPToolDefinition(
             name: AutomationCommand.transcribeFile.rawValue,
             description: "Transcribe a local audio file using the user's configured provider.",
-            inputSchema: [
-                "type": "object",
-                "properties": [
-                    "path": [
-                        "type": "string", "minLength": 1, "maxLength": .integer(Int64(AutomationLimits.maxPathLength)),
-                        "description": .string(
-                            "Absolute audio file path (up to \(AutomationLimits.maxPathLength) characters). "
-                                + "The app accepts up to \(AutomationLimits.maxAudioFileBytes) bytes; "
-                                + "providers may allow less."
-                        )
-                    ],
-                    "timeout_seconds": Self.cappedTimeout
-                ],
-                "required": ["path"]
-            ]
+            inputSchema: Self.fileSchema
         ),
         MCPToolDefinition(
             name: AutomationCommand.getHistoryToolName,
             description: "Return the most recent transcriptions, newest first.",
-            inputSchema: [
-                "type": "object",
-                "properties": [
-                    "limit": [
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": .integer(Int64(AutomationLimits.maxHistoryLimit)),
-                        "description": .string(
-                            "How many entries to return (default \(AutomationLimits.defaultHistoryLimit))."
-                        )
-                    ]
-                ]
-            ]
+            inputSchema: Self.historySchema
         ),
         MCPToolDefinition(
             name: AutomationCommand.startDictation.rawValue,
@@ -82,8 +84,8 @@ extension MCPRequestHandler {
         ),
         MCPToolDefinition(
             name: AutomationCommand.stopDictation.rawValue,
-            description: "Stop the active dictation session and return its transcript.",
-            inputSchema: ["type": "object", "properties": [:]]
+            description: "Stop dictation. Pass capture_id from start_dictation to protect a replacement.",
+            inputSchema: ["type": "object", "properties": ["capture_id": ["type": "string", "format": "uuid"]]]
         ),
         MCPToolDefinition(
             name: AutomationCommand.speakText.rawValue,
@@ -171,6 +173,29 @@ extension MCPRequestHandler {
                 ],
                 "required": ["changes"]
             ]
+        ),
+        MCPToolDefinition(
+            name: AutomationCommand.capabilities.rawValue,
+            description: "List the running app's supported commands, capture sources, grants and limits.",
+            inputSchema: ["type": "object", "properties": [:]]
+        ),
+        MCPToolDefinition(
+            name: AutomationCommand.stopCapture.rawValue,
+            description: "Stop only the named active capture and return its transcript.",
+            inputSchema: [
+                "type": "object", "properties": ["capture_id": ["type": "string", "format": "uuid"]],
+                "required": ["capture_id"]
+            ]
+        ),
+        MCPToolDefinition(
+            name: AutomationCommand.historyMetadata.rawValue,
+            description: "Return recent History IDs, dates, statuses, durations and models without text.",
+            inputSchema: Self.historySchema
+        ),
+        MCPToolDefinition(
+            name: AutomationCommand.previewTranscription.rawValue,
+            description: "Check file, route, setup and limits locally. No upload, History write or service guarantee.",
+            inputSchema: Self.fileSchema
         )
     ]
 }

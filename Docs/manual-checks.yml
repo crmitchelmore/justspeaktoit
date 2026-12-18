@@ -2357,7 +2357,7 @@ sessions:
           - "Enable Recording available here. Choose Delete recording, keep transcript on one take, confirm, then clear the filter. Check the words remain and only the other take plays."
           - "Turn the setting off, dictate once more, then tap Clear and choose Keep recordings."
           - "Tap Clear again and choose Delete all."
-        expected: "Each recording plays your own voice and Stop ends it at once; starting a dictation stops playback. The entry made with the setting off has no Play button and Clear with Keep recordings removes only it. Delete all empties History."
+        expected: "Each recording plays your own voice and Stop ends it at once; starting a dictation stops playback. Deleting audio leaves the words. Clear with Keep recordings removes the entries without audio and keeps the playable one. Delete all empties History."
         final_gate: false
       - id: "android-history-filters"
         issues:

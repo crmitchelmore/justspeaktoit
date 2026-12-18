@@ -20,6 +20,10 @@ Platform acceptance evidence stays in the
 [Linux development](linux-development.md) and
 [desktop settings coverage](desktop-settings-parity.md).
 
+For proposals considered but not adopted, see [declined improvements](declined-improvements.md).
+Remaining provider and platform gaps in microphone evidence, shutdown and
+vocabulary guidance, and partial download management are tracked in #2033.
+
 ## How to read an entry
 
 - **Platforms:** `Yes` implemented; `Partial` implemented with a gap tracked by
@@ -88,28 +92,28 @@ The flags live in `Project.swift`; release selection is in
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | F01 | Global record hotkey (hold, toggle, double-tap) | Yes | N/A | Yes | Limited | N/A | | Linux depends on the Wayland portal. |
 | F02 | Custom action shortcuts | Yes | N/A | Yes | Yes | N/A | | |
-| F03 | Live streaming cloud transcription | Yes | Yes | Yes | Yes | Partial | #1913 | Android streams Alibaba Fun-ASR realtime, Azure Voice Live and dedicated MAI, Cartesia Ink-2, Deepgram, AssemblyAI, OpenAI Realtime, ElevenLabs, Gemini 3.5 Transcribe Live, Gladia Solaria, Meta Muse Voice, Mistral Voxtral Realtime 3, Modulate Velma-2, Reson8, Rev AI, Soniox, Speechmatics and both dedicated xAI speech-to-text and Grok Voice input captions. |
-| F04 | Batch cloud provider catalogue | Yes | Yes | Yes | Yes | Yes | | iOS stages direct OpenAI uploads on disk. Azure MAI-Transcribe-2.5 is opt-in and batch-only. |
-| F05 | Downloaded local transcription models | Yes | Partial | Yes | Yes | Partial | #1650 | Parakeet TDT v2/v3 and Cohere Transcribe 2B run after Stop on every platform. Android app: 5 GiB for TDT, 7 GiB and 64-bit for Cohere. Android keyboard: Whisper Tiny and Base only. iOS also offers Parakeet Realtime EOU for live English and Cohere Nano for batch. |
+| F03 | Live streaming cloud transcription | Yes | Yes | Yes | Yes | Partial | #1913 | Android streams Alibaba Fun-ASR realtime, Azure Voice Live and dedicated MAI, Cartesia Ink-2, Deepgram, AssemblyAI, OpenAI Realtime, ElevenLabs, Gemini 3.5 Transcribe Live, Gladia Solaria, Meta Muse Voice, Mistral Voxtral Realtime 3, Modulate Velma-2, Reson8, Rev AI, Soniox, Speechmatics and both dedicated xAI speech-to-text and Grok Voice input captions. Warn on measured loss at startup. |
+| F04 | Batch cloud provider catalogue | Yes | Yes | Yes | Yes | Yes | | iOS stages direct OpenAI uploads on disk. Azure MAI-Transcribe-2.5 is opt-in and batch-only. Saved model shutdown guidance. |
+| F05 | Downloaded local transcription models | Yes | Partial | Yes | Yes | Partial | #1650 | Parakeet TDT v2/v3 and Cohere Transcribe 2B run after Stop on every platform. Android app: 5 GiB for TDT, 7 GiB and 64-bit for Cohere. Android keyboard: Whisper Tiny and Base only. iOS also offers Parakeet Realtime EOU for live English and Cohere Nano for batch. Show retained partial files and saved uses before removal. |
 | F06 | Platform on-device recogniser | Yes | Yes | N/A | N/A | Yes | | |
 | F07 | Remote cleanup (OpenRouter and native LLMs) | Yes | Yes | Yes | Yes | Yes | | |
-| F08 | Local LLM cleanup | Yes | Partial | Yes | Yes | Partial | #1650 | iOS offers Qwen3.5 and SmolLM3 and accepts the empty reasoning prefix emitted by local Polish models. CPU only, device measurements pending. Android: Gemini Nano on phones whose AICore offers it, and downloaded llama.cpp models in the app and profiles; the keyboard runs only short cleanups that fit its 10-second bound. |
+| F08 | Local LLM cleanup | Yes | Partial | Yes | Yes | Partial | #1650 | iOS offers Qwen3.5 and SmolLM3 and accepts the empty reasoning prefix emitted by local Polish models. CPU only, device measurements pending. Android: Gemini Nano on phones whose AICore offers it, and downloaded llama.cpp models in the app and profiles; the keyboard runs only short cleanups that fit its 10-second bound. Separate partial downloads from installed weights. |
 | F09 | Custom cleanup prompt | Yes | Yes | Yes | Yes | Yes | | The editable prompt sits above a read-only final preview on every platform. |
 | F10 | Browse OpenRouter models picker | Yes | Yes | Yes | Yes | Yes | | Batch and cleanup only; no streaming. Windows and Linux also keep OpenRouter routes in the picker. Apple and Android can clear empty searches. |
-| F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | Linux uses exact executable paths on X11 and manual selection on Wayland. iOS and Android cannot see the frontmost app. |
-| F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections restore the stored spelling's case. The iOS keyboard, Windows, Linux and Android also offer four spoken formatting styles. Mac caches only active pronunciation patterns. |
+| F11 | Dictation profiles | Yes | Limited | Yes | Yes | Limited | | Linux uses exact executable paths on X11 and manual selection on Wayland. iOS and Android cannot see the frontmost app. Desktop warns about shadowed matchers. |
+| F12 | Vocabulary, corrections, pronunciation | Yes | Yes | Yes | Yes | Yes | — | Corrections restore the stored spelling's case. The iOS keyboard, Windows, Linux and Android also offer four spoken formatting styles. Mac caches only active pronunciation patterns. Recognition term previews use provider limits. |
 | F13 | Transcription language selection | Yes | Yes | Yes | Yes | Yes | | |
-| F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | Search ignores case and surrounding whitespace. iOS keeps History in the recorder toolbar and Settings in the sidebar. |
-| F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Includes the entire final local day. Android filters by Cloud model or recognition mode. |
-| F16 | History retry and audio playback | Yes | Yes | Yes | Yes | Yes | | Android keeps completed batch audio when “Keep recordings in History” is on. Failed downloaded-model transcriptions retain audio for retry. Cancelled recordings use a separate setting (F45). |
-| F17 | History sync | Yes | Yes | Yes | Yes | Yes | | Windows, Linux and Android use CloudKit Web Services and keep earlier History local when switching accounts. Android shows the last success alongside sync errors. |
+| F14 | History list and search | Yes | Yes | Yes | Yes | Yes | | Search ignores case and surrounding whitespace. iOS keeps History in the recorder toolbar and Settings in the sidebar. Mobile app-switcher protection and local cleanup review. |
+| F15 | History filters (model, errors, dates) | Yes | Yes | Yes | Yes | Yes | | Includes the entire final local day. Android filters by Cloud model or recognition mode. Filter to locally available recordings. |
+| F16 | History retry and audio playback | Yes | Yes | Yes | Yes | Yes | | Android keeps completed batch audio when “Keep recordings in History” is on. Failed downloaded-model transcriptions retain audio for retry. Cancelled recordings use a separate setting (F45). Recovery guidance and desktop retry with another model. |
+| F17 | History sync | Yes | Yes | Yes | Yes | Yes | | Windows, Linux and Android use CloudKit Web Services and keep earlier History local when switching accounts. Android shows the last success alongside sync errors. Show the resolved data group and pending work before resuming. |
 | F18 | Settings search | Yes | Yes | Yes | Yes | Yes | | Glossary and wordlist find vocabulary settings. Apple apps find provider balances and can clear recent settings. |
 | F19 | Command palette | Yes | N/A | Yes | Yes | N/A | | Windows and Linux explain History search depth and report failed navigation. |
-| F20 | Compare models | Yes | N/A | Yes | Yes | N/A | #1622 | Desktop-only by owner decision. |
+| F20 | Compare models | Yes | N/A | Yes | Yes | N/A | #1622 | Desktop-only by owner decision. Paired results use common rounds only. |
 | F21 | Voice output / read aloud | Yes | Yes | Yes | Yes | Yes | | Mac joins long reads in fixed-size blocks. OpenAI `/v1/audio/speech` voices N/A on Android (retire 2027-01-06). |
 | F22 | Voice edit of selected text | Yes | Yes | Yes | Limited | Yes | | Linux: external editable AT-SPI fields with session selection access only. Android: from the dictation keyboard. |
 | F23 | Hands-free and silence auto-stop | Yes | Yes | Yes | Yes | Yes | | Android: silence auto-stop in Cloud and Downloaded modes. Hands-free in Cloud mode. |
-| F24 | Insert text into other apps | Yes | Limited | Yes | Limited | Yes | | |
+| F24 | Insert text into other apps | Yes | Limited | Yes | Limited | Yes | | Distinguish transcription from delivery. |
 | F25 | Recording HUD / live text overlay | Yes | Yes | Yes | Yes | Partial | #1592 | Android keeps the recorder steady with system animations off, and shows phase, Stop and live text in the ongoing notification. Physical notification-shade verification is pending. |
 | F26 | Menu bar / tray presence | Yes | N/A | Yes | Yes | N/A | | |
 | F27 | Resources-in-use status | Yes | Yes | Yes | Yes | Yes | | Mac names each release action. |
@@ -118,30 +122,30 @@ The flags live in `Project.swift`; release selection is in
 | F30 | Onboarding and permissions guide | Yes | Yes | Yes | Yes | Yes | | |
 | F31 | API keys page | Yes | Yes | Yes | Yes | Yes | | Removing a key locally does not revoke it at the provider. |
 | F32 | Provider credit balances | Yes | Yes | Yes | Yes | Yes | | Android dates checks for Deepgram, ElevenLabs, OpenRouter and Rev AI. |
-| F33 | Configuration export/import and backup | Yes | Yes | Yes | Yes | Yes | | Provider permissions stay on each device. iOS previews QR setting names. Android: settings, profiles, corrections, History, WAV recordings; keys and turning History off are opt-in. Windows and Linux: every category, keys opt-in; models are named, never copied. |
+| F33 | Configuration export/import and backup | Yes | Yes | Yes | Yes | Yes | | Provider permissions stay on each device. iOS previews QR setting names. Android: settings, profiles, corrections, History, WAV recordings; keys and turning History off are opt-in. Windows and Linux: every category, keys opt-in; models are named, never copied. Verify the saved ZIP without restoring. |
 | F34 | Raw settings editor and config tools | Yes | Partial | Yes | Yes | Partial | #1608 | Mac and iOS can revert drafts. iOS and Android have the raw JSON editor but no automation server, so no config tools. Windows and Linux have the raw JSON editor window, `speak config` and MCP `get_configuration`/`set_configuration`. |
-| F35 | Automation (CLI, MCP, App Intents) | Yes | Yes | Yes | Yes | Limited | | Desktop validates audio metadata and describes deadlines and file limits. iOS recording intents require a Live Activity, including after foreground recovery. |
+| F35 | Automation (CLI, MCP, App Intents) | Yes | Yes | Yes | Yes | Limited | | Desktop validates audio metadata and describes deadlines and file limits. iOS recording intents require a Live Activity, including after foreground recovery. Desktop capabilities, guarded Stop, metadata and file preview. |
 | F36 | Usage insights dashboard | Yes | Yes | Yes | Yes | Limited | | Mac shows pace sample size. iOS, Android: no spend (their History records no cost). Android: no top words, vocabulary or word of the month (no lemmatiser); unspaced Chinese and Japanese text counts as one word per run. |
 | F37 | Opt-in analytics and crash reporting | Yes | Yes | Yes | Yes | Yes | | |
 | F38 | Tip jar / paid access | Yes | Yes | Yes | Yes | Yes | | Paid access is compiled dark on every platform (#648). Windows, Linux: About's Support development opens GitHub Sponsors or Ko-fi. Android: Google Play tips. |
-| F39 | Audio file import | Yes | Yes | Yes | Yes | Yes | | Android distinguishes its 25 MiB share limit from model limits. |
+| F39 | Audio file import | Yes | Yes | Yes | Yes | Yes | | Android distinguishes its 25 MiB share limit from model limits. Inspect the file and estimated cost before sending. |
 | F40 | Launch at login | Yes | N/A | Yes | Yes | N/A | | |
 | F41 | Updates | Yes | N/A | Yes | Yes | N/A | | |
-| F42 | Microphone selection | Yes | Yes | Yes | Yes | Yes | | Android: Cloud and Downloaded recordings. |
-| F43 | Recording start/stop sounds | Yes | No | Yes | Yes | Yes | #2000 | Custom start/stop sounds: Mac WAV/AIFF/CAF/M4A/MP3, Android WAV/OGG/MP3, Windows and Linux WAV; up to 2 s and 1 MB, kept on the device and not synced. |
+| F42 | Microphone selection | Yes | Yes | Yes | Yes | Yes | | Android: Cloud and Downloaded recordings. Distinguish the observed input from a preference. |
+| F43 | Recording start/stop sounds | Yes | Yes | Yes | Yes | Yes | | iOS plays Start before capture. Custom start/stop sounds: Mac and iOS WAV/AIFF/CAF/M4A/MP3, Android WAV/OGG/MP3, Windows and Linux WAV; up to 2 s and 1 MB, kept on the device and not synced. |
 | F44 | Per-app output target (profiles) / Focus overrides | Yes | Yes | Yes | Limited | N/A | | |
-| F45 | Recording audio housekeeping | Yes | Yes | Yes | Yes | Yes | | Android keeps completed Cloud batch recordings in History on request. |
+| F45 | Recording audio housekeeping | Yes | Yes | Yes | Yes | Yes | | Android keeps completed Cloud batch recordings in History on request. Remove saved audio independently of text. |
 | F46 | Send transcripts from phone to desktop | Yes | Yes | Yes | Yes | Yes | | iOS: pair in Settings › Sync & Transfer › Send to Mac, then send from History; no auto-send. Android: pair in Settings › Send to Mac, then send from History; Stable Macs only. macOS: direct build only, with per-device Forget even offline; the Mac App Store build has no receiver. Windows and Linux: receive only, from Settings › iCloud Sync › Send from phone; Linux (native and Flatpak) needs the host's avahi-daemon. |
 | F47 | Accessible names, IDs and recording announcements | Yes | Yes | Yes | Yes | Yes | | |
 | F48 | Learned auto-corrections | Yes | Yes | Yes | Yes | Limited | | iOS learns from edits to text its keyboard inserted. Android learns only from edits made while its keyboard is in the field. |
 | F49 | Appearance settings | Yes | Yes | Yes | Yes | Yes | | |
-| F50 | Keyboard / IME surface | N/A | Yes | N/A | N/A | Yes | | On iOS, Stop distinguishes startup from finishing. Model follows the selected engine and Apple chooses Apple Speech alone. Owner Alpha shows Apple live words and names the Parakeet or Apple final. App sessions support all models and can finish after dismissal. Backup typing and key feedback work locally. Android can opt in to live Cloud and to local spoken formatting. |
+| F50 | Keyboard / IME surface | N/A | Yes | N/A | N/A | Yes | | On iOS, Stop distinguishes startup from finishing. Model follows the selected engine and Apple chooses Apple Speech alone. Owner Alpha shows Apple live words and names the Parakeet or Apple final. App sessions support all models and can finish after dismissal. Backup typing and key feedback work locally. Android can opt in to live Cloud and to local spoken formatting. iOS explains interrupted results without exposing their words. |
 | F51 | Consent before sharing with cloud AI providers | Yes | Yes | Yes | Yes | Yes | | Asked once per provider and data kind, per device; withdraw in Privacy settings. Apple keeps policy links there. |
 | F52 | System audio capture | Yes | N/A | Partial | Yes | N/A | #1854 | System-only and mixed dictation use CoreAudio on macOS, WASAPI on Windows and PulseAudio/PipeWire on Linux. Windows mixed device qualification is pending. |
 | F53 | Voice creation | Partial | N/A | Partial | Partial | N/A | #1819 | Desktop-only by owner decision (18 Nov 2026). Voice profiles, consent, quality gate, History VAD trim and My voices picker (#1821), plus local voice studios (F54 / #1823); engines (#1822, #1824) pending. Windows/Linux native editors stage guided recordings, files and trimmed History clips. |
 | F54 | Local voice studio (Voicebox, VoiceStudio, GPT-SoVITS) | Yes | N/A | Yes | Yes | N/A | | Desktop only (owner decision, #1819 / #1823). HTTP client only; cleartext `http://` allowed only on loopback; remote hosts require HTTPS + API key. |
 | F55 | Additional transcription hotkeys | Yes | N/A | Yes | Limited | N/A | | Any number of extra bindings, including F21-F24. Wayland needs the GlobalShortcuts portal. |
-| F56 | Speaker labels for system audio and imported files | Partial | Partial | Partial | Partial | Partial | #1994 | Batch models marked Speakers label nonempty turns; cleanup keeps the turns. History warns before merging speakers on every platform. Live system-audio streams are labelled by Modulate, Deepgram, Soniox and Speechmatics. |
+| F56 | Speaker labels for system audio and imported files | Partial | Partial | Partial | Partial | Partial | #1994 | Batch models marked Speakers label nonempty turns; cleanup keeps the turns. History warns before merging speakers on every platform. Live system-audio streams are labelled by Modulate, Deepgram, Soniox and Speechmatics. Android imports also support Rev.ai, Speechmatics, Gladia, xAI and Azure. |
 | F57 | Azure and MAI setup guide link | Yes | Yes | Yes | Yes | Yes | | Open `/mai` from the Azure model picker on macOS, iOS and Android, below the endpoint on Linux, or in **Azure Speech resource…** on Windows. |
 
 ## Features
@@ -166,6 +170,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F03 Live streaming cloud transcription
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Partial
+- Show an opening-audio warning only for observed drops in the live input path. A delay alone is not evidence of loss. Do not automatically retranscribe or charge for a second request.
 - **Excluded:** none
 - **Gaps:** Android #1913 (the initial four providers shipped under #1590; streams Alibaba Fun-ASR realtime, Azure Voice Live and dedicated MAI, Cartesia Ink-2, Deepgram, AssemblyAI, OpenAI Realtime, ElevenLabs Scribe realtime (#1667), Gemini 3.5 Transcribe Live, Gladia Solaria, Meta Muse Voice, Mistral Voxtral Realtime 3, Modulate Velma-2, Reson8, Rev AI, Soniox, Speechmatics and both dedicated xAI speech-to-text and Grok Voice input captions; signed-device and funded provider acceptance is pending under #1210).
 - **How:** Shared provider clients in `SpeakCore/Live` own protocol, readiness, framing and finish sequencing; platform adapters only feed PCM and render text. Interim text replaces the current turn; only finals commit. Change the shared client, not an adapter.
@@ -175,6 +180,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F04 Batch cloud provider catalogue
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- Show affected saved model choices from the dated retirement schedule and distinguish a planned automatic migration from a choice that needs a replacement. The notice does not change a selection.
 - **Excluded:** none
 - **Gaps:** none
 - iOS direct OpenAI requests copy audio in 1 MiB blocks to a private temporary multipart file, requiring free space for one extra body. Success, cancellation and failure release it; later staging purges stale leftovers.
@@ -185,6 +191,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F05 Downloaded local transcription models
 - **Platforms:** macOS Yes · iOS Partial · Windows Yes · Linux Yes · Android Partial
+- Windows, Linux and Android distinguish resumable bytes from installed weights. Discarding an inactive partial download must not uninstall a working model. Apple SDKs manage their own partials; do not delete them without an ownership and locking contract. Check saved references before removal. Model bytes are not a promise of free space on shared storage.
 - **Excluded:** none
 - **Gaps:** iOS, Android #1650 (iOS: additional downloadable streaming languages and device qualification; Android: device measurements, hands-free, shared audio and imports #1658; see [Android on-device models](android-on-device-models.md)).
 - **How:** iOS checks free space, resumes interrupted FluidAudio transfers and clears incomplete WhisperKit files before retrying. Use loads the model before changing the selection. Local › Streaming offers Apple Speech and the English Parakeet Realtime EOU 120M download. Local › Batch offers WhisperKit, Parakeet TDT v2/v3, Cohere Transcribe 2.0 Nano (450M, about 530 MB) and Cohere 2B. Nano can detect the spoken language automatically. Remote hides both lists. Switching models releases the previous runtime off the main actor before loading its replacement. Cohere 2B requires iOS 18. Low memory blocks a new load, and interruption requires an explicit retry. Local polish releases cached Cohere weights before loading a second large model. Its first load checks the compiled files and runs a short prediction on silence. iOS may reclaim the cached model. An unsuccessful load leaves the previous model selected. Downloaded models use `local/...` IDs and stay separate from Apple Speech (`apple/local/...`). Show catalogue source, size, downloaded/prepared state and runtime install state; hide runtime install controls once installed.
@@ -214,6 +221,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F08 Local LLM cleanup
 - **Platforms:** macOS Yes · iOS Partial · Windows Yes · Linux Yes · Android Partial
+- Where the runtime retains partial weights, show them separately. Removing an incomplete transfer must not change the selected cleanup model or delete installed weights.
 - **Excluded:** none
 - **Gaps:** iOS, Android #1650 (iOS runs the downloaded models on the CPU only; still open: device speed and memory measurements, and Metal if they show the CPU is too slow. Android has Gemini Nano on phones whose AICore offers it (#1659, device acceptance pending) and the downloaded GGUF models from #1660 in the app; still open: device measurements on #1660, which may let the keyboard run longer cleanups. See [Android on-device models](android-on-device-models.md)).
 - **How:** iOS permits HTTPS redirects to catalogue hosts and their listed subdomains, retries transient failures twice with resume data when available, then verifies size and SHA-256. The additional iOS models use the bundled runtime’s non-thinking prompts. iOS strips one leading empty `<think>` pair and still rejects any remaining reasoning tags. Other hosts retain their existing runtime selections. Local cleanup IDs are `local/post-processing/...`; `local/post-processing/rules` is the built-in rules cleanup. A downloaded LLM must receive the user's cleanup prompt as its system instruction. Android's Gemini Nano is the `AndroidLocalModels.geminiNanoID` route (exported as `geminiNano` in `cloud_catalog.json`): ML Kit's GenAI Prompt API sends the shared `TranscriptCleanupPolicy` instruction (or the user's prompt) as the system instruction and the transcript as separate JSON data, checks `countTokens` against the 4,000-token input limit first, and runs only while the app is the top foreground app. It is listed under **On this phone** in the cleanup picker only where `checkStatus()` reports it available or downloadable; elsewhere the picker says why. Downloaded llama.cpp models are listed in the same section once downloaded, and choosing one replaces the picked cloud model or Gemini Nano; choosing any other model in the picker clears it.
@@ -242,6 +250,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F11 Dictation profiles
 - **Platforms:** macOS Yes · iOS Limited · Windows Yes · Linux Yes · Android Limited
+- Warn about exact matches an earlier enabled profile already handles. Keep editor order and manual selection unchanged; do not infer overlap from similar app names.
 - **Excluded:** none
 - **Gaps:** none
 - **How:** A profile matches the frontmost app and overrides model, prompt, vocabulary and output for that session; validate with the shared rules.
@@ -251,6 +260,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F12 Vocabulary, corrections, pronunciation
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- Preview terms only where the wire encoder is known (including AssemblyAI streaming on Mac and shared desktop, and Meta on Mac and iOS). This is a request preview, not a guarantee that the recognizer will use the words.
 - **Excluded:** none
 - **Gaps:** none
 - The Mac app drops obsolete compiled expressions on dictionary edits, replacement imports and migration reloads. Other manager callers keep their existing cache policy.
@@ -272,6 +282,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F14 History list and search
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- Review original versus cleaned words locally without submitting either again. Hide App Previews is an opt-in phone setting; Android before 13 also prevents screenshots. Windows and Linux cache archive totals separately from current search matches. See the [History disclosure rules](history-privacy.md).
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Every capture, including failures and cancellations, lands in History with friendly model names; search covers raw and processed text and ignores case and surrounding whitespace. Unrepresentable recording durations display as unknown on iOS, Windows and Linux.
@@ -281,6 +292,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F15 History filters (model, errors, dates)
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- Recording available here checks local recording access, not just the presence of a saved path. Synced text alone is not retryable audio. Recheck the file before each action.
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Filters narrow the visible list by model, error state and date; they never change stored entries. The end day includes fractional seconds up to, but not including, the next local midnight. Mac starts the picker seven calendar days before today.
@@ -290,6 +302,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F16 History retry and audio playback
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- Distinguish saved text, final status, delivery evidence and local recording availability. Windows and Linux can transcribe a retained copy with another batch model without replacing the original result. Removing audio keeps the words and does not delete another entry’s recording.
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Retry re-runs transcription from the retained recording; playback uses the original audio when it still exists.
@@ -299,6 +312,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F17 History sync
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- Preview upload counts, date span and pending deletions without sending text or advancing the cursor. Apple clients do not queue disabled deletes. Web clients preview against the last account, not an unknown future account. The data group follows the resolved container; show the database environment where available. Windows and Linux slow from five to fifteen minutes after three unchanged polls and wake on activation, a local save or Sync now.
 - **Excluded:** none
 - **Gaps:** none
 - **Status:** Android shows the last successful sync alongside a problem, not the time of the failed attempt.
@@ -331,6 +345,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F20 Compare models
 - **Platforms:** macOS Yes · iOS N/A · Windows Yes · Linux Yes · Android N/A
+- Pair two models in the same mode to compare only recordings both attempted. Reuse existing rounds without sending audio again; keep the full scoreboard available.
 - **Excluded:** iOS, Android (owner decision: Compare models is desktop-only; #1622 closed as not planned).
 - **Gaps:** none
 - **How:** Run several models on the same audio, shown in a blind order the user ranks before names are revealed; saving results to History is opt-in.
@@ -368,6 +383,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F24 Insert text into other apps
 - **Platforms:** macOS Yes · iOS Limited · Windows Yes · Linux Limited · Android Yes
+- A saved transcript and insertion into another app are separate outcomes. On desktop, report copy, failure or unverified delivery without marking the words as lost or paying to transcribe again.
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Insert at the captured target with the platform's native API; when the target can't be reached safely, leave the text on the clipboard rather than typing elsewhere, then restore the clipboard only if it is still ours.
@@ -453,6 +469,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F33 Configuration export/import and backup
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- Mac, Windows, Linux and Android can reopen the exported ZIP and report readable categories, version and verified or skipped recordings. Verification does not import anything. The iOS settings transfer is not this ZIP backup flow.
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Inspect an archive, stage it, then apply only valid categories; absent or damaged categories keep existing data. API keys travel only when the user explicitly includes them. Mac counts selected entries; iOS names incoming QR settings without displaying their values.
@@ -474,6 +491,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F35 Automation (CLI, MCP, App Intents)
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Limited
+- Query actual host capabilities. Use the capture ID to stop only that recording, request metadata without transcript text, or preview file routing without upload or History writes. These are distinct commands so older hosts cannot silently execute a less restrictive request. See [automation](automation.md).
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Off until the user enables it; the `speak` CLI and MCP talk to an app-owned Unix socket or named pipe and drive the normal dictation path. Mac discloses access to live text. Desktop checks file size before dispatch, describes file limits and capped deadlines, and orders tied History timestamps by ID on Windows and Linux. iOS uses App Intents and Shortcuts.
@@ -513,6 +531,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F39 Audio file import
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- Show available file information, selected destination and a duration-based estimate where pricing and duration are known. Unknown is not free. Cancel before upload. OpenRouter reads audio in bounded chunks; the final encoded request still occupies memory.
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Imported audio runs through the normal batch path and lands in History.
@@ -541,6 +560,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F42 Microphone selection
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- Report the initial observed microphone when the capture API exposes it. A preferred device is not proof of the route; later route changes may not be reflected. Do not persist endpoint IDs as recording evidence.
 - **Excluded:** none
 - **Gaps:** none
 - **How:** The chosen device applies when the next input session begins; otherwise the OS default is used. Label it as a preference, not the measured route (#852).
@@ -549,9 +569,10 @@ The flags live in `Project.swift`; release selection is in
 - **Nuances:** See [Windows microphone discovery](windows-microphone-discovery.md). iOS lists `AVAudioSession.availableInputs` (built-in, wired, Bluetooth, USB) and applies the choice with `setPreferredInput` after the recording session activates, waiting up to 500 ms for the route before capture starts. A missing choice falls back to the system route and the recording screen says so; keyboard readiness's held session is never re-routed. Android lists built-in, wired and USB inputs, plus Bluetooth headsets from Android 12 (their microphone needs `setCommunicationDevice`, cleared when the recording stops), and routes Cloud and Downloaded recordings with `AudioRecord.setPreferredDevice`. Android's device ids change on every connection, so the saved `preferredAudioInputUID` is built from type, address and product name. A missing choice records from the default, and Settings and the dictation screen say so. Android's on-device and speech service recognisers open the microphone themselves and use the system route.
 
 ### F43 Recording start/stop sounds
-- **Platforms:** macOS Yes · iOS No · Windows Yes · Linux Yes · Android Yes
+- **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- On iOS, wait for the start cue to finish before admitting microphone audio. Play Stop only after closing capture. The app keyboard session, Action Button and Shortcuts share the policy; hands-free detection stays silent. Use Play Start and Stop Sounds, Sound Profile and Volume or replace either cue on this device.
 - **Excluded:** none
-- **Gaps:** iOS #2000 (iOS plays no start/stop cues yet, bundled or custom).
+- **Gaps:** none
 - **How:** Play the chosen cue on start and stop only, never on intermediate events, cancel or failure. People can replace the start and/or stop sound with their own file, preview it and reset to the profile. `CustomRecordingSoundPolicy` (SpeakCore) owns the limits and the guidance shown beside the picker: at least 0.05 s, at most 2 s (under 1 s recommended; 1–2 s is accepted with a note), at most 1 MB, mono or stereo, in the formats each host's native player decodes reliably (Apple WAV/AIFF/CAF/M4A/MP3, Android WAV/OGG/MP3, Windows and Linux WAV). Import validates the file with the platform decoder (`AVAudioFile`/`AVAudioPlayer`, `MediaExtractor`, or `RecordingSoundWAVInspector` plus the native Media Foundation/GStreamer cue decoder) and shows a clear error instead of falling back. The file is copied into app storage as `<cue>--<uuid>--<name>` (`CustomRecordingSoundStore`; `filesDir/recording_sounds` on Android) and preloaded like the bundled sounds.
 - **Refs:** `Sources/SpeakCore/Recording/CustomRecordingSound.swift`, `Sources/SpeakCore/Recording/CustomRecordingSoundStore.swift`, `Sources/SpeakCore/Recording/Apple/RecordingSoundPlayer.swift`, `Sources/SpeakCore/Recording/Apple/CustomRecordingSoundImporter.swift`, `Sources/SpeakApp/Views/Settings/CustomRecordingSoundsSection.swift`, `Sources/SpeakDesktopHost/Recording/DesktopHostRecordingFeedback.swift`, `Sources/CWindowsSupport/WindowsConfiguration.cpp`, `Sources/CLinuxSupport/LinuxWindowConfiguration.c`, `android/app/src/main/java/com/justspeaktoit/android/dictation/RecordingSoundPlayer.kt`, `android/app/src/main/java/com/justspeaktoit/android/settings/CustomRecordingSounds.kt`
 - **Sunset:** none
@@ -568,6 +589,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F45 Recording audio housekeeping
 - **Platforms:** macOS Yes · iOS Yes · Windows Yes · Linux Yes · Android Yes
+- Only remove a verified local recording after confirmation. Retain History and shared audio references; do not delete an original import or another device’s file.
 - **Excluded:** none
 - **Gaps:** none
 - **How:** Keep recordings per the retention setting and delete temporary audio on finish or cancel. On Android, **Keep recordings in History** retains completed Cloud batch recordings for playback and retry. A separate setting controls cancelled recordings. Removing or pruning an entry deletes audio that no remaining entry uses.
@@ -614,6 +636,7 @@ The flags live in `Project.swift`; release selection is in
 
 ### F50 Keyboard / IME surface
 - **Platforms:** macOS N/A · iOS Yes · Windows N/A · Linux N/A · Android Yes
+- The iOS app-session keyboard reports where an interrupted result can be recovered. Never show the interrupted transcript in the receipt or insert it into a different field.
 - **Excluded:** macOS, Windows, Linux (OS: desktops insert directly via hotkeys, F01 and F24).
 - **Gaps:** none
 - On iOS, Stop during keyboard startup asks the user to try again. Only an accepted stop reports that the recording is finishing.
@@ -678,10 +701,11 @@ The flags live in `Project.swift`; release selection is in
 
 ### F56 Speaker labels for system audio and imported files
 - **Platforms:** macOS Partial · iOS Partial · Windows Partial · Linux Partial · Android Partial
+- On Android, request speaker turns for supported shared-file routes, including Rev.ai, Speechmatics, Gladia, xAI and Azure. This does not add live diarization, voice enrollment or automatic identification of the microphone user.
 - **Excluded:** none
 - Ignore blank turns when counting voices. Android recognises synced History using SpeakCore's exported speaker model IDs, independently of which models it can request. Swift and Kotlin share `Tests/Fixtures/speaker-turns/parity.json`.
 - Mac and iOS keep invalid drafts editable and explain the name rules. On all platforms, using another speaker's name (including **You**) requires confirming the merge. With only one label left, the transcript no longer offers speaker naming.
-- **Gaps:** macOS, iOS, Windows, Linux, Android #1994 (live diarization for AssemblyAI, ElevenLabs, Gladia and xAI streams, automatic "You" from a separate mic channel, provider speaker enrolment; on Android, imported files are labelled by Deepgram, AssemblyAI, ElevenLabs, Mistral, Soniox, Gemini and Modulate only).
+- **Gaps:** macOS, iOS, Windows, Linux, Android #1994 (live diarization for AssemblyAI, ElevenLabs, Gladia and xAI streams, automatic "You" from a separate mic channel, provider speaker enrolment).
 - **How:** When a recording includes system audio (`system` or `both`), or the user imports or shares an audio file, and **Label speakers in system audio and imported files** is on (default; Settings › Transcription › Speaker labels on Mac, and the Transcription group of Dictation preferences on Windows and Linux (`DesktopConfiguration.speakerLabelsField`, which fits now that both native editors hold 96 fields); always on for iOS and Android), the host sets `SpeakerDiarization.isRequested` around the batch transcription (`SpeakerDiarization.shouldRequest(for:importedFile:enabled:)`). Shared batch clients then ask for speaker turns (Deepgram `diarize`, AssemblyAI `speaker_labels`, ElevenLabs `diarize`, Speechmatics `diarization: speaker`, Gladia `diarization`, Mistral `diarize` with segment timestamps, xAI `diarize`, Azure Fast Transcription and MAI-Transcribe 2 and 2.5 `diarization` for recordings up to Azure's 240-minute diarization limit; Rev.ai and Gemini already diarize) and lay them out as `Speaker 1: …` lines with `SpeakerDiarization.labelledTranscript`, numbered by first appearance. One voice stays unlabelled. GPT-4o Transcribe Diarize, Soniox, Modulate and Modulate streaming label speakers on every request, as before. Imports are Mac History › Import and the Shortcuts Transcribe Audio File action, desktop Import audio (`DesktopRecordingStore.Record.importedFile`), the iOS Share extension inbox and Shortcuts action, and Android Share to Just Speak to It (`CloudService.transcribe(diarize:)` and the Kotlin `SpeakerTranscript` port). iOS and Android cannot capture system audio (F52), so there only imported files are labelled. Model pickers mark capable models **Speakers** (`SpeakerDiarization.supports`); the Mac dashboard System Audio menu, the Speaker labels card and the desktop status line warn when the selected model cannot diarize. Cleanup keeps the turns: the user message for a labelled transcript adds `TranscriptCleanupPolicy.speakerTurnsRule` (exported to Android as `speakerTurnsRule`), and `SpeakerTranscript.keepingTurns` restores dropped labels when cleanup returned one line per turn, or keeps the raw transcript when it merged or lost turns. In Mac, iOS and Android History, the Speakers section names each speaker or marks one as **You**; on Windows and Linux, History › **Name speakers…** (enabled for a speaker-labelled record) picks a speaker and saves a name or **This is me** (`JSTI_EVENT_HISTORY_RENAME_SPEAKER`, `DesktopHostController.renameSpeaker`, `DesktopRecordingStore.Record.renamingSpeaker`). The name replaces the label in the raw and polished transcripts (`SpeakerTranscript`, `ApplicationHistoryItem.renamingSpeaker`, `HistoryRecord.renamingSpeaker`), and the edited item is uploaded so the names sync. Naming offers names given in recent History (`SpeakerNameMemory.recentNames`, newest 200 entries, without `Speaker N` or **You**): a Recent menu on Mac, extra choices in the iOS chip menu, chips in the Android dialog, the editable Name list on Windows and one-click buttons on Linux (`jsti_window_set_history_speaker_names`). They come from the transcripts themselves, so they sync with History and need no store of their own.
 - **Refs:** `Sources/SpeakCore/Transcription/SpeakerDiarization.swift`, `Sources/SpeakCore/Transcription/SpeakerTranscript.swift`, `Sources/SpeakCore/TranscriptCleanupPolicy.swift`, `Sources/SpeakApp/Views/Settings/SpeakerLabelsSettingsCard.swift`, `Sources/SpeakApp/Views/HistoryItemSpeakersSection.swift`, `Sources/SpeakApp/Session/SessionCompletionPipeline.swift`, `Sources/SpeakApp/Session/ReprocessingCoordinator.swift`, `Sources/SpeakDesktopHost/Transcription/DesktopHostTranscription.swift`, `Sources/SpeakiOS/Views/HistorySpeakersMenu.swift`, `Sources/SpeakDesktopHost/History/DesktopHostSpeakers.swift`, `Sources/CWindowsSupport/WindowsHistorySpeakers.cpp`, `Sources/CLinuxSupport/LinuxWindowHistoryPage.c`, `android/app/src/main/java/com/justspeaktoit/android/cloud/SpeakerTranscript.kt`, `android/app/src/main/java/com/justspeaktoit/android/ui/HistorySpeakers.kt`
 - **Sunset:** none
@@ -699,6 +723,10 @@ The flags live in `Project.swift`; release selection is in
 ## Companion surfaces
 
 ### W01 watchOS companion
+The queue shows the number, size and age of waiting recordings and flags low space.
+Recovery distinguishes a transfer problem from a delivered recording that needs
+attention on the phone. Retry must not duplicate a pending transfer or History row.
+
 Starts and stops capture on the watch, queues recordings for transfer to the
 iPhone and shows state in a complication. Gated by `TUIST_WATCH_APP` (Alpha
 only) until the owner approves it for Stable. Refs:

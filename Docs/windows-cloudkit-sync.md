@@ -371,7 +371,7 @@ Kotlin in `android/app/src/main/java/com/justspeaktoit/android/sync/`:
 
 | Capability | Status |
 |---|---|
-| Change notifications | Not available to web clients for these subscriptions; Windows polls every five minutes and after each saved transcript. |
+| Change notifications | Web clients poll every five minutes. After three unchanged passes Windows and Linux poll every 15 minutes (six polls rather than twelve in the first idle hour). Activating the window while backed off, saving locally or choosing Sync now starts a pass immediately and restores the usual cadence. |
 | Expired cursor | No documented error code identifies an expired `syncToken`; it surfaces as a sync error. |
 | Loopback callback | Resolved (#1815): CloudKit Console refuses `http://` callbacks, so the token's callback is `https://justspeaktoit.com/cloudkit-sign-in`, which forwards the token to `http://127.0.0.1:47823/cloudkit-sign-in`. Sign-in therefore needs justspeaktoit.com to be up. See [Sign-in callback](#sign-in-callback). |
 | Callback binding | Apple echoes no per-attempt value, so the callback is taken only from this user's processes as a top-level navigation; a web page that races Apple's redirect with a suppressed referrer is not refused. See [Sign-in callback](#sign-in-callback). |

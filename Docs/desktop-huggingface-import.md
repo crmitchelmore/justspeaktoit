@@ -16,7 +16,10 @@ models and their existing identifiers/defaults are unchanged.
 3. Choose **Download** for that row. Download uses the existing private,
    resumable installer, checks the entire SHA-256 and GGML header, then atomically
    installs weights with a receipt. **Cancel download** retains partial bytes;
-   **Resume download** continues the same immutable artifact.
+   **Resume download** continues the same immutable artifact. A paused row
+   shows retained bytes and age since the last write. **Discard partial only**
+   deletes that pinned download's progress, not installed files or the saved
+   reference. The next download starts from zero.
 4. Choose **Source: Local**, then **Batch**, and select the imported model.
    Installed weights and the bundled whisper.cpp runtime are both required.
    There is no provider key or remote fallback. Recorded/file-import/retry audio
@@ -33,6 +36,9 @@ receipt, not its saved reference or History. A model held by a recording or
 recognition cannot be removed until that use ends. The reference remains listed
 for later redownload and retains its friendly name. Up to 64 distinct imported
 content identities are retained; this slice has no forget-reference control.
+Installed model details identify saved batch, streaming and profile references.
+Choose replacements before removing their weights. The byte count describes
+the verified model file, not a prediction of free space after filesystem sharing.
 
 ## Supported artifacts and trust boundary
 

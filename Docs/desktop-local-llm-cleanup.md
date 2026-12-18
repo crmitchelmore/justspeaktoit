@@ -23,9 +23,14 @@ settings object still owns selection, instructions, output language and temperat
 
 Download/resume/removal reuse the shared installer, digest providers, receipts and
 ownership mechanism. Weights with the same digest share a single `model.gguf`
-and lease, even when imported through different public references. Removing weights
+and lease, even when imported through different public references. Paused rows show
+retained bytes and age since the last write. **Discard partial only** clears the
+shared digest's download progress, not installed weights or references. Removing weights
 retains references, selection and friendly History names. Model integrity is
 checked again against an immutable snapshot before each native execution.
+Before removal the model details identify cleanup and profile choices across
+all references sharing that digest. The byte count is for one copy of the model
+data, not a guarantee of the increase in free disk space.
 
 The configured instruction is passed as the SYSTEM role. Transcript data is
 passed separately as the shared cleanup policy's USER message. Output-language

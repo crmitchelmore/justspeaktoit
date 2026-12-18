@@ -58,6 +58,29 @@ grants must be obtained on the destination Mac. Permissions to share data with
 AI providers stay on each device. After importing settings or API keys, the
 destination may ask again before sending data to a provider.
 
+## Check the saved ZIP
+
+After a successful export, choose **Verify saved backup** on Mac, **Verify**
+on Linux or Android, or **Yes** at the Windows **Verify saved backup?** prompt.
+This optional check reopens the file at its saved location, not the exporter's
+working copy. Leave the drive connected or the document provider available.
+Reading and staging the recordings a second time can take time and free space.
+
+The report shows the ZIP format version this app could read, the number of
+items read in each declared category, how many recordings passed both ZIP
+CRC and SHA-256 checks and how many recording entries were skipped. Android
+also flags missing or unreadable `android-settings.json` in its own export.
+A missing category file is unreadable, not empty.
+Skipped items or unreadable categories mean the read was incomplete. If the
+file cannot be reopened or the check reports damage, keep your original data
+and make another backup before relying on it.
+
+Verification displays counts, not record values. It does not prepare or apply
+an import, compare against local History, change the ZIP or replace a recovery
+backup. A readable archive does not guarantee a successful restore on another
+device: supported settings, audio formats, storage and permissions can differ.
+Use the destination's import preview to see what it can restore.
+
 ## Import preview and conflicts
 
 Choose an export ZIP, then independently select **Skip**, **Merge**, or **Replace**

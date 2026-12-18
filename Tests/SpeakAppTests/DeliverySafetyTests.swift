@@ -1,3 +1,4 @@
+import SpeakCore
 import XCTest
 
 @testable import SpeakApp
@@ -6,6 +7,14 @@ import XCTest
 /// redirected-delivery safety and app-name-free History text.
 @MainActor
 final class DeliverySafetyTests: XCTestCase {
+  func testClipboardFallbackIsNotConfirmedInsertionAndFailedWriteIsNotCopied() {
+    let copy = TextOutputResult(method: .clipboard, error: TextOutputError.pasteShortcutUnavailable)
+    XCTAssertEqual(copy.deliveryEvidence, .copied)
+    let failure = TextOutputResult(method: .none, error: TextOutputError.clipboardWriteFailed)
+    XCTAssertEqual(failure.deliveryEvidence, .failed)
+    XCTAssertNil(TextOutputResult(method: .none, error: nil).deliveryEvidence)
+  }
+
   private func configuration(
     appSwitch: AppSettings.AppSwitchDelivery = .originalApp,
     method: AppSettings.TextOutputMethod = .smart,

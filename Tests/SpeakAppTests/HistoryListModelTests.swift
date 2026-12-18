@@ -6,6 +6,27 @@ import XCTest
 
 @MainActor
 final class HistoryListModelTests: XCTestCase {
+  func testRecordingOnly_rechecksMissingAudioAndKeepsSearch() async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).wav")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try XCTUnwrap(PCMWaveWriter.wavData(pcm: Data(repeating: 0, count: 320), sampleRate: 16_000)).write(to: url)
+    var local = self.makeItem(text: "Local")
+    local.audioFileURL = url
+    let list = HistoryListModel()
+    list.show([local, self.makeItem(text: "Other")])
+    list.recordingOnly = true
+    await list.waitForRecordingScan()
+    XCTAssertEqual(list.filteredItems.map(\.id), [local.id])
+    list.searchText = "Other"
+    XCTAssertTrue(list.filteredItems.isEmpty)
+    list.clearFilters()
+    try FileManager.default.removeItem(at: url)
+    list.recordingOnly = true
+    await list.waitForRecordingScan()
+    XCTAssertTrue(list.filteredItems.isEmpty)
+    XCTAssertEqual(list.recordingState(local), .unavailable)
+  }
+
   func testShow_listsEveryModelOnceAndKeepsFilters() {
     let list = HistoryListModel()
     list.searchText = " ALPHA "

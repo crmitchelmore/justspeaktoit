@@ -69,7 +69,13 @@ extension MainManager {
           self?.activeSession.map { $0.trigger != .handsFree && !$0.captureSource.includesSystemAudio } ?? false
         },
         updateAudioLevel: { [hudManager] in hudManager.updateAudioLevel($0) },
-        markAudioLive: { [hudManager] in _ = hudManager.markAudioLive() },
+        markAudioLive: { [weak self] in
+          guard let self else { return }
+          _ = self.hudManager.markAudioLive()
+          if self.activeSession?.captureSource.includesSystemAudio == false {
+            self.captureHealth.observeInput(deviceID: self.transcriptionManager.liveController.renderedInputDevice)
+          }
+        },
         playCue: { [weak self] session in
           guard let self else { return }
           self.startPipeline.playStartCue(for: session, isRecording: self.state == .recording)

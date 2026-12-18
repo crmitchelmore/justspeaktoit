@@ -41,9 +41,10 @@ struct ProfilesSettingsContent: View {
               .foregroundStyle(.secondary)
               .padding(.vertical, 8)
           } else {
+            let warnings = ProfileResolver(profiles: store.profiles).matcherWarnings(for: .bundleID)
             VStack(spacing: 8) {
               ForEach(store.profiles) { profile in
-                profileRow(profile)
+                profileRow(profile, warnings: warnings[profile.id] ?? [])
               }
             }
           }
@@ -71,7 +72,7 @@ struct ProfilesSettingsContent: View {
     }
   }
 
-  private func profileRow(_ profile: DictationProfile) -> some View {
+  private func profileRow(_ profile: DictationProfile, warnings: [String]) -> some View {
     HStack(alignment: .center, spacing: 12) {
       VStack(alignment: .leading, spacing: 2) {
         Text(profile.name)
@@ -80,8 +81,22 @@ struct ProfilesSettingsContent: View {
           .font(.caption)
           .foregroundStyle(.secondary)
           .lineLimit(1)
+        if !warnings.isEmpty {
+          Text(warnings.joined(separator: "\n"))
+            .font(.caption)
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
       Spacer()
+      if !warnings.isEmpty {
+        Button("Move up") {
+          guard let index = store.profiles.firstIndex(where: { $0.id == profile.id }), index > 0 else { return }
+          store.profiles.swapAt(index, index - 1)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityLabel("Move \(profile.name) up one position")
+        .accessibilityIdentifier("profileMoveUp-\(profile.id)")
+      }
       Button("Edit") {
         editingProfile = profile
       }

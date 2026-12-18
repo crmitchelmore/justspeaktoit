@@ -15,9 +15,11 @@ package func localCleanupState(_ row: DesktopLocalLLMStore.Row) -> Int32 {
 package func localCleanupDetail(_ row: DesktopLocalLLMStore.Row) -> String {
     let state: String
     switch localCleanupState(row) {
-    case 1: state = "Download paused; Resume keeps the verified revision"
+    case 1: state = "Download paused · " + (row.partialDescription ?? "Resume keeps the pinned revision")
     case 2: state = "Downloading"
-    case 3: state = "Downloaded; runtime compatibility checked on use"
+    case 3:
+        let warning = row.removalDescription.map { $0 + " " } ?? ""
+        state = warning + "Downloaded; runtime compatibility checked on use"
     case 4: state = "In use; removal is unavailable"
     case 5: state = "Removing"
     default: state = row.metadata == nil ? "Resolve immutable metadata, then download" : "Not downloaded"

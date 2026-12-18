@@ -132,7 +132,7 @@ struct HistoryView: View {
   private var historyRows: some View {
     LazyVStack(spacing: density.sectionSpacing) {
       ForEach(list.displayedItems) { item in
-        HistoryListRow(item: item) { issueReportItem = $0 }
+        HistoryListRow(item: item, recording: list.recordingState(item)) { issueReportItem = $0 }
           .id(item.id)
       }
       if list.hasMore {

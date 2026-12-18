@@ -15,6 +15,7 @@ final class SherpaOnnxLiveController: NSObject, LiveTranscriptionController {
   private let audioDeviceManager: AudioInputDeviceManager
   private let runtimeManager: SherpaOnnxRuntimeManager
   private var audioEngine = AVAudioEngine()
+  var runningInput: AVAudioEngine { audioEngine }
   private let audioProcessor = SherpaOnnxAudioProcessor()
   private let targetSampleRate: Double = 16000
   private let logger = SpeakLogger.logger(category: "SherpaOnnxLiveController")

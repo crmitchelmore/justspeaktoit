@@ -51,7 +51,9 @@ int32_t jsti_window_set_history(const JSTIHistoryRow *rows, size_t count, const 
 /* Complete retained IDs, including filtered-out rows. Copied for Clear confirmation. */
 int32_t jsti_window_set_history_management(const char *identifiers);
 int32_t jsti_window_confirm_audio_cleanup(const char *token, size_t count);
+int32_t jsti_window_confirm_audio_import(const char *token, const char *message);
 int32_t jsti_window_show_migration_report(const char *text);
+int32_t jsti_window_offer_migration_verification(const char *path);
 /* Owned, modal preview; Replace requires a second affirmative response.
  * Both stages default to Cancel. Called from the Host's ordered publication path. */
 int32_t jsti_window_confirm_migration_restore(const char *token, const char *text, int32_t offers_replace);

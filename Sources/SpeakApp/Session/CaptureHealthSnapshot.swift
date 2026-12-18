@@ -18,6 +18,18 @@ struct CaptureHealthSnapshot: Equatable {
     var inputDeviceName: String
     var providerLabel: String
     var latencyTier: LatencyTier
+    var initialInput: ObservedMicrophone?
+
+    var inputLabel: String {
+        if noInputDevicesAvailable { return "No microphone connected" }
+        return initialInput?.caption ?? "Preferred: \(inputDeviceName)"
+    }
+
+    var inputHelp: String {
+        if noInputDevicesAvailable { return "No microphone connected. Connect a microphone to record." }
+        return initialInput?.caption
+            ?? "Preferred microphone: \(inputDeviceName). Changes apply to new recording sessions."
+    }
 
     static let empty = CaptureHealthSnapshot(
         microphonePermission: .notDetermined,

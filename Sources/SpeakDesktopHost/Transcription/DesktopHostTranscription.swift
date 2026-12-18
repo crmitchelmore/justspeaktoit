@@ -123,6 +123,8 @@ extension DesktopHostController {
     ) -> DesktopRecordingStore.Record {
         var record = original
         record.result = result
+        record.localDelivery = nil
+        record.openingAudioDrops = nil
         record.failure = nil
         record.processedText = nil
         record.correctedText = nil
@@ -153,6 +155,7 @@ extension DesktopHostController {
             start = beginOutput(transcript, output: output, recordID: record.id)
             if let started = start.status { status = started }
         }
+        if record.openingAudioDrops != nil { status = "\(OpeningAudioLoss.warning) \(status)" }
         presentHUD(record, status: status, output: start)
         if selectedHistoryID == record.id {
             Platform.recordingState(0)

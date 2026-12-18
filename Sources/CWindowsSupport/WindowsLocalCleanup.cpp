@@ -49,6 +49,7 @@ void selected(HWND window, Dialog &dialog) {
     SetDlgItemTextW(window, detailID, row ? row->detail.c_str() : L"Select a recommended or imported GGUF model.");
     EnableWindow(GetDlgItem(window, downloadID), row && (row->state == 0 || row->state == 1));
     SetDlgItemTextW(window, downloadID, row && row->state == 1 ? L"&Resume download" : L"&Download");
+    SetDlgItemTextW(window, removeID, row && row->state == 1 ? L"Discard partial &only" : L"&Remove weights");
     EnableWindow(GetDlgItem(window, removeID), row && (row->state == 1 || row->state == 3));
 }
 
@@ -114,6 +115,11 @@ void act(HWND window, Dialog &dialog, int action) {
     }
     if (dialog.selected < 0 || static_cast<size_t>(dialog.selected) >= dialog.config.rows.size()) return;
     const Row row = dialog.config.rows[static_cast<size_t>(dialog.selected)];
+    if (action == 2 && row.state == 1) {
+        if (MessageBoxW(window, L"Discard the partial download? The next download starts over.",
+                        L"Discard partial only", MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES) return;
+        action = 5;
+    }
     if (action == 2 && MessageBoxW(window,
         (L"Remove downloaded weights for " + row.name + L"? The reference, selection and History are retained.").c_str(),
         L"Remove local cleanup model", MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES) return;

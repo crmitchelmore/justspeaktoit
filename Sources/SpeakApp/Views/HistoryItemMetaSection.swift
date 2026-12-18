@@ -6,11 +6,22 @@ import SwiftUI
 struct HistoryItemMetaSection: View {
   @Environment(\.appVisualDensity) private var density
   let item: HistoryItem
+  var recording: HistoryRecordingState = .checking
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       Text("Session Details")
         .font(.subheadline.bold())
+
+      if item.openingAudioDrops != nil {
+        let retry = recording == .available ? " \(OpeningAudioLoss.retry)" : ""
+        Text(OpeningAudioLoss.warning + retry)
+          .accessibilityIdentifier("historyOpeningAudioWarning-\(item.id)")
+      }
+      if let evidence = item.localDelivery {
+        Text(evidence.caption)
+          .accessibilityIdentifier("historyDeliveryEvidence-\(item.id)")
+      }
 
       LazyVGrid(columns: metaColumns, alignment: .leading, spacing: 12) {
         metaTile(icon: "bolt.horizontal.circle", title: "Trigger") {

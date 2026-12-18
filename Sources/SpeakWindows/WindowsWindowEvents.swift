@@ -3,6 +3,7 @@ import CWindowsSupport
 import CWindowsSelfTest
 import SpeakDesktop
 import SpeakDesktopHost
+import SpeakDesktopNativeBindings
 import SpeakWindowsPlatform
 
 /// The window's event numbers, decoded once: events shared with Linux,
@@ -93,18 +94,33 @@ private func recordingWindowEvent(
             event: holder.recordingEvent(modelIndex: index, executablePath: captured?.executablePath),
             modelIndex: index, deviceID: value
         )
+    case .saveCredential: saveKeyEvent(value, index: index, holder: holder)
+    case .selectModel: holder.enqueueSettings { await controller.selectModel(index) }
+    case .selectMicrophone: holder.enqueueSettings { await controller.selectMicrophone(value) }
+    case .cancel: windowsCancelOperation(value, holder: holder)
+    case .userAbsent: Task { await controller.handsFreeUserAbsent(value) }
+    default: return windowsLifecycleEvent(event, value: value, index: index, holder: holder)
+    }
+    return true
+}
+
+private func windowsLifecycleEvent(
+    _ event: DesktopNativeWindowEvent, value: String, index: Int, holder: WindowsEventContext
+) -> Bool {
+    let controller = holder.controller
+    switch event {
     case .importAudio:
         let pendingSettings = holder.currentSettingsTask
         Task {
             await pendingSettings?.value
-            await controller.importAudio(path: value, modelIndex: index)
+            await controller.reviewAudio(
+                path: value, modelIndex: index, inspect: DesktopNativeAudioImport.inspect,
+                present: DesktopNativeAudioImport.present
+            )
         }
-    case .saveCredential: saveKeyEvent(value, index: index, holder: holder)
-    case .selectModel: holder.enqueueSettings { await controller.selectModel(index) }
+    case .audioImportResponse: Task { await controller.answerAudioImport(value, confirm: index == 1) }
     case .ready: ready(holder)
-    case .selectMicrophone: holder.enqueueSettings { await controller.selectMicrophone(value) }
-    case .cancel: windowsCancelOperation(value, holder: holder)
-    case .userAbsent: Task { await controller.handsFreeUserAbsent(value) }
+    case .windowActivated: holder.cloudSync?.windowActivated()
     case .refreshModels: Task { await controller.refreshModels(force: true) }
     default: return false
     }

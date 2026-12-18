@@ -6,6 +6,30 @@ import SpeakSync
 import SpeakTestSupport
 import XCTest
 
+final class DesktopCloudSyncPreviewTests: DesktopCloudSyncTestCase {
+    func testResumePreviewIsReadOnlyAndScopedToTheLastAccount() async throws {
+        let (service, state) = try await signedInService()
+        let local = try await localRecording(text: "private")
+        let before = await state.current
+        let requestCount = server.requestLog.count
+        let initial = try await service.historyPreview()
+        XCTAssertEqual(initial, HistorySyncPreview(dates: [local.createdAt], deletions: 0))
+        let after = await state.current
+        XCTAssertEqual(before, after)
+        XCTAssertEqual(requestCount, server.requestLog.count)
+        let sent = await service.sync()
+        XCTAssertFalse(sent.unchangedPass)
+        let synced = try await service.historyPreview()
+        XCTAssertEqual(synced.uploads, 0)
+        try await service.deleteHistory(id: local.id, deleteAudio: false)
+        let deleted = try await service.historyPreview()
+        XCTAssertEqual(deleted.deletions, 1)
+        try await state.bindAccount(recordName: "other")
+        let other = try await service.historyPreview()
+        XCTAssertEqual(other.deletions, 0)
+    }
+}
+
 final class DesktopCloudSyncHistoryTests: DesktopCloudSyncTestCase {
     // MARK: - Configuration
 

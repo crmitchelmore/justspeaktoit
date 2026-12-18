@@ -22,6 +22,7 @@ static struct {
 
 typedef struct Removal {
     char *identifier;
+    gint32 action;
     JSTILocalCleanupCallback callback;
     void *context;
 } Removal;
@@ -37,7 +38,7 @@ static void remove_confirmed(GObject *source, GAsyncResult *result, gpointer poi
         }
         g_error_free(error);
     } else if (selected == 1 && removal->callback == cleanup.callback && removal->context == cleanup.context) {
-        removal->callback(2, removal->identifier, "", "", removal->context);
+        removal->callback(removal->action, removal->identifier, "", "", removal->context);
     }
     g_free(removal->identifier);
     g_free(removal);
@@ -50,13 +51,16 @@ static void action(GtkButton *button, gpointer data) {
         jsti_window_update("Local cleanup controls are not connected.", NULL, -1); return;
     }
     if (kind == 2) {
-        GtkAlertDialog *dialog = gtk_alert_dialog_new("Remove these downloaded GGUF weights?");
+        const gboolean partial = g_object_get_data(G_OBJECT(button), "cleanup-partial") != NULL;
+        GtkAlertDialog *dialog = gtk_alert_dialog_new("%s", partial
+            ? "Discard the partial download? The next download starts over." : "Remove these downloaded GGUF weights?");
         gtk_alert_dialog_set_detail(dialog, "The model reference, selection and History are retained.");
-        const char *buttons[] = {"Cancel", "Remove weights", NULL};
+        const char *buttons[] = {"Cancel", partial ? "Discard partial only" : "Remove weights", NULL};
         gtk_alert_dialog_set_buttons(dialog, buttons);
         gtk_alert_dialog_set_cancel_button(dialog, 0);
         gtk_alert_dialog_set_default_button(dialog, 0);
         Removal *removal = g_new0(Removal, 1);
+        removal->action = partial ? 5 : 2;
         removal->identifier = g_strdup(identifier);
         removal->callback = cleanup.callback;
         removal->context = cleanup.context;
@@ -137,6 +141,8 @@ static void apply(gpointer pointer) {
             g_object_set_data_full(G_OBJECT(buttons[j]), "cleanup-id", g_strdup(g_ptr_array_index(update->ids, i)), g_free);
         }
         gtk_button_set_label(row->download, state == 1 ? "Resume download" : "Download");
+        gtk_button_set_label(row->remove, state == 1 ? "Discard partial only" : "Remove");
+        g_object_set_data(G_OBJECT(row->remove), "cleanup-partial", GINT_TO_POINTER(state == 1));
         gtk_widget_set_visible(GTK_WIDGET(row->download), state == 0 || state == 1);
         gtk_widget_set_visible(GTK_WIDGET(row->cancel), state == 2);
         gtk_widget_set_visible(GTK_WIDGET(row->remove), state == 1 || state == 3);

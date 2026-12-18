@@ -69,14 +69,14 @@ final class DesktopLiveSessionTests: XCTestCase {
         XCTAssertEqual(session.snapshot(), snapshot)
     }
 
-    func testUnprojectedEmptyInterimRetainsLegacyConfirmedText() {
+    func testUnprojectedEmptyInterimRetainsVisibleDraft() {
         let client = DesktopLiveTestClient()
         let session = DesktopLiveSession(client: client)
         session.start()
         client.emit("Confirmed.", final: true)
         client.emit("Draft", final: false)
         client.emit("", final: false)
-        XCTAssertEqual(session.snapshot().text, "Confirmed.")
+        XCTAssertEqual(session.snapshot().text, "Confirmed. Draft")
     }
 
     func testFinishReplacesWithWholeTranscriptAndRejectsLaterAudioAndCallbacks() async {

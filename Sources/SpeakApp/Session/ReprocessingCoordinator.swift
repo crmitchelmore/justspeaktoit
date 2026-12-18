@@ -257,6 +257,7 @@ final class ReprocessingCoordinator {
     let deliveryTarget = outputResult.redirectedTarget ?? session.outputTarget
     let deliveryRemedy = MainManager.remedy(forDelivery: outputResult, settings: settings)
     session.outputMethod = outputResult.method
+    session.localDelivery = outputResult.deliveryEvidence
     session.outputDelivered = Date()
 
     if let error = outputResult.error {
@@ -285,7 +286,7 @@ final class ReprocessingCoordinator {
       ),
       on: session
     )
-    session.events.append(HistoryEvent(kind: .outputDelivered, description: "Retry output delivered successfully"))
+    session.events.append(HistoryEvent(kind: .outputDelivered, description: session.localDelivery?.caption ?? "Retry"))
     session.destination = appName
     let historyItem = session.buildHistoryItem(finalText: finalText)
     await history.append(historyItem)

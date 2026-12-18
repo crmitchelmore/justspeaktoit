@@ -145,6 +145,7 @@ bool createControls(HWND window) {
         add(L"BUTTON", L"Create issue with details...", BS_PUSHBUTTON | BS_MULTILINE | WS_TABSTOP, issueReportID) &&
         add(L"BUTTON", L"Name speakers...", BS_PUSHBUTTON | WS_TABSTOP, historySpeakersID) &&
         add(L"BUTTON", L"Delete...", BS_PUSHBUTTON | WS_TABSTOP, historyDeleteID) &&
+        add(L"BUTTON", L"More...", BS_PUSHBUTTON | WS_TABSTOP, historyReviewID) &&
         add(L"BUTTON", L"Clear history...", BS_PUSHBUTTON | WS_TABSTOP, historyClearID) &&
         add(L"STATIC", L"&History", 0, 93) &&
         add(L"LISTBOX", L"", LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | WS_VSCROLL | WS_TABSTOP,
@@ -346,6 +347,7 @@ void applyInsights(HWND window) {
 
 void applyUpdate(HWND window) {
     std::wstring status, transcript, migrationReport;
+    std::string verificationPath;
     bool microphonesChanged;
     std::vector<MicrophoneRow> microphones;
     std::wstring microphoneError;
@@ -366,6 +368,7 @@ void applyUpdate(HWND window) {
         status.swap(dashboard.status); transcript.swap(dashboard.transcript);
         statusChanged = dashboard.statusChanged; transcriptChanged = dashboard.transcriptChanged;
         migrationReport = takeMigrationReport();
+        verificationPath = takeMigrationVerificationPath();
         HistoryUpdate staged = takeHistoryUpdate();
         presentationChanged = staged.presentationChanged;
         if (presentationChanged) presentation = std::move(staged.presentation);
@@ -534,6 +537,14 @@ void applyUpdate(HWND window) {
     applyCleanupPreview(window);
     if (!migrationReport.empty() && IsWindow(window)) {
         MessageBoxW(window, migrationReport.c_str(), L"Backup inspection (read only)", MB_OK | MB_ICONINFORMATION);
+    }
+    if (!verificationPath.empty() && IsWindow(window)) {
+        const int answer = MessageBoxW(window,
+            L"Reopen the saved ZIP and check its contents without importing anything? Large backups can take a while.",
+            L"Verify saved backup?", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+        if (answer == IDYES && IsWindow(window) && state.window == window && state.callback) {
+            state.callback(JSTI_EVENT_MIGRATION_INSPECT, verificationPath.c_str(), 1, state.context);
+        }
     }
 }
 

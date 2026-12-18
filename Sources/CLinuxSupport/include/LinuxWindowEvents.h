@@ -68,12 +68,14 @@ enum {
     JSTI_EVENT_ISSUE_REPORT_CLOSE = 155,
     JSTI_EVENT_HISTORY_LOAD_MORE = 156, /* the History page scrolled to its end; no text */
     JSTI_EVENT_HISTORY_RENAME_SPEAKER = 157, /* text: History UUID, label and name, newline-separated */
+    JSTI_EVENT_HISTORY_REVIEW = 158, /* UUID; -2 delete audio, -1 next change, >=0 copy model slot */
     JSTI_EVENT_PROFILES = 140,
     /* Cloud sharing consent (CloudSharing.h): RESPONSE's text is the question's token and
      * index 1 allows, 0 is not now; WITHDRAW's text is the provider identifier. */
     JSTI_EVENT_CLOUD_CONSENT_RESPONSE = 190,
     JSTI_EVENT_CLOUD_SHARING_WITHDRAW = 191,
-    JSTI_EVENT_STOP_BACKGROUND_RECORDING = 192
+    JSTI_EVENT_STOP_BACKGROUND_RECORDING = 192,
+    JSTI_EVENT_AUDIO_IMPORT_RESPONSE = 196
 };
 
 /* Read aloud, Appearance, Launch at login, automation and the recordings
@@ -94,6 +96,7 @@ enum {
      * Must stay distinct from every shared event (98 is Migration restore). */
     JSTI_EVENT_RECORDINGS_LOCATION = 48,
     JSTI_EVENT_USER_ABSENT = 131, /* Outside comparison events 100-109 and 120-129. */
+    JSTI_EVENT_WINDOW_ACTIVATED = 132,
     /* Settings search in the sidebar. text: the query as typed, reported as it
      * changes (debounced by GtkSearchEntry) and as "" when the empty entry is
      * focused, which asks for recent destinations. */

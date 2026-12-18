@@ -37,6 +37,35 @@ enum MigrationArchive {
         }
     }
 
+    /// Use the import reader, but release staged files before returning even a partial report.
+    static func verify(_ source: URL) throws -> String {
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        let snapshot = try read(source)
+        if let directory = snapshot.directory {
+            try FileManager.default.removeItem(at: directory)
+        }
+        var lines = ["Compatible ZIP format: version \(snapshot.manifest.version)."]
+        for category in snapshot.manifest.categories {
+            let count = snapshot.records[category].map { "\($0.count) read" } ?? "could not be read"
+            lines.append("\(category.title): \(count)")
+        }
+        if snapshot.manifest.categories.isEmpty {
+            lines.append("No categories declared.")
+        }
+        if snapshot.manifest.categories.contains(.recordings), snapshot.records[.recordings] == nil {
+            lines.append("Audio checksums unavailable.")
+        } else {
+            let skipped = snapshot.notices.lazy.filter { $0.hasPrefix(MigrationCategory.recordings.title + ",") }.count
+            lines.append("Audio checksums matched: \(snapshot.files.count). Recording entries skipped: \(skipped).")
+        }
+        if !snapshot.notices.isEmpty {
+            lines.append("Incomplete read: \(snapshot.notices.count) categories or items could not be verified.")
+        }
+        lines.append("Nothing was imported. Readability does not guarantee a restore on another device.")
+        return lines.joined(separator: "\n")
+    }
+
     static func read(_ source: URL) throws -> MigrationSnapshot {
         let archive = try Archive(url: source, accessMode: .read)
         try preflight(archive)

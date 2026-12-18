@@ -5,6 +5,7 @@ import SpeakCore
 public struct DesktopHistoryFilter: Codable, Equatable, Sendable {
     public var models: Set<String>
     public var errorsOnly: Bool
+    package var recordingOnly: Bool?
     public var fromDay: String
     public var throughDay: String
 

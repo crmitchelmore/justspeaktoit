@@ -9,6 +9,12 @@ package protocol DesktopRecordingCapture: AnyObject {
     func start() throws
     func stop() throws
     func destroy()
+    /// Copy identity on the owning actor. Only the name lookup may outlive capture.
+    func inputLookup() -> (@Sendable () -> (id: String, name: String?))?
+}
+
+extension DesktopRecordingCapture {
+    package func inputLookup() -> (@Sendable () -> (id: String, name: String?))? { nil }
 }
 
 /// Batch transcription input for one saved recording.
@@ -176,13 +182,14 @@ package final class DesktopCaptureContext: @unchecked Sendable {
     private var receivedSeconds = 0.0
     private let sampleRate: Int
     private let onSilence: (@Sendable () -> Void)?
+    private var onFirstInput: (@Sendable () -> Void)?
     private let onPCM: (@Sendable (UnsafePointer<Int16>, Int) -> Void)?
 
     package init(
         file: PCMRecordingFile, live: DesktopLiveSession? = nil, comparison: DesktopComparisonLive? = nil,
         sampleRate: Int = PCMRecordingFile.sampleRate,
         silence: DictationSilenceMonitor? = nil, onSilence: (@Sendable () -> Void)? = nil,
-        onFailure: @escaping @Sendable (String) -> Void
+        onFirstInput: (@Sendable () -> Void)? = nil, onFailure: @escaping @Sendable (String) -> Void
     ) {
         self.file = file
         self.live = live
@@ -191,6 +198,7 @@ package final class DesktopCaptureContext: @unchecked Sendable {
         self.sampleRate = sampleRate
         self.silence = silence
         self.onSilence = onSilence
+        self.onFirstInput = onFirstInput
         self.onPCM = nil
     }
 
@@ -225,12 +233,15 @@ package final class DesktopCaptureContext: @unchecked Sendable {
             try file?.append(data)
             live?.sendAudio(data)
             comparison?.sendAudio(data)
-            let shouldStop = lock.withLock { () -> Bool in
-                guard silence != nil, !failed else { return false }
+            let (first, shouldStop) = lock.withLock { () -> ((@Sendable () -> Void)?, Bool) in
+                let first = onFirstInput
+                onFirstInput = nil
+                guard silence != nil, !failed else { return (first, false) }
                 receivedSeconds += Double(count) / Double(sampleRate)
                 let level = DictationSilencePolicy.normalizedLevel(UnsafeBufferPointer(start: samples, count: count))
-                return silence?.observe(level: level, atSeconds: receivedSeconds) == true
+                return (first, silence?.observe(level: level, atSeconds: receivedSeconds) == true)
             }
+            first?()
             if shouldStop { onSilence?() }
         } catch {
             fail(error.localizedDescription)

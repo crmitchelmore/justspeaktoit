@@ -106,6 +106,7 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
     /// Fingerprints of the content handed to the transport, by record.
     private var offered: [UUID: String] = [:]
     private var passAccount: String?
+    private(set) var deletionRevision: UInt64 = 0
     private var unreported: [DesktopHistorySyncChange] = []
     /// Remote changes received since the last commit that could not be saved.
     private var unapplied = 0
@@ -141,6 +142,24 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
             }
             state.pendingHistorySignIn = Date()
         }
+    }
+
+    func resumePreview() async throws -> HistorySyncPreview {
+        var snapshot = await state.current
+        let all = try await records.readableRecords()
+        var deletions = 0
+        if let account = snapshot.boundAccount {
+            deletions = await records.pendingCloudDeletions(account: account).count
+        }
+        let dates = all.compactMap { record -> Date? in
+            guard DesktopHistorySyncProjection.isSyncable(record),
+                  snapshot.claimHistory(record.id, createdAt: record.createdAt) else { return nil }
+            let previous = snapshot.history[record.id]
+            guard previous?.deletedElsewhere != true else { return nil }
+            let entry = DesktopHistorySyncProjection.entry(for: record, updatedAt: record.createdAt, origin: origin)
+            return previous?.acknowledged == DesktopHistorySyncProjection.fingerprint(entry) ? nil : record.createdAt
+        }
+        return HistorySyncPreview(dates: dates, deletions: deletions)
     }
 
     public func pendingEntries() async throws -> [SyncableHistoryEntry] {
@@ -352,6 +371,7 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
             // Requests take the client's gate themselves; never send one while
             // holding the local-work fence's non-reentrant gate.
             try await transport.delete(entryID: attempt.id)
+            deletionRevision &+= 1
             try await fence.admit(isolation: self) {
                 try await records.acknowledgeCloudDeletion(attempt)
             }
@@ -366,34 +386,4 @@ public actor DesktopHistorySyncStore: HistorySyncStore {
         return (error as? CocoaError)?.code == .fileReadCorruptFile
     }
 
-    /// Builds the local record for a remote entry. A recording made here keeps
-    /// its audio, model and diagnostics; only the synced text changes.
-    static func merge(
-        _ entry: SyncableHistoryEntry,
-        into existing: DesktopRecordingStore.Record?
-    ) -> DesktopRecordingStore.Record {
-        var record = existing ?? DesktopRecordingStore.Record(
-            syncedID: entry.id,
-            createdAt: entry.createdAt,
-            modelIdentifier: entry.model,
-            originPlatform: entry.originPlatform
-        )
-        if let raw = entry.rawTranscription {
-            let previous = record.result
-            record.result = TranscriptionResult(
-                text: raw,
-                segments: previous?.text == raw ? (previous?.segments ?? []) : [],
-                confidence: previous?.confidence,
-                duration: previous?.duration ?? entry.duration,
-                modelIdentifier: previous?.modelIdentifier ?? entry.model,
-                cost: previous?.cost,
-                rawPayload: previous?.rawPayload,
-                debugInfo: previous?.debugInfo
-            )
-        } else if record.isSyncedCopy {
-            record.result = nil
-        }
-        record.processedText = entry.postProcessedText
-        return record
-    }
 }

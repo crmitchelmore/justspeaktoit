@@ -2,6 +2,7 @@ import Foundation
 import SpeakCore
 import SpeakDesktop
 import SpeakDesktopHost
+import SpeakDesktopNativeBindings
 import SpeakLinuxPlatform
 import CLinuxSupport
 import CLinuxSelfTest
@@ -121,16 +122,31 @@ private func linuxSessionEvent(
                 textOutput: saved.textOutput, profile: saved.profile
             )
         }
+    case .copyTranscript: holder.copyDisplayed()
+    case .cancel: linuxCancelOperation(value, holder: holder)
+    case .userAbsent: Task { await controller.handsFreeUserAbsent(value) }
+    default: return linuxLifecycleEvent(event, value: value, slot: slot, holder: holder)
+    }
+    return true
+}
+
+private func linuxLifecycleEvent(
+    _ event: DesktopNativeWindowEvent, value: String, slot: Int, holder: LinuxEventContext
+) -> Bool {
+    let controller = holder.controller
+    switch event {
     case .importAudio:
         let pending = holder.currentSettingsTask
         Task {
             await pending?.value
-            await controller.importAudio(path: value, modelIndex: slot)
+            await controller.reviewAudio(
+                path: value, modelIndex: slot, inspect: DesktopNativeAudioImport.inspect,
+                present: DesktopNativeAudioImport.present
+            )
         }
-    case .copyTranscript: holder.copyDisplayed()
+    case .audioImportResponse: Task { await controller.answerAudioImport(value, confirm: slot == 1) }
     case .ready: linuxReady(holder)
-    case .cancel: linuxCancelOperation(value, holder: holder)
-    case .userAbsent: Task { await controller.handsFreeUserAbsent(value) }
+    case .windowActivated: holder.cloudSync?.windowActivated()
     case .refreshModels: Task { await controller.refreshModels(force: true) }
     default: return false
     }
@@ -169,6 +185,7 @@ private func linuxHistoryEvent(
     switch event {
     case .selectHistory: holder.selectHistory(value)
     case .retryHistory: Task { await controller.retryHistory(value) }
+    case .historyReview: Task { await controller.reviewHistory(value, action: slot) }
     case .exportHistory:
         // The window captured the text and version at the Export click; the
         // snapshot returns that capture while this event runs.
@@ -178,6 +195,15 @@ private func linuxHistoryEvent(
             Task { await controller.exportHistory(text: text, variant: variant, path: value) }
         } catch { LinuxHostPlatform.update(error.localizedDescription) }
     case .openHistoryAudio, .historyRenameSpeaker: linuxHistoryRecordEvent(event, value: value, controller: controller)
+    default: return linuxHistoryNavigationEvent(event, value: value, slot: slot, holder: holder)
+    }
+    return true
+}
+
+private func linuxHistoryNavigationEvent(
+    _ event: DesktopNativeWindowEvent, value: String, slot: Int, holder: LinuxEventContext
+) -> Bool {
+    switch event {
     case .searchHistory: holder.search(value)
     case .transcriptVersion:
         holder.selectVersion(slot == 1 ? .original : .processed, identifier: value)

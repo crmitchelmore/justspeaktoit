@@ -87,6 +87,7 @@ package enum DesktopHostLocalModelAction: Sendable {
     case download
     case cancel
     case remove
+    case discardPartial
 }
 
 /// A host that runs downloaded models on-device through a whisper.cpp-style

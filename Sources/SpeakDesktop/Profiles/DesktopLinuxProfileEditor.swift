@@ -44,11 +44,14 @@ public enum DesktopLinuxProfileEditor {
         rows += catalogue.capabilities.localModels.map { ["T", "local:" + $0.id, "Local: " + $0.displayName] }
         rows += catalogue.polishModels.map { ["P", $0.id, $0.displayName] }
         rows += catalogue.languages.map { ["L", $0.id, $0.displayName] }
-        rows += profiles.map { row($0, catalogue: catalogue) }
+        let warnings = ProfileResolver(profiles: profiles).matcherWarnings(for: .linuxExecutablePath)
+        rows += profiles.map { row($0, catalogue: catalogue, warnings: warnings[$0.id] ?? []) }
         return rows.map { $0.map(escape).joined(separator: "\t") }.joined(separator: "\n")
     }
 
-    private static func row(_ profile: DictationProfile, catalogue: DesktopProfileEditing.Catalogue) -> [String] {
+    private static func row(
+        _ profile: DictationProfile, catalogue: DesktopProfileEditing.Catalogue, warnings: [String]
+    ) -> [String] {
         let draft = DesktopProfileEditing.draft(for: profile, catalogue: catalogue)
         var transcription = profile.unsupportedTranscriptionRouting == nil ? "" : "!"
         if let override = profile.resolvedTranscriptionOverride {
@@ -65,7 +68,7 @@ public enum DesktopLinuxProfileEditor {
         let language = profile.languageIdentifier.map { id in
             catalogue.languages.contains { $0.id == id } ? id : "!"
         } ?? ""
-        var notes = draft.notes
+        var notes = warnings + draft.notes
         if !profile.linuxExecutablePaths.allSatisfy(DictationProfileMatcher.isFullLinuxExecutablePath) {
             notes.append("A stored Linux path cannot match an app. It is retained until you explicitly correct it.")
         }

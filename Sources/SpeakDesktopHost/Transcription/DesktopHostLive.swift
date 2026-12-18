@@ -91,6 +91,7 @@ extension DesktopHostController {
             + (recording.map { profileContext($0.record) }
                 ?? ownedDictation.map { profileContext($0.request.record) } ?? "")
         if let failure = preview.failure { status += " Auto-Clean: \(failure)" }
+        if !buffering { status += inputCaption(for: snapshot.id) }
         update(status, transcript: preview.text, state: buffering ? 2 : 1)
         hud(snapshot.id, .recording(
             profile: recording?.profile.profileName ?? ownedDictation?.request.profile.profileName,
@@ -104,10 +105,10 @@ extension DesktopHostController {
         cancellationRequested = false
         liveFinalisation = session
         defer { liveFinalisation = nil }
-        let options = stopped.profile.postProcessing
         update("Finishing live transcript… Audio is saved locally.", state: 2)
         hud(record.id, .transcribing(live: true))
         let snapshot = await session.finish()
+        record.openingAudioDrops = session.openingAudioDrops
         record.result = liveResult(snapshot.text, record: record, duration: stopped.duration)
         record.failure = snapshot.error
         record.postProcessingFailure = stopped.profile.skippedPolishReason
@@ -119,12 +120,7 @@ extension DesktopHostController {
             if record.failure == nil {
                 record = try await applyVoiceCommands(record, policy: stopped.voiceCommands)
                 record = try await applyVocabulary(record)
-                record = await applyLivePolish(record, session: session)
-                let skip = record.livePolishResult?.succeeded == true
-                    && session.livePolish?.preferences.skipPostProcessing == true
-                if !skip {
-                    record = await postProcess(record, options: options, inputText: record.processedText)
-                }
+                record = await polishLiveResult(record, session: session, options: stopped.profile.postProcessing)
             } else {
                 session.livePolish?.cancel()
             }
@@ -149,6 +145,16 @@ extension DesktopHostController {
                 record.failure ?? "Live transcript retained.", for: record.id
             )
         }
+    }
+
+    private func polishLiveResult(
+        _ record: DesktopRecordingStore.Record, session: DesktopLiveSession, options: DesktopPostProcessing.Options
+    ) async -> DesktopRecordingStore.Record {
+        let polished = await applyLivePolish(record, session: session)
+        if polished.livePolishResult?.succeeded == true, session.livePolish?.preferences.skipPostProcessing == true {
+            return polished
+        }
+        return await postProcess(polished, options: options, inputText: polished.processedText)
     }
 
     func liveResult(

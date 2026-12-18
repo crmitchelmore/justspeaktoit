@@ -1,11 +1,28 @@
 import Foundation
 import SpeakCore
+import SpeakTestSupport
 import XCTest
 
 @testable import SpeakApp
 
 @MainActor
 final class SharedClientLiveControllerRecoveryTests: XCTestCase {
+    func testRevisionReplayPreservesVisibleRecoveryOnFailure() throws {
+        let run = SharedClientControllerRun(shape: .cumulativeTranscript, modelIdentifier: "synthetic")
+        for step in try TranscriptRevision.replay() {
+            if step.event == "failure" {
+                _ = run.fail(Failure())
+                let result = run.finish(whole: "Won.", cancelled: false)
+                XCTAssertEqual(result.text, step.text)
+                XCTAssertFalse(result.isFinal)
+            } else {
+                let projection = step.event == "blank" ? nil : StreamingTranscriptSnapshot(displayText: step.text)
+                _ = run.receive(step.text, isFinal: step.event == "final", projection: projection)
+            }
+            XCTAssertEqual(run.snapshot.text, step.visible, step.event)
+        }
+    }
+
     func testQueuedPrimaryErrorArrivesBeforeStopReturnsAndIsNeverReportedAsSuccess() async throws {
         let fixture = Fixture()
         fixture.client.finish = {

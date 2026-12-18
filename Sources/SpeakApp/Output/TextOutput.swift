@@ -5,6 +5,18 @@ import SpeakCore
 import os.log
 
 struct TextOutputResult {
+  var deliveryEvidence: LocalDeliveryEvidence? {
+    switch method {
+    case .clipboard:
+      // A shortcut (and a range predicted before it) cannot prove a paste.
+      return error != nil || !DistributionChannel.current.supportsAccessibilityTextInsertion ? .copied : .uncertain
+    case .accessibility:
+      return error == nil && warning == nil ? .confirmed : .uncertain
+    case .none:
+      return error == nil ? nil : .failed
+    }
+  }
+
   let method: HistoryTrigger.OutputMethod
   let error: Error?
   let warning: Error?

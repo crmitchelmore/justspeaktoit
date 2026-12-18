@@ -13,6 +13,13 @@ public struct DesktopCloudSyncStatus: Equatable, Sendable {
     public var isSyncing: Bool
     public var lastSuccessfulSync: Date?
     public var lastError: String?
+    public var destination: String?
+    package var resumeSummary: String?
+
+    public var settingsSummary: String {
+        guard let destination else { return summary }
+        return [summary, destination, resumeSummary].compactMap { $0 }.joined(separator: "\n")
+    }
 
     public var summary: String {
         if let unavailableReason { return unavailableReason }
@@ -34,6 +41,7 @@ public struct DesktopCloudSyncStatus: Equatable, Sendable {
 
 /// What one sync pass did.
 public struct DesktopCloudSyncReport: Equatable, Sendable {
+    package var unchangedPass = false
     public var historyChanges: [DesktopHistorySyncChange] = []
     public var importedKeys: [String] = []
     public var removedKeys: [String] = []
@@ -159,6 +167,11 @@ public actor DesktopCloudSyncService {
             lastError: lastError
         )
         status.comparisonEnabled = current.enabledFeatures.contains(.comparisonRounds)
+        if let config = resolution.configuration {
+            status.destination = SyncDestination.description(
+                container: config.containerIdentifier, environment: config.environment.rawValue
+            )
+        }
         return status
     }
 
@@ -212,6 +225,10 @@ public actor DesktopCloudSyncService {
 
     // MARK: - Choices
 
+    package func historyPreview() async throws -> HistorySyncPreview {
+        try await historyStore.resumePreview()
+    }
+
     public func setHistoryEnabled(_ enabled: Bool) async throws {
         try await state.update { state in
             if enabled { state.enabledFeatures.insert(.history) } else { state.enabledFeatures.remove(.history) }
@@ -238,6 +255,8 @@ public actor DesktopCloudSyncService {
         }
         syncing = true
         defer { syncing = false }
+        let before = await state.current
+        let deletionRevision = await historyStore.deletionRevision
         var passes = 0
         repeat {
             followUpRequested = false
@@ -245,6 +264,15 @@ public actor DesktopCloudSyncService {
             guard signedIn, !features.isEmpty else { break }
             await runPass(client: client, features: features, report: &report)
             passes += 1
+            if passes == 1, report.error == nil, report.importedKeys.isEmpty, report.removedKeys.isEmpty {
+                let after = await state.current
+                let deleted = await historyStore.deletionRevision != deletionRevision
+                report.unchangedPass = !deleted && before.boundAccount == after.boundAccount
+                    && before.history == after.history
+                    && before.comparisonAcknowledgements == after.comparisonAcknowledgements
+            } else {
+                report.unchangedPass = false
+            }
         } while followUpRequested && passes < HistorySyncCoordinator.maxCoalescedPasses
         return report
     }

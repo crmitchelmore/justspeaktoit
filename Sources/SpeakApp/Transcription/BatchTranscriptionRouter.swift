@@ -93,8 +93,36 @@ struct BatchTranscriptionRouter {
     }
   }
 
-  func batchTranscriptionUsesRemoteService() async -> Bool {
+  func automationFilePreview(
+    for request: AutomationRequest, consent: CloudSharingConsentStore
+  ) async -> AutomationFilePreview {
     let model = offlineTranscriptionModel
+    var missing: [String] = []
+    if let sharing = CloudSharingConsent.request(forModel: model, purpose: .batchTranscription),
+       !consent.missing([sharing]).isEmpty {
+      missing.append("Allow audio sharing with this provider in the app.")
+    }
+    let local: Bool
+    if AppleLocalModels.isSpeechAnalyzerModel(model) {
+      local = true
+      if #unavailable(macOS 26.0) { missing.append("Apple Speech requires macOS 26 or later.") }
+    } else if ModelRouting.family(for: model).isDownloadedLocal {
+      local = true
+      if !LocalModelManager.shared.isInstalled(model) { missing.append("Install the selected local model.") }
+    } else {
+      local = !(await usesRemoteService(model: model))
+      if !local, !(await hasValidAPIKey(model: model)) {
+        missing.append("No stored API key found for the configured route. Check provider setup in the app.")
+      }
+    }
+    return AutomationFilePreview(request: request, model: model, local: local, missingSetup: missing)
+  }
+
+  func batchTranscriptionUsesRemoteService() async -> Bool {
+    await usesRemoteService(model: offlineTranscriptionModel)
+  }
+
+  private func usesRemoteService(model: String) async -> Bool {
     if ModelRouting.family(for: model) == .appleSpeech {
       return false
     }
@@ -113,9 +141,12 @@ struct BatchTranscriptionRouter {
   }
 
   func hasValidBatchAPIKey() async -> Bool {
-    guard await batchTranscriptionUsesRemoteService() else { return true }
-
     let model = offlineTranscriptionModel
+    guard await usesRemoteService(model: model) else { return true }
+    return await hasValidAPIKey(model: model)
+  }
+
+  private func hasValidAPIKey(model: String) async -> Bool {
     let registry = TranscriptionProviderRegistry.shared
 
     // Check if provider has API key

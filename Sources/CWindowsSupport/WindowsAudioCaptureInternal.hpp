@@ -300,6 +300,7 @@ struct JSTICapture {
     JSTIAudioErrorCallback errorCallback;
     void *context;
     std::wstring deviceIdentifier;
+    std::string observedInput;
     // Validated at creation and immutable for the capture lifetime.
     const uint32_t sampleRate;
     const uint32_t frameMilliseconds;

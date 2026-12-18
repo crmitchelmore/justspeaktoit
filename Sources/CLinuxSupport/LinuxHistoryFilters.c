@@ -3,12 +3,12 @@
 #include <string.h>
 
 typedef struct Model { gchar *id, *name; gboolean selected; } Model;
-typedef struct Configuration { GPtrArray *models; gboolean errors; gchar *from, *through; } Configuration;
+typedef struct Configuration { GPtrArray *models; gboolean errors, recording; gchar *from, *through; } Configuration;
 typedef struct Panel {
     GtkPopover *popover;
     GPtrArray *checks;
     GPtrArray *ids;
-    GtkCheckButton *errors, *from_enabled, *through_enabled;
+    GtkCheckButton *errors, *recording, *from_enabled, *through_enabled;
     GtkCalendar *from_calendar, *through_calendar;
 } Panel;
 typedef struct DeferredClose {
@@ -88,6 +88,7 @@ static gchar *serialize(Panel *panel) {
     json_string(payload, from);
     g_string_append(payload, ",\"throughDay\":");
     json_string(payload, through);
+    if (gtk_check_button_get_active(panel->recording)) g_string_append(payload, ",\"recordingOnly\":true");
     g_string_append_c(payload, '}');
     g_free(from); g_free(through);
     return g_string_free(payload, FALSE);
@@ -204,6 +205,10 @@ static void create_popup(GtkMenuButton *menu, gpointer data) {
     panel->errors = GTK_CHECK_BUTTON(gtk_check_button_new_with_label("Only recordings with errors"));
     gtk_check_button_set_active(panel->errors, configuration && configuration->errors);
     gtk_box_append(GTK_BOX(box), GTK_WIDGET(panel->errors));
+    panel->recording = GTK_CHECK_BUTTON(gtk_check_button_new_with_label("Recording available here"));
+    gtk_widget_set_name(GTK_WIDGET(panel->recording), "historyRecordingOnly");
+    gtk_check_button_set_active(panel->recording, configuration && configuration->recording);
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(panel->recording));
     gtk_box_append(GTK_BOX(box), date_row("From", configuration ? configuration->from : "",
                                          &panel->from_enabled, &panel->from_calendar));
     gtk_box_append(GTK_BOX(box), date_row("Through", configuration ? configuration->through : "",
@@ -222,7 +227,8 @@ static void create_popup(GtkMenuButton *menu, gpointer data) {
 }
 static void update_label(void) {
     if (!button || !configuration) return;
-    guint count = configuration->errors + (configuration->from[0] != '\0') + (configuration->through[0] != '\0');
+    guint count = configuration->errors + configuration->recording +
+        (configuration->from[0] != '\0') + (configuration->through[0] != '\0');
     for (guint index = 0; index < configuration->models->len; ++index) {
         count += ((Model *)g_ptr_array_index(configuration->models, index))->selected;
     }
@@ -234,7 +240,7 @@ static void update_label(void) {
 }
 gboolean jsti_history_filters_active(void) {
     if (!configuration) return FALSE;
-    if (configuration->errors || configuration->from[0] || configuration->through[0]) return TRUE;
+    if (configuration->errors || configuration->recording || configuration->from[0] || configuration->through[0]) return TRUE;
     for (guint index = 0; index < configuration->models->len; ++index) {
         if (((Model *)g_ptr_array_index(configuration->models, index))->selected) return TRUE;
     }
@@ -246,6 +252,7 @@ static void replace(gpointer pointer) {
     Configuration *next = g_new0(Configuration, 1);
     next->models = g_ptr_array_ref(incoming->models);
     next->errors = incoming->errors;
+    next->recording = incoming->recording;
     next->from = g_strdup(incoming->from); next->through = g_strdup(incoming->through);
     configuration_free(configuration); configuration = next;
     update_label();
@@ -277,7 +284,8 @@ int32_t jsti_window_set_history_filters(
     if (count && !models) return -1;
     Configuration *next = g_new0(Configuration, 1);
     next->models = g_ptr_array_new_with_free_func(model_free);
-    next->errors = errors != 0; next->from = g_strdup(from ? from : ""); next->through = g_strdup(through ? through : "");
+    next->errors = (errors & 1) != 0; next->recording = (errors & 2) != 0;
+    next->from = g_strdup(from ? from : ""); next->through = g_strdup(through ? through : "");
     for (size_t index = 0; index < count; ++index) {
         if (!models[index].id || !models[index].name) { configuration_free(next); return -1; }
         Model *model = g_new0(Model, 1);

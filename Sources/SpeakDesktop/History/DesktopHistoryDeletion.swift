@@ -1,4 +1,5 @@
 import Foundation
+import SpeakCore
 
 public enum DesktopHistoryDeletionError: Error, Equatable, Sendable {
     case recordDeleted(UUID)
@@ -174,6 +175,42 @@ extension DesktopRecordingStore {
 
     private func deletionMetadata(id: UUID) throws -> [URL] {
         try metadataFiles().filter { Self.recordID(ofMetadataFile: $0) == id }
+    }
+
+    /// Serial with saves, sync and housekeeping. A local unlink never creates a cloud tombstone.
+    package func deleteRecording(keeping expected: Record) throws -> Record {
+        var current = try record(id: expected.id)
+        try requireLegacyAudioMutation(current)
+        let name = current.audioFilename
+        let file = URL(fileURLWithPath: name)
+        guard !current.isSyncedCopy, expected.localAudio == nil, name == expected.audioFilename,
+              current.displayText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false,
+              file.deletingPathExtension().lastPathComponent == current.id.uuidString,
+              RecordingAudioFormats.archiveExtensions.contains(file.pathExtension.lowercased()),
+              try deletionMetadata(id: current.id).count == 1 else {
+            throw DesktopHistoryDeletionError.audioOwnershipUnclear
+        }
+        let url = try ownedAudioURL(for: current)
+        let identity = try Self.audioCleanupIdentity(at: url)
+        try validateDeletionAudio(id: current.id, audioFilename: name)
+        current.audioFilename = ""
+        try save(current)
+        do {
+            guard try Self.audioCleanupIdentity(at: url) == identity else {
+                throw DesktopRecordingAudioCleanupError.changedFile
+            }
+            try FileManager.default.removeItem(at: url)
+        } catch {
+            try save(expectedWithCurrentText(current, audioFilename: name))
+            throw error
+        }
+        return current
+    }
+
+    private func expectedWithCurrentText(_ record: Record, audioFilename: String) -> Record {
+        var restored = record
+        restored.audioFilename = audioFilename
+        return restored
     }
 
     private func validateDeletionAudio(id: UUID, audioFilename: String) throws {

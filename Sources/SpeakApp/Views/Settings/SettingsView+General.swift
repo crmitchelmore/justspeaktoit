@@ -7,6 +7,10 @@ import SwiftUI
 extension SettingsView {
   var generalSettings: some View {
     SpeakDensitySettingsSection(density: settings.visualDensity) {
+      SavedModelShutdownLinks(
+        settings: settings, store: environment.profiles, sidebarSelection: $sidebarSelection,
+        hidesModelSelection: hidesModelSelection
+      )
       MicrophoneSettingsCard()
 
       SettingsCard(title: "Language", systemImage: "character.bubble", tint: Color.brandAccentWarm) {

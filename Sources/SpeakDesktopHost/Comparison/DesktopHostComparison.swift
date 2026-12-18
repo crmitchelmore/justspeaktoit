@@ -338,20 +338,21 @@ extension DesktopHostController {
         if let round {
             detail += await comparisonRoundDetail(round, state: state, reference: reference)
         }
-        detail += "\n" + ModelComparisonExport.scoreboardMarkdown(rounds: rounds)
         let sync = await comparisonSyncPresentation()
         guard !closed, comparisonVisible, presentationRevision == comparisonPresentationRevision else { return }
-        let (models, unavailable) = comparisonModelPresentation(selectedModels: selectedModels)
-        if models.isEmpty {
+        let choices = comparisonModelPresentation(selectedModels: selectedModels, rounds: rounds)
+        detail += "\n\(choices.paired)\n\n" + ModelComparisonExport.scoreboardMarkdown(rounds: rounds)
+        if choices.models.isEmpty {
             detail = "No comparison models are ready. Add API keys in Settings or prepare a local model; "
                 + "specific reasons are below.\n\n" + detail
         }
-        if !unavailable.isEmpty {
-            detail += "\nUnavailable comparison models (not selectable):\n" + unavailable.joined(separator: "\n")
+        if !choices.unavailable.isEmpty {
+            detail += "\nUnavailable comparison models (not selectable):\n"
+                + choices.unavailable.joined(separator: "\n")
         }
         detail += "\n" + sync.status
         Platform.comparisonPresentation(.init(
-            models: models, rounds: rows, detail: detail, busy: busy, recording: comparisonCapture != nil,
+            models: choices.models, rounds: rows, detail: detail, busy: busy, recording: comparisonCapture != nil,
             selected: round?.id.uuidString ?? "", judgeable: state.judgeable,
             sync: sync.controls,
             saveToHistory: saveToHistory,

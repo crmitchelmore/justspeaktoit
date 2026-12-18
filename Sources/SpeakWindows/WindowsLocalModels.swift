@@ -90,6 +90,7 @@ extension WindowsAppController {
         case Int32(JSTI_LOCAL_MODEL_DOWNLOAD.rawValue): localModelAction(.download, index: index)
         case Int32(JSTI_LOCAL_MODEL_CANCEL.rawValue): localModelAction(.cancel, index: index)
         case Int32(JSTI_LOCAL_MODEL_REMOVE.rawValue): localModelAction(.remove, index: index)
+        case Int32(JSTI_LOCAL_MODEL_DISCARD_PARTIAL.rawValue): localModelAction(.discardPartial, index: index)
         default: break
         }
     }

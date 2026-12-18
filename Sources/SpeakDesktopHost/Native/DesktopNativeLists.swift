@@ -93,7 +93,8 @@ package enum DesktopNativeLists {
                 selection.models.contains(identifier) ? 1 : 0
             )
         }, call: { rows, count in
-            set(rows, count, selection.errorsOnly ? 1 : 0, selection.fromDay, selection.throughDay)
+            let flags: Int32 = (selection.errorsOnly ? 1 : 0) | (selection.recordingOnly == true ? 2 : 0)
+            return set(rows, count, flags, selection.fromDay, selection.throughDay)
         }) == 0
     }
 

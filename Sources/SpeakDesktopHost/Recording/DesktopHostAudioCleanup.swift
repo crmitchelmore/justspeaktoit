@@ -61,6 +61,7 @@ extension DesktopHostController {
                 guard !closed else { return }
                 let outcome = try await store.removeSavedAudio(confirmation.snapshot)
                 guard !closed else { return }
+                scheduleRecordingScan()
                 var status = "Deleted \(outcome.removed) saved audio file(s). History entries were kept."
                 if let first = outcome.failures.first {
                     status += " \(outcome.failures.count) file(s) need attention: \(first.filename): \(first.message)"

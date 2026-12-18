@@ -82,6 +82,7 @@ final class NativeOSXLiveTranscriber: NSObject, LiveTranscriptionController, Ext
   private let audioDeviceManager: AudioInputDeviceManager
   private var speechRecognizer: SFSpeechRecognizer?
   private var audioEngine = AVAudioEngine()
+  var runningInput: AVAudioEngine { audioEngine }
   private var externalAudioFeed: SystemAudioLiveFeed?
   private let recognitionTaskLifecycle = NativeSpeechRecognitionTaskLifecycle()
   private let requestBox = NativeSpeechRequestBox<SFSpeechAudioBufferRecognitionRequest>()

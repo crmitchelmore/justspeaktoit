@@ -18,6 +18,8 @@ jsti_capture *jsti_capture_create(
     const char *device, uint32_t sample_rate, uint32_t frame_ms, jsti_capture_audio_fn audio,
     jsti_capture_error_fn failure, void *context, char *error, size_t error_capacity);
 int32_t jsti_capture_start(jsti_capture *capture, char *error, size_t error_capacity);
+/* Copy the current source of this running stream, not the configured default. */
+int32_t jsti_capture_input_id(jsti_capture *capture, char *identifier, size_t capacity);
 /* Drains buffered audio; no callback runs after it returns. */
 int32_t jsti_capture_stop(jsti_capture *capture, char *error, size_t error_capacity);
 void jsti_capture_destroy(jsti_capture *capture);

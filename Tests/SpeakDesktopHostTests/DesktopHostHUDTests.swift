@@ -84,8 +84,11 @@ final class DesktopHostHUDTests: XCTestCase {
         await toggle()
         await toggle()
         try await waitFor("the HUD to finish") { FakeLog.shared.huds.last?.phase.isTerminal == true }
-        XCTAssertEqual(FakeLog.shared.huds, [
-            .recording(profile: nil), .transcribing(), .delivering(copying: false), .success("Delivered.")
+        let frames = FakeLog.shared.huds
+        XCTAssertEqual(frames.first?.phase, .recording)
+        // The first input can update the microphone caption before Stop.
+        XCTAssertEqual(Array(frames.drop(while: { $0.phase == .recording })), [
+            .transcribing(), .delivering(copying: false), .success("Delivered.")
         ])
         XCTAssertEqual(FakeLog.shared.huds.last?.displayDuration, DesktopHUDState.successDisplayDuration)
     }
@@ -120,6 +123,34 @@ final class DesktopHostHUDTests: XCTestCase {
         XCTAssertTrue(FakeLog.shared.huds.isEmpty)
     }
 
+    func testAudioReview_OnlyTheCurrentApprovalCanImportTheInspectedBytes() async throws {
+        try await start(SyntheticEffects())
+        let audio = directory.appendingPathComponent("memo.wav")
+        let receipt = directory.appendingPathComponent("receipt")
+        let original = Data(repeating: 1, count: 64)
+        try original.write(to: audio)
+        let history = try DesktopRecordingStore(directory: directory.appendingPathComponent("History"))
+        await controller.reviewAudio(path: audio.path, modelIndex: batchIndex) { _ in
+            AudioImportPreview(duration: 90, channels: 2, decodable: true)
+        } present: { token, message in
+            XCTAssertTrue(message.contains("Channels: 2"))
+            try Data(token.uuidString.utf8).write(to: receipt)
+        }
+        let token = try String(contentsOf: receipt, encoding: .utf8)
+        try Data(repeating: 2, count: 64).write(to: audio)
+        await controller.answerAudioImport(UUID().uuidString, confirm: true)
+        let before = try await history.recoverInterruptedRecordings().records
+        XCTAssertTrue(before.isEmpty)
+        await controller.answerAudioImport(token, confirm: true)
+        await controller.answerAudioImport(token, confirm: true)
+        let saved = try await DesktopRecordingStore(directory: directory.appendingPathComponent("History"))
+            .recoverInterruptedRecordings().records
+        XCTAssertEqual(saved.count, 1)
+        let filename = try XCTUnwrap(saved.first?.audioFilename)
+        let copy = directory.appendingPathComponent("History").appendingPathComponent(filename)
+        XCTAssertEqual(try Data(contentsOf: copy), original)
+    }
+
     func testALateOutputNeverFinishesANewerDictation() async throws {
         let effects = BlockingOutputEffects()
         try await start(effects)
@@ -127,11 +158,12 @@ final class DesktopHostHUDTests: XCTestCase {
         await toggle()
         try await waitFor("the first output to start") { effects.started }
         XCTAssertEqual(FakeLog.shared.huds.last, .delivering(copying: false))
+        let replacement = FakeLog.shared.huds.count
         await toggle()
-        XCTAssertEqual(FakeLog.shared.huds.last, .recording(profile: nil))
+        XCTAssertEqual(FakeLog.shared.huds.last?.phase, .recording)
         effects.release()
         try await Task.sleep(nanoseconds: 100_000_000)
-        XCTAssertEqual(FakeLog.shared.huds.last, .recording(profile: nil))
+        XCTAssertTrue(FakeLog.shared.huds.dropFirst(replacement).allSatisfy { $0.phase == .recording })
     }
 
     func testLiveTextKeepsTheLatestWords() {

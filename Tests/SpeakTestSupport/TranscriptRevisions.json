@@ -1,0 +1,9 @@
+[
+  {"event":"draft", "text":"tentative", "visible":"tentative"},
+  {"event":"blank", "text":"  ", "visible":"tentative"},
+  {"event":"erase", "text":"", "visible":""},
+  {"event":"final", "text":"One.", "visible":"One."},
+  {"event":"final", "text":"Won.", "visible":"Won."},
+  {"event":"draft", "text":"Won. Next", "visible":"Won. Next"},
+  {"event":"failure", "text":"Won. Next", "visible":"Won. Next"}
+]

@@ -41,6 +41,25 @@ final class DesktopLocalLLMLifecycleTests: XCTestCase {
         await service.close()
     }
 
+    func testDiscardPartial_preservesBothPinnedReferencesForSharedWeights() async throws {
+        let model = try LocalLLMFixture.model()
+        let alias = try LocalLLMFixture.model(repository: "another/mirror", filename: "same-weights.gguf")
+        let transport = FakeModelTransport(body: LocalLLMFixture.bytes)
+        transport.failure = .dropAfter(14)
+        let service = try LocalLLMFixture.store(directory, models: [model, alias], transport: transport)
+        do { try await service.install(model.id); XCTFail("Transport failure hidden") } catch {}
+        let paused = await service.rows()
+        XCTAssertTrue(paused.first { $0.model.id == alias.id }?.partialDescription?.contains("14 bytes") == true)
+        try await service.discardPartial(alias.id)
+        let rows = await service.rows()
+        for reference in [model, alias] {
+            let row = rows.first { $0.model.id == reference.id }
+            XCTAssertEqual(row?.state, .notInstalled)
+            XCTAssertEqual(row?.metadata, reference)
+        }
+        await service.close()
+    }
+
     func testWrongDigestAndNonGGUFNeverBecomeInstalled() async throws {
         let model = try LocalLLMFixture.model()
         let transport = FakeModelTransport(body: Data(repeating: 0, count: LocalLLMFixture.bytes.count))

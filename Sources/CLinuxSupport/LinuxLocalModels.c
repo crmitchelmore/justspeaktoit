@@ -45,7 +45,8 @@ static void (*emit_event)(gint32 event, const char *text, gint32 index) = jsti_w
 
 static void on_action(GtkButton *button, gpointer data) {
     gint32 index = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button), "jsti-row"));
-    emit_event(GPOINTER_TO_INT(data), "", index);
+    const char *intent = g_object_get_data(G_OBJECT(button), "jsti-partial") ? "partial" : "";
+    emit_event(GPOINTER_TO_INT(data), intent, index);
 }
 
 static void on_gpu(GObject *object, GParamSpec *spec, gpointer data) {
@@ -140,8 +141,11 @@ static void apply_row(LocalRow *row, const char *name, const char *detail, const
     gtk_widget_set_tooltip_text(GTK_WIDGET(row->row), about);
     const char *download = state == JSTI_LOCAL_MODEL_PARTIAL ? "Resume download" : "Download";
     gtk_button_set_label(row->download, download);
+    const gboolean partial = state == JSTI_LOCAL_MODEL_PARTIAL;
+    gtk_button_set_label(row->remove, partial ? "Discard partial only" : "Remove");
+    g_object_set_data(G_OBJECT(row->remove), "jsti-partial", GINT_TO_POINTER(partial));
     /* Every row has the same button text, so the model name tells agents which one. */
-    const char *verbs[] = {download, "Cancel download of", "Remove"};
+    const char *verbs[] = {download, "Cancel download of", partial ? "Discard partial download of" : "Remove"};
     GtkButton *buttons[] = {row->download, row->cancel, row->remove};
     for (guint i = 0; i < G_N_ELEMENTS(buttons); ++i) {
         gchar *accessible = g_strdup_printf("%s %s", verbs[i], name);

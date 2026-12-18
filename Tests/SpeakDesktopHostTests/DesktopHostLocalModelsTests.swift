@@ -107,6 +107,7 @@ final class DesktopHostLocalModelsTests: XCTestCase {
         )
         XCTAssertEqual(DesktopHostModels.labelledSnapshot.1[tiny.catalogueID], "download paused")
         XCTAssertTrue(row(tiny)?.detail.hasSuffix("downloaded, paused") == true, row(tiny)?.detail ?? "")
+        XCTAssertTrue(row(tiny)?.detail.contains("bytes retained") == true)
         let ownership = await controller.ownershipForTests
         XCTAssertFalse(ownership.isDownloading(tiny.catalogueID), "A paused download gave its files back")
 

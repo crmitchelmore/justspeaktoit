@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 typedef struct JSTIAudioConversion JSTIAudioConversion;
+int32_t jsti_audio_inspect(const char *path, double *duration, int32_t *channels);
 /* One completion on the dedicated conversion worker after start succeeds.
  * status: 0 success, 1 cancelled, -1 failure. Duration/sample_count describe the
  * actual canonical16kHz mono PCM16 output only on success. Error is borrowed

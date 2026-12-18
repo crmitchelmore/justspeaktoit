@@ -93,6 +93,9 @@ private extension LocalPostProcessingModelList {
           Text("\(model.sizeLabel) - \(model.repoID) / \(model.filename)")
             .font(.caption2.monospacedDigit())
             .foregroundStyle(.tertiary)
+          if state == .installed {
+            DownloadReferenceLabel(identifiers: [model.id])
+          }
           if case .failed(let message) = state {
             Text(message)
               .font(.caption2)

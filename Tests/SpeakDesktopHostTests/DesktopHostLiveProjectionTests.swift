@@ -2,6 +2,7 @@ import Foundation
 import SpeakCore
 import SpeakDesktop
 import SpeakDesktopHost
+import SpeakTestSupport
 import XCTest
 
 final class DesktopHostLiveProjectionTests: XCTestCase {
@@ -21,21 +22,7 @@ final class DesktopHostLiveProjectionTests: XCTestCase {
             )
             let initial = await controller.automationStatus()
             XCTAssertEqual(initial.liveText, "")
-            effects.client.emit("Draft words")
-            let draft = await controller.automationStatus()
-            XCTAssertEqual(draft.liveText, "Draft words")
-            try await waitFor {
-                FakeLog.shared.transcripts.last == "Draft words"
-                    && FakeLog.shared.huds.last?.liveText == "Draft words"
-            }
-            effects.client.emit("")
-            let retraction = await controller.automationStatus()
-            XCTAssertEqual(retraction.liveText, "")
-            try await waitFor {
-                FakeLog.shared.transcripts.last == ""
-                    && FakeLog.shared.huds.last?.phase == .recording
-                    && FakeLog.shared.huds.last?.liveText == nil
-            }
+            try await replay(effects.client, on: controller)
             XCTAssertTrue(effects.outputs.isEmpty, "Live preview never takes final insertion ownership")
             await controller.close()
             let idle = await controller.automationStatus()
@@ -53,6 +40,29 @@ final class DesktopHostLiveProjectionTests: XCTestCase {
         try FileManager.default.removeItem(at: directory)
     }
 
+    private func replay(
+        _ client: HostProjectionClient, on controller: DesktopHostController<FakePlatform>
+    ) async throws {
+        for step in try TranscriptRevision.replay() {
+            if step.event == "failure" {
+                client.fail()
+                try await waitFor {
+                    let history = await controller.history
+                    return history.values.contains { $0.failure != nil && $0.displayText == step.text }
+                }
+                return
+            }
+            client.emit(step.text, final: step.event == "final", projected: step.event != "blank")
+            let status = await controller.automationStatus()
+            XCTAssertEqual(status.liveText, step.visible, step.event)
+            try await waitFor {
+                FakeLog.shared.transcripts.last == step.visible
+                    && FakeLog.shared.huds.last?.phase == .recording
+                    && FakeLog.shared.huds.last?.liveText == (step.visible.isEmpty ? nil : step.visible)
+            }
+        }
+    }
+
     private func configureAssemblyAI() throws -> Int {
         let modelIndex = try XCTUnwrap(DesktopHostModels.all.firstIndex {
             $0.id == AssemblyAIModels.universal36ProStreamingID
@@ -64,9 +74,9 @@ final class DesktopHostLiveProjectionTests: XCTestCase {
         return modelIndex
     }
 
-    private func waitFor(_ condition: () -> Bool) async throws {
+    private func waitFor(_ condition: () async -> Bool) async throws {
         for _ in 0..<500 {
-            if condition() { return }
+            if await condition() { return }
             try await Task.sleep(for: .milliseconds(10))
         }
         XCTFail("Host did not forward the authoritative transcript projection")
@@ -103,11 +113,15 @@ private final class HostProjectionClient: FinalizingStreamingTranscriptionClient
     StreamingTranscriptSnapshotProviding, @unchecked Sendable {
     let finalShape = TranscriptFinalShape.standaloneSegments
     private let lock = NSLock()
-    private var display = ""
+    private var display: String? = ""
     private var callback: ((String, Bool) -> Void)?
+    private var failure: ((Error) -> Void)?
 
     func start(onTranscript: @escaping (String, Bool) -> Void, onError: @escaping (Error) -> Void) {
-        lock.withLock { callback = onTranscript }
+        lock.withLock {
+            callback = onTranscript
+            failure = onError
+        }
     }
     func sendAudio(_ audioData: Data) {}
     func stop() {}
@@ -115,8 +129,10 @@ private final class HostProjectionClient: FinalizingStreamingTranscriptionClient
     func transcriptSnapshot(captureDuration: TimeInterval) -> StreamingTranscriptSnapshot {
         lock.withLock { StreamingTranscriptSnapshot(displayText: display) }
     }
-    func emit(_ text: String) {
-        let receiver = lock.withLock { display = text; return callback }
-        receiver?(text, false)
+    func emit(_ text: String, final: Bool = false, projected: Bool = true) {
+        let receiver = lock.withLock { display = projected ? text : nil; return callback }
+        receiver?(text, final)
     }
+
+    func fail() { lock.withLock { failure }?(URLError(.networkConnectionLost)) }
 }

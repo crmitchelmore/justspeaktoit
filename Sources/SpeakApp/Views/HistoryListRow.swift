@@ -7,6 +7,7 @@ struct HistoryListRow: View {
   @EnvironmentObject private var environment: AppEnvironment
   @Environment(\.appVisualDensity) private var density
   let item: HistoryItem
+  var recording: HistoryRecordingState = .checking
   /// Presentation is owned by `HistoryView`: a sheet on a lazy row can present
   /// empty, undismissable content when SwiftUI rebuilds or recycles the row.
   let onReviewIssueReport: (HistoryItem) -> Void
@@ -23,6 +24,7 @@ struct HistoryListRow: View {
       .contextMenu {
         HistoryItemContextMenu(
           item: item,
+          recording: recording,
           environment: environment,
           onReviewIssueReport: presentIssueReport,
           onDelete: { showDeleteConfirmation = true }
@@ -144,6 +146,11 @@ private extension HistoryListRow {
       )
       .accessibilityIdentifier("historyRowExpandButton-\(item.id)")
 
+      Text(recoveryCaption)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityIdentifier("historyRecordingState-\(item.id)")
+
       if isExpanded {
         expandedContent
       }
@@ -170,6 +177,18 @@ private extension HistoryListRow {
     Divider()
       .padding(.vertical, density.isCompact ? 0 : 4)
 
+    if let original = item.rawTranscription, let polished = item.postProcessedTranscription {
+      HistoryCleanupReview(original: original, polished: polished, itemID: item.id)
+    }
+    if recording == .available, item.presentationItem.bestTranscription != nil {
+      HistoryRecordingRemoval(
+        id: item.id,
+        references: { environment.history.otherRecordingReferences(item) },
+        remove: { await environment.history.removeRecording(item, references: $0, audio: environment.audio) }
+      )
+      .disabled(environment.main.isBusy)
+    }
+
     ViewThatFits(in: .horizontal) {
       HStack(alignment: .top, spacing: density.isCompact ? 10 : 28) {
         VStack(alignment: .leading, spacing: density.isCompact ? 8 : 20) {
@@ -182,9 +201,9 @@ private extension HistoryListRow {
 
           HistoryItemPromptDisclosure(item: item)
 
-          HistoryItemMetaSection(item: item)
+          HistoryItemMetaSection(item: item, recording: recording)
 
-          if let url = item.audioFileURL {
+          if recording == .available, let url = item.audioFileURL {
             AudioPlaybackControls(url: url)
           }
         }
@@ -199,7 +218,7 @@ private extension HistoryListRow {
             HistoryItemErrorSection(item: item, onReviewIssueReport: presentIssueReport)
           }
 
-          HistoryItemFooterActions(item: item, onReviewIssueReport: presentIssueReport)
+          HistoryItemFooterActions(item: item, recording: recording, onReviewIssueReport: presentIssueReport)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
@@ -217,7 +236,7 @@ private extension HistoryListRow {
 
         HistoryItemMetaSection(item: item)
 
-        if let url = item.audioFileURL {
+        if recording == .available, let url = item.audioFileURL {
           AudioPlaybackControls(url: url)
         }
 
@@ -229,10 +248,19 @@ private extension HistoryListRow {
           HistoryItemErrorSection(item: item, onReviewIssueReport: presentIssueReport)
         }
 
-        HistoryItemFooterActions(item: item, onReviewIssueReport: presentIssueReport)
+        HistoryItemFooterActions(item: item, recording: recording, onReviewIssueReport: presentIssueReport)
       }
     }
     .transition(.opacity.combined(with: .move(edge: .top)))
+  }
+
+  private var recoveryCaption: String {
+    let hasText = item.presentationItem.bestTranscription != nil
+    guard !item.errors.isEmpty || !hasText else { return recording.rawValue }
+    let incomplete = item.errors.contains { $0.phase == .recording || $0.phase == .transcription }
+    return HistoryRecovery.summary(
+      audio: recording, hasText: hasText, final: incomplete ? nil : true, delivery: item.localDelivery?.caption
+    )
   }
 
   private var previewText: String {

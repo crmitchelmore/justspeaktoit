@@ -105,6 +105,10 @@ final class ElevenLabsPortableLifecycleTests: XCTestCase {
         XCTAssertEqual(ElevenLabsFixture.audioChunks(socket), Array(chunks.dropFirst()))
         XCTAssertTrue(fixture.events.errors.isEmpty)
         fixture.client.cancel()
+        XCTAssertEqual(OpeningAudioLoss.count(fixture.client), 1)
+        fixture.start()
+        XCTAssertNil(OpeningAudioLoss.count(fixture.client))
+        fixture.client.cancel()
     }
 
     // MARK: - Duplicate / interim final replacement

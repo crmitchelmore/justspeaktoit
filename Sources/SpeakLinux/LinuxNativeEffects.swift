@@ -126,6 +126,13 @@ final class LinuxNativeCapture: DesktopRecordingCapture {
     }
 
     func start() throws { try capture.start() }
+    func inputLookup() -> (@Sendable () -> (id: String, name: String?))? {
+        guard let identifier = (capture as? LinuxAudioCapture)?.inputDeviceID() else { return nil }
+        return {
+            let devices = try? LinuxAudioCapture.devices()
+            return (identifier, devices?.first { $0.id == identifier }?.name)
+        }
+    }
     func stop() throws { try capture.stop() }
     func destroy() { withExtendedLifetime(context) { capture.destroy() } }
 }

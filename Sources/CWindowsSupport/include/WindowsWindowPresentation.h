@@ -144,7 +144,9 @@ int jsti_shell_open_file(const char *path, char *error, size_t error_capacity);
 /* Reveals an existing directory in Explorer; never opens a file association. */
 int jsti_shell_open_directory(const char *path, char *error, size_t error_capacity);
 int jsti_window_confirm_audio_cleanup(const char *token, size_t count, char *error, size_t error_capacity);
+int32_t jsti_window_confirm_audio_import(const char *token, const char *message);
 int jsti_window_show_migration_report(const char *text, char *error, size_t error_capacity);
+int jsti_window_offer_migration_verification(const char *path, char *error, size_t error_capacity);
 /* Shows a restore preview and answers MIGRATION_RESTORE_RESPONSE exactly once
  * with token. offers_replace enables the Replace choice. */
 int jsti_window_confirm_migration_restore(const char *token, const char *text, int offers_replace,

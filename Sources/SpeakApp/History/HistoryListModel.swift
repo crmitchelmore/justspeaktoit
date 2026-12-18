@@ -13,6 +13,15 @@ final class HistoryListModel: ObservableObject {
   @Published var showErrorsOnly: Bool = false {
     didSet { if oldValue != self.showErrorsOnly { self.filtersChanged() } }
   }
+  @Published var recordingOnly = false {
+    didSet {
+      guard oldValue != self.recordingOnly else { return }
+      if self.recordingOnly { self.checkRecordings() }
+      self.filtersChanged()
+    }
+  }
+  @Published private(set) var recordings: [URL: HistoryRecordingState] = [:]
+  private var scan: Task<Void, Never>?
   @Published var dateRangeEnabled: Bool = false {
     didSet { if oldValue != self.dateRangeEnabled { self.filtersChanged() } }
   }
@@ -50,12 +59,13 @@ final class HistoryListModel: ObservableObject {
   /// True when any search text, toggle, or picker is narrowing the list, so an
   /// empty result means "nothing matched" rather than "nothing recorded yet".
   var isFilterActive: Bool {
-    self.query.isActive
+    self.query.isActive || self.recordingOnly
   }
 
   /// Replaces the source items, keeping the current filters and page.
   func show(_ items: [HistoryItem]) {
     self.items = items
+    self.checkRecordings()
     self.recomputeFilteredItems()
     let unique = Set(items.flatMap(\.modelsUsed))
     self.availableModels = unique.map { (id: $0, name: ModelCatalog.friendlyName(for: $0)) }
@@ -70,6 +80,7 @@ final class HistoryListModel: ObservableObject {
     self.clearingFilters = true
     self.searchText = ""
     self.showErrorsOnly = false
+    self.recordingOnly = false
     self.dateRangeEnabled = false
     self.selectedModelFilter = nil
     self.clearingFilters = false
@@ -95,6 +106,42 @@ final class HistoryListModel: ObservableObject {
 
   private func recomputeFilteredItems() {
     let filter = self.query
-    self.filteredItems = filter.isActive ? self.items.filter { filter.matches($0.presentationItem) } : self.items
+    self.filteredItems = self.isFilterActive ? self.items.filter { item in
+      (!self.recordingOnly || self.recordingState(item) == .available) && filter.matches(item.presentationItem)
+    } : self.items
+  }
+
+  func recordingState(_ item: HistoryItem) -> HistoryRecordingState {
+    guard let url = item.audioFileURL else {
+      return item.trigger.hotKeyDescription.hasPrefix("Synced from ") ? .synced : .unlinked
+    }
+    return self.recordings[url] ?? .checking
+  }
+
+  private func checkRecordings() {
+    self.scan?.cancel()
+    let urls = Set(self.items.compactMap(\.audioFileURL))
+    guard !urls.isEmpty else {
+      self.recordings = [:]
+      return
+    }
+    self.scan = Task { [weak self] in
+      let worker = Task.detached(priority: .utility) {
+        var states: [URL: HistoryRecordingState] = [:]
+        for url in urls {
+          if Task.isCancelled { break }
+          states[url] = .probe(url)
+        }
+        return states
+      }
+      let result = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+      guard !Task.isCancelled, let self else { return }
+      self.recordings = result
+      if self.recordingOnly { self.recomputeFilteredItems() }
+    }
+  }
+
+  func waitForRecordingScan() async {
+    await self.scan?.value
   }
 }

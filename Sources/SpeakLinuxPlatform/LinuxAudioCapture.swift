@@ -45,6 +45,14 @@ public final class LinuxAudioCapture: @unchecked Sendable {
 
     public func start() throws { try LinuxNative.call { jsti_capture_start(native, $0, $1) } }
 
+    package func inputDeviceID() -> String? {
+        lock.withLock {
+            var identifier = [CChar](repeating: 0, count: 1024)
+            guard !destroyed, jsti_capture_input_id(native, &identifier, identifier.count) == 0 else { return nil }
+            return String(cString: identifier)
+        }
+    }
+
     /// Delivers the remaining buffered audio before returning.
     public func stop() throws { try LinuxNative.call { jsti_capture_stop(native, $0, $1) } }
 

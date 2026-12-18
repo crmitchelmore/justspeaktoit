@@ -1,4 +1,4 @@
-import AVFoundation
+import AppKit
 import Foundation
 import SpeakCore
 
@@ -61,7 +61,26 @@ final class HistoryLibraryActions: ObservableObject {
 
       do {
         let importedURL = try await environment.audio.importRecording(from: url)
-        let duration = (try? AVAudioPlayer(contentsOf: importedURL).duration) ?? 0
+        let preview = await AudioImportPreview.inspect(importedURL)
+        let model = environment.transcription.fileImportModel
+        let settings = environment.settings
+        let cleanup = settings.postProcessingEnabled ? settings.postProcessingModel : nil
+        let alert = NSAlert()
+        alert.messageText = "Transcribe this recording?"
+        alert.informativeText = preview.message(
+          filename: url.lastPathComponent, file: importedURL, model: model, cleanup: cleanup
+        )
+        alert.addButton(withTitle: "Transcribe").setAccessibilityIdentifier("history.import.transcribe")
+        let cancel = alert.addButton(withTitle: "Cancel")
+        cancel.keyEquivalent = "\u{1b}"
+        cancel.setAccessibilityIdentifier("history.import.cancel")
+        guard !Task.isCancelled, alert.runModal() == .alertFirstButtonReturn,
+              model == environment.transcription.fileImportModel,
+              cleanup == (settings.postProcessingEnabled ? settings.postProcessingModel : nil) else {
+          await environment.audio.removeRecording(at: importedURL)
+          continue
+        }
+        let duration = preview.duration ?? 0
         await environment.main.reprocessHistoryItem(Self.importPlaceholder(audioURL: importedURL, duration: duration))
       } catch {
         self.presentImportError("Failed to import \(url.lastPathComponent): \(error.localizedDescription)")

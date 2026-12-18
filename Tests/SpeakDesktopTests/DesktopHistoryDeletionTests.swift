@@ -1,4 +1,5 @@
 import Foundation
+import SpeakCore
 import XCTest
 @testable import SpeakDesktop
 
@@ -10,6 +11,30 @@ final class DesktopHistoryDeletionTests: XCTestCase {
 
     private func record(id: UUID = UUID()) -> DesktopRecordingStore.Record {
         DesktopRecordingStore.Record(id: id, audioFilename: id.uuidString + ".wav", modelIdentifier: "test")
+    }
+
+    func testLateDeliveryOnlyUpdatesTheMatchingLocalTranscript() async throws {
+        let (root, store) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        var item = record()
+        item.processedText = "Revised"
+        item.openingAudioDrops = 2
+        try await store.save(item)
+        let stale = try await store.recordDelivery(.confirmed, id: item.id, for: "Original")
+        XCTAssertFalse(stale)
+        let result = DesktopTextOutputResult(.unconfirmedInsertion, status: "Shortcut sent")
+        let updated = try await store.recordDelivery(result.deliveryEvidence, id: item.id, for: "Revised")
+        XCTAssertTrue(updated)
+        let reopened = try DesktopRecordingStore(directory: root)
+        let saved = try await reopened.record(id: item.id)
+        XCTAssertEqual(saved.localDelivery, .uncertain)
+        XCTAssertEqual(saved.openingAudioDrops, 2)
+        XCTAssertTrue(saved.localDelivery?.caption.contains("Copy") == true)
+        try await reopened.delete(id: item.id)
+        do {
+            _ = try await reopened.recordDelivery(.confirmed, id: item.id, for: "Revised")
+            XCTFail("Output completion recreated a deleted transcript")
+        } catch { XCTAssertEqual(error as? DesktopHistoryDeletionError, .recordDeleted(item.id)) }
     }
 
     func testDelete_RemovesOwnedFilesAndRejectsLateSaveAfterRelaunch() async throws {

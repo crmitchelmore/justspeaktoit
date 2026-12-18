@@ -91,6 +91,7 @@ void updateActions(HWND window, Dialog &dialog) {
     const bool valid = dialog.selected >= 0 && static_cast<size_t>(dialog.selected) < dialog.config.rows.size();
     const int state = valid ? dialog.config.rows[static_cast<size_t>(dialog.selected)].state : -1;
     SetDlgItemTextW(window, downloadID, state == JSTI_LOCAL_MODEL_PARTIAL ? L"&Resume download" : L"&Download");
+    SetDlgItemTextW(window, removeID, state == JSTI_LOCAL_MODEL_PARTIAL ? L"Discard partial &only" : L"Re&move");
     EnableWindow(GetDlgItem(window, downloadID), state == JSTI_LOCAL_MODEL_NOT_INSTALLED || state == JSTI_LOCAL_MODEL_PARTIAL);
     EnableWindow(GetDlgItem(window, cancelDownloadID), state == JSTI_LOCAL_MODEL_DOWNLOADING);
     EnableWindow(GetDlgItem(window, removeID), state == JSTI_LOCAL_MODEL_INSTALLED || state == JSTI_LOCAL_MODEL_PARTIAL);
@@ -169,6 +170,8 @@ void act(Dialog &dialog, int action) {
     const bool rowAction = action == JSTI_LOCAL_MODEL_DOWNLOAD || action == JSTI_LOCAL_MODEL_CANCEL ||
         action == JSTI_LOCAL_MODEL_REMOVE;
     if (rowAction && (dialog.selected < 0 || static_cast<size_t>(dialog.selected) >= dialog.config.rows.size())) return;
+    if (action == JSTI_LOCAL_MODEL_REMOVE && dialog.config.rows[static_cast<size_t>(dialog.selected)].state == JSTI_LOCAL_MODEL_PARTIAL)
+        action = JSTI_LOCAL_MODEL_DISCARD_PARTIAL;
     if (dialog.config.callback) dialog.config.callback(action, rowAction ? dialog.selected : -1, dialog.config.context);
 }
 

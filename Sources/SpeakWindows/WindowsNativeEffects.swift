@@ -140,6 +140,12 @@ final class WindowsNativeCapture: WindowsRecordingCapture {
 
     func start() throws { try WindowsNative.checked { jsti_capture_start(native, $0, $1) } }
 
+    func inputLookup() -> (@Sendable () -> (id: String, name: String?))? {
+        guard let observed = jsti_capture_input_id(native) else { return nil }
+        let identifier = String(cString: observed)
+        return { (identifier, WindowsNative.microphoneName(for: identifier)) }
+    }
+
     func stop() throws { try WindowsNative.checked { jsti_capture_stop(native, $0, $1) } }
 
     func destroy() {

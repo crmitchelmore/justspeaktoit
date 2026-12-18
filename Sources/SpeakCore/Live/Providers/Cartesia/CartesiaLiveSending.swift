@@ -106,6 +106,7 @@ extension CartesiaLiveClient {
         while active.admittedBytes + active.framer.bufferedByteCount > active.maximumBytes,
               !active.outgoing.isEmpty {
             active.admittedBytes -= active.outgoing.removeFirst().count
+            active.openingAudioDrops += 1
         }
     }
 

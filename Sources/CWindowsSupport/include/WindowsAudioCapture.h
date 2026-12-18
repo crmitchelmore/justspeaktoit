@@ -59,6 +59,8 @@ JSTICapture *jsti_capture_create_with_options(const char *device_id, uint32_t sa
 /* Serialize start/stop/destroy on the caller side. start reports initialization
  * errors synchronously; later device/stream failures invoke error_callback. */
 int jsti_capture_start(JSTICapture *capture, char *error, size_t error_capacity);
+/* Borrowed after successful start, until stop. NULL when the endpoint is unknown. */
+const char *jsti_capture_input_id(const JSTICapture *capture);
 int jsti_capture_stop(JSTICapture *capture, char *error, size_t error_capacity);
 void jsti_capture_destroy(JSTICapture *capture);
 

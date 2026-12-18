@@ -9,10 +9,33 @@ import SpeakDesktop
 extension DesktopHostController {
     /// A recording has started: the status line and a new HUD session say so.
     func announceRecording(_ recordID: UUID, profile: DesktopProfileSession, trigger: HotKeySessionTrigger) {
-        update(profileRecordingStatus(
+        if initialInput?.id != recordID { initialInput = nil }
+        let status = profileRecordingStatus(
             profile, trigger: trigger, keywordLimitation: recording?.live?.keywordLimitation
-        ), state: 1)
+        )
+        update(status + inputCaption(for: recordID), state: 1)
         beginHUD(recordID, .recording(profile: profile.profileName))
+    }
+
+    func inputCaption(for recordID: UUID) -> String {
+        guard let initialInput, initialInput.id == recordID else { return "" }
+        return " \(initialInput.route.caption)"
+    }
+
+    func observeInitialInput(recordID: UUID, preferred: String) async {
+        guard recording?.record.id == recordID, recording?.record.captureSource == .mic else { return }
+        let lookup = recording?.capture.inputLookup()
+        let observed = await Task.detached(priority: .utility) { lookup?() }.value
+        guard !closed, let current = recording, current.record.id == recordID,
+              recordingTail?.recordID != recordID else { return }
+        let route = ObservedMicrophone(preferred: preferred, observed: observed?.id, name: observed?.name)
+        initialInput = (recordID, route)
+        guard hudRecording == recordID else { return }
+        let status = profileRecordingStatus(
+            current.profile, trigger: current.trigger, keywordLimitation: current.live?.keywordLimitation
+        )
+        update(status + inputCaption(for: recordID), state: 1)
+        hud(recordID, .recording(profile: current.profile.profileName, liveText: current.live?.displayPreview().text))
     }
 
     /// A dictation that ends without a result: the status line says why, and
@@ -71,6 +94,9 @@ extension DesktopHostController {
         let configuration = settings.configuration
         guard configuration?.enabled("showHUD") != false else { return .hidden }
         var presentation = state
+        if state.phase == .recording, let initialInput, hudRecording == initialInput.id {
+            presentation.subheadline = initialInput.route.caption
+        }
         presentation.shortenErrorDisplay = configuration?.enabled("shortenErrorDisplay") ?? SpeechDefaults.shortErrors
         if let source = hudCaptureSource, source.includesSystemAudio, let id = hudRecording {
             presentation.backgroundRecordingID = id

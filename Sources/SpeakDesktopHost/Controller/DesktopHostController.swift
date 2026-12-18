@@ -21,12 +21,8 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
     package let modelCatalog: OpenRouterAudioCatalogStore
     var modelDiscovery = DesktopHostModelDiscoveryState()
     let profileStore: DesktopDictationProfileStore
-    package var profiles: [DictationProfile] {
-        didSet { invalidateConnectionPreWarming(resetCapture: true) }
-    }
-    var manualProfileID: UUID? {
-        didSet { invalidateConnectionPreWarming(resetCapture: true) }
-    }
+    package var profiles: [DictationProfile] { didSet { invalidateConnectionPreWarming(resetCapture: true) } }
+    var manualProfileID: UUID? { didSet { invalidateConnectionPreWarming(resetCapture: true) } }
     var profileEditorState: DesktopHostProfileEditorState?
     var profileWarning: String?
     package var settings: Settings {
@@ -63,6 +59,8 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
     package var closed = false {
         didSet {
             if closed {
+                historyCache.scan?.cancel()
+                pendingAudioImport = nil
                 configurationEditor = nil
                 connectionWarm.approved = false
                 invalidateConnectionPreWarming(resetCapture: true)
@@ -113,7 +111,10 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
     package var voiceDiscovery = DesktopVoiceDiscoveryState()
     /// The one History Play or Read aloud request that may still start audio or report.
     package var playbackRequests = DesktopPlaybackRequests()
-    package var history: [UUID: DesktopRecordingStore.Record] = [:]
+    package var history: [UUID: DesktopRecordingStore.Record] = [:] {
+        didSet { historyCache.invalidate() }
+    }
+    var historyCache = DesktopHistoryCache()
     /// The newest History records for the command palette, which searches on
     /// the native UI thread without waiting for this actor.
     package nonisolated let paletteHistory = CommandPaletteHistorySnapshot()
@@ -171,6 +172,7 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
     var recordingLocation = DesktopHostRecordingLocationState()
     var audioCleanupTask: Task<Void, Never>?
     var audioCleanupConfirmation: (id: UUID, snapshot: DesktopRecordingAudioSnapshot)?
+    var pendingAudioImport: DesktopAudioImportReview?
     /// The AI providers this computer allowed, kept apart from settings so no export or sync carries them.
     package nonisolated let cloudSharing: DesktopCloudSharingConsentStore
     /// The sharing question on screen; an answer for any other id is stale.
@@ -180,6 +182,7 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
     var liveFinalisation: DesktopLiveSession?
     /// The recording the HUD follows, from Record until its result.
     var hudRecording: UUID?
+    var initialInput: (id: UUID, route: ObservedMicrophone)?
     var hudCaptureSource: AudioCaptureSource?
     var hudExpanded = false
     package var outputSlot = DesktopHostOutputState<Platform>()
@@ -248,6 +251,29 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
         let loadedProfiles = try Self.loadProfiles(from: profileStore)
         self.profiles = loadedProfiles.profiles
         self.profileWarning = loadedProfiles.warning
+        var loadedSettings = try Self.readInitialSettings(in: directory)
+        self.localModels = try Platform.loadLocalModels(directory: directory)
+        self.localCleanup = try Platform.makeLocalCleanup(directory: directory)
+        modelCatalog = try loadedSettings.preservingArchiveModelPresence {
+            try Self.prepareModelCatalog(directory: directory, settings: &$0)
+        }
+        if let processing = loadedSettings.postProcessing {
+            loadedSettings.postProcessing = DesktopPostProcessing.migrated(processing)
+        }
+        if let configuration = loadedSettings.configuration {
+            loadedSettings.configuration = try DesktopPostProcessingConfiguration.importOptions(
+                from: configuration, into: &loadedSettings.postProcessing
+            )
+            loadedSettings.configuration = try Platform.importingAppSwitchPolicy(
+                from: loadedSettings.configuration ?? configuration, into: &loadedSettings.textOutput
+            )
+        }
+        self.settings = loadedSettings
+    }
+}
+
+extension DesktopHostController {
+    private static func readInitialSettings(in directory: URL) throws -> Settings {
         let settingsURL = directory.appendingPathComponent("settings.json")
         var loadedSettings: Settings
         if FileManager.default.fileExists(atPath: settingsURL.path) {
@@ -267,23 +293,7 @@ package actor DesktopHostController<Platform: DesktopHostPlatform> {
                 values: configuration.values.filter { $0.key != favoriteKey })
         }
         try Self.importStoredVoiceSelection(into: &loadedSettings)
-        self.localModels = try Platform.loadLocalModels(directory: directory)
-        self.localCleanup = try Platform.makeLocalCleanup(directory: directory)
-        modelCatalog = try loadedSettings.preservingArchiveModelPresence {
-            try Self.prepareModelCatalog(directory: directory, settings: &$0)
-        }
-        if let processing = loadedSettings.postProcessing {
-            loadedSettings.postProcessing = DesktopPostProcessing.migrated(processing)
-        }
-        if let configuration = loadedSettings.configuration {
-            loadedSettings.configuration = try DesktopPostProcessingConfiguration.importOptions(
-                from: configuration, into: &loadedSettings.postProcessing
-            )
-            loadedSettings.configuration = try Platform.importingAppSwitchPolicy(
-                from: loadedSettings.configuration ?? configuration, into: &loadedSettings.textOutput
-            )
-        }
-        self.settings = loadedSettings
+        return loadedSettings
     }
 
     /// Self-test only: startup without model discovery, which could reach the

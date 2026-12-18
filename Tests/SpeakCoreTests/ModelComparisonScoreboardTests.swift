@@ -51,6 +51,31 @@ final class ModelComparisonScoreboardTests: XCTestCase {
         XCTAssertEqual(byID["alpha"]?.winRate, 2.0 / 3.0)
     }
 
+    func testPairedSummary_usesRelativeRankAndOnlySharedSamples() {
+        var rounds = threeJudgedRounds()
+        var unrelated = ModelComparisonFixtures.round(
+            entries: [ModelComparisonFixtures.entry("beta"), ModelComparisonFixtures.entry("alpha")]
+        )
+        XCTAssertTrue(unrelated.judge(rankings: unrelated.entries.enumerated().map {
+            ModelComparisonRanking(entryID: $0.element.id, rank: $0.offset + 1)
+        }))
+        rounds.append(unrelated)
+        var failed = rounds[0]
+        failed.entries[2].errorDescription = "Failed"
+        rounds.append(failed)
+        rounds.append(ModelComparisonFixtures.round(entries: rounds[0].entries))
+        rounds.append(ModelComparisonFixtures.round(entries: [
+            ModelComparisonFixtures.entry("beta"), ModelComparisonFixtures.entry("beta"),
+            ModelComparisonFixtures.entry("gamma")
+        ]))
+        let summary = ModelComparisonScoreboard.pairedSummary(
+            rounds: rounds, selected: [("beta", "Beta"), ("gamma", "Gamma")]
+        )
+        XCTAssertTrue(summary.contains("5 shared samples · 3 judged"))
+        XCTAssertTrue(summary.contains("Beta: 2 wins, 0 failures"))
+        XCTAssertTrue(summary.contains("Gamma: 1 wins, 1 failures"))
+    }
+
     func testScores_countFailuresSeparatelyAndKeepUnjudgedRoundsOutOfRankStats() {
         var entries = [ModelComparisonFixtures.entry("alpha"), ModelComparisonFixtures.entry("beta")]
         entries[1].errorDescription = "boom"

@@ -77,6 +77,24 @@ final class LocalModelInstallerTests: XCTestCase {
         XCTAssertEqual(transport.requests.last?.resumeOffset, received)
     }
 
+    func testDiscardPartial_preservesSiblingsAndRejectsAStaleActionAfterInstall() async throws {
+        let transport = FakeModelTransport(body: body)
+        transport.failure = .dropAfter(3_000)
+        let installer = installer(transport)
+        let item = LocalModelInstaller.Item.fixture(body)
+        _ = try? await installer.install(item)
+        let other = installer.directory(for: item).appendingPathComponent("other.partial")
+        try body.write(to: other)
+        try installer.discardPartial(item)
+        XCTAssertEqual(installer.state(of: item), .notInstalled)
+        XCTAssertEqual(try Data(contentsOf: other), body)
+        transport.failure = .none
+        _ = try await installer.install(item)
+        XCTAssertEqual(transport.requests.last?.resumeOffset, 0)
+        XCTAssertThrowsError(try installer.discardPartial(item))
+        try installer.verify(item)
+    }
+
     func testServerThatIgnoresTheRangeRestartsFromTheBeginning() async throws {
         let transport = FakeModelTransport(body: body)
         transport.failure = .dropAfter(3_000)

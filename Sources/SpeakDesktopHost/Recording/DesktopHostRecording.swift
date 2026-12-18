@@ -191,9 +191,13 @@ extension DesktopHostController {
                 duration: configuration?.number("silenceDuration") ?? DictationSilencePolicy.defaultDuration
             ) : nil
         let id = start.id
+        let preferred = start.deviceID
         return DesktopCaptureContext(
             file: start.file, live: live, sampleRate: start.rate, silence: silence,
             onSilence: { Task { await self.stopForSilence(recordingID: id) } },
+            onFirstInput: { [weak self] in
+                Task { await self?.observeInitialInput(recordID: id, preferred: preferred) }
+            },
             onFailure: { message in Task { await self.captureFailed(message, recordingID: id) } }
         )
     }

@@ -151,12 +151,8 @@ struct CompactHUDContent: View {
         Image(systemName: health.noInputDevicesAvailable ? "mic.slash.fill" : "mic.fill")
           .font(.caption2.weight(.semibold))
           .foregroundStyle(health.noInputDevicesAvailable ? Color.red : .secondary)
-        Text(health.noInputDevicesAvailable ? deviceLabel(health) : "Preferred: \(deviceLabel(health))")
-          .help(
-            health.noInputDevicesAvailable
-              ? "No microphone connected. Connect a microphone to record."
-              : "Preferred microphone: \(deviceLabel(health)). Changes apply to new recording sessions."
-          )
+        Text(health.inputLabel)
+          .help(health.inputHelp)
           .font(.caption2)
           .foregroundStyle(.secondary)
           .lineLimit(1)
@@ -176,16 +172,9 @@ struct CompactHUDContent: View {
       .frame(maxWidth: .infinity, alignment: .center)
       .accessibilityElement(children: .combine)
       .accessibilityLabel(
-        (health.noInputDevicesAvailable
-          ? "No microphone connected"
-          : "Preferred microphone: \(deviceLabel(health))")
-          + ", provider: \(health.providerLabel)"
+        health.inputLabel + ", provider: \(health.providerLabel)"
       )
     }
-  }
-
-  private func deviceLabel(_ health: CaptureHealthSnapshot) -> String {
-    health.noInputDevicesAvailable ? "No microphone" : health.inputDeviceName
   }
 
   // MARK: - Derived state

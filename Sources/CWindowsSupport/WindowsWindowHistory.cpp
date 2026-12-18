@@ -135,6 +135,7 @@ void updateHistoryControls(HWND window, int recording) {
     EnableWindow(GetDlgItem(window, searchID), recording == 0);
     EnableWindow(GetDlgItem(window, historyFiltersID), recording == 0);
     EnableWindow(GetDlgItem(window, historyDeleteID), recording == 0 && selected);
+    EnableWindow(GetDlgItem(window, historyReviewID), recording == 0 && selected);
     EnableWindow(GetDlgItem(window, historyClearID), recording == 0 && !historyManagementIDs().empty());
     EnableWindow(GetDlgItem(window, audioCleanupID), recording == 0);
     EnableWindow(GetDlgItem(window, backupAudioID), recording == 0);
@@ -171,6 +172,7 @@ void invalidateHistoryPresentation(HWND window, bool resetVersion) {
     EnableWindow(GetDlgItem(window, copyID), FALSE);
     EnableWindow(GetDlgItem(window, exportID), FALSE);
     EnableWindow(GetDlgItem(window, issueReportID), FALSE);
+    EnableWindow(GetDlgItem(window, historyReviewID), FALSE);
     EnableWindow(GetDlgItem(window, historySpeakersID), FALSE);
     EnableWindow(GetDlgItem(window, readAloudID), FALSE);
 }

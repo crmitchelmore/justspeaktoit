@@ -9,11 +9,12 @@
 #include <vector>
 
 namespace {
-enum Control { modelsID = 610, errorsID, fromID, throughID, resetID, applyID };
+enum Control { modelsID = 610, errorsID, fromID, throughID, resetID, applyID, recordingID };
 struct Model { std::string id; std::wstring name; bool selected; };
 struct Configuration {
     std::vector<Model> models;
     bool errors = false;
+    bool recording = false;
     std::string from, through;
 };
 std::mutex mutex;
@@ -68,7 +69,9 @@ std::string payload(HWND window, const Panel &panel) {
         first = false;
     }
     const bool errors = SendDlgItemMessageW(window, errorsID, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    const bool recording = SendDlgItemMessageW(window, recordingID, BM_GETCHECK, 0, 0) == BST_CHECKED;
     return "{\"models\":" + models + "],\"errorsOnly\":" + (errors ? "true" : "false")
+        + (recording ? ",\"recordingOnly\":true" : "")
         + ",\"fromDay\":" + json(day(window, fromID)) + ",\"throughDay\":" + json(day(window, throughID)) + "}";
 }
 bool layout(HWND window) {
@@ -77,8 +80,8 @@ bool layout(HWND window) {
     RECT bounds{}; GetClientRect(window, &bounds);
     const int margin = scale(window, 16);
     const int listHeight = std::max(scale(window, 48),
-        std::min(scale(window, 152), static_cast<int>(bounds.bottom) - scale(window, 284)));
-    const int contentHeight = scale(window, 44) + listHeight + scale(window, 12) + scale(window, 40) +
+        std::min(scale(window, 152), static_cast<int>(bounds.bottom) - scale(window, 324)));
+    const int contentHeight = scale(window, 44) + listHeight + scale(window, 12) + scale(window, 80) +
         scale(window, 26) + scale(window, 40) + scale(window, 26) + scale(window, 48) + scale(window, 32) + margin;
     SCROLLINFO scroll{};
     scroll.cbSize = sizeof(scroll);
@@ -97,6 +100,7 @@ bool layout(HWND window) {
     place(modelsID, scale(window, 44), listHeight);
     int top = scale(window, 44) + listHeight + scale(window, 12);
     place(errorsID, top, scale(window, 30)); top += scale(window, 40);
+    place(recordingID, top, scale(window, 30)); top += scale(window, 40);
     place(602, top, scale(window, 22)); top += scale(window, 26);
     place(fromID, top, scale(window, 30)); top += scale(window, 40);
     place(603, top, scale(window, 22)); top += scale(window, 26);
@@ -172,6 +176,7 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             !add(L"LISTBOX", L"", LBS_MULTIPLESEL | LBS_NOINTEGRALHEIGHT |
                 WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP, modelsID) ||
             !add(L"BUTTON", L"Only recordings with &errors", BS_AUTOCHECKBOX | WS_TABSTOP, errorsID) ||
+            !add(L"BUTTON", L"Recording available &here", BS_AUTOCHECKBOX | WS_TABSTOP, recordingID) ||
             !add(L"STATIC", L"&From (unchecked means no start date)", 0, 602) ||
             !add(DATETIMEPICK_CLASSW, L"", DTS_SHOWNONE | WS_TABSTOP, fromID) ||
             !add(L"STATIC", L"&Through (unchecked means no end date)", 0, 603) ||
@@ -184,6 +189,7 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             SendDlgItemMessageW(window, modelsID, LB_SETSEL, model.selected, index);
         }
         SendDlgItemMessageW(window, errorsID, BM_SETCHECK, panel->config.errors ? BST_CHECKED : BST_UNCHECKED, 0);
+        SendDlgItemMessageW(window, recordingID, BM_SETCHECK, panel->config.recording ? BST_CHECKED : BST_UNCHECKED, 0);
         date(window, fromID, panel->config.from); date(window, throughID, panel->config.through);
         return layout(window) ? 0 : -1;
     }
@@ -261,7 +267,8 @@ extern "C" int jsti_window_set_history_filters(
 ) {
     if (count && !models) return -1;
     Configuration replacement;
-    replacement.errors = errors != 0;
+    replacement.errors = (errors & 1) != 0;
+    replacement.recording = (errors & 2) != 0;
     replacement.from = from ? from : "";
     replacement.through = through ? through : "";
     for (size_t index = 0; index < count; ++index) {
@@ -276,14 +283,14 @@ extern "C" int jsti_window_set_history_filters(
 
 std::wstring jsti_history_filters_label() {
     std::lock_guard<std::mutex> lock(mutex);
-    size_t count = configuration.errors + !configuration.from.empty() + !configuration.through.empty();
+    size_t count = configuration.errors + configuration.recording + !configuration.from.empty() + !configuration.through.empty();
     for (const auto &model : configuration.models) count += model.selected;
     return count ? L"Fil&ters (" + std::to_wstring(count) + L")" : L"Fil&ters...";
 }
 
 bool jsti_history_filters_active() {
     std::lock_guard<std::mutex> lock(mutex);
-    if (configuration.errors || !configuration.from.empty() || !configuration.through.empty()) return true;
+    if (configuration.errors || configuration.recording || !configuration.from.empty() || !configuration.through.empty()) return true;
     return std::any_of(configuration.models.begin(), configuration.models.end(), [](const Model &model) {
         return model.selected;
     });
@@ -291,7 +298,7 @@ bool jsti_history_filters_active() {
 
 void jsti_history_filters_enabled(bool enabled) {
     if (!panelWindow) return;
-    for (int id : {modelsID, errorsID, fromID, throughID, resetID, applyID}) {
+    for (int id : {modelsID, errorsID, recordingID, fromID, throughID, resetID, applyID}) {
         EnableWindow(GetDlgItem(panelWindow, id), enabled);
     }
 }

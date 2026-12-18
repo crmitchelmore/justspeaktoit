@@ -94,6 +94,10 @@ struct HistoryHeroHeader: View {
         .speakTooltip("Show only sessions where Speak spotted issues, making it easy to focus on what needs attention.")
         .accessibilityIdentifier("historyErrorsOnlyToggle")
 
+      Toggle("Recording available here", isOn: self.$list.recordingOnly)
+        .toggleStyle(.switch)
+        .accessibilityIdentifier("historyRecordingOnlyToggle")
+
       Toggle("Date range", isOn: self.$list.dateRangeEnabled)
         .toggleStyle(.switch)
         .fixedSize()

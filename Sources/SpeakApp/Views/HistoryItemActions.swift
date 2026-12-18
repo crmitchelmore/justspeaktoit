@@ -2,9 +2,25 @@ import SpeakCore
 import AppKit
 import SwiftUI
 
+@MainActor
+private func retrySavedAudio(_ item: HistoryItem, in environment: AppEnvironment) async {
+  guard let url = item.audioFileURL else { return }
+  let available = await Task.detached(priority: .utility) { HistoryRecordingState.probe(url) }.value
+  guard available == .available, let current = environment.history.item(id: item.id),
+        current.audioFileURL == url else {
+    let alert = NSAlert()
+    alert.messageText = "Recording missing or unreadable"
+    alert.informativeText = "The saved transcript was kept."
+    alert.runModal()
+    return
+  }
+  await environment.main.reprocessHistoryItem(current)
+}
+
 /// The right-click menu of a History row.
 struct HistoryItemContextMenu: View {
   let item: HistoryItem
+  let recording: HistoryRecordingState
   let environment: AppEnvironment
   let onReviewIssueReport: () -> Void
   let onDelete: () -> Void
@@ -46,9 +62,9 @@ struct HistoryItemContextMenu: View {
 
     Divider()
 
-    if item.audioFileURL != nil {
+    if recording == .available {
       Button {
-        Task { await environment.main.reprocessHistoryItem(item) }
+        Task { await retrySavedAudio(item, in: environment) }
       } label: {
         Label("Reprocess with Current Model", systemImage: "arrow.triangle.2.circlepath")
       }
@@ -56,7 +72,7 @@ struct HistoryItemContextMenu: View {
       .speakTooltip(HistoryReprocessTooltip.text(settings: environment.settings))
     }
 
-    if let url = item.audioFileURL {
+    if recording == .available, let url = item.audioFileURL {
       Button {
         NSWorkspace.shared.open(url)
       } label: {
@@ -84,11 +100,12 @@ struct HistoryItemContextMenu: View {
 struct HistoryItemFooterActions: View {
   @EnvironmentObject private var environment: AppEnvironment
   let item: HistoryItem
+  let recording: HistoryRecordingState
   let onReviewIssueReport: () -> Void
 
   var body: some View {
     HStack(spacing: 12) {
-      if let url = item.audioFileURL {
+      if recording == .available, let url = item.audioFileURL {
         Button {
           NSWorkspace.shared.activateFileViewerSelecting([url])
         } label: {
@@ -97,7 +114,7 @@ struct HistoryItemFooterActions: View {
         .speakTooltip("Open the folder where this recording lives so you can manage or share the original audio.")
 
         Button {
-          Task { await environment.main.reprocessHistoryItem(item) }
+          Task { await retrySavedAudio(item, in: environment) }
         } label: {
           Label {
             HStack(spacing: 6) {

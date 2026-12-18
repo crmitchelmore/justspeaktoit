@@ -195,7 +195,9 @@ final class DataMigrationTests: XCTestCase {
         XCTAssertEqual(restored.notices.count, 1)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).count, 1)
     }
+}
 
+extension DataMigrationTests {
     func testArchive_CorruptRecordingIsSkippedAndReported() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -210,6 +212,10 @@ final class DataMigrationTests: XCTestCase {
         source.files[record.file!] = audio
         let archive = root.appendingPathComponent("export.zip")
         try MigrationArchive.write(source, to: archive)
+        let report = try MigrationArchive.verify(archive)
+        XCTAssertTrue(report.contains("Audio checksums matched: 0"))
+        XCTAssertTrue(report.contains("Recording entries skipped: 1"))
+        XCTAssertTrue(report.contains("Incomplete read: 1"))
         let restored = try MigrationArchive.read(archive)
         defer {
             if let directory = restored.directory {
@@ -219,6 +225,27 @@ final class DataMigrationTests: XCTestCase {
         XCTAssertTrue(restored.records[.recordings, default: []].isEmpty)
         XCTAssertEqual(restored.notices.count, 1)
     }
+
+    func testVerifyDeliveredArchive_ReadsActualVersionAndDoesNotRevealOrChangeContents() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("saved.zip")
+        var source = snapshot(.credentials, [
+            .init(id: "private-key-name", kind: "secret", value: AnyCodable(.string("private-key-value")))
+        ])
+        source.manifest.version = 1
+        try MigrationArchive.write(source, to: url)
+        let saved = try Data(contentsOf: url)
+        let report = try MigrationArchive.verify(url)
+        XCTAssertTrue(report.contains("version 1"))
+        XCTAssertTrue(report.contains("API keys & credentials: 1 read"))
+        XCTAssertFalse(report.contains("private-key"))
+        XCTAssertEqual(try Data(contentsOf: url), saved)
+        try Data("not a ZIP".utf8).write(to: url)
+        XCTAssertThrowsError(try MigrationArchive.verify(url))
+    }
+
     func testArchivePaths_RejectTraversalAbsoluteAndNestedPaths() {
         for path in [
             "../a.wav",

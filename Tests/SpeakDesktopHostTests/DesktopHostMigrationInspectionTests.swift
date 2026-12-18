@@ -5,6 +5,50 @@ import XCTest
 @testable import SpeakDesktopHost
 
 final class DesktopHostMigrationInspectionTests: XCTestCase {
+    func testSavedBackup_VerifiesPublishedFileWithoutReadingLocalAudioOrStartingRestore() async throws {
+        let fixture = try BackupHostFixture()
+        defer { fixture.remove() }
+        let record = try await fixture.seed()
+        let offered = expectation(description: "Offer follows publication")
+        await fixture.controller.beginMigrationExport(
+            fixture.destination, selection: .init(includeAudio: true), using: fixture.adapter()
+        ) { destination in
+            XCTAssertEqual(destination, fixture.destination)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: destination.path))
+            offered.fulfill()
+        }
+        await fixture.finish()
+        await fulfillment(of: [offered], timeout: 10)
+        let saved = try Data(contentsOf: fixture.destination)
+        let directory = await fixture.controller.store.directory
+        try FileManager.default.removeItem(at: directory.appendingPathComponent(record.audioFilename))
+        let presented = expectation(description: "Verification needs only the delivered ZIP")
+        let inspector = DesktopHostMigrationInspector(reader: .init {
+            try DesktopMigrationArchive.read(
+                $0, digests: BackupHostFixture.digests, stagingRoot: fixture.root, storage: BackupHostFixture.storage
+            )
+        }, digests: BackupHostFixture.digests, present: { report in
+            XCTAssertTrue(report.mergePreview.isEmpty)
+            XCTAssertTrue(report.text.contains("version 2"))
+            XCTAssertTrue(report.text.contains("Audio checksums matched: 1"))
+            XCTAssertTrue(report.text.contains("does not guarantee a restore"))
+            XCTAssertFalse(report.text.contains(record.id.uuidString))
+            presented.fulfill()
+        })
+        await fixture.controller.beginMigrationInspection(
+            fixture.destination, verifySavedBackup: true, using: inspector
+        )
+        let task = await fixture.controller.migrationWork.inspectionTask
+        await task?.value
+        await fulfillment(of: [presented], timeout: 10)
+        let confirmation = await fixture.controller.migrationWork.restoreConfirmation?.id
+        XCTAssertNil(confirmation)
+        XCTAssertEqual(try Data(contentsOf: fixture.destination), saved)
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: fixture.root.path)
+        XCTAssertFalse(remaining.contains { $0.hasPrefix("migration-") })
+        await fixture.controller.close()
+    }
+
     func testRealBackup_InspectsHistoryAndAudioWithoutChangingApplicationOrSource() async throws {
         FakeLog.shared.reset()
         let fixture = try BackupHostFixture()

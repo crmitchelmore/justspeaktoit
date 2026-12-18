@@ -29,8 +29,22 @@ extension DesktopHostController {
                 throw error
             }
         }
-        let status = kind == 3 ? [notice, correctionLearningStatus()].filter { !$0.isEmpty }.joined(separator: "\n")
+        var status = kind == 3 ? [notice, correctionLearningStatus()].filter { !$0.isEmpty }.joined(separator: "\n")
             : notice
+        if kind == 0 || kind == 1, settings.model == AssemblyAIModels.universal36ProStreamingID,
+           let hints = try? await vocabulary.recognitionHints() {
+            let options = (settings.configuration?.liveOptions ?? .desktopDefaults)
+                .includingPronunciationWords(hints.pronunciationWords)
+                .includingVocabularyKeywords(hints.keywords)
+            let preview = RecognitionTermPreview.assemblyAIStreaming(
+                options.assemblyAIKeyterms, ignoredSeeds: options.pronunciationKeyterms?.ignored ?? []
+            )
+            if !preview.sent.isEmpty || !preview.invalid.isEmpty || !preview.ignoredSeeds.isEmpty {
+                let detail = "AssemblyAI streaming (default settings) · " + preview.summary
+                status = [status, String(detail.prefix(4_096)) + (detail.count > 4_096 ? "…" : "")]
+                    .filter { !$0.isEmpty }.joined(separator: "\n")
+            }
+        }
         return await vocabulary.presentation(kind: kind, notice: status)
     }
 

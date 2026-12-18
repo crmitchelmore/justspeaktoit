@@ -8,11 +8,47 @@
 
 namespace jsti_window {
 
+static void reviewHistory(HWND window) {
+    const std::string id = selectedHistory(window);
+    if (id.empty() || !idleControl(window, historyReviewID)) return;
+    HMENU menu = CreatePopupMenu(), models = CreatePopupMenu();
+    if (!menu || !models) {
+        if (menu) DestroyMenu(menu);
+        if (models) DestroyMenu(models);
+        return;
+    }
+    AppendMenuW(menu, MF_STRING | (historyView().variantSwitchable ? 0 : MF_GRAYED), 1, L"Next cleanup change");
+    const auto &catalog = modelsState();
+    for (size_t slot = 0; slot < catalog.modelNames.size(); ++slot) {
+        if (catalog.modelModes[slot] % 2 || (slot < catalog.modelOrder.size() && catalog.modelOrder[slot] < 0)) continue;
+        std::wstring label;
+        for (wchar_t ch : catalog.modelNames[slot]) {
+            if (ch == L'&') label += L'&';
+            label += ch;
+        }
+        AppendMenuW(models, MF_STRING, 10 + slot, label.c_str());
+    }
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(models), L"Transcribe a copy with...");
+    AppendMenuW(menu, MF_STRING, 2, L"Delete recording, keep transcript...");
+    RECT bounds{};
+    GetWindowRect(GetDlgItem(window, historyReviewID), &bounds);
+    const int choice = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, bounds.left, bounds.bottom, 0, window, nullptr);
+    DestroyMenu(menu);
+    if (!choice || !state.callback || selectedHistory(window) != id) return;
+    if (choice == 2 && MessageBoxW(window, L"Keep the transcript but permanently delete this recording? "
+            L"You cannot play or retry it afterwards. Shared or unverified audio will not be deleted.",
+            L"Delete recording, keep transcript", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
+    if (choice >= 10 && MessageBoxW(window, L"Create a separate recording without changing your default model? "
+            L"Cloud providers may charge.", L"Transcribe a copy", MB_YESNO | MB_DEFBUTTON2) != IDYES) return;
+    if (state.callback) state.callback(JSTI_EVENT_HISTORY_REVIEW, id.c_str(), choice >= 10 ? choice - 10 : -choice, state.context);
+}
+
 LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     switch (message) {
     case WM_ACTIVATE:
         if (LOWORD(wparam) == WA_INACTIVE) state.cancelKeyHeld = false;
         if (HIWORD(wparam)) break;
+        if (LOWORD(wparam) != WA_INACTIVE) emit(window, JSTI_EVENT_WINDOW_ACTIVATED, "");
         // Back from a dialog, the setup guide or another app, focus returns to a
         // control rather than the bare window, which screen readers cannot use.
         jsti::chrome::rememberFocus(window, wparam, state.focus, navBaseID + state.page);
@@ -143,6 +179,21 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
     case cloudSharingMessage:
         jsti_present_cloud_sharing_request(window, state.callback, state.context);
         return 0;
+    case audioImportMessage: {
+        std::string token;
+        std::wstring body;
+        {
+            std::lock_guard<std::mutex> lock(state.mutex);
+            takeAudioImport(token, body);
+        }
+        if (token.empty()) return 0;
+        const bool confirmed = IsWindowEnabled(window) &&
+            MessageBoxW(window, body.c_str(), L"Transcribe this recording?",
+                MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+        if (state.callback) state.callback(JSTI_EVENT_AUDIO_IMPORT_RESPONSE, token.c_str(),
+            confirmed ? 1 : 0, state.context);
+        return 0;
+    }
     case audioCleanupMessage: {
         std::string token;
         size_t count;
@@ -421,6 +472,7 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
                 historyView().historyPresentationReady) jsti_show_history_speakers(window, selectedHistory(window));
             return 0;
         case retryID: emitHistory(window, JSTI_EVENT_HISTORY_RETRY); return 0;
+        case historyReviewID: reviewHistory(window); return 0;
         case exportID:
             if (IsWindowEnabled(GetDlgItem(window, exportID))) emitHistory(window, JSTI_EVENT_HISTORY_EXPORT);
             return 0;

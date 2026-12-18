@@ -5,6 +5,77 @@ import SpeakDesktop
 @testable import SpeakDesktopHost
 
 final class DesktopHostHistoryFilterTests: XCTestCase {
+    func testTranscribingCopy_UsesSelectedBatchModelWithoutChangingDefaultOrLiveRow() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let effects = SyntheticEffects()
+        let controller = try DesktopHostController<FakePlatform>.consented(directory: directory, effects: effects)
+        await controller.markReadyForSelfTest()
+        let defaultModel = await controller.settings.model
+        let slot = try XCTUnwrap(DesktopHostModels.snapshot.entries.firstIndex {
+            !$0.isLive && $0.isAvailable && !$0.isLocal && $0.option.id != defaultModel
+                && $0.option.id.hasPrefix("openai/")
+        })
+        let model = DesktopHostModels.snapshot.entries[slot].option.id
+        let credential = try await controller.credentialIdentifier(for: model)
+        let previous = FakeLog.shared.key(credential)
+        FakeLog.shared.setKey("synthetic", name: credential)
+        defer { FakeLog.shared.setKey(previous, name: credential) }
+        let id = UUID()
+        var live = DesktopRecordingStore.Record(id: id, audioFilename: "\(id).wav", modelIdentifier: "retired/live")
+        live.failure = "Connection lost"
+        let folder = await controller.store.directory
+        let audio = folder.appendingPathComponent(live.audioFilename)
+        try XCTUnwrap(PCMWaveWriter.wavData(pcm: Data([1, 2]), sampleRate: 16_000)).write(to: audio)
+        try await controller.saveRecord(live)
+        await controller.selectHistory(id.uuidString)
+        await controller.transcribeHistoryCopy(id.uuidString, modelIndex: slot)
+        let saved = try await controller.store.records()
+        let copy = try XCTUnwrap(saved.first { $0.id != id })
+        let currentDefault = await controller.settings.model
+        XCTAssertEqual(currentDefault, defaultModel)
+        XCTAssertEqual(saved.first { $0.id == id }?.failure, live.failure)
+        XCTAssertEqual(copy.result?.modelIdentifier, model)
+        XCTAssertTrue(effects.outputs.isEmpty)
+        await controller.close()
+    }
+
+    func testRecordingFilter_RechecksAudioAndInvalidatesArchiveTotalsOnEditsOnly() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let controller = try DesktopHostController<FakePlatform>.consented(
+            directory: directory, effects: SyntheticEffects())
+        await controller.markReadyForSelfTest()
+        var first = record()
+        var synced = record()
+        synced.originPlatform = "ios"
+        await controller.indexHistory(first)
+        await controller.indexHistory(synced)
+        let folder = await controller.store.directory
+        let audio = folder.appendingPathComponent(first.audioFilename)
+        try XCTUnwrap(PCMWaveWriter.wavData(pcm: Data([1, 2]), sampleRate: 16_000)).write(to: audio)
+        var filter = DesktopHistoryFilter.none
+        filter.recordingOnly = true
+        await controller.applyHistoryFilters(try payload(filter))
+        let found = await controller.visibleHistory().map(\.id)
+        XCTAssertEqual(found, [first.id])
+        let before = await controller.historyCache
+        XCTAssertEqual(before.insights?.sessions, 2)
+        try FileManager.default.removeItem(at: audio)
+        await controller.applyHistoryFilters(try payload(filter))
+        let expired = await controller.visibleHistory()
+        XCTAssertTrue(expired.isEmpty)
+        let after = await controller.historyCache
+        XCTAssertEqual(after.revision, before.revision)
+        XCTAssertEqual(after.insights, before.insights)
+        first.failure = "Failed"
+        await controller.indexHistory(first)
+        await controller.applyHistoryFilters(try payload(.none))
+        let edited = await controller.historyCache
+        XCTAssertEqual(edited.insights?.sessionsWithErrors, 1)
+        await controller.close()
+    }
+
     func testHiddenSelectionIsClearedAndStaleSelectionIsRefusedWithoutChangingHistory() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("history-filter-\(UUID())")
         defer { try? FileManager.default.removeItem(at: directory) }

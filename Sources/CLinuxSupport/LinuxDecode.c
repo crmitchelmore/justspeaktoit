@@ -3,6 +3,43 @@
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
 
+/* Preroll the first audio stream without playing or converting it. */
+int32_t jsti_audio_inspect(const char *path, double *duration, int32_t *channels) {
+    if (!path || !duration || !channels || !gst_init_check(NULL, NULL, NULL)) return -1;
+    GError *error = NULL;
+    GstElement *pipeline = gst_parse_launch(
+        "filesrc name=input ! decodebin ! audio/x-raw ! fakesink name=output sync=false", &error);
+    if (!pipeline || error) {
+        g_clear_error(&error);
+        if (pipeline) gst_object_unref(pipeline);
+        return -1;
+    }
+    GstElement *source = gst_bin_get_by_name(GST_BIN(pipeline), "input");
+    GstElement *sink = gst_bin_get_by_name(GST_BIN(pipeline), "output");
+    g_object_set(source, "location", path, NULL);
+    int32_t result = -1;
+    if (gst_element_set_state(pipeline, GST_STATE_PAUSED) != GST_STATE_CHANGE_FAILURE &&
+        gst_element_get_state(pipeline, NULL, NULL, 4 * GST_SECOND) == GST_STATE_CHANGE_SUCCESS) {
+        GstPad *pad = gst_element_get_static_pad(sink, "sink");
+        GstCaps *caps = gst_pad_get_current_caps(pad);
+        if (caps && gst_caps_get_size(caps) > 0) {
+            gint count = 0;
+            if (gst_structure_get_int(gst_caps_get_structure(caps, 0), "channels", &count)) *channels = count;
+            result = 0;
+        }
+        if (caps) gst_caps_unref(caps);
+        gst_object_unref(pad);
+        gint64 nanos = 0;
+        if (gst_element_query_duration(pipeline, GST_FORMAT_TIME, &nanos) && nanos > 0)
+            *duration = (double)nanos / GST_SECOND;
+    }
+    gst_element_set_state(pipeline, GST_STATE_NULL);
+    gst_object_unref(sink);
+    gst_object_unref(source);
+    gst_object_unref(pipeline);
+    return result;
+}
+
 /*
  * Import conversion for providers that accept only canonical 16 kHz PCM16
  * WAV: filesrc ! decodebin ! audioconvert ! audioresample ! appsink, pulled

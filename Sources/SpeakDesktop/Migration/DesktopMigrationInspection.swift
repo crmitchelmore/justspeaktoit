@@ -54,6 +54,8 @@ public enum DesktopMigrationInspection {
         public let invalidProfileItems: Int
         public let mergePreview: [MergeCategory]
         public let recordingHistoryOnly: Bool
+        private let formatVersion: Int
+        private let audioChecks: String
 
         public var text: String {
             let rows = categories.map { row in
@@ -61,7 +63,8 @@ public enum DesktopMigrationInspection {
                 return "\(row.category.title): \(count)"
             }
             var sections = [
-                "No application data was changed.",
+                "Compatible ZIP format: version \(formatVersion). \(audioChecks)",
+                "No application data was changed. Readability does not guarantee a restore on another device.",
                 rows.isEmpty ? "No categories are declared in this backup." : rows.joined(separator: "\n")
             ]
             if noticeCount > 0 {
@@ -115,6 +118,14 @@ public enum DesktopMigrationInspection {
         init(
             _ snapshot: DataMigrationSnapshot, checked: DataMigrationSnapshot, mergePreview: [MergeCategory] = []
         ) {
+            formatVersion = snapshot.manifest.version
+            if snapshot.manifest.categories.contains(.recordings), snapshot.records[.recordings] == nil {
+                audioChecks = "Audio checksums unavailable."
+            } else {
+                let prefix = DataMigrationCategory.recordings.title + ","
+                let skipped = snapshot.notices.lazy.filter { $0.hasPrefix(prefix) }.count
+                audioChecks = "Audio checksums matched: \(snapshot.files.count). Recording entries skipped: \(skipped)."
+            }
             categories = DataMigrationCategory.allCases.filter(snapshot.manifest.categories.contains).map {
                 .init(category: $0, items: snapshot.records[$0]?.count)
             }

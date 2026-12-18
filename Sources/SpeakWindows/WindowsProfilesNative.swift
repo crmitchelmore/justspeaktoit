@@ -1,4 +1,5 @@
 import Foundation
+import SpeakCore
 import SpeakDesktop
 import CWindowsSupport
 
@@ -12,8 +13,10 @@ extension WindowsNative {
             + catalogue.liveModels.map { "Live: " + $0.displayName }).map(strings.add)
         let polish = catalogue.polishModels.map { strings.add($0.displayName) }
         let languages = catalogue.languages.map { strings.add($0.displayName) }
+        let warnings = ProfileResolver(profiles: snapshot.profiles).matcherWarnings(for: .windowsExecutablePath)
         let drafts = snapshot.profiles.map { profile in
             let draft = DesktopProfileEditing.draft(for: profile, catalogue: catalogue)
+            let notes = profileNotes(draft.notes, warnings: warnings[profile.id] ?? [])
             let transcription: Int32
             switch draft.transcription {
             case .appSetting: transcription = -1
@@ -21,20 +24,13 @@ extension WindowsNative {
             case .batch(let index): transcription = Int32(index)
             case .live(let index): transcription = Int32(catalogue.batchModels.count + index)
             }
-            func index(_ choice: DesktopProfileEditing.CatalogueChoice) -> Int32 {
-                switch choice {
-                case .appSetting: return -1
-                case .preserved: return -2
-                case .index(let value): return Int32(value)
-                }
-            }
             return JSTIProfileDraft(
                 id: strings.add(profile.id.uuidString), name: strings.add(draft.name),
                 paths: strings.add(draft.executablePaths.joined(separator: "\r\n")),
                 prompt: strings.add(draft.polishPrompt), output_language: strings.add(draft.polishOutputLanguage),
-                notes: strings.add(draft.notes.joined(separator: "\n")), transcription: transcription,
+                notes: strings.add(notes), transcription: transcription,
                 polish_mode: draft.polishMode == .appSetting ? 0 : (draft.polishMode == .disabled ? 1 : 2),
-                polish_model: index(draft.polishModel), language: index(draft.language)
+                polish_model: profileIndex(draft.polishModel), language: profileIndex(draft.language)
             )
         }
         let status = drafts.withUnsafeBufferPointer { drafts in
@@ -53,6 +49,20 @@ extension WindowsNative {
         }
         withExtendedLifetime(strings) {}
         guard status == 0 else { throw WindowsNativeError(message: "App profiles could not be displayed.") }
+    }
+
+    private static func profileNotes(_ notes: [String], warnings: [String]) -> String {
+        let text = (warnings.map { "At open: " + $0 } + notes).joined(separator: "\n")
+        guard text.utf16.count > 65_535 else { return text }
+        return String(decoding: text.utf16.prefix(65_534), as: UTF16.self) + "…"
+    }
+
+    private static func profileIndex(_ choice: DesktopProfileEditing.CatalogueChoice) -> Int32 {
+        switch choice {
+        case .appSetting: return -1
+        case .preserved: return -2
+        case .index(let value): return Int32(value)
+        }
     }
 }
 

@@ -8,9 +8,27 @@ struct DesktopComparisonModelState {
     let unavailableReason: String?
 }
 
+struct DesktopComparisonModelPresentation {
+    let models: String
+    let unavailable: [String]
+    let paired: String
+}
+
 extension DesktopHostController {
-    func comparisonModelPresentation(selectedModels: Set<String>) -> (String, [String]) {
+    func comparisonModelPresentation(
+        selectedModels: Set<String>, rounds: [ModelComparisonRound]
+    ) -> DesktopComparisonModelPresentation {
         let states = comparisonModelStates()
+        let selected = states.filter { $0.unavailableReason == nil && selectedModels.contains($0.option.id) }
+        let pairs = [false, true].compactMap { live -> String? in
+            let choices = selected.filter { DesktopHostModels.isLive($0.option.id) == live }
+            guard choices.count == 2 else { return nil }
+            let summary = ModelComparisonScoreboard.pairedSummary(
+                rounds: rounds,
+                selected: choices.map { ($0.option.id, DesktopHostModels.uiText($0.option.displayName)) }
+            )
+            return (live ? "Live" : "File/Batch") + " · " + summary
+        }
         let models = states.filter { $0.unavailableReason == nil }.map {
             "\($0.option.id)\t\(DesktopHostModels.uiText($0.option.displayName))"
                 + "\t\(DesktopHostModels.isLive($0.option.id) ? 1 : 0)"
@@ -21,7 +39,10 @@ extension DesktopHostController {
             let saved = selectedModels.contains(state.option.id) ? " (saved selection retained)" : ""
             return "\(DesktopHostModels.uiText(state.option.displayName))\(saved): \(reason)"
         }
-        return (models, unavailable)
+        let paired = pairs.isEmpty
+            ? ModelComparisonScoreboard.pairedSummary(rounds: rounds, selected: [])
+            : pairs.joined(separator: "\n\n")
+        return DesktopComparisonModelPresentation(models: models, unavailable: unavailable, paired: paired)
     }
 
     /// On-device live models are left out; their batch model is already a

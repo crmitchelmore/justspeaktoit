@@ -142,6 +142,8 @@ final class ActiveSession {
   var postProcessingStarted: Date?
   var postProcessingEnded: Date?
   var outputDelivered: Date?
+  var localDelivery: LocalDeliveryEvidence?
+  var openingAudioDrops: Int?
   var outputMethod: HistoryTrigger.OutputMethod = .none
   var destination: String?
   var personalCorrections: PersonalLexiconHistorySummary?
@@ -208,17 +210,12 @@ final class ActiveSession {
     )
   }
 
-  func buildHistoryItem(finalText: String?, source: HistoryItemSource? = nil) -> HistoryItem {
-    let models = Array(modelsUsed)
-    let cost: HistoryCost?
-    if totalCost > 0, let breakdown = costBreakdown {
-      cost = HistoryCost(total: totalCost, currency: breakdown.currency, breakdown: breakdown)
-    } else {
-      cost = nil
-    }
+  private var historyCost: HistoryCost? {
+    guard totalCost > 0, let breakdown = costBreakdown else { return nil }
+    return HistoryCost(total: totalCost, currency: breakdown.currency, breakdown: breakdown)
+  }
 
-    let createdAt = recordingStarted
-    let updatedAt = Date()
+  func buildHistoryItem(finalText: String?, source: HistoryItemSource? = nil) -> HistoryItem {
     let trigger = HistoryTrigger(
       gesture: gesture,
       hotKeyDescription: hotKeyDescription,
@@ -237,14 +234,14 @@ final class ActiveSession {
     let latency = self.latencyMetrics
     var item = HistoryItem(
       id: id,
-      createdAt: createdAt,
-      updatedAt: updatedAt,
-      modelsUsed: models,
+      createdAt: recordingStarted,
+      updatedAt: Date(),
+      modelsUsed: Array(modelsUsed),
       modelUsages: modelUsages,
       rawTranscription: transcriptionResult?.text ?? failedLiveTranscript,
       postProcessedTranscription: postProcessingOutcome?.processed,
       recordingDuration: recordingSummary?.duration ?? 0,
-      cost: cost,
+      cost: historyCost,
       audioFileURL: recordingSummary?.url,
       networkExchanges: networkExchanges,
       events: events,
@@ -258,6 +255,8 @@ final class ActiveSession {
       latency: latency.hasAnyInterval ? latency : nil
     )
     item.captureSource = captureSource
+    item.localDelivery = localDelivery
+    item.openingAudioDrops = openingAudioDrops
     return item
   }
 }

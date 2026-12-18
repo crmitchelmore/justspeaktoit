@@ -95,7 +95,8 @@ public struct AutomationToolArguments: Codable, Equatable, Sendable {
 
     /// The request for `command` carrying these arguments.
     public func request(id: String, command: AutomationCommand) -> AutomationRequest {
-        var request = AutomationRequest(id: id, command: command)
+        let qualified = command == .stopDictation && self.captureID != nil
+        var request = AutomationRequest(id: id, command: qualified ? .stopCapture : command)
         self.apply(to: &request)
         return request
     }

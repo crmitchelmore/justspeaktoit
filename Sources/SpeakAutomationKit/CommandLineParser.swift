@@ -92,11 +92,12 @@ public enum CommandLineParser {
     speak — automation CLI for Just Speak To It
 
     USAGE
-      speak transcribe <file> [--json] [--timeout <seconds>]
+      speak capabilities [--json]
+      speak transcribe <file> [--dry-run] [--json] [--timeout <seconds>]
       speak await --capture-id <uuid> [--since-id <uuid>] [--timeout <seconds>] [--json]
       speak listen [--source mic|system|both] [--json]
-      speak stop [--json]
-      speak history [--last <n>] [--json]
+      speak stop [--capture-id <uuid>] [--json]
+      speak history [--last <n>] [--metadata-only] [--json]
       speak say [<text>... | -f <file> | -] [-o <file>] [--play] [--json] [--timeout <seconds>]
                 [--provider <id>] [--model <id>] [--voice <id|name>]
                 [--speed <n>] [--pitch <semitones>] [--quality <q>] [--language <id>]
@@ -108,12 +109,16 @@ public enum CommandLineParser {
       speak --help | --version
 
     COMMANDS
+      capabilities Report the running app's commands, audio sources, grants and limits.
       transcribe   Transcribe an audio file with the app's configured provider.
+                   --dry-run checks local admission and setup only. No upload or History write.
       await        Await one identified active local Mac capture; never starts recording.
                    \(Self.awaitTimeoutHelp)
       listen       Start a dictation session in the running app.
       stop         Stop the active dictation session and print the transcript.
+                   Use --capture-id from listen --json to avoid stopping a replacement.
       history      Print the most recent transcriptions (default \(AutomationLimits.defaultHistoryLimit)).
+                   --metadata-only requests ID, date, status, duration and model without text.
       say          Speak text aloud, or save it as audio with -o (.wav, .mp3 or .m4a).
                    Text comes from the arguments, -f <file>, or standard input.
                    Uses the app's Voice settings; each flag overrides one setting
@@ -156,6 +161,7 @@ public enum CommandLineParser {
     /// Verbs that map straight onto a command. Table-driven so adding a verb
     /// is data, not another branch.
     private static let verbs: [String: AutomationCommand] = [
+        "capabilities": .capabilities,
         "await": .awaitTranscript,
         "listen": .startDictation,
         "stop": .stopDictation,
@@ -190,16 +196,26 @@ public enum CommandLineParser {
             return .mcpServer
         default:
             if let custom = self.customVerbs[verb] { return .run(try custom(remaining)) }
-            guard let command = self.verbs[verb] else {
-                throw CLIUsageError(message: "Unknown command \"\(verb)\". Run `speak --help`.")
-            }
-            var plan = CLIPlan(command: command)
-            try self.rejectPositional(&plan, arguments: remaining, allowed: self.options[command] ?? [], verb: verb)
-            if command == .awaitTranscript, let invalid = plan.request().invalidAwaitArgument {
-                throw CLIUsageError(message: self.awaitError(for: invalid))
-            }
-            return .run(plan)
+            return .run(try self.parseVerb(verb, arguments: remaining))
         }
+    }
+
+    private static func parseVerb(_ verb: String, arguments: [String]) throws -> CLIPlan {
+        guard let command = self.verbs[verb] else {
+            throw CLIUsageError(message: "Unknown command \"\(verb)\". Run `speak --help`.")
+        }
+        var plan = CLIPlan(command: command)
+        try self.rejectPositional(&plan, arguments: arguments, allowed: self.options[command] ?? [], verb: verb)
+        if command == .awaitTranscript, let invalid = plan.request().invalidAwaitArgument {
+            throw CLIUsageError(message: self.awaitError(for: invalid))
+        }
+        if command == .stopDictation, let captureID = plan.captureID {
+            guard UUID(uuidString: captureID) != nil else {
+                throw CLIUsageError(message: "--capture-id must be a capture UUID.")
+            }
+            plan.command = .stopCapture
+        }
+        return plan
     }
 
     private static func awaitError(for argument: AutomationRequest.AwaitArgument) -> String {
@@ -215,7 +231,7 @@ public enum CommandLineParser {
         let positional = try self.applyOptions(
             &plan,
             arguments: arguments,
-            allowed: self.options[.transcribeFile] ?? []
+            allowed: (self.options[.transcribeFile] ?? []).union([.dryRun])
         )
         guard let file = positional.first else {
             throw CLIUsageError(message: "`speak transcribe` requires an audio file path.")
@@ -226,11 +242,17 @@ public enum CommandLineParser {
             )
         }
         plan.path = self.absolutePath(for: file)
+        if plan.dryRun == true {
+            plan.command = .previewTranscription
+            plan.dryRun = nil
+        }
         return plan
     }
+}
 
-    // MARK: - Options
+// MARK: - Options
 
+extension CommandLineParser {
     enum Option: String, CaseIterable {
         case json = "--json"
         case timeout = "--timeout"
@@ -249,6 +271,7 @@ public enum CommandLineParser {
         case language = "--language"
         case prefix = "--prefix"
         case dryRun = "--dry-run"
+        case metadataOnly = "--metadata-only"
         case source = "--source"
 
         init?(token: String) {
@@ -260,7 +283,7 @@ public enum CommandLineParser {
         }
 
         var takesValue: Bool {
-            self != .json && self != .play && self != .dryRun
+            self != .json && self != .play && self != .dryRun && self != .metadataOnly
         }
     }
 
@@ -280,7 +303,7 @@ public enum CommandLineParser {
 
     static func apply(option: Option, value: String, to plan: inout CLIPlan) throws {
         switch option {
-        case .json, .play, .dryRun:
+        case .json, .play, .dryRun, .metadataOnly:
             break
         case .prefix:
             guard !value.isEmpty, value.count <= AutomationLimits.maxIdentifierLength else {

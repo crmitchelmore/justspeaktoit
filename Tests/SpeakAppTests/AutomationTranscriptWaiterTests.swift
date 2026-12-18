@@ -1,6 +1,7 @@
 #if os(macOS)
 import Foundation
 import SpeakCore
+import SpeakTestSupport
 import XCTest
 @testable import SpeakApp
 
@@ -50,6 +51,31 @@ final class AutomationTranscriptWaiterTests: XCTestCase {
             throw AutomationError(code: .timedOut, message: "Fixture did not settle; owned wait cancelled.")
         }
         return try outcome.get()
+    }
+
+    func testRichHistory_DisclosesOnlyTheSelectedTranscriptOrMetadata() async throws {
+        let item = try AppleHistoryDisclosure.item()
+        let waiter = AutomationTranscriptWaiter(history: self.history) { item.id }
+        let installed = expectation(description: "observer registered")
+        waiter.didSubscribe = { installed.fulfill() }
+        let pending = Task { try await waiter.wait(for: self.request(item.id)) }
+        await fulfillment(of: [installed], timeout: 2)
+        await self.history.append(item)
+        self.history.finishAutomationCapture(id: item.id, item: item)
+        let result = try await self.value(pending)
+        let entry = try XCTUnwrap(result.entry)
+        let metadata = AppAutomationHandler.metadata(of: item)
+        let fields = try XCTUnwrap(DataMigrationCoding.value(entry).value as? [String: Any])
+        let summary = try XCTUnwrap(DataMigrationCoding.value(metadata).value as? [String: Any])
+        let allowed = Set(AppleHistoryDisclosure.mac.values.flatMap(\.automation))
+        XCTAssertEqual(Set(fields.keys), allowed.subtracting(["status"]))
+        XCTAssertEqual(Set(summary.keys), allowed.subtracting(["source", "text", "wordCount"]))
+        XCTAssertEqual(metadata.status, "failed")
+        XCTAssertEqual(metadata.model, "deepgram/nova-3")
+        XCTAssertEqual(entry, AutomationHistoryEntry(
+            id: item.id.uuidString, text: "Synthetic polished words.", createdAt: item.createdAt,
+            model: "deepgram/nova-3", durationSeconds: 4.25, wordCount: 3, source: "both"
+        ))
     }
 
     func testExactLocalCompletion_FreezesProjectionAndPreservesSyncCallback() async throws {

@@ -39,6 +39,19 @@ final class AutomationCoordinatorLifecycleTests: XCTestCase {
         coordinator.deactivate()
     }
 
+    func testStopReplay_RejectsChangedCaptureInsteadOfReturningAnotherTranscript() async {
+        let coordinator = AutomationRequestCoordinator()
+        coordinator.activate { .success(id: $0.id, command: $0.command, result: .init(text: "original")) }
+        var stop = AutomationRequest(command: .stopCapture, captureID: UUID().uuidString)
+        let first = await coordinator.respond(to: stop)
+        XCTAssertEqual(first.result?.text, "original")
+        stop.captureID = UUID().uuidString
+        let changed = await coordinator.respond(to: stop)
+        XCTAssertEqual(changed.error?.code, .invalidArgument)
+        XCTAssertNil(changed.result)
+        coordinator.deactivate()
+    }
+
     func testCancelledWaiter_DoesNotWaitForCommandOrRetainAnObserver() async {
         let completion = AutomationCompletion()
         let waiter = Task {

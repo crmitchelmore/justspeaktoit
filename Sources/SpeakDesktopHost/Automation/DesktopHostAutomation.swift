@@ -29,7 +29,8 @@ extension DesktopHostController: AutomationSpeechHost where Platform: DesktopHos
 
 extension DesktopHostController {
     package func automationStatus() -> AutomationResult {
-        var result = AutomationResult(sessionActive: dictationSessionID != nil)
+        let id = dictationSessionID
+        var result = AutomationResult(sessionActive: id != nil, captureID: id?.uuidString)
         result.source = dictationSessionID.flatMap { history[$0]?.captureSource?.rawValue }
         if let active = recording?.live ?? ownedDictation?.request.live, active.id == dictationSessionID {
             result.liveText = active.displayPreview().text
@@ -58,10 +59,7 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
         guard automationTranscriptions.count < 4 else {
             throw AutomationError(code: .transcriptionFailed, message: "Automation transcription is busy.")
         }
-        let profile = resolveSelectedProfile(
-            defaultModel: batchModelForAudioFile(),
-            executablePath: nil
-        )
+        let profile = automationFileProfile()
         let model = profile.modelIdentifier
         let localFile = DesktopHostModels.isLocal(model)
         if localFile { try localFileAdmission.beginFile() }
@@ -84,15 +82,24 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
         }
     }
 
-    private func automationFileRequest(
-        _ url: URL, profile: DesktopProfileSession
-    ) throws -> DesktopHostTranscriptionRequest {
+    private func automationFileProfile() -> DesktopProfileSession {
+        resolveSelectedProfile(defaultModel: batchModelForAudioFile(), executablePath: nil)
+    }
+
+    private func validateAutomationProfile(_ profile: DesktopProfileSession) throws {
         let model = profile.modelIdentifier
         guard DesktopHostModels.isLocal(model) || DesktopHostModels.provider(for: model) != nil,
               !DesktopHostModels.isLive(model), !DesktopHostModels.isLocalLive(model) else {
             throw DesktopTranscriptionError.unsupportedModel
         }
         if let limitation = profile.blockingLimitation { throw DesktopHostError(message: limitation.message) }
+    }
+
+    private func automationFileRequest(
+        _ url: URL, profile: DesktopProfileSession
+    ) throws -> DesktopHostTranscriptionRequest {
+        let model = profile.modelIdentifier
+        try validateAutomationProfile(profile)
         try DesktopHostImport.validate(url)
         try checkUploadSize(url, model: model)
         try requireAutomationCloudSharing([DesktopHostCloudSharing.transcription(model: model)])
@@ -169,11 +176,16 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
     }
 
     package func automationStopDictation() async throws -> AutomationResult {
+        try await stopAutomationCapture(expected: nil)
+    }
+
+    private func stopAutomationCapture(expected: UUID?) async throws -> AutomationResult {
         guard isReady, !closed else { throw automationUnavailable }
         try Task.checkCancellation()
         guard let id = dictationSessionID, canStopDictationSession, !handsFreeMachine.isArmed else {
             throw AutomationError.noDictationRunning
         }
+        if let expected, expected != id { throw AutomationError.captureChanged }
         await toggle(
             target: nil, modelIndex: selectedIndex(), deviceID: selectedMicrophone(),
             targetExecutablePath: nil, textOutput: settings.textOutput ?? Platform.defaultTextOutput
@@ -186,6 +198,7 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
                     ?? "Dictation did not complete. Captured audio is retained in History."
             )
         }
+
         var result = AutomationResult(
             text: record.displayText ?? "", model: record.modelIdentifier,
             durationSeconds: record.result?.duration, sessionActive: false
@@ -195,7 +208,68 @@ extension DesktopHostController: AutomationCommandHost where Platform: DesktopHo
     }
 }
 
+extension DesktopHostController: AutomationInspectionHost where Platform: DesktopHostAutomationPlatform {
+    package func automationCapabilities() -> AutomationCapabilities {
+        let sources: [AudioCaptureSource] = Platform.self is any DesktopMonitorCapturePlatform.Type
+            ? AudioCaptureSource.allCases : [.mic]
+        let grant = ApplicationPreferenceKey.allowAutomationConfigurationChanges.rawValue
+        return AutomationCapabilities(
+            sources: sources, supportsAwait: false, configuration: true,
+            writesAllowed: settings.configuration?.values[grant]?.storage == .bool(true),
+            maxFileBytes: DesktopHostImport.maxAudioFileBytes
+        )
+    }
+
+    package func automationStopCapture(_ id: UUID) async throws -> AutomationResult {
+        try await stopAutomationCapture(expected: id)
+    }
+
+    package func automationFilePreview(for request: AutomationRequest) -> AutomationFilePreview {
+        let profile = automationFileProfile()
+        return desktopFilePreview(
+            request, model: profile.modelIdentifier, supported: (try? validateAutomationProfile(profile)) != nil
+        )
+    }
+}
+
 extension DesktopHostController {
+    package func automationHistoryMetadata(limit: Int) -> AutomationHistoryMetadata {
+        let records = DesktopHistorySearch.ordered(Array(history.values)).prefix(max(0, limit))
+        return AutomationHistoryMetadata(entries: records.map { record in
+            .init(
+                id: record.id, createdAt: record.createdAt,
+                failed: record.failure != nil || record.postProcessingFailure != nil,
+                completed: record.result != nil || record.processedText != nil || record.correctedText != nil,
+                durationSeconds: record.recordingDuration, model: record.modelIdentifier
+            )
+        })
+    }
+
+    package func desktopFilePreview(
+        _ request: AutomationRequest, model: String, supported: Bool
+    ) -> AutomationFilePreview {
+        let local = DesktopHostModels.isLocal(model)
+        var missing: [String] = []
+        if !supported {
+            missing.append("Choose a supported batch transcription model and profile.")
+        } else {
+            do {
+                try requireAutomationCloudSharing([DesktopHostCloudSharing.transcription(model: model)])
+            } catch {
+                missing.append("Allow audio sharing with this provider in the app.")
+            }
+            do {
+                _ = try requireCredentialOrLocalModel(model)
+            } catch {
+                missing.append(local ? "Install the local model and runtime." : "Check the provider API key.")
+            }
+        }
+        return AutomationFilePreview(
+            request: request, model: model, local: local, missingSetup: missing,
+            maxFileBytes: DesktopHostImport.maxAudioFileBytes, validate: DesktopHostImport.validate
+        )
+    }
+
     private var automationUnavailable: AutomationError {
         AutomationError(code: .appUnavailable, message: "Just Speak to It is not ready or is closing.")
     }

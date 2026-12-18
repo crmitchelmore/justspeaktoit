@@ -123,33 +123,41 @@ public enum AutomationCommandDispatcher {
         )
     }
 
+    private static func result(
+        to request: AutomationRequest,
+        host: some AutomationCommandHost
+    ) async throws -> AutomationResult {
+        try AutomationRequestPolicy.rejectUnappliedOptions(in: request)
+        switch request.command {
+        case .awaitTranscript:
+            throw AutomationError(code: .unsupportedCommand,
+                                  message: "Named capture await requires a compatible Mac app. "
+                                    + "Update the app and CLI.")
+        case .status:
+            return await host.automationStatus()
+        case .history:
+            return AutomationResult(entries: await host.automationHistory(limit: request.resolvedLimit))
+        case .transcribeFile:
+            return try await host.automationTranscribeFile(at: AutomationRequestPolicy.audioFile(for: request))
+        case .startDictation:
+            return try await Self.startDictationResult(for: request, host: host)
+        case .stopDictation:
+            return try await host.automationStopDictation()
+        case .speakText, .listVoices:
+            return try await Self.speechResult(for: request, host: Self.speechHost(host))
+        case .getConfiguration, .setConfiguration:
+            return try await Self.configurationResult(for: request, host: Self.configurationHost(host))
+        case .capabilities, .historyMetadata, .previewTranscription, .stopCapture:
+            return try await Self.inspectionResult(for: request, host: host)
+        }
+    }
+
     public static func response(
         to request: AutomationRequest,
         host: some AutomationCommandHost
     ) async -> AutomationResponse {
         do {
-            try AutomationRequestPolicy.rejectUnappliedOptions(in: request)
-            let result: AutomationResult
-            switch request.command {
-            case .awaitTranscript:
-                throw AutomationError(code: .unsupportedCommand,
-                                      message: "Named capture await requires a compatible Mac app. "
-                                        + "Update the app and CLI.")
-            case .status:
-                result = await host.automationStatus()
-            case .history:
-                result = AutomationResult(entries: await host.automationHistory(limit: request.resolvedLimit))
-            case .transcribeFile:
-                result = try await host.automationTranscribeFile(at: AutomationRequestPolicy.audioFile(for: request))
-            case .startDictation:
-                result = try await Self.startDictationResult(for: request, host: host)
-            case .stopDictation:
-                result = try await host.automationStopDictation()
-            case .speakText, .listVoices:
-                result = try await Self.speechResult(for: request, host: Self.speechHost(host))
-            case .getConfiguration, .setConfiguration:
-                result = try await Self.configurationResult(for: request, host: Self.configurationHost(host))
-            }
+            let result = try await Self.result(to: request, host: host)
             return .success(id: request.id, command: request.command, result: result)
         } catch let error as AutomationError {
             return .failure(id: request.id, command: request.command, error: error)

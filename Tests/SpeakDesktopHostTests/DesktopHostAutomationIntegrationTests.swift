@@ -5,6 +5,34 @@ import XCTest
 @testable import SpeakDesktopHost
 
 extension DesktopHostAutomationTests {
+    func testStopCapture_StaleIDLeavesReplacementRecordingAndCurrentIDSucceeds() async throws {
+        let started = try await controller.automationStartDictation()
+        let old = try XCTUnwrap(started.captureID)
+        _ = try await controller.automationStopDictation()
+        let replacement = try await controller.automationStartDictation()
+        let current = try XCTUnwrap(replacement.captureID)
+        XCTAssertNotEqual(old, current)
+        let stale = await AutomationCommandDispatcher.response(
+            to: .init(command: .stopCapture, captureID: old), host: controller
+        )
+        XCTAssertEqual(stale.error?.code, .notRecording)
+        let active = await controller.automationStatus()
+        XCTAssertEqual(active.captureID, current)
+        let stopped = await AutomationCommandDispatcher.response(
+            to: .init(command: .stopCapture, captureID: current.lowercased()), host: controller
+        )
+        XCTAssertEqual(stopped.result?.text, "Synthetic transcript")
+        let metadata = await AutomationCommandDispatcher.response(
+            to: .init(command: .historyMetadata, limit: 1), host: controller
+        )
+        XCTAssertEqual(metadata.result?.historyMetadata?.version, 1)
+        XCTAssertEqual(metadata.result?.historyMetadata?.entries.count, 1)
+        XCTAssertEqual(metadata.result?.historyMetadata?.entries.first?.status, "completed")
+        XCTAssertNil(metadata.result?.entries)
+        let json = try XCTUnwrap(String(data: AutomationCoding.encoder().encode(metadata), encoding: .utf8))
+        XCTAssertFalse(json.contains("Synthetic transcript"))
+    }
+
     func testRequestInitializerReference_RetainsOldArityAndDefaultHistoryBehavior() {
         let make: (URL, String, String, TimeInterval, String?, [String], String?)
             -> DesktopHostTranscriptionRequest

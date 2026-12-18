@@ -26,6 +26,25 @@ final class DesktopHostAutomationConfigurationTests: XCTestCase {
         try FileManager.default.removeItem(at: directory)
     }
 
+    func testCapabilities_ReflectHostSupportAndWriteGrantWithoutSettingsOrCredentials() async throws {
+        await controller.recordTrackedAPIKey("openai.apiKey", value: "secret-value")
+        let response = await AutomationCommandDispatcher.response(to: .init(command: .capabilities), host: controller)
+        let capabilities = try XCTUnwrap(response.result?.capabilities)
+        XCTAssertFalse(capabilities.commands.contains("await_transcript"))
+        XCTAssertTrue(capabilities.commands.contains("stop_capture"))
+        XCTAssertTrue(capabilities.captureSources.contains("system"))
+        XCTAssertEqual(capabilities.grants, ["automation"])
+        XCTAssertEqual(capabilities.limits["maxAudioFileBytes"], DesktopHostImport.maxAudioFileBytes)
+        let data = try AutomationCoding.encoder().encode(response)
+        let json = try XCTUnwrap(String(data: data, encoding: .utf8))
+        XCTAssertFalse(json.contains("openai.apiKey"))
+        XCTAssertFalse(json.contains("secret-value"))
+        XCTAssertFalse(json.contains("showHUD"))
+        try await grantWrites()
+        let updated = await controller.automationCapabilities()
+        XCTAssertTrue(updated.grants.contains("write_settings"))
+    }
+
     func testGet_ReturnsDesktopSettingsSchemaAndKeyPresenceWithoutSecrets() async throws {
         await controller.recordTrackedAPIKey("openai.apiKey", value: "sk-secret-value")
         let result = try await controller.automationConfiguration(keys: nil, prefix: nil)

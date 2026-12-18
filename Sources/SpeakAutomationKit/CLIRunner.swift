@@ -188,18 +188,7 @@ public struct CLIRunner {
     }
 
     private func render(error original: AutomationError, plan: CLIPlan) -> CLIOutput {
-        var error = original
-        // An app older than `say` or `config` cannot decode the new verb.
-        let newerVerbs: [AutomationCommand: String] = [
-            .speakText: "speak text", .getConfiguration: "read its settings", .setConfiguration: "change its settings"
-        ]
-        if let ability = newerVerbs[plan.command], error.code == .invalidArgument,
-           error.message == "Malformed automation request." {
-            error = AutomationError(
-                code: .unsupportedCommand,
-                message: "This version of Just Speak To It cannot \(ability). Update the app and try again."
-            )
-        }
+        let error = Self.compatibleError(original, command: plan.command)
         let exitCode = error.code == .appUnavailable ? CLIExitCode.appUnavailable : CLIExitCode.failed
         guard !plan.json else {
             let envelope = CLIJSONEnvelope(
@@ -218,7 +207,7 @@ public struct CLIRunner {
 
     static func humanText(for result: AutomationResult, command: AutomationCommand) -> String {
         switch command {
-        case .transcribeFile, .stopDictation, .awaitTranscript:
+        case .transcribeFile, .stopDictation, .stopCapture, .awaitTranscript:
             let text = result.text ?? ""
             return text.isEmpty ? "" : text + "\n"
         case .startDictation:
@@ -232,6 +221,8 @@ public struct CLIRunner {
             return Self.voiceTable(result.voices ?? [])
         case .getConfiguration, .setConfiguration:
             return Self.configurationText(for: result, command: command)
+        case .capabilities, .historyMetadata, .previewTranscription:
+            return Self.inspectionText(result)
         case .status:
             let version = result.appVersion.map { " \($0)" } ?? ""
             let state = (result.sessionActive ?? false) ? "dictating" : "idle"
@@ -244,6 +235,44 @@ public struct CLIRunner {
                 .map { "\(formatter.string(from: $0.createdAt))  \($0.text)" }
                 .joined(separator: "\n") + "\n"
         }
+    }
+
+    /// A pre-extension server cannot decode a new verb. Never retry it as
+    /// an older command with weaker semantics.
+    static func compatibleError(_ error: AutomationError, command: AutomationCommand) -> AutomationError {
+        let newerVerbs: [AutomationCommand: String] = [
+            .speakText: "speak text", .getConfiguration: "read its settings", .setConfiguration: "change its settings",
+            .capabilities: "report capabilities", .historyMetadata: "return metadata without text",
+            .stopCapture: "stop a named capture", .previewTranscription: "preview transcription"
+        ]
+        guard let ability = newerVerbs[command], error.code == .invalidArgument,
+              error.message == "Malformed automation request." else { return error }
+        return AutomationError(
+            code: .unsupportedCommand,
+            message: "This version of Just Speak To It cannot \(ability). Update the app and try again."
+        )
+    }
+
+    private static func inspectionText(_ result: AutomationResult) -> String {
+        if let host = result.capabilities {
+            let limits = host.limits.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+            return "Commands: \(host.commands.joined(separator: ", "))\n"
+                + "Sources: \(host.captureSources.joined(separator: ", "))\n"
+                + "Grants: \(host.grants.joined(separator: ", "))\nLimits: \(limits.joined(separator: ", "))\n"
+        }
+        if let preview = result.filePreview {
+            let checks = [preview.fileProblem ?? "File accepted locally.",
+                          "Route: \(preview.route) (\(preview.model)). Limit: \(preview.maxAudioFileBytes) bytes."]
+            return (checks + preview.missingSetup + [preview.notice]).joined(separator: "\n") + "\n"
+        }
+        guard let entries = result.historyMetadata?.entries, !entries.isEmpty else {
+            return "No transcriptions yet.\n"
+        }
+        let formatter = ISO8601DateFormatter()
+        return entries.map {
+            let duration = $0.durationSeconds.map { "\($0)s" } ?? "-"
+            return "\($0.id)  \(formatter.string(from: $0.createdAt))  \($0.status)  \(duration)  \($0.model ?? "-")"
+        }.joined(separator: "\n") + "\n"
     }
 
     /// One voice per line: markers, ID, name and provider, then its models.

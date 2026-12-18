@@ -39,11 +39,15 @@ final class AutomationClientSetupTests: XCTestCase {
     func testUsageExamples_CoverEveryCLIVerbWithACallablePath() {
         let powerShell = AutomationClientSetup.usageExamples(command: #"C:\$app\speak.exe"#, shell: .powerShell)
         let lines = powerShell.split(separator: "\n").map(String.init)
-        XCTAssertTrue(lines.allSatisfy { $0.hasPrefix(#"& 'C:\$app\speak.exe' "#) })
-        for verb in ["status", "listen", "stop", "history", "transcribe", "--help"] {
+        XCTAssertTrue(lines.allSatisfy { $0.contains(#"& 'C:\$app\speak.exe' "#) })
+        XCTAssertTrue(powerShell.contains("ConvertFrom-Json).data.captureID"))
+        XCTAssertTrue(powerShell.contains("stop --capture-id $capture"))
+        for verb in ["capabilities", "status", "listen", "stop", "history", "transcribe", "--help"] {
             XCTAssertTrue(lines.contains { $0.contains(" \(verb)") }, verb)
         }
         let posix = AutomationClientSetup.usageExamples(command: "/usr/bin/speak", shell: .posix)
-        XCTAssertTrue(posix.split(separator: "\n").allSatisfy { $0.hasPrefix("'/usr/bin/speak' ") })
+        XCTAssertTrue(posix.split(separator: "\n").allSatisfy { $0.contains("'/usr/bin/speak' ") })
+        XCTAssertTrue(posix.contains("jq -er '.data.captureID'"))
+        XCTAssertTrue(posix.contains(#"stop --capture-id "$capture""#))
     }
 }

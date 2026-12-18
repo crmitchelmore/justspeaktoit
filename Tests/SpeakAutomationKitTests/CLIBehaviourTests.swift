@@ -66,6 +66,25 @@ final class CLIBehaviourTests: XCTestCase {
         XCTAssertTrue(client.sentRequests.isEmpty)
     }
 
+    func testProtectedCommands_OlderAppGetsNoRetryWithWeakerSemantics() throws {
+        let error = AutomationError(code: .invalidArgument, message: "Malformed automation request.")
+        let client = StubAutomationClient(failure: error)
+        let runner = self.runner(client)
+        for arguments in [
+            ["capabilities"], ["stop", "--capture-id", UUID().uuidString],
+            ["history", "--metadata-only"], ["transcribe", AutomationTestPaths.audio, "--dry-run"]
+        ] {
+            let output = try self.output(runner.run(arguments: arguments + ["--json"]))
+            XCTAssertEqual(output.exitCode, CLIExitCode.failed)
+            XCTAssertTrue(output.stdout.contains("unsupported_command"))
+        }
+        let invalid = try self.output(runner.run(arguments: ["stop", "--capture-id", "invalid"]))
+        XCTAssertEqual(invalid.exitCode, CLIExitCode.usage)
+        XCTAssertEqual(client.sentRequests.map(\.command), [
+            .capabilities, .stopCapture, .historyMetadata, .previewTranscription
+        ])
+    }
+
     func testHistory_lastAndJSON_matchesIssueInvocation() throws {
         let plan = try XCTUnwrap(self.plan(from: ["history", "--last", "5", "--json"]))
         XCTAssertEqual(plan.command, .history)

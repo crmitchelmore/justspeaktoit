@@ -53,7 +53,8 @@ final class MCPServerBehaviourTests: XCTestCase {
         let names = Set(tools.compactMap { $0["name"] as? String })
         XCTAssertEqual(names, [
             "transcribe_file", "get_history", "start_dictation", "stop_dictation", "status", "await_transcript",
-            "speak_text", "list_voices", "get_configuration", "set_configuration"
+            "speak_text", "list_voices", "get_configuration", "set_configuration",
+            "capabilities", "stop_capture", "get_history_metadata", "preview_transcription"
         ])
 
         let transcribe = try XCTUnwrap(tools.first { $0["name"] as? String == "transcribe_file" })
@@ -81,8 +82,46 @@ final class MCPServerBehaviourTests: XCTestCase {
             XCTAssertTrue(description.contains(String(Int(request.resolvedTimeout))))
         }
     }
+}
 
-    // MARK: - tools/call
+// MARK: - tools/call
+
+extension MCPServerBehaviourTests {
+    func testStopWithCaptureID_UsesProtectedVerbAndNeverFallsBackToPlainStop() throws {
+        let error = AutomationError(code: .invalidArgument, message: "Malformed automation request.")
+        let client = StubAutomationClient(failure: error)
+        let handler = self.handler(client)
+        let id = UUID().uuidString
+        let response = try XCTUnwrap(self.respond(handler, [
+            "jsonrpc": "2.0", "id": 22, "method": "tools/call",
+            "params": ["name": "stop_dictation", "arguments": ["capture_id": id]]
+        ]))
+        let result = try XCTUnwrap(response["result"] as? [String: Any])
+        let content = try XCTUnwrap(result["content"] as? [[String: Any]])
+        XCTAssertTrue((content.first?["text"] as? String ?? "").contains("unsupported_command"))
+        XCTAssertEqual(client.sentRequests.map(\.command), [.stopCapture])
+        XCTAssertEqual(client.sentRequests.first?.captureID, id)
+    }
+
+    func testMalformedProtectionOptions_DoNotIssueUnprotectedCommands() throws {
+        let client = StubAutomationClient(result: .init())
+        let inputs: [(String, [String: Any])] = [
+            ("stop_capture", [:]), ("stop_dictation", ["capture_id": "invalid"]),
+            ("stop_dictation", ["capture_id": NSNull()]),
+            ("stop_dictation", ["captureID": UUID().uuidString]),
+            ("get_history", ["metadata_only": true]),
+            ("transcribe_file", ["path": "a.wav", "dryRun": true])
+        ]
+        for (name, arguments) in inputs {
+            let response = try XCTUnwrap(self.respond(self.handler(client), [
+                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                "params": ["name": name, "arguments": arguments]
+            ]))
+            let result = try XCTUnwrap(response["result"] as? [String: Any])
+            XCTAssertEqual(result["isError"] as? Bool, true, name)
+        }
+        XCTAssertTrue(client.sentRequests.isEmpty)
+    }
 
     func testTranscribeFileTool_returnsTranscriptContentAndStructuredResult() throws {
         let client = StubAutomationClient(result: AutomationResult(text: "agent ready", model: "nova-3"))

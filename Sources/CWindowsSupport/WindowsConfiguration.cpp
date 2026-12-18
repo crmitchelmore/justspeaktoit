@@ -501,7 +501,7 @@ static void showConfiguration(HWND owner, const wchar_t *group, size_t focusFiel
 static int setConfiguration(const JSTIConfigurationField *fields, size_t count,
                                   const char *const *recovered_keywords, size_t recovered_count,
                                   JSTIConfigurationCallback callback, void *context, const char *revision) {
-    if (!fields || !count || count > maximumConfigurationFields || !callback || recovered_count > 1000 ||
+    if (!fields || !jsti_configuration_count_valid(count) || !callback || recovered_count > 1000 ||
         (recovered_count && !recovered_keywords)) return -1;
     Configuration updated;
     try {

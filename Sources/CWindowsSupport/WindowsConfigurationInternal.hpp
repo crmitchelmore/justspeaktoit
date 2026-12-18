@@ -3,6 +3,7 @@
 #pragma once
 
 #include "include/CWindowsSupport.h"
+#include "../DesktopConfigurationCapacity.h"
 #include "WindowsSupportInternal.hpp"
 #include <mutex>
 #include <string>
@@ -15,7 +16,7 @@ constexpr int problemID = 800, importID = 801, exportID = 802;
 constexpr int recoveryLabelID = 803, recoveryID = 804, restoreID = 805;
 constexpr int previewStartID = 806, previewStopID = 807;
 constexpr int customSoundGuidanceID = 808, customStartID = 809, customStopID = 810, customResetID = 811;
-constexpr size_t maximumConfigurationFields = 96;
+constexpr size_t maximumConfigurationFields = JSTI_MAXIMUM_CONFIGURATION_FIELDS;
 static_assert(maximumConfigurationFields <= labelBase - fieldBase);
 constexpr UINT refreshTitleMessage = WM_APP + 85;
 constexpr UINT refreshSnapshotMessage = WM_APP + 86;

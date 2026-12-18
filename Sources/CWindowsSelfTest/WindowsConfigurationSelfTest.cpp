@@ -135,7 +135,11 @@ static bool configurationEmptyChoiceSelfTest(HWND owner, std::string &error) {
     const auto registerFields = [&] {
         return jsti_window_set_configuration(fields, 2, nullptr, 0, callback, &applied);
     };
-    bool okay = registerFields() == 0;
+    std::vector<JSTIConfigurationField> full(maximumConfigurationFields + 1, fields[1]);
+    bool okay = jsti_window_set_configuration(full.data(), maximumConfigurationFields, nullptr, 0, callback, &applied) == 0 &&
+        hostConfiguration().fields.size() == maximumConfigurationFields &&
+        jsti_window_set_configuration(full.data(), full.size(), nullptr, 0, callback, &applied) < 0;
+    okay = registerFields() == 0 && okay;
     const auto retained = [&] {
         const Configuration current = hostConfiguration();
         return current.fields.size() == 2 && current.fields[0].choices.size() == 2 &&

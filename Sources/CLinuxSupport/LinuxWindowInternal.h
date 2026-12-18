@@ -7,12 +7,11 @@
 #define JSTI_LINUX_WINDOW_INTERNAL_H
 
 #include "LinuxActionShortcutsInternal.h"
+#include "../DesktopConfigurationCapacity.h"
 
 #include <adwaita.h>
 #include <glib/gstdio.h>
 #include <string.h>
-
-#define JSTI_MAXIMUM_CONFIGURATION_FIELDS 96
 
 typedef struct EscapePolicy {
     GMutex mutex;

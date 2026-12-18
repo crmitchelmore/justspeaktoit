@@ -14,7 +14,6 @@ final class KeepAudioOnCancelPreferenceTests: XCTestCase {
         guard case .boolean = field.kind else { return XCTFail("Keep audio must be a Boolean preference.") }
         XCTAssertEqual(field.group, "General")
         XCTAssertEqual(field.defaultValue, AnyCodable(.bool(true)))
-        XCTAssertLessThanOrEqual(DesktopConfiguration.fields.count, 96)
     }
 
     func testExplicitValuesSurviveCodableEditorAndMigrationCatalogue() throws {

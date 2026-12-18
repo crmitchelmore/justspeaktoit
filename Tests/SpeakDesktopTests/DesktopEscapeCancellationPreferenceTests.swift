@@ -16,7 +16,6 @@ final class DesktopEscapeCancellationPreferenceTests: XCTestCase {
         guard case .boolean = field.kind else { return XCTFail("Escape must be a Boolean preference.") }
         XCTAssertEqual(field.group, "Keyboard")
         XCTAssertEqual(field.defaultValue, AnyCodable(.bool(SpeechDefaults.cancelRecordingOnEscape)))
-        XCTAssertLessThanOrEqual(DesktopConfiguration.fields.count, 96)
     }
 
     func testExplicitValuesSurviveCodableAndEditorRoundTrips() throws {

@@ -1,4 +1,5 @@
 import AppKit
+import SpeakCore
 import XCTest
 
 /// Remaining #802 P0 launched-app journeys. Each drives the real Speak process
@@ -308,10 +309,11 @@ private final class P0Journey {
         for kind in ["recordingStopped", "transcriptionReceived"] {
             XCTAssertEqual(row.events.filter { $0.kind == kind }.count, 1, kind)
         }
+        XCTAssertEqual(row.localDelivery, .uncertain, "Posting a paste does not prove insertion")
         let deliveries = row.events.filter {
-            $0.kind == "outputDelivered" && $0.description == "Output delivered successfully"
+            $0.kind == "outputDelivered" && !$0.description.hasPrefix("Delivery warning:")
         }
-        XCTAssertEqual(deliveries.count, 1, "Exactly one delivery")
+        XCTAssertEqual(deliveries.map(\.description), [LocalDeliveryEvidence.uncertain.caption], "Exactly one delivery")
     }
 
     func assertGestures(terminalStates: [String]) throws {
@@ -385,6 +387,7 @@ private struct P0HistoryRow: Decodable, Equatable {
     let id: UUID
     let rawTranscription: String?
     let postProcessedTranscription: String?
+    let localDelivery: LocalDeliveryEvidence?
     let trigger: Trigger
     let modelUsages: [Usage]
     let events: [Event]

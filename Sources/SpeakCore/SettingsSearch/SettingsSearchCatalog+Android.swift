@@ -257,6 +257,12 @@ extension SettingsSearchCatalog {
             platforms: .android
         ),
         SettingsSearchEntry(
+            id: "android.hideAppPreviews", title: "Hide app previews", section: .about, systemImage: "eye.slash",
+            summary: "Hide transcripts and settings in Recents.",
+            keywords: ["privacy", "app switcher", "recents", "screenshot", "shield", "history", "credentials"],
+            settingKeys: ["hideAppPreviews"], platforms: .android
+        ),
+        SettingsSearchEntry(
             id: "android.cloudSharing", title: "AI providers you allowed", section: .about,
             systemImage: "arrow.up.circle",
             summary: "The cloud AI providers you allowed to receive your audio or text. Withdraw any of them.",
@@ -326,6 +332,7 @@ extension SettingsSearchCatalog {
     /// results name the heading people see on screen.
     static let androidSectionTitles: [String: String] = [
         "android.privacy": "Privacy",
+        "android.hideAppPreviews": "Privacy",
         "android.analytics": "Privacy",
         "android.diagnostics": "Privacy"
     ]

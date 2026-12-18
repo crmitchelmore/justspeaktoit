@@ -12,6 +12,22 @@ final class TranscriptionModelRefreshTests: XCTestCase {
         "google/gemini-3.5-flash-lite"
     ]
 
+    func testPreview_matchesWireCutoffsAndPreservesAssemblyDuplicates() {
+        let long = String(repeating: "a", count: 101)
+        let terms = ["Seattle", "seattle", long] + (1...100).map(String.init)
+        let raw = terms.joined(separator: "\n")
+        let meta = RecognitionTermPreview.meta(raw)
+        XCTAssertEqual(meta.sent, MetaMuseVoiceTranscribe.keywords(from: raw))
+        XCTAssertEqual(meta.invalid, [long])
+        XCTAssertEqual(meta.duplicates, ["seattle"])
+        XCTAssertEqual(meta.overflow, ["100"])
+        let assembly = RecognitionTermPreview.assemblyAIStreaming(terms, ignoredSeeds: ["Seattle", "ignored"])
+        XCTAssertEqual(assembly.sent.prefix(2), ["Seattle", "seattle"])
+        XCTAssertEqual(assembly.duplicates, ["seattle"])
+        XCTAssertEqual(assembly.ignoredSeeds, ["ignored"])
+        XCTAssertEqual(assembly.overflow, ["99", "100"])
+    }
+
     func testHostedAudioChatChoicesKeepTheirRouteKeyAndSavedIdentifier() throws {
         for identifier in hostedModels {
             let option = try XCTUnwrap(ModelCatalog.batchTranscription.first { $0.id == identifier }, identifier)

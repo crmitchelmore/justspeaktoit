@@ -23,6 +23,45 @@ final class DictationProfileWindowsMatcherTests: XCTestCase {
 
     // MARK: - Resolution
 
+    func testRemovalWarning_includesAliasesAndSavedOverridesWithoutMutatingThem() {
+        let references = DownloadReferences(identifiers: ["batch", "live", "mirror"])
+        let profiles = [
+            DictationProfile(name: "Code", transcriptionModelID: " batch "),
+            DictationProfile(name: "Notes", polishModelID: "mirror")
+        ]
+        let summary = references.summary(streaming: "live", keyboard: "batch", profiles: profiles)
+        XCTAssertTrue(summary?.contains("Streaming, Keyboard") == true)
+        XCTAssertTrue(summary?.contains("Code (transcription)") == true)
+        XCTAssertTrue(summary?.contains("Notes (cleanup)") == true)
+        XCTAssertNil(references.summary(batch: "batch-other", cleanup: "local/mirror"))
+    }
+
+    func testMatcherWarnings_followPlatformIdentitiesAndFirstOwner() {
+        let original = DictationProfile(name: "First", matchers: [
+            .bundleID("APP.id"), .windowsExecutablePath(notepadPath),
+            .init(kind: .linuxExecutablePath, value: "/opt/é")
+        ])
+        let other = DictationProfile(name: "Other", matchers: [
+            .bundleID(" app.ID "), .bundleID("not.claimed"),
+            .windowsExecutablePath(#"\\?\c:\windows/system32/NOTEPAD.exe"#),
+            .init(kind: .linuxExecutablePath, value: "/opt/e\u{301}"),
+            .init(kind: .linuxExecutablePath, value: "/opt/É")
+        ])
+        let third = DictationProfile(name: "Third", matchers: original.matchers)
+        let resolver = ProfileResolver(profiles: [original, other, third])
+        let windows = resolver.matcherWarnings(for: .windowsExecutablePath)
+        XCTAssertNil(windows[original.id])
+        XCTAssertTrue(windows[other.id]?.first?.contains("First") == true)
+        XCTAssertTrue(windows[third.id]?.first?.contains("First") == true)
+        XCTAssertEqual(resolver.matcherWarnings(for: .bundleID)[other.id]?.count, 1)
+        let linux = resolver.matcherWarnings(for: .linuxExecutablePath)
+        XCTAssertNil(linux[other.id])
+        XCTAssertEqual(linux[third.id]?.count, 1)
+        let reordered = ProfileResolver(profiles: [other, original]).matcherWarnings(for: .bundleID)
+        XCTAssertNil(reordered[other.id])
+        XCTAssertTrue(reordered[original.id]?.first?.contains("Other") == true)
+    }
+
     func testExactFullPathMatches_CaseInsensitivelyWithNormalisedSeparators() {
         let resolver = ProfileResolver(profiles: [codeProfile, notesProfile])
 

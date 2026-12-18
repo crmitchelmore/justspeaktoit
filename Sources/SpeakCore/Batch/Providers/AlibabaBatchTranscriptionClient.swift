@@ -6,6 +6,7 @@ import FoundationNetworking
 /// Inline uploads only: no public object-storage upload or provider job polling.
 public struct AlibabaBatchTranscriptionClient: Sendable {
     public static let maximumAudioBytes = 7_499_997
+    static let inputFormats: Set<String> = ["wav", "mp3", "m4a", "aac", "amr", "ogg", "opus", "flac"]
     static let maximumResponseBytes = 8 * 1_024 * 1_024
     private let session: URLSession
     private let responseDeadline: Duration
@@ -32,7 +33,7 @@ public struct AlibabaBatchTranscriptionClient: Sendable {
             throw AlibabaSpeechError.durationExceeded
         }
         let format = url.pathExtension.lowercased()
-        guard ["wav", "mp3", "m4a", "aac", "amr", "ogg", "opus", "flac"].contains(format),
+        guard Self.inputFormats.contains(format),
               let mime = BatchTranscriptionJob.mimeType(for: url) ?? (format == "amr" ? "audio/amr" : nil) else {
             throw AlibabaSpeechError.unsupportedFormat
         }

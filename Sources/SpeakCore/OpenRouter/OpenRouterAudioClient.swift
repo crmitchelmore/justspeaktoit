@@ -42,9 +42,7 @@ public actor OpenRouterAudioClient {
     ) async throws -> TranscriptionResult {
         try Task.checkCancellation()
         var request = try await makeRequest(path: "transcriptions", model: model)
-        let payload = try transcriptionPayload(audioFileURL: audioFileURL, model: model, language: language)
-        try Task.checkCancellation()
-        request.httpBody = try JSONEncoder().encode(payload)
+        request.httpBody = try transcriptionPayload(audioFileURL: audioFileURL, model: model, language: language)
         try Task.checkCancellation()
         let body = try await receiveJSON(request, limit: Self.maximumTranscriptBytes)
         try Task.checkCancellation()
@@ -72,33 +70,30 @@ public actor OpenRouterAudioClient {
         return request
     }
 
+    static let inputFormats: Set<String> = ["wav", "mp3", "flac", "m4a", "ogg", "webm", "aac"]
+
     private func transcriptionPayload(
         audioFileURL: URL,
         model: String,
         language: String?
-    ) throws -> OpenRouterTranscriptionRequest {
+    ) throws -> Data {
         guard audioFileURL.isFileURL else { throw OpenRouterAudioError.invalidInput }
         let suffix = audioFileURL.pathExtension.lowercased()
         let format = suffix == "wave" ? "wav" : suffix
-        guard ["wav", "mp3", "flac", "m4a", "ogg", "webm", "aac"].contains(format) else {
+        guard Self.inputFormats.contains(format) else {
             throw OpenRouterAudioError.invalidInput
         }
         // Read at most the limit plus one byte, including if the file grows after opening.
         let handle: FileHandle
         do { handle = try FileHandle(forReadingFrom: audioFileURL) } catch { throw OpenRouterAudioError.invalidInput }
         defer { try? handle.close() }
-        guard let data = try? handle.read(upToCount: maximumInputBytes + 1), !data.isEmpty else {
-            throw OpenRouterAudioError.invalidInput
-        }
-        guard data.count <= maximumInputBytes else {
-            throw OpenRouterClientError.audioFileTooLarge(fileSize: Int64(data.count), limit: Int64(maximumInputBytes))
-        }
         let languageHint = language?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return OpenRouterTranscriptionRequest(
-            model: model,
-            inputAudio: .init(data: data.base64EncodedString(), format: format),
-            language: languageHint.flatMap { $0.isEmpty ? nil : $0 }
+        let body = OpenRouterAudioBody.transcription(
+            model: model, language: languageHint.flatMap { $0.isEmpty ? nil : $0 }
         )
+        return try body.encode(format: format, limit: Int64(maximumInputBytes)) { count in
+            do { return try handle.read(upToCount: count) } catch { throw OpenRouterAudioError.invalidInput }
+        }
     }
 
     /// Reads a JSON reply of at most `limit` bytes. Status and content type are checked on

@@ -87,9 +87,7 @@ public struct FileSpeechBatchClient: TranscriptionProvider {
     /// `model` defaults to the provider's first-shipped ID.
     func makeRequest(audioURL: URL, apiKey: String, language: String?, model: String? = nil) throws -> URLRequest {
         let format = audioURL.pathExtension.lowercased()
-        let formats = provider == .stepfun
-            ? ["ogg", "mp3", "wav", "m4a"] : ["wav", "mp3", "flac", "ogg", "opus", "m4a", "webm"]
-        guard formats.contains(format) else { throw FileSpeechError.unsupportedFormat(format) }
+        guard provider.uploadFormats.contains(format) else { throw FileSpeechError.unsupportedFormat(format) }
         let attributes = try FileManager.default.attributesOfItem(atPath: audioURL.path)
         guard let size = attributes[.size] as? NSNumber else { throw TranscriptionProviderError.invalidResponse }
         guard size.int64Value <= Self.maximumAudioBytes else { throw FileSpeechError.fileTooLarge }

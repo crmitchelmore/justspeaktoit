@@ -12,6 +12,40 @@ final class OpenRouterReviewRegressionTests: XCTestCase {
         super.tearDown()
     }
 
+    func testBothAudioEnvelopesPreserveBytesAcrossShortReadsAndEscapeMetadata() throws {
+        let hint = "a\"b\\c\n🌐"
+        let shapes: [OpenRouterAudioBody] = [
+            .transcription(model: "provider/model", language: hint),
+            .chat(model: "provider/model", prompt: hint)
+        ]
+        for shape in shapes {
+            for length in [255, 256, 257] {
+                let bytes = Data((0..<length).map { UInt8(truncatingIfNeeded: $0) })
+                for size in [1, 2, 3, 7, 17, 64, 256] {
+                    var remaining = bytes[...]
+                    let encoded = try shape.encode(format: "wav", limit: Int64(length), chunkSize: size) { count in
+                        let chunk = remaining.prefix(min(count, 1 + remaining.count % 13))
+                        remaining = remaining.dropFirst(chunk.count)
+                        return chunk
+                    }
+                    let root = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+                    let input: [String: String]?
+                    switch shape {
+                    case .transcription:
+                        XCTAssertEqual(root["language"] as? String, hint)
+                        input = root["input_audio"] as? [String: String]
+                    case .chat:
+                        let message = try XCTUnwrap((root["messages"] as? [[String: Any]])?.first)
+                        let parts = try XCTUnwrap(message["content"] as? [[String: Any]])
+                        XCTAssertEqual(parts.first?["text"] as? String, hint)
+                        input = parts.last?["input_audio"] as? [String: String]
+                    }
+                    XCTAssertEqual(Data(base64Encoded: try XCTUnwrap(input?["data"])), bytes)
+                }
+            }
+        }
+    }
+
     func testStrictInlineFormatsRejectUnknownContainersBeforeReadingOrSending() async throws {
         let client = OpenRouterInlineAudioTranscriptionClient(
             apiKey: "test", session: StubURLProtocol.makeSession(), formatPolicy: .supportedFormatsOnly

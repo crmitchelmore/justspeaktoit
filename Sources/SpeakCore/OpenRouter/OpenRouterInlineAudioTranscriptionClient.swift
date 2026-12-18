@@ -101,7 +101,17 @@ public struct OpenRouterInlineAudioTranscriptionClient: Sendable {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (response, data) = try await BoundedHTTPExchange.perform(
+                request, session: session, limit: OpenRouterAudioClient.maximumTranscriptBytes,
+                deadline: OpenRouterAudioClient.requestDeadline
+            )
+        } catch let failure as BoundedHTTPExchange.Failure {
+            try Task.checkCancellation()
+            switch failure {
+            case .timedOut: throw OpenRouterAudioError.timedOut
+            case .responseTooLarge: throw OpenRouterAudioError.responseTooLarge
+            case .invalidResponse: throw OpenRouterClientError.invalidResponse
+            }
         } catch {
             try Task.checkCancellation()
             throw error
@@ -135,44 +145,29 @@ public struct OpenRouterInlineAudioTranscriptionClient: Sendable {
 
         let sourceFormat = try inputFormat(for: url)
         try enforceInlineAudioSizeLimit(for: url)
-        let format: String
-        let audioData: Data
+        let body = OpenRouterAudioBody.chat(model: model, prompt: Self.transcriptionPrompt(language: language))
         if Self.requiresCanonicalPCM16WAV(model: model) {
-            format = "wav"
             do {
-                audioData = try await NativePCM16WAVReader.prepareWAV(
+                let audio = try await NativePCM16WAVReader.prepareWAV(
                     at: url, maximumDuration: 20 * 60, maximumBytes: Int(clamping: maximumInlineAudioBytes)
                 ).data
+                var remaining = audio[...]
+                request.httpBody = try body.encode(format: "wav", limit: maximumInlineAudioBytes) { count in
+                    let chunk = remaining.prefix(count)
+                    remaining = remaining.dropFirst(chunk.count)
+                    return chunk
+                }
             } catch NativePCM16WAVReader.PreparationError.limitExceeded {
                 throw InputError.inklingAudioLimit
             }
         } else {
-            format = sourceFormat
-            // Read in bounded chunks even when a file grows after the metadata check.
             let handle = try FileHandle(forReadingFrom: url)
             defer { try? handle.close() }
-            audioData = try Self.readAudio(from: handle, limit: maximumInlineAudioBytes)
+            request.httpBody = try body.encode(
+                format: sourceFormat, limit: maximumInlineAudioBytes, read: handle.read(upToCount:)
+            )
         }
         try Task.checkCancellation()
-        request.httpBody = try JSONEncoder().encode(
-            OpenRouterAudioTranscriptionRequest(
-                model: model,
-                temperature: 0,
-                messages: [
-                    OpenRouterAudioTranscriptionRequest.Message(
-                        role: "user",
-                        content: [
-                            .text(Self.transcriptionPrompt(language: language)),
-                            .inputAudio(
-                                data: audioData.base64EncodedString(),
-                                format: format
-                            )
-                        ]
-                    )
-                ],
-                stream: false
-            )
-        )
         return request
     }
 
@@ -212,7 +207,7 @@ public struct OpenRouterInlineAudioTranscriptionClient: Sendable {
         knownAudioInputFormat(for: url) ?? "m4a"
     }
 
-    private static func knownAudioInputFormat(for url: URL) -> String? {
+    static func knownAudioInputFormat(for url: URL) -> String? {
         let ext = url.pathExtension.lowercased()
         switch ext {
         case "wav", "mp3", "aiff", "aac", "ogg", "flac", "m4a", "pcm16", "pcm24":
@@ -228,20 +223,8 @@ public struct OpenRouterInlineAudioTranscriptionClient: Sendable {
 
     static func readAudio(from handle: FileHandle, limit: Int64) throws -> Data {
         var data = Data()
-        while true {
-            try Task.checkCancellation()
-            // At the limit, read one byte to distinguish exact EOF from growth.
-            let remaining = limit - Int64(data.count)
-            guard remaining >= 0 else {
-                throw OpenRouterClientError.audioFileTooLarge(fileSize: Int64(data.count), limit: limit)
-            }
-            let count = remaining >= 64 * 1024 ? 64 * 1024 : Int(remaining) + 1
-            guard let chunk = try handle.read(upToCount: count), !chunk.isEmpty else { return data }
-            guard Int64(chunk.count) <= remaining else {
-                throw OpenRouterClientError.audioFileTooLarge(fileSize: Int64(data.count + chunk.count), limit: limit)
-            }
-            data.append(chunk)
-        }
+        try OpenRouterAudioBody.forEachChunk(limit: limit, read: handle.read(upToCount:)) { data.append($0) }
+        return data
     }
 
     private func enforceInlineAudioSizeLimit(for url: URL) throws {
@@ -274,7 +257,7 @@ public struct OpenRouterInlineAudioTranscriptionClient: Sendable {
 
 // MARK: - Wire models
 
-private struct OpenRouterAudioTranscriptionRequest: Encodable {
+struct OpenRouterAudioTranscriptionRequest: Encodable {
     struct Message: Encodable {
         let role: String
         let content: [OpenRouterAudioContentPart]
@@ -286,7 +269,7 @@ private struct OpenRouterAudioTranscriptionRequest: Encodable {
     let stream: Bool
 }
 
-private enum OpenRouterAudioContentPart: Encodable {
+enum OpenRouterAudioContentPart: Encodable {
     case text(String)
     case inputAudio(data: String, format: String)
 

@@ -49,6 +49,10 @@ public enum AssemblyAIStreamingEndpoint: String, Sendable {
 }
 
 public enum AssemblyAIStreamingRequest {
+    static func wireKeyterms(_ keyterms: [String]) -> [String] {
+        Array(keyterms.filter { !$0.isEmpty && $0.count <= 50 }.prefix(100))
+    }
+
     /// Preserve the app's existing turn boundary while moving to the new model.
     public static let minimumTurnSilenceMilliseconds = 560
 
@@ -80,7 +84,7 @@ public enum AssemblyAIStreamingRequest {
             URLQueryItem(name: "token", value: apiKey)
         ]
 
-        let validTerms = Array(keyterms.filter { !$0.isEmpty && $0.count <= 50 }.prefix(100))
+        let validTerms = wireKeyterms(keyterms)
         if !validTerms.isEmpty,
            let data = try? JSONSerialization.data(withJSONObject: validTerms),
            let json = String(data: data, encoding: .utf8) {

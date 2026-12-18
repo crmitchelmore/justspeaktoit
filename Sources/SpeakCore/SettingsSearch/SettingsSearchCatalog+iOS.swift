@@ -193,7 +193,7 @@ extension SettingsSearchCatalog {
             summary: "Saved recordings, and whether cancelled recordings keep their audio.",
             keywords: [
                 "saved recordings", "audio files", "storage", "keep audio when cancelled", "keep audio", "cancel",
-                "discard", "delete recording"
+                "discard", "delete recording", "watch imports", "waiting", "retry watch"
             ],
             settingKeys: ["keepAudioOnCancel"],
             platforms: .iOS
@@ -206,11 +206,11 @@ extension SettingsSearchCatalog {
                 "privacy information", "debug logging", "clipboard", "transcript expiry", "universal clipboard",
                 "network activity", "send crash reports and diagnostics", "crash reports", "diagnostics", "sentry",
                 "ai providers you allowed", "ai providers", "third-party ai", "consent", "withdraw consent",
-                "data sharing"
+                "data sharing", "hide app previews", "app switcher", "shield", "history", "credentials"
             ],
             settingKeys: [
                 "diagnosticsConsent", "transcriptClipboardLifetime", "transcriptAllowsUniversalClipboard",
-                "cloudSharingConsent"
+                "cloudSharingConsent", "hideAppPreviews"
             ],
             platforms: .iOS
         ),

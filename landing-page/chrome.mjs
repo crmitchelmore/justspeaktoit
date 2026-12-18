@@ -15,7 +15,7 @@ import { readFile } from 'node:fs/promises';
  * this must name that tag's version. Alpha builds never change it: publishing
  * Stable is the only step that does.
  */
-export const stable = { mac: { version: '3.2.0', tag: 'mac-v3.2.0' } };
+export const stable = { mac: { version: '3.4.0', tag: 'mac-v3.4.0' } };
 
 /** Narrated clips. Each ships light/dark WebM and MP4 variants and English captions. */
 export const clips = {

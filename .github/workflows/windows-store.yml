@@ -45,8 +45,10 @@ jobs:
     name: Fetch the qualified x64 and ARM64 runtime bundles
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Stable candidates stay draft releases, which a read-only token cannot
+    # see; without write it reports the candidate's receipt as missing.
     permissions:
-      contents: read
+      contents: write
       actions: read
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}

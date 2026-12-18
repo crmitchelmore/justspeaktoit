@@ -2,7 +2,7 @@
   "enabled": true,
   "versions": {
     "mac": "3.4.0",
-    "ios": "3.4.0"
+    "ios": "3.4.912"
   },
   "publishedBaselines": {
     "mac-store": null,

@@ -2,10 +2,10 @@ import Foundation
 
 /// Evidence from this recording's automatic output, never inferred from a
 /// transcript, a configured destination, or a previous recording.
-package enum LocalDeliveryEvidence: String, Codable, Sendable {
+public enum LocalDeliveryEvidence: String, Codable, Sendable {
     case confirmed, observed, copied, uncertain, failed
 
-    package var caption: String {
+    public var caption: String {
         switch self {
         case .confirmed: return "Insertion confirmed."
         case .observed: return "Insertion observed in the destination."

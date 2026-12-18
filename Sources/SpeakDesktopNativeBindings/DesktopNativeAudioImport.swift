@@ -1,4 +1,4 @@
-#if os(Windows)
+#if canImport(CWindowsSupport)
 import CWindowsSupport
 #else
 import CLinuxSupport

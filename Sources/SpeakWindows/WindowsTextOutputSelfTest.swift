@@ -155,6 +155,9 @@ private final class TextOutputWorkflow {
         let draft = await automation.automationStatus()
         try require(draft.liveText == SyntheticEffects.liveText, "live status omitted the preview")
         effects.emitLiveTranscript("")
+        let blank = await automation.automationStatus()
+        try require(blank.liveText == SyntheticEffects.liveText, "an empty callback erased the preview")
+        effects.emitLiveTranscript("", displayText: "")
         let retracted = await automation.automationStatus()
         try require(retracted.liveText == "", "live status retained a retracted preview")
         effects.liveFinish.close()
@@ -291,7 +294,9 @@ private final class TextOutputWorkflow {
             throw selfTestFailure("closing did not cancel the native clipboard job")
         }
     }
+}
 
+extension TextOutputWorkflow {
     /// The native dialog's Apply callback, queued as the UI thread queues it.
     private func submitApply(_ options: WindowsTextOutputOptions) {
         let choice = options.nativeChoice

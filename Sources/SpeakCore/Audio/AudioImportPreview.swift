@@ -4,8 +4,8 @@ import AVFoundation
 #endif
 
 /// Local decoder evidence is not a promise that a remote API accepts this codec.
-package struct AudioImportPreview: Sendable {
-    package let duration: TimeInterval?
+public struct AudioImportPreview: Sendable {
+    public let duration: TimeInterval?
     let channels: Int?
     let codec: String?
     let decodable: Bool
@@ -18,7 +18,7 @@ package struct AudioImportPreview: Sendable {
     }
 
     #if canImport(AVFoundation) && !SPEAK_PORTABLE_CORE
-    package static func inspect(_ url: URL) async -> Self {
+    public static func inspect(_ url: URL) async -> Self {
         await Task.detached(priority: .userInitiated) {
             guard let file = try? AVAudioFile(forReading: url) else { return Self() }
             let format = file.fileFormat
@@ -45,7 +45,7 @@ package struct AudioImportPreview: Sendable {
         return "≈ \(amount) USD"
     }
 
-    package func message(filename: String, file: URL, model: String, cleanup: String? = nil) -> String {
+    public func message(filename: String, file: URL, model: String, cleanup: String? = nil) -> String {
         let ext = file.pathExtension.lowercased()
         let durationText = duration.map { String(format: "%.1f s", $0) } ?? "unknown"
         let container = Self.container(file) ?? "\(ext.uppercased()) (file extension)"

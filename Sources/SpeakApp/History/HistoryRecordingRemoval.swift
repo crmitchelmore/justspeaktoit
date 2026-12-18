@@ -17,7 +17,7 @@ extension HistoryManager {
                   before[index].audioFileURL == url, before[index].presentationItem.bestTranscription != nil,
                   otherRecordingReferences(expected) == references else { return false }
             var after = before
-            after[index].audioFileURL = nil
+            after[index].unlinkRecording()
             if references > 0 {
                 try await applyMigrationSnapshot(after, notifyChanges: false)
                 return true

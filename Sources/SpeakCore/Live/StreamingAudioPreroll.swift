@@ -6,14 +6,14 @@ package protocol OpeningAudioLossProviding: StreamingTranscriptionClient {
     var openingAudioDrops: Int { get }
 }
 
-package enum OpeningAudioLoss {
-    package static func count(_ client: (any StreamingTranscriptionClient)?) -> Int? {
+public enum OpeningAudioLoss: Sendable {
+    public static func count(_ client: (any StreamingTranscriptionClient)?) -> Int? {
         guard let value = (client as? OpeningAudioLossProviding)?.openingAudioDrops, value > 0 else { return nil }
         return value
     }
 
-    package static let warning = "Start may be missing. Some opening audio was dropped while connecting."
-    package static let retry = "Check the saved audio before transcribing again. A retry may cost money."
+    public static let warning = "Start may be missing. Some opening audio was dropped while connecting."
+    public static let retry = "Check the saved audio before transcribing again. A retry may cost money."
 }
 
 /// Bounded hold-and-replay buffer for PCM captured before a streaming

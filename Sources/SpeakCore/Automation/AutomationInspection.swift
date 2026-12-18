@@ -2,7 +2,7 @@ import Foundation
 
 /// These verbs require explicit host support. In particular, never emulate a
 /// conditional stop with a status poll or metadata by filtering full History.
-package protocol AutomationInspectionHost: AutomationCommandHost {
+public protocol AutomationInspectionHost: AutomationCommandHost {
     func automationCapabilities() async -> AutomationCapabilities
     func automationHistoryMetadata(limit: Int) async -> AutomationHistoryMetadata
     func automationFilePreview(for request: AutomationRequest) async -> AutomationFilePreview
@@ -15,7 +15,7 @@ public struct AutomationCapabilities: Codable, Equatable, Sendable {
     public let grants: [String]
     public let limits: [String: Int]
 
-    package init(
+    public init(
         sources: [AudioCaptureSource], supportsAwait: Bool, configuration: Bool,
         writesAllowed: Bool, maxFileBytes: Int = AutomationLimits.maxAudioFileBytes
     ) {
@@ -55,7 +55,7 @@ public struct AutomationHistoryMetadata: Codable, Equatable, Sendable {
         public let durationSeconds: TimeInterval?
         public let model: String?
 
-        package init(
+        public init(
             id: UUID, createdAt: Date, failed: Bool, completed: Bool, durationSeconds: TimeInterval?, model: String?
         ) {
             self.id = id
@@ -69,7 +69,7 @@ public struct AutomationHistoryMetadata: Codable, Equatable, Sendable {
     public let version: Int
     public let entries: [Entry]
 
-    package init(entries: [Entry]) {
+    public init(entries: [Entry]) {
         self.version = 1
         self.entries = entries
     }
@@ -84,7 +84,7 @@ public struct AutomationFilePreview: Codable, Equatable, Sendable {
     public let maxAudioFileBytes: Int
     public let notice: String
 
-    package init(
+    public init(
         request: AutomationRequest, model: String, local: Bool, missingSetup: [String],
         maxFileBytes: Int = AutomationLimits.maxAudioFileBytes, validate: (URL) throws -> Void = { _ in }
     ) {
@@ -134,7 +134,7 @@ extension AutomationCommandDispatcher {
 }
 
 extension AutomationError {
-    package static let captureChanged = AutomationError(
+    public static let captureChanged = AutomationError(
         code: .notRecording, message: "The requested capture is no longer recording. Nothing was stopped."
     )
 }

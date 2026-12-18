@@ -6,6 +6,7 @@ import SwiftUI
 struct HistoryFilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var errorsOnly: Bool
+    @Binding var recordingOnly: Bool
     @Binding var selectedModel: String?
     @Binding var dateRangeEnabled: Bool
     @Binding var startDate: Date
@@ -17,6 +18,8 @@ struct HistoryFilterSheet: View {
             Section("Show") {
                 Toggle("Errors only", isOn: $errorsOnly)
                     .accessibilityIdentifier("historyFilterErrorsOnlyToggle")
+                Toggle("Recording available here", isOn: $recordingOnly)
+                    .accessibilityIdentifier("historyRecordingOnlyToggle")
                 Picker("Model", selection: $selectedModel) {
                     Text("All Models").tag(String?.none)
                     ForEach(availableModels, id: \.self) { model in
@@ -44,10 +47,11 @@ struct HistoryFilterSheet: View {
                 }
             }
 
-            if errorsOnly || selectedModel != nil || dateRangeEnabled {
+            if errorsOnly || recordingOnly || selectedModel != nil || dateRangeEnabled {
                 Section {
                     Button("Reset Filters") {
                         errorsOnly = false
+                        recordingOnly = false
                         selectedModel = nil
                         dateRangeEnabled = false
                     }

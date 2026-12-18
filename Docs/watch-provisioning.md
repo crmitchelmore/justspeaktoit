@@ -122,6 +122,9 @@ Watch capture (from the watch app):
 - [ ] Airplane-mode phone: capture stays queued on watch and arrives after reconnect
 - [ ] Kill the iPhone app, record on watch: the transfer background-launches it
 - [ ] Wrong/no API key: watch shows the failed state and reason
+- [ ] Open a failed transfer and retry; for a phone failure, fix the model or key before explicitly resending
+- [ ] Withhold a success receipt and check status: no second audio transfer, no deletion until acknowledgement
+- [ ] Compare count, oldest capture and size on Watch with the imports that reached the phone in Settings
 - [ ] Double Tap gesture toggles recording on watchOS 11+ hardware
 
 Complication and Smart Stack (this feature):

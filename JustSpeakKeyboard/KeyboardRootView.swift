@@ -133,7 +133,7 @@ struct KeyboardRootView: View {
                     .truncationMode(surface.showsLiveText ? .head : .tail)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.updatesFrequently)
-                    .accessibilityLabel(model.partNotice ?? surface.stripAccessibilityLabel)
+                    .accessibilityLabel(receipt(surface) ?? model.partNotice ?? surface.stripAccessibilityLabel)
                     .accessibilityIdentifier("keyboardLiveTranscript")
             }
         }
@@ -141,13 +141,17 @@ struct KeyboardRootView: View {
     }
 
     private func statusText(_ surface: KeyboardSurfaceState) -> String {
+        if let receipt = receipt(surface) { return receipt }
         if let notice = model.partNotice { return notice }
-        guard !surface.showsLiveText else { return surface.stripText }
+        return surface.stripText
+    }
+
+    private func receipt(_ surface: KeyboardSurfaceState) -> String? {
         switch surface.phase {
-        case .handoff(.targetChanged, _) where model.handoff.savedElsewhere != nil:
-            return "Return to the original field to insert, or keep the text in History."
+        case .handoff(.targetChanged, _), .handoff(.idle, _), .handoff(.waitingForApp, _):
+            return model.handoff.pickupReceipt
         default:
-            return surface.stripText
+            return nil
         }
     }
 

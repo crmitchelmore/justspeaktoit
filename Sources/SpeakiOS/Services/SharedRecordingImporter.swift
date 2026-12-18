@@ -40,6 +40,13 @@ public final class SharedRecordingImporter: ObservableObject {
 
     @Published public private(set) var isImporting = false
     @Published public private(set) var lastOutcome: Outcome?
+    struct Review: Identifiable {
+        let id: UUID
+        let model: String
+        let message: String
+    }
+
+    @Published var review: Review?
 
     private let inbox: SharedRecordingInbox?
     /// Tests inject a store whose Keychain access they control.
@@ -54,14 +61,24 @@ public final class SharedRecordingImporter: ObservableObject {
     /// foreground.
     public var pendingCount: Int { inbox?.pending().count ?? 0 }
 
-    /// Transcribes everything waiting, oldest first.
+    /// Offers one staged recording at a time, oldest first. A foreground or
+    /// consent retry alone never authorizes an upload.
     ///
     /// Single-flight: a second foreground while the first drain is still
     /// uploading must not start the same file twice.
     public func drain() async {
+        await drain(approved: nil)
+    }
+
+    func drain(approved: Review?) async {
         guard let inbox, !isImporting else { return }
+        // SwiftUI can dismiss the alert before or after its button action.
+        if let review {
+            guard approved?.id == review.id, approved?.model == review.model else { return }
+            self.review = nil
+        }
         let pending = inbox.pending()
-        guard !pending.isEmpty else { return }
+        guard let item = pending.first else { return }
 
         isImporting = true
         defer { isImporting = false }
@@ -74,7 +91,7 @@ public final class SharedRecordingImporter: ObservableObject {
             // leave them in the inbox: the user can fix the model in Settings
             // and the next foreground picks them up.
             lastOutcome = .failed(
-                filename: pending[0].originalFilename,
+                filename: item.originalFilename,
                 message: Self.unavailableModelMessage(model)
             )
             return
@@ -89,40 +106,48 @@ public final class SharedRecordingImporter: ObservableObject {
             // and eventually delete the staged audio. Leave every item and its
             // attempt count untouched instead.
             lastOutcome = .failed(
-                filename: pending[0].originalFilename,
+                filename: item.originalFilename,
                 message: error.localizedDescription
             )
             return
         }
 
-        var imported = 0
-        for item in pending {
-            do {
-                try await transcribe(item, from: inbox, model: model, settings: settings)
-                imported += 1
-            } catch {
-                // Classification only, never the provider's response body:
-                // the batch client can put an HTTP error payload in
-                // `localizedDescription`, and that must not become public
-                // device-log data. The user still sees the full message in the
-                // in-app outcome below.
-                logger.error(
-                    """
-                    Shared recording \(item.id.uuidString, privacy: .public) failed \
-                    (\(Self.failureClassification(error), privacy: .public)): \
-                    \(error.localizedDescription, privacy: .private)
-                    """
-                )
-                Self.retire(item, after: error, from: inbox, logger: logger)
-                lastOutcome = .failed(
-                    filename: item.originalFilename,
-                    message: error.localizedDescription
-                )
-                return
-            }
+        guard approved?.id == item.id, approved?.model == model else {
+            await offer(item, from: inbox, model: model)
+            return
         }
-        if imported > 0 {
-            lastOutcome = .imported(count: imported)
+        await submit(item, from: inbox, model: model, settings: settings)
+    }
+
+    private func offer(_ item: SharedRecordingInboxItem, from inbox: SharedRecordingInbox, model: String) async {
+        let url = inbox.stagedURL(id: item.id, fileExtension: item.fileExtension)
+        let preview = await AudioImportPreview.inspect(url)
+        review = Review(
+            id: item.id, model: model,
+            message: preview.message(filename: item.originalFilename, file: url, model: model)
+        )
+    }
+
+    private func submit(
+        _ item: SharedRecordingInboxItem, from inbox: SharedRecordingInbox, model: String, settings: AppSettings
+    ) async {
+        do {
+            try await transcribe(item, from: inbox, model: model, settings: settings)
+            lastOutcome = .imported(count: 1)
+            if let next = inbox.pending().first {
+                await offer(next, from: inbox, model: settings.batchTranscriptionModel)
+            }
+        } catch {
+            // A provider may include response text in its error. Only log the classification publicly.
+            logger.error(
+                """
+                Shared recording \(item.id.uuidString, privacy: .public) failed \
+                (\(Self.failureClassification(error), privacy: .public)): \
+                \(error.localizedDescription, privacy: .private)
+                """
+            )
+            Self.retire(item, after: error, from: inbox, logger: logger)
+            lastOutcome = .failed(filename: item.originalFilename, message: error.localizedDescription)
         }
     }
 

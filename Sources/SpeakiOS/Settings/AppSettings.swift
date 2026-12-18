@@ -144,17 +144,22 @@ public final class AppSettings: ObservableObject {
     /// selected cloud batch model once the network returns. Off by default
     /// because it spends provider credit without a fresh tap.
     @Published public var upgradeOfflineTranscriptsWhenOnline: Bool {
-        didSet {
-            self.defaults.set(
-                self.upgradeOfflineTranscriptsWhenOnline,
-                forKey: DefaultsKey.upgradeOfflineTranscriptsWhenOnline.storageKey
-            )
-        }
+        didSet { save(upgradeOfflineTranscriptsWhenOnline, .upgradeOfflineTranscriptsWhenOnline) }
     }
 
     /// Whether a cancelled recording's audio stays in Saved Recordings to transcribe later.
     @Published public var keepAudioOnCancel: Bool {
         didSet { defaults.set(keepAudioOnCancel, forKey: DefaultsKey.keepAudioOnCancel.storageKey) }
+    }
+
+    @Published var recordingSoundsEnabled: Bool {
+        didSet { saveSound(recordingSoundsEnabled, .recordingSoundsEnabled) }
+    }
+    @Published var recordingSoundProfile: RecordingFeedbackProfile {
+        didSet { saveSound(recordingSoundProfile.rawValue, .recordingSoundProfile) }
+    }
+    @Published var recordingSoundVolume: Double {
+        didSet { saveSound(recordingSoundVolume, .recordingSoundVolume) }
     }
 
     /// The microphone to prefer while recording (`AVAudioSessionPortDescription.uid`); nil follows the system route.
@@ -198,9 +203,7 @@ public final class AppSettings: ObservableObject {
     /// iOS 26 where on-device SpeechAnalyzer capture does not exist. The defaults key matches
     /// macOS so the two platforms stay in step.
     @Published public var handsFreeDictationEnabled: Bool {
-        didSet {
-            defaults.set(handsFreeDictationEnabled, forKey: DefaultsKey.handsFreeDictationEnabled.storageKey)
-        }
+        didSet { save(handsFreeDictationEnabled, .handsFreeDictationEnabled) }
     }
 
     @Published public var preferredLocaleIdentifier: String {
@@ -293,20 +296,11 @@ public final class AppSettings: ObservableObject {
             storage: credentialStorage ?? Self.canonicalCredentialStorage,
             migratesLegacyCredentials: credentialStorage == nil
         )
-        let selected = Self.storedSelectedModel(in: defaults)
-        let mode = IOSTranscriptionMode(
-            rawValue: defaults.string(forKey: DefaultsKey.transcriptionMode.rawValue) ?? ""
-        ) ?? .streaming
-        var selection = LiveTranscriptionSelection(defaults: defaults)
-        // Existing installs upgrade with their active model remembered for the
-        // placement it belongs to; the other placement stays empty until chosen.
-        selection.rememberIfMissing(selected)
-        self.liveTranscriptionSelection = selection
-        self.rememberedRemoteTranscriptionMode = IOSTranscriptionMode(
-            rawValue: defaults.string(forKey: DefaultsKey.rememberedRemoteTranscriptionMode.rawValue) ?? ""
-        ) ?? mode
-        self.selectedModel = selected
-        self.transcriptionMode = mode
+        let launch = TranscriptionLaunch(defaults: defaults)
+        self.liveTranscriptionSelection = launch.memory
+        self.rememberedRemoteTranscriptionMode = launch.remote
+        self.selectedModel = launch.selected
+        self.transcriptionMode = launch.mode
         self.batchTranscriptionModel = Shared.batchTranscriptionModel.iOS.value(in: defaults)
         // API keys load asynchronously from the canonical secure storage (with
         // legacy migration) once `startLoadingCredentials()` runs.
@@ -321,6 +315,10 @@ public final class AppSettings: ObservableObject {
         self.liveActivitiesEnabled = defaults.object(forKey: DefaultsKey.liveActivitiesEnabled.rawValue) as? Bool
             ?? true
         self.keepAudioOnCancel = Self.storedKeepAudioOnCancel(in: defaults)
+        let sounds = RecordingSounds(defaults: defaults)
+        self.recordingSoundsEnabled = sounds.enabled
+        self.recordingSoundProfile = sounds.profile
+        self.recordingSoundVolume = sounds.volume
         self.preferredAudioInputUID = defaults.string(forKey: DefaultsKey.preferredAudioInputUID.storageKey)
         let clipboardPolicy = Self.storedClipboardPolicy(in: defaults)
         self.transcriptClipboardLifetime = clipboardPolicy.lifetime
@@ -340,13 +338,17 @@ public final class AppSettings: ObservableObject {
         self.autoPostProcess = defaults.bool(forKey: DefaultsKey.autoPostProcess.rawValue)
         self.autoCorrectionsEnabled = Self.storedAutoCorrectionsEnabled(in: defaults)
         self.autoCorrectionsPromotionThreshold = Self.storedAutoCorrectionsPromotionThreshold(in: defaults)
-        persistSeededTranscriptionMemory(selection)
+        persistSeededTranscriptionMemory(launch.memory)
         if loadsSecureStorage { startLoadingCredentials() }
     }
 
 }
 
 extension AppSettings {
+    private func saveSound(_ value: Any, _ key: ApplicationPreferenceKey) {
+        defaults.set(value, forKey: key.rawValue)
+    }
+
     private func save(_ value: Any, _ key: DefaultsKey) {
         defaults.set(value, forKey: key.storageKey)
     }

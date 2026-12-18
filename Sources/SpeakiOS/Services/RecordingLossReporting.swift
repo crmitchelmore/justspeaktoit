@@ -51,10 +51,16 @@ final class RecordingLossReporting {
 
     /// Caller has removed its tap and drained its existing processing queue.
     @discardableResult
-    func finish(recorder: AudioRecordingPersistence, run: RecordingLossReport) -> RecordingInfo? {
+    func finish(
+        recorder: AudioRecordingPersistence, run: RecordingLossReport, openingAudioDrops: Int? = nil
+    ) -> RecordingInfo? {
         guard isActive, currentReport === run else { return nil }
         let recording = recorder.stopRecording()
         finalSummary = contextualSummary(run.finish(persistence: recording?.diagnostics).summary)
+        if let openingAudioDrops, openingAudioDrops > 0 {
+            let retry = recording != nil && finalSummary == nil ? OpeningAudioLoss.retry : nil
+            finalSummary = [OpeningAudioLoss.warning, retry, finalSummary].compactMap { $0 }.joined(separator: " ")
+        }
         isActive = false
         monitoring?.cancel()
         monitoring = nil

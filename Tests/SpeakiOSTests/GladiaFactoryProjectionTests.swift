@@ -2,11 +2,29 @@
 import AVFoundation
 import Foundation
 import SpeakCore
+import SpeakTestSupport
 import XCTest
 @testable import SpeakiOSLib
 
 @MainActor
 final class GladiaFactoryProjectionTests: XCTestCase {
+    func testRevisionReplayKeepsDraftSeparateFromConfirmedWordsOnFailure() throws {
+        let state = SharedClientTranscriptState(shape: .cumulativeTranscript)
+        for step in try TranscriptRevision.replay() {
+            if step.event == "failure" {
+                _ = state.fail(URLError(.networkConnectionLost))
+                let result = state.finish(whole: "Won.", cancelled: false)
+                XCTAssertEqual(result.text, step.text)
+                XCTAssertEqual(result.confirmedText, "Won.")
+                XCTAssertFalse(result.isFinal)
+            } else {
+                let projection = step.event == "blank" ? nil : StreamingTranscriptSnapshot(displayText: step.text)
+                _ = state.receive(step.text, isFinal: step.event == "final", projection: projection)
+            }
+            XCTAssertEqual(state.snapshot.text, step.visible, step.event)
+        }
+    }
+
     func testActualIOSFactoryConstructionSelectsConfiguredDefaultWithoutStartingNetwork() throws {
         let transcriber = try makeTranscriber()
         // This is the exact helper production start calls with clientFactory=nil.

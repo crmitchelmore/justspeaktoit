@@ -5,6 +5,45 @@ import SpeakCore
 /// Values `AppSettings` reads once at launch whose loading is more than a
 /// single stored-value lookup.
 extension AppSettings {
+    struct TranscriptionLaunch {
+        let selected: String
+        let mode: IOSTranscriptionMode
+        let remote: IOSTranscriptionMode
+        let memory: LiveTranscriptionSelection
+
+        @MainActor
+        init(defaults: UserDefaults) {
+            let selected = AppSettings.storedSelectedModel(in: defaults)
+            let mode = IOSTranscriptionMode(
+                rawValue: defaults.string(forKey: DefaultsKey.transcriptionMode.rawValue) ?? ""
+            ) ?? .streaming
+            var selection = LiveTranscriptionSelection(defaults: defaults)
+            // Existing installs remember their active model for its placement only.
+            selection.rememberIfMissing(selected)
+            self.memory = selection
+            self.selected = selected
+            self.mode = mode
+            self.remote = IOSTranscriptionMode(
+                rawValue: defaults.string(forKey: DefaultsKey.rememberedRemoteTranscriptionMode.rawValue) ?? ""
+            ) ?? mode
+        }
+    }
+
+    struct RecordingSounds {
+        let enabled: Bool
+        let profile: RecordingFeedbackProfile
+        let volume: Double
+
+        init(defaults: UserDefaults) {
+            enabled = defaults.object(forKey: ApplicationPreferenceKey.recordingSoundsEnabled.rawValue) as? Bool
+                ?? RecordingFeedbackDefaults.enabled
+            profile = defaults.string(forKey: ApplicationPreferenceKey.recordingSoundProfile.rawValue)
+                .flatMap(RecordingFeedbackProfile.init(rawValue:)) ?? RecordingFeedbackDefaults.profile
+            let value = defaults.double(forKey: ApplicationPreferenceKey.recordingSoundVolume.rawValue)
+            volume = RecordingFeedbackDefaults.volumeRange.contains(value) ? value : RecordingFeedbackDefaults.volume
+        }
+    }
+
     /// Normalise to canonical catalogue ids. Keep only models that this iOS
     /// target can actually run; a previously stored macOS-only model falls
     /// back to Apple Speech instead of leaking into the iPhone picker.

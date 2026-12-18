@@ -10,6 +10,7 @@ struct HistoryItemRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let item: iOSHistoryItem
     let isSynced: Bool
+    var recording: HistoryRecordingState = .unlinked
     var isReprocessing: Bool = false
     var onCopyRaw: () -> Void = {}
     var onCopyPolished: () -> Void = {}
@@ -35,6 +36,28 @@ struct HistoryItemRow: View {
                     .foregroundStyle(.secondary)
             } else if let polished = item.postProcessedTranscription, !polished.isEmpty {
                 transcriptSection(title: "Polished", text: polished)
+                HistoryCleanupReview(original: item.transcription, polished: polished, itemID: item.id)
+            }
+
+            Text(recoveryCaption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("historyRecordingState-\(item.id)")
+            if recording == .available, let recordingID = item.localRecordingID {
+                NavigationLink("Play or transcribe recording") { RecordingsView(recordingID: recordingID) }
+                    .accessibilityIdentifier("historyOpenRecording-\(item.id)")
+                if item.presentationItem.bestTranscription != nil {
+                    HistoryRecordingRemoval(
+                        id: item.id,
+                        references: {
+                            iOSHistoryManager.shared.items.filter {
+                                $0.id != item.id && $0.localRecordingID == recordingID
+                            }.count
+                        },
+                        remove: { await iOSHistoryManager.shared.removeRecording(item, references: $0) }
+                    )
+                    .disabled(isReprocessing)
+                }
             }
 
             if let error = item.errorMessage {
@@ -111,6 +134,20 @@ struct HistoryItemRow: View {
                 Label("Delete", systemImage: "trash")
             }
         }
+    }
+
+}
+
+private extension HistoryItemRow {
+    var recoveryCaption: String {
+        let hasText = item.presentationItem.bestTranscription != nil
+        guard item.errorMessage != nil || item.requestFailure != nil || !hasText else {
+            return recording.rawValue
+        }
+        return HistoryRecovery.summary(
+            audio: recording, hasText: hasText, final: item.requestFailure == nil ? true : nil,
+            delivery: item.phaseTimestamps?.outputDelivered == nil ? nil : "Delivery event recorded"
+        )
     }
 
     @ViewBuilder

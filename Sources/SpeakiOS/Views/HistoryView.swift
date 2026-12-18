@@ -18,6 +18,10 @@ public struct HistoryView: View {
     @State private var issueReport: IOSIssueReportController?
     @State private var searchText = ""
     @State private var errorsOnly = false
+    @State private var recordingOnly = false
+    @State private var recordings: Set<UUID> = []
+    @State private var checkingAudio = false
+    @State private var scanRevision = 0
     @State private var selectedModel: String?
     @State private var dateRangeEnabled = false
     @State private var startDate = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
@@ -45,7 +49,7 @@ public struct HistoryView: View {
                 ProgressView("Loading history...")
             } else if historyManager.items.isEmpty {
                 emptyState
-            } else if !derivedStateReady {
+            } else if !derivedStateReady || (recordingOnly && checkingAudio) {
                 ProgressView("Preparing history...")
             } else if filteredItems.isEmpty {
                 noMatchesState
@@ -113,6 +117,7 @@ public struct HistoryView: View {
             NavigationStack {
                 HistoryFilterSheet(
                     errorsOnly: $errorsOnly,
+                    recordingOnly: $recordingOnly,
                     selectedModel: $selectedModel,
                     dateRangeEnabled: $dateRangeEnabled,
                     startDate: $startDate,
@@ -124,14 +129,18 @@ public struct HistoryView: View {
         }
         .refreshable {
             await historyManager.triggerSync()
+            scanRevision &+= 1
         }
         .sendToMacStatusBanner(sendToMac)
         .sheet(item: $issueReport) { IOSIssueReportPreview(controller: $0) }
         .task { await historyManager.loadIfNeededAndWait() }
+        .task(id: scanRevision) { await scanAudio() }
         .onReceive(historyManager.$items) { items in
             // Published emits before the manager's stored value changes.
             refreshDerivedState(items: items)
+            scanRevision &+= 1
         }
+        .onChange(of: recordingOnly) { _, enabled in if enabled { scanRevision &+= 1 } }
         .onChange(of: filterKey) { _, _ in
             pageWindow.reset()
             refreshDerivedState(items: historyManager.items)
@@ -234,6 +243,7 @@ public struct HistoryView: View {
                     HistoryItemRow(
                         item: item,
                         isSynced: historyManager.isSynced(item),
+                        recording: item.recordingState(available: recordings, checking: checkingAudio),
                         isReprocessing: historyManager.isReprocessing(item),
                         onCopyRaw: { TranscriptClipboard.shared.copy(item.transcription) },
                         onCopyPolished: {
@@ -336,17 +346,30 @@ public struct HistoryView: View {
             selectedModel: selectedModel,
             dateRangeEnabled: dateRangeEnabled,
             startDate: startDate,
-            endDate: endDate
+            endDate: endDate,
+            recordingOnly: recordingOnly
         )
     }
 
     private func refreshDerivedState(items: [iOSHistoryItem]) {
-        let state = HistoryViewDerivedState(items: items, query: filterKey.query())
+        let state = HistoryViewDerivedState(
+            items: items, query: filterKey.query(), availableOnly: recordingOnly ? recordings : nil
+        )
         filteredItems = state.filteredItems
         statistics = state.statistics
         sessionCount = state.sessionCount
         availableModels = state.availableModels
         derivedStateReady = true
+    }
+
+    private func scanAudio() async {
+        checkingAudio = true
+        let identifiers = Set(historyManager.items.compactMap(\.localRecordingID))
+        let result = await HistoryViewDerivedState.playableRecordings(identifiers)
+        guard !Task.isCancelled else { return }
+        recordings = result
+        checkingAudio = false
+        refreshDerivedState(items: historyManager.items)
     }
 
     private var hasActiveFilters: Bool {
@@ -356,6 +379,7 @@ public struct HistoryView: View {
     private func clearSearchAndFilters() {
         searchText = ""
         errorsOnly = false
+        recordingOnly = false
         selectedModel = nil
         dateRangeEnabled = false
     }

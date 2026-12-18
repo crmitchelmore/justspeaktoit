@@ -92,7 +92,7 @@ final class WatchCaptureProtocolTests: XCTestCase {
         let allowed: [WatchCaptureStatus: Set<WatchCaptureStatus>] = [
             .recorded: [.transferring, .transcribed, .failed],
             .transferring: [.delivered, .failed, .transcribed],
-            .delivered: [.transcribed, .failed, .transferring],
+            .delivered: [.transcribed, .failed],
             .failed: [.transferring, .transcribed],
             .transcribed: []
         ]
@@ -118,11 +118,11 @@ final class WatchCaptureProtocolTests: XCTestCase {
         XCTAssertFalse(recovered.canReleaseAudio)
     }
 
-    func testDeliveredWithoutApplicationAck_keepsAudioAndRecoversOnActivation() {
+    func testDeliveredWithoutApplicationAck_keepsAudioWithoutResending() {
         // WCSession success does not prove the receiver durably parked audio.
         XCTAssertFalse(WatchCaptureStatus.delivered.canReleaseAudio)
-        XCTAssertTrue(WatchCaptureStatus.delivered.shouldRetryTransfer(hasOutstandingTransfer: false))
-        XCTAssertTrue(WatchCaptureStatus.delivered.canTransition(to: .transferring))
+        XCTAssertFalse(WatchCaptureStatus.delivered.shouldRetryTransfer(hasOutstandingTransfer: false))
+        XCTAssertFalse(WatchCaptureStatus.delivered.canTransition(to: .transferring))
     }
 
     func testEarlySuccessAck_survivesRelaunchAndRejectsLateTransportFailure() throws {

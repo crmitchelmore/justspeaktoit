@@ -25,7 +25,11 @@ public struct RecordingsView: View {
     @State private var transcribing: UUID?
     @State private var transcribeMessage: String?
 
-    public init() {}
+    private let recordingID: UUID?
+
+    public init() { recordingID = nil }
+
+    init(recordingID: UUID) { self.recordingID = recordingID }
 
     public var body: some View {
         Group {
@@ -55,7 +59,7 @@ public struct RecordingsView: View {
                             recording: rec,
                             isPlaying: playingURL == rec.url,
                             onPlay: { togglePlayback(rec) },
-                            onDelete: {
+                            onDelete: recordingID != nil ? nil : {
                                 recordingToDelete = rec
                                 showingDeleteConfirmation = true
                             },
@@ -113,7 +117,7 @@ public struct RecordingsView: View {
     private func reload() {
         // List immediately (cheap directory scan), then fill in durations
         // asynchronously so a large library doesn't stall the main thread.
-        let listed = AudioRecordingPersistence.listRecordings()
+        let listed = AudioRecordingPersistence.listRecordings().filter { recordingID == nil || $0.id == recordingID }
         recordings = listed
         Task { @MainActor in
             for rec in listed {
@@ -177,6 +181,13 @@ public struct RecordingsView: View {
         transcribeMessage = nil
         Task {
             defer { transcribing = nil }
+            let available = await Task.detached(priority: .utility) { [url = rec.url] in
+                HistoryRecordingState.probe(url) == .available
+            }.value
+            guard available else {
+                transcribeMessage = "Recording missing or unreadable. Saved text was kept."
+                return
+            }
             do {
                 let text = try await CaptureRecoveryCoordinator.transcribe(url: rec.url, model: model)
                 let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -195,7 +206,7 @@ public struct RecordingsView: View {
                     duration: rec.duration,
                     wordCount: trimmed.split(whereSeparator: \.isWhitespace).count,
                     originPlatform: CaptureRecoveryCoordinator.recoveredOrigin
-                ))
+                ).linkingRecording(rec.id))
                 guard durable else {
                     transcribeMessage = "History could not be saved. The audio is still here."
                     return
@@ -232,7 +243,7 @@ struct RecordingRow: View {
     let recording: RecordingInfo
     let isPlaying: Bool
     let onPlay: () -> Void
-    let onDelete: () -> Void
+    let onDelete: (() -> Void)?
     let isTranscribing: Bool
     let onTranscribe: () -> Void
 
@@ -314,8 +325,11 @@ struct RecordingRow: View {
             Spacer()
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button(role: .destructive, action: onDelete) {
-                Label("Delete", systemImage: "trash")
+            if let onDelete {
+                Button(role: .destructive, action: onDelete) {
+                    Label("Delete", systemImage: "trash")
+                }
+                .accessibilityIdentifier("recordingDeleteButton-\(recording.id)")
             }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: false) {

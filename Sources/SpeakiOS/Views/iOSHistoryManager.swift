@@ -149,6 +149,16 @@ public final class iOSHistoryManager: ObservableObject { // swiftlint:disable:th
 
     func loadIfNeededAndWait() async { _ = await performAndWait(isStorageReady ? .load : .retry) }
     func retryPersistenceAndWait() async { _ = await performAndWait(.retry) }
+    func removeRecording(_ item: iOSHistoryItem, references: Int) async -> Bool {
+        guard let recording = item.localRecordingID,
+              !OfflineTranscriptUpgradeStore.shared.tickets().contains(where: { $0.recordingID == recording }),
+              CaptureRecoveryCoordinator.shared.recovering != recording else { return false }
+        let request = IOSHistoryRecordingRemoval(
+            id: item.id, recording: recording, references: references,
+            directory: AudioRecordingPersistence.recordingsDirectory
+        )
+        return await performAndWait(.unlink(request)).durable
+    }
     func flushPendingChangesAndWait() async {
         _ = await commitRemoteChangesAndWait()
         if persistenceError != nil { await retryPersistenceAndWait() }
@@ -232,11 +242,13 @@ public final class iOSHistoryManager: ObservableObject { // swiftlint:disable:th
     }
 
     func recordTranscriptionAndWait(
-        text: String, model: String, duration: TimeInterval, errorMessage: String? = nil
+        text: String, model: String, duration: TimeInterval, errorMessage: String? = nil,
+        localRecordingID: UUID? = nil
     ) async -> iOSHistoryItem? {
-        await recordTranscriptionAndWait(
-            text: text, model: model, duration: duration, errorMessage: errorMessage, requestContext: nil
-        )
+        guard let item = iOSHistoryItem.recordedTranscript(
+            text: text, model: model, duration: duration, errorMessage: errorMessage
+        )?.linkingRecording(localRecordingID), await upsertAndWait(item) else { return nil }
+        return item
     }
 
     func recordTranscriptionAndWait(
@@ -420,12 +432,21 @@ extension iOSHistoryManager: HistorySyncDurabilityDelegate {
         guard await commitRemoteChangesAndWait() else { throw CocoaError(.fileWriteUnknown) }
     }
 
-    public func pendingEntries() -> [SyncableHistoryEntry] {
-        pruneStaleSyncedIDs()
-        let pending = items.filter { item in
+    private var pendingHistoryItems: [iOSHistoryItem] {
+        items.filter { item in
             guard !syncedIDs.contains(item.id), let version = ledger.versions[item.id] else { return false }
             return ledger.isCurrent(item.id, version: version, receiptRevision: ledger.publishedRevision)
         }
+    }
+
+    var resumePreview: HistorySyncPreview? {
+        guard isStorageReady else { return nil }
+        return HistorySyncPreview(dates: pendingHistoryItems.map(\.createdAt), deletions: 0)
+    }
+
+    public func pendingEntries() -> [SyncableHistoryEntry] {
+        pruneStaleSyncedIDs()
+        let pending = pendingHistoryItems
         // Status queries may run while an upload is suspended. Retain the first
         // offer until its acknowledgement is consumed, rather than rebinding an
         // old ID-only callback to a later local edit. Ambiguity costs a retry.

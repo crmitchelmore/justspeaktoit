@@ -105,6 +105,7 @@ public final class IOSBatchTranscriber {
         let signal = firstInputSignal
 
         do {
+            try await IOSRecordingCues.current?.beforeInput()
             try captureInput.installTap { node in
                 try node.installTapSafely(
                     onBus: 0, bufferSize: 1024, format: format

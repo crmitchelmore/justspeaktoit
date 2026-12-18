@@ -15,6 +15,7 @@ final class IOSTranscriptionSession: IOSRecordingSession {
     /// recording presentation never waits on a signal that cannot arrive
     /// (issue #983).
     var onFirstInputBuffer: (() -> Void)?
+    private var inputObservation: (token: UUID, preferred: String?)?
     /// Local startup-boundary observations from whichever backend is running
     /// (issue #972). Reuses this boundary rather than adding a second one, so
     /// all five paths — Apple analyzer, the legacy Apple fallback, OpenAI
@@ -83,6 +84,7 @@ final class IOSTranscriptionSession: IOSRecordingSession {
     /// extension can route on it from its own file.
     let backend: Backend
     private let language: String?
+    private var cues: IOSRecordingCues?
 
     private init(resolution: Resolution, language: String?, backend: Backend) {
         self.resolution = resolution
@@ -167,6 +169,26 @@ final class IOSTranscriptionSession: IOSRecordingSession {
         preRollBuffers: [AVAudioPCMBuffer],
         analyzerFallbackAllowed: Bool = true
     ) async throws {
+        // Hands-free is already reacting to speech. A cue here would interrupt
+        // the utterance or be included in the next detector's pre-roll.
+        let run = IOSRecordingCues.begin(
+            settings: .shared, handsFree: !analyzerFallbackAllowed || !preRollBuffers.isEmpty
+        )
+        cues = run
+        do {
+            try await IOSRecordingCues.$current.withValue(run) {
+                try await startBackend(preRollBuffers: preRollBuffers, analyzerFallbackAllowed: analyzerFallbackAllowed)
+            }
+        } catch {
+            run.cancel()
+            throw error
+        }
+    }
+
+    private func startBackend(preRollBuffers: [AVAudioPCMBuffer], analyzerFallbackAllowed: Bool) async throws {
+        inputObservation = (
+            PreferredAudioInputStatus.shared.beginInputObservation(), AudioSessionManager.savedPreferredInputUID()
+        )
         switch backend {
         case .batch(let transcriber):
             try await transcriber.start()
@@ -183,15 +205,31 @@ final class IOSTranscriptionSession: IOSRecordingSession {
     }
 
     func stop() async throws -> TranscriptionResult {
+        do {
+            let result = try await stopBackend()
+            cues?.finish()
+            return result
+        } catch {
+            cues?.cancel()
+            throw error
+        }
+    }
+
+    private func stopBackend() async throws -> TranscriptionResult {
         switch backend {
         case .batch(let transcriber):
             return try await transcriber.stop(language: language)
         case .apple(let transcriber):
-            return await transcriber.stop()
+            let result = await transcriber.stop()
+            if transcriber.error != nil { cues?.cancel() }
+            return result
         case .openAI(let transcriber):
-            return await transcriber.stop()
+            let result = await transcriber.stop()
+            if transcriber.error != nil { cues?.cancel() }
+            return result
         case .shared(let transcriber):
             let result = await transcriber.stop()
+            if transcriber.error != nil { cues?.cancel() }
             if resolution.backend == .downloadedLive, let error = transcriber.error {
                 // Do not deliver a draft or retire the recovery file when
                 // the local decoder could not finish the recording.
@@ -202,6 +240,7 @@ final class IOSTranscriptionSession: IOSRecordingSession {
     }
 
     func cancel() {
+        cues?.cancel()
         switch backend {
         case .batch(let transcriber):
             transcriber.cancel()
@@ -221,10 +260,17 @@ final class IOSTranscriptionSession: IOSRecordingSession {
             self.onPartialResult?(self.partialText.isEmpty ? text : self.partialText, isFinal)
         }
         let errorHandler: (Error) -> Void = { [weak self] error in
+            self?.cues?.cancel()
             self?.onError?(error)
         }
 
         let firstInputHandler: () -> Void = { [weak self] in
+            self?.cues?.noteInput()
+            if let observation = self?.inputObservation {
+                PreferredAudioInputStatus.shared.observeFirstInput(
+                    observation.token, preferred: observation.preferred
+                )
+            }
             self?.onFirstInputBuffer?()
         }
 

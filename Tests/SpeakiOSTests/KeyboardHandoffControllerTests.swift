@@ -319,8 +319,27 @@ extension KeyboardHandoffControllerTests {
         XCTAssertEqual(app.record(matching: id)?.phase, .completed)
         controller.keepInHistory(id)
         XCTAssertNil(app.activeRecord())
+        XCTAssertEqual(controller.pickupReceipt, "Saved in History.")
         controller.start()
         XCTAssertEqual(app.activeRecord()?.targetDocumentIdentifier, newField)
+        XCTAssertTrue(inserted.isEmpty)
+    }
+
+    func testOtherFieldReceipt_countsDownWithoutShowingWordsAndExpiresWithoutClaiming() throws {
+        let id = try startRecording()
+        controller.finish()
+        activate(document: UUID())
+        try app.markTranscribing(requestID: id)
+        let record = try app.complete(requestID: id, transcript: "private words")
+        controller.wallTime = { record.expiresAt.addingTimeInterval(-2.1) }
+        controller.refresh()
+        XCTAssertEqual(controller.pickupReceipt, "Return to the original field within 3s. Saved in History.")
+        XCTAssertTrue(controller.liveTranscript.isEmpty)
+        controller.wallTime = { record.expiresAt }
+        controller.refresh()
+        XCTAssertNil(controller.savedElsewhere)
+        XCTAssertEqual(controller.pickupReceipt, "Pickup expired. Saved in History.")
+        XCTAssertNil(keyboard.consumeResult(requestID: id, documentIdentifier: documentID, now: record.expiresAt))
         XCTAssertTrue(inserted.isEmpty)
     }
 }

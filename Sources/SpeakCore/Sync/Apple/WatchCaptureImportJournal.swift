@@ -343,6 +343,13 @@ public final class WatchCaptureImportJournal: @unchecked Sendable {
         }
     }
 
+    /// A late reply to a status lookup must not retire a newer success receipt.
+    public func confirmAckDelivered(_ delivered: WatchCaptureAck) {
+        withState { state in
+            state.pendingAcks.removeAll { $0.ack == delivered }
+        }
+    }
+
     // MARK: - Persistence
 
     @discardableResult

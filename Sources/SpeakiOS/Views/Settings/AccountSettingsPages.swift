@@ -236,6 +236,7 @@ struct SyncSettingsPage: View {
 
 struct PrivacyDiagnosticsSettingsPage: View {
     @State private var debugLogging = SpeakLogger.isDebugMode
+    @AppStorage(AppPreviewShield.preferenceKey) private var hideAppPreviews = false
 
     var body: some View {
         SearchableSettingsSection("Troubleshooting") {
@@ -267,6 +268,11 @@ struct PrivacyDiagnosticsSettingsPage: View {
         }
 
         SearchableSettingsSection("Privacy & Debugging") {
+            Toggle("Hide App Previews", isOn: $hideAppPreviews)
+                .accessibilityIdentifier("hideAppPreviewsToggle")
+            SettingsFootnote(
+                "Hides transcripts and settings in the app switcher. Recording and Live Activity controls stay active."
+            )
             NavigationLink {
                 PrivacyView()
             } label: {

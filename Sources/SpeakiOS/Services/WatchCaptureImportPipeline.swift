@@ -1,4 +1,5 @@
 #if os(iOS)
+import Combine
 import Foundation
 import os
 import SpeakCore
@@ -32,11 +33,12 @@ public final class WatchCaptureImportPipeline: ObservableObject {
 
     let journal: WatchCaptureImportJournal
     var credentialSettings: AppSettings?
-    private let inboxDirectory: URL
+    let inboxDirectory: URL
     // Serialises delivery with journal retirement and audio deletion so a
     // replacement job cannot reference a payload that cleanup then removes.
     private let inboxLock = NSLock()
-    private var isProcessing = false
+    @Published private(set) var isProcessing = false
+    @Published private(set) var waitingImports: [WatchCaptureImportJob] = []
     private var anotherPassRequested = false
     // Internal seams keep pass scheduling tests independent of networking and
     // UIKit background allowances while exercising the production coordinator.
@@ -86,6 +88,7 @@ public final class WatchCaptureImportPipeline: ObservableObject {
     public init(inboxDirectory: URL) {
         self.inboxDirectory = inboxDirectory
         self.journal = WatchCaptureImportJournal(directoryURL: inboxDirectory)
+        waitingImports = journal.pendingJobs()
     }
 
     // MARK: - Delivery
@@ -155,6 +158,7 @@ public final class WatchCaptureImportPipeline: ObservableObject {
         }
         isProcessing = true
         defer {
+            waitingImports = journal.pendingJobs()
             isProcessing = false
             if anotherPassRequested {
                 anotherPassRequested = false
@@ -174,6 +178,7 @@ public final class WatchCaptureImportPipeline: ObservableObject {
         // callbacks request one later pass, which starts with fresh cleanup and
         // acknowledgement replay instead of joining this snapshot.
         let jobs = journal.pendingJobs()
+        waitingImports = jobs
         for job in jobs {
             guard journal.isRetryable(captureID: job.captureID, now: now()) else { continue }
             if let importJobExecutor {

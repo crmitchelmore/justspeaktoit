@@ -26,7 +26,16 @@ In a third-party field, the keyboard uses the App Group to reach the running app
 
 ## Audio and delivery
 
+With recording sounds enabled, the app plays the start cue before admitting
+input to the recorder. Wait for the sound to finish before speaking. Idle
+readiness audio is still discarded. A cancelled or failed run has no stop cue.
+
 The app starts the selected provider and lends it the running input engine behind the host app. The borrower leaves the owner's audio session active. A stale heartbeat expires after four seconds. The app checks the request on each heartbeat as well as after Darwin notifications. The Listening acknowledgement requires the backend to start and its input tap to observe a nonempty buffer.
+
+If you switch fields while a dictation finishes, the keyboard shows the remaining
+pickup time without the words. Return to the original field before expiry, or
+choose **Keep in History** to release the pending result. An expired result is
+no longer insertable, even if the countdown was still on screen.
 
 The App Group carries the request ID, target document ID, profile, phase and final result. The keyboard claims a matching final before calling the text document proxy. A crash between claim and insertion leaves the transcript in app History for manual recovery. The OS provides no atomic transaction across these two operations. Permission prompts, provider credentials and audio belong to the app. There is no automatic keyboard launch of the app.
 

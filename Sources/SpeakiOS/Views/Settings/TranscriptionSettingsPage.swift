@@ -166,6 +166,12 @@ struct TranscriptionSettingsPage: View {
         .accessibilityLabel("Remote Mode")
         .accessibilityIdentifier("remoteTranscriptionModePicker")
 
+        if let choice = SavedModelShutdown.groups(transcription: settings.localSelectionID).first?.first {
+            Text("Provider shutdown · \(choice.retirement.shutdownDay) UTC\n\(choice.guidance)")
+                .font(.footnote)
+                .accessibilityIdentifier("shutdownChoice.\(choice.id)")
+        }
+
         // Never hidden either: streaming dictation does not go through
         // the paid service, so this picker chooses the model that runs.
         if settings.transcriptionMode == .streaming {
@@ -264,6 +270,11 @@ struct TranscriptionSettingsPage: View {
             )
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+            if !settings.transcriptionKeywords.isEmpty {
+                Text(RecognitionTermPreview.meta(settings.transcriptionKeywords).summary)
+                    .font(.footnote)
+                    .accessibilityIdentifier("metaKeywordPreview")
+            }
             SettingsFootnote(
                 "Meta uses these names, acronyms and terms as vocabulary hints. "
                     + "**Spoken Language** in General supplies its language bias.",

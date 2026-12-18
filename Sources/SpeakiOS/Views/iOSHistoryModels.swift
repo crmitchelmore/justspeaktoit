@@ -17,6 +17,8 @@ public struct iOSHistoryItem: Identifiable, Codable, Sendable { // swiftlint:dis
     public let duration: TimeInterval
     public let wordCount: Int
     public let originPlatform: String
+    /// Stable identity of this device's recording. Never infer a link from a timestamp or sync it.
+    private(set) var localRecordingID: UUID?
     /// Most recent error captured for this entry (e.g. a failed reprocess),
     /// surfaced in the history UI. Local-only — not synced.
     public let errorMessage: String?
@@ -123,7 +125,7 @@ public struct iOSHistoryItem: Identifiable, Codable, Sendable { // swiftlint:dis
     public func withPostProcessed(_ text: String, updatedAt: Date = Date()) -> iOSHistoryItem {
         iOSHistoryItem(retaining: self.historyRecord.replacingLocalText(
             postProcessedTranscription: text, errorMessage: nil, updatedAt: updatedAt
-        ), wordCount: self.wordCount)
+        ), wordCount: self.wordCount).linkingRecording(localRecordingID)
     }
 
     /// Returns a copy carrying an error message without advancing its timestamp.
@@ -131,7 +133,7 @@ public struct iOSHistoryItem: Identifiable, Codable, Sendable { // swiftlint:dis
         iOSHistoryItem(retaining: self.historyRecord.replacingLocalText(
             postProcessedTranscription: self.postProcessedTranscription,
             errorMessage: message, updatedAt: self.updatedAt
-        ), wordCount: self.wordCount)
+        ), wordCount: self.wordCount).linkingRecording(localRecordingID)
     }
 
     /// Speakers History offers for naming (`SpeakerTranscript.namingCandidates`). iOS keeps no
@@ -147,7 +149,7 @@ public struct iOSHistoryItem: Identifiable, Codable, Sendable { // swiftlint:dis
     /// Returns a copy with `label` renamed in both transcripts, or nil when nothing changes.
     func renamingSpeaker(_ label: String, to name: String) -> iOSHistoryItem? {
         self.historyRecord.renamingSpeaker(label, to: name).map {
-            iOSHistoryItem(retaining: $0, wordCount: self.wordCount)
+            iOSHistoryItem(retaining: $0, wordCount: self.wordCount).linkingRecording(localRecordingID)
         }
     }
 
@@ -191,6 +193,7 @@ public struct iOSHistoryItem: Identifiable, Codable, Sendable { // swiftlint:dis
         case duration
         case wordCount
         case originPlatform
+        case localRecordingID
         case errorMessage
         case requestContext
         case requestFailure
@@ -210,6 +213,7 @@ public struct iOSHistoryItem: Identifiable, Codable, Sendable { // swiftlint:dis
         duration = try container.decode(TimeInterval.self, forKey: .duration)
         wordCount = try container.decode(Int.self, forKey: .wordCount)
         originPlatform = try container.decodeIfPresent(String.self, forKey: .originPlatform) ?? "ios"
+        localRecordingID = try? container.decodeIfPresent(UUID.self, forKey: .localRecordingID)
         errorMessage = try container.decodeIfPresent(String.self, forKey: .errorMessage)
         requestContext = RequestDiagnosticContext.admissionOnly(
             try? container.decodeIfPresent(RequestDiagnosticContext.self, forKey: .requestContext)
@@ -264,6 +268,12 @@ extension iOSHistoryItem {
 
     var presentationItem: HistoryPresentationItem { self.historyRecord.iosPresentation }
 
+    func linkingRecording(_ recordingID: UUID?) -> Self {
+        var linked = self
+        linked.localRecordingID = recordingID
+        return linked
+    }
+
     /// The "Session details" rows History shows for this entry.
     var sessionDetails: HistoryDetailSummary { HistoryDetailSummary(record: self.historyRecord) }
 
@@ -274,7 +284,7 @@ extension iOSHistoryItem {
     ) -> iOSHistoryItem {
         iOSHistoryItem(retaining: self.historyRecord.replacingSessionDetails(
             modelUsages: modelUsages ?? [], phaseTimestamps: phaseTimestamps, trigger: trigger
-        ), wordCount: self.wordCount)
+        ), wordCount: self.wordCount).linkingRecording(localRecordingID)
     }
 
     /// Records which model polished this entry and how long it took.
@@ -297,9 +307,10 @@ extension iOSHistoryItem {
 
     /// A remote copy replacing this row keeps the session details only this device recorded.
     func retainingLocalSessionDetails(of local: iOSHistoryItem) -> iOSHistoryItem {
-        guard self.modelUsages == nil, self.phaseTimestamps == nil, self.trigger == nil else { return self }
-        guard local.modelUsages != nil || local.phaseTimestamps != nil || local.trigger != nil else { return self }
-        return self.withSessionDetails(
+        let linked = linkingRecording(local.localRecordingID)
+        guard self.modelUsages == nil, self.phaseTimestamps == nil, self.trigger == nil else { return linked }
+        guard local.modelUsages != nil || local.phaseTimestamps != nil || local.trigger != nil else { return linked }
+        return linked.withSessionDetails(
             modelUsages: local.modelUsages, phaseTimestamps: local.phaseTimestamps, trigger: local.trigger
         )
     }
@@ -312,6 +323,7 @@ struct IOSCaptureDetails: Sendable {
     var recordingStarted: Date?
     var recordingEnded: Date
     var transcriptionEnded: Date
+    var localRecordingID: UUID?
 
     /// `item` carrying this capture's trigger, transcription model and timings.
     func applied(to item: iOSHistoryItem, model: String) -> iOSHistoryItem {
@@ -327,7 +339,7 @@ struct IOSCaptureDetails: Sendable {
         return item.withSessionDetails(
             modelUsages: usages, phaseTimestamps: times,
             trigger: self.trigger.map(ApplicationHistoryTrigger.init(captureTrigger:))
-        )
+        ).linkingRecording(localRecordingID)
     }
 }
 

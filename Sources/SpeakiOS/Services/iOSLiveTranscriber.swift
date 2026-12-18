@@ -223,7 +223,7 @@ public final class iOSLiveTranscriber: ObservableObject { // swiftlint:disable:t
             }
         }
 
-        try startLegacyCapture(captureID: captureID, analyzerAssetsMissing: analyzerAssetsMissing)
+        try await startLegacyCapture(captureID: captureID, analyzerAssetsMissing: analyzerAssetsMissing)
     }
 
     /// Starts a fresh capture identity, so a retired run's tap can never
@@ -288,14 +288,14 @@ public final class iOSLiveTranscriber: ObservableObject { // swiftlint:disable:t
         analyzerCapture = capture
     }
 
-    private func startLegacyCapture(captureID: UUID, analyzerAssetsMissing: Bool) throws {
+    private func startLegacyCapture(captureID: UUID, analyzerAssetsMissing: Bool) async throws {
         activeModelID = AppleLocalModels.legacySpeechModelID
         do {
             if let legacyStart {
                 try legacyRecognition.requireInjectedCapabilityIfStrict()
                 try legacyStart()
             } else {
-                try legacyRecognition.startCapture(captureID: captureID, language: language)
+                try await legacyRecognition.startCapture(captureID: captureID, language: language)
             }
         } catch {
             if analyzerAssetsMissing, case iOSTranscriptionError.recognizerUnavailable = error {

@@ -232,6 +232,9 @@ final class CredentialLoadingTests: XCTestCase {
         XCTAssertEqual(pipeline.journal.pendingAcks().first?.outcome, .failed)
     }
 
+}
+
+extension CredentialLoadingTests {
     func testSharedImport_unavailableCredentialsKeepInboxAndAttemptsUntouched() async throws {
         let fixture = Fixture()
         defer { fixture.cleanUp() }
@@ -260,6 +263,16 @@ final class CredentialLoadingTests: XCTestCase {
         }
         XCTAssertEqual(filename, "memo.m4a")
         XCTAssertTrue(message.contains("Keychain"))
+        importer.acknowledgeOutcome()
+        let review = SharedRecordingImporter.Review(id: item.id, model: settings.batchTranscriptionModel, message: "")
+        importer.review = review
+        await importer.drain(approved: .init(id: UUID(), model: review.model, message: "stale"))
+        XCTAssertEqual(importer.review?.id, item.id)
+        XCTAssertNil(importer.lastOutcome)
+        await importer.drain(approved: review)
+        XCTAssertNil(importer.review)
+        guard case .failed? = importer.lastOutcome else { return XCTFail("Approval must recheck credentials") }
+        XCTAssertEqual(inbox.pending(), [item])
     }
 
     func testGenuinelyMissingKeys_reportMissingAfterSuccessfulLoad() async {

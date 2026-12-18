@@ -110,9 +110,17 @@ extension WatchCaptureReceiver: WCSessionDelegate {
         }
 
         guard pipeline.parkDeliveredFile(at: file.fileURL, envelope: envelope) else {
+            pipeline.sendAck?(WatchCaptureAck(
+                id: envelope.id, outcome: .failed, message: "Couldn’t save the recording on the phone."
+            ))
             return
         }
         reconcilePendingWork()
+    }
+
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        guard let raw = userInfo[WatchCaptureAck.requestKey] as? String, let id = UUID(uuidString: raw) else { return }
+        Task { @MainActor in self.pipeline.checkReceipt(for: id) }
     }
 
     func session(
@@ -127,6 +135,6 @@ extension WatchCaptureReceiver: WCSessionDelegate {
         if let error {
             SpeakLogger.logError(error, context: "WatchCaptureReceiver.ackTransfer")
         }
-        pipeline.handleAckTransferFinished(captureID: ack.id, delivered: error == nil)
+        pipeline.handleAckTransferFinished(ack: ack, delivered: error == nil)
     }
 }

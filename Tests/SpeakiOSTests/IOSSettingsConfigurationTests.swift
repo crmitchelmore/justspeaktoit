@@ -94,6 +94,22 @@ final class IOSSettingsConfigurationTests: XCTestCase {
         XCTAssertEqual(settings.transcriptClipboardLifetime, .fifteenMinutes)
     }
 
+    func testSoundPreferencesRoundTripButPreviewPrivacyIsNotTransferred() throws {
+        let (_, configuration) = makeConfiguration()
+        defaults.set(true, forKey: AppPreviewShield.preferenceKey)
+        var document = configuration.defaultsDocument()
+        document.settings["recordingSoundsEnabled"] = .bool(false)
+        document.settings["recordingSoundProfile"] = .string("soft")
+        document.settings["recordingSoundVolume"] = .double(0.32)
+        try configuration.apply(configuration.validate(document: document))
+        let (restored, reopened) = makeConfiguration()
+        XCTAssertFalse(restored.recordingSoundsEnabled)
+        XCTAssertEqual(restored.recordingSoundProfile, .soft)
+        XCTAssertEqual(restored.recordingSoundVolume, 0.32, accuracy: 0.001)
+        XCTAssertNil(reopened.currentValues()[AppPreviewShield.preferenceKey])
+        XCTAssertTrue(defaults.bool(forKey: AppPreviewShield.preferenceKey))
+    }
+
     func testInvalidDocumentChangesNothing() {
         let (settings, configuration) = makeConfiguration()
         let before = configuration.currentValues()

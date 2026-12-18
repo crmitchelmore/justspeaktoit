@@ -275,6 +275,9 @@ extension IOSSettingsConfiguration {
         // Recording, results and display
         choice("visualDensity", \.visualDensity)
         bool("autoStartRecording", \.autoStartRecording)
+        bool("recordingSoundsEnabled", \.recordingSoundsEnabled)
+        choice("recordingSoundProfile", \.recordingSoundProfile)
+        number("recordingSoundVolume", \.settings, \.recordingSoundVolume)
         bool("handsFreeDictationEnabled", \.handsFreeDictationEnabled)
         bool("liveActivitiesEnabled", \.liveActivitiesEnabled)
         table["transcriptReadyNotificationsEnabled"] = Binding(

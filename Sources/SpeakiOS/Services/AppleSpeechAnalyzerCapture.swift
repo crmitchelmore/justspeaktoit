@@ -102,6 +102,7 @@ final class AppleSpeechAnalyzerCapture {
                 targetFormat: session.audioFormat
             )
             let recorder = setup.recorder
+            try await IOSRecordingCues.current?.beforeInput()
             try setup.tap.install(
                 on: setup.input, bufferSize: 4096,
                 lossReport: setup.recordingLoss.currentReport, onFirstInput: setup.onFirstInput

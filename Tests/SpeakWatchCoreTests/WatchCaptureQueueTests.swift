@@ -161,6 +161,51 @@ final class WatchCaptureQueueTests: XCTestCase {
         XCTAssertEqual(self.removed, [self.audioURL(id)])
     }
 
+    func testPhoneFailureDuringBackoff_survivesRelaunchAndNeedsExplicitRetry() throws {
+        let queue = makeQueue()
+        let id = recordedAudio()
+        queue.enqueue(id: id, createdAt: Date(), duration: 1)
+        transport.outstanding.remove(id)
+        queue.transferFinished(id: id, error: TransferError())
+        XCTAssertEqual(queue.captures.first?.failureSource, .transfer)
+        queue.handleAck(WatchCaptureAck(id: id, outcome: .failed, message: "Check key"))
+        scheduled.removeFirst().action()
+        let data = try JSONEncoder().encode(persisted.last)
+        let restored = makeQueue(captures: try JSONDecoder().decode([WatchCapture].self, from: data))
+        restored.retryPending()
+        XCTAssertEqual(restored.captures.first?.failureSource, .phone)
+        XCTAssertEqual(transport.transfers.count, 1)
+        XCTAssertTrue(restored.retryFailed(id: id))
+        XCTAssertEqual(transport.transfers.count, 2)
+        XCTAssertTrue(removed.isEmpty)
+    }
+
+    func testLateReceipt_neverResendsOrReleasesDeliveredAudio() {
+        let queue = makeQueue()
+        let id = recordedAudio()
+        queue.enqueue(id: id, createdAt: Date(), duration: 1)
+        transport.outstanding.remove(id)
+        queue.transferFinished(id: id, error: nil)
+        queue.retryPending()
+        XCTAssertFalse(queue.retryFailed(id: id))
+        XCTAssertEqual(transport.transfers.count, 1)
+        XCTAssertTrue(removed.isEmpty)
+    }
+
+    func testBacklog_countsOnlyUnacknowledgedFilesAndReportsUnknownSizes() throws {
+        let oldest = WatchCapture(id: UUID(), createdAt: .distantPast, duration: 2, status: .failed)
+        let captures = [
+            WatchCapture(id: UUID(), createdAt: Date(), duration: 3, status: .delivered),
+            WatchCapture(id: UUID(), createdAt: Date(), duration: 1, status: .transcribed), oldest
+        ]
+        let summary = try XCTUnwrap(WatchCaptureBacklog(captures: captures, availableBytes: 12) { _ in 10 })
+        XCTAssertEqual(summary.count, 2)
+        XCTAssertEqual(summary.bytes, 20)
+        XCTAssertEqual(summary.oldest, oldest)
+        XCTAssertTrue(summary.lowSpace)
+        XCTAssertNil(WatchCaptureBacklog(captures: captures, availableBytes: nil) { _ in nil }?.bytes)
+    }
+
     func testEarlyAck_winsOverLateTransportFailure() {
         let queue = self.makeQueue()
         let id = self.recordedAudio()

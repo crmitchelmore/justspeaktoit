@@ -28,7 +28,8 @@ struct IOSHistoryRevisionLedger {
         case let .processed(id, _, _, _), let .error(id, _), .remove(let id), .remoteDelete(let id):
             latestMutation[id] = revision
         case .clear: latestClear = revision
-        case .load, .retry, .commit: break
+        // A local-only audio unlink does not supersede the transcript's upload receipt.
+        case .load, .retry, .commit, .unlink: break
         }
         return revision
     }

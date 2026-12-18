@@ -161,6 +161,7 @@ public struct ContentView: View {
             .navigationSplitViewStyle(.balanced)
         )))
         .environment(\.appVisualDensity, settings.visualDensity)
+        .background(AppPreviewShield())
         .environment(\.defaultMinListRowHeight, settings.visualDensity.minimumListRowHeight)
         .controlSize(density.isCompact ? .small : .regular)
     }

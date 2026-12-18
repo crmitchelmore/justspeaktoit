@@ -156,7 +156,7 @@ public final class SharedClientLiveTranscriber: ObservableObject {
         if let startCaptureAudio {
             try startCaptureAudio()
         } else {
-            try startAudioEngine()
+            try await startAudioEngine()
         }
         resetState()
         observeCaptureConfiguration()
@@ -207,8 +207,10 @@ extension SharedClientLiveTranscriber {
         conversionFailure = makeConversionFailureReport(captureID: captureID, state: state)
         let enqueue = enqueueClientUpdate
         client.start(
-            onTranscript: { [weak self] text, isFinal in
-                guard let snapshot = state.receive(text, isFinal: isFinal) else { return }
+            onTranscript: { [weak self, weak client] text, isFinal in
+                let projection = (client as? StreamingTranscriptSnapshotProviding)?
+                    .transcriptSnapshot(captureDuration: 0)
+                guard let snapshot = state.receive(text, isFinal: isFinal, projection: projection) else { return }
                 enqueue { [weak self] in
                     guard self?.activeCaptureID == captureID else { return }
                     self?.apply(snapshot, from: state)
@@ -266,13 +268,16 @@ extension SharedClientLiveTranscriber {
             await cleanupTask?.value
             return makeResult(text: partialText, duration: 0)
         }
+        let finishingClient = client
         await finishClient()
         guard isRunning else {
             await cleanupTask?.value
             return makeResult(text: partialText, duration: 0)
         }
         activeCaptureID = nil
-        recordingLoss.finish(recorder: audioRecorder, run: lossRun)
+        recordingLoss.finish(
+            recorder: audioRecorder, run: lossRun, openingAudioDrops: OpeningAudioLoss.count(finishingClient)
+        )
         isRunning = false
         captureInput.releaseAudioSession()
 
@@ -455,7 +460,7 @@ extension SharedClientLiveTranscriber {
 // MARK: - Audio capture
 
 private extension SharedClientLiveTranscriber {
-    func startAudioEngine() throws {
+    func startAudioEngine() async throws {
         let inputNode = captureInput.inputNode
         let nativeFormat = inputNode.outputFormat(forBus: 0)
         guard let outputFormat = audioProcessor.prepareOutputFormat(
@@ -473,6 +478,7 @@ private extension SharedClientLiveTranscriber {
         // The safety writer opens before the tap and the engine, so the file
         // covers the very first buffers instead of starting a beat late
         // (issue #992); a writer failure is reported, never fatal (issue #950).
+        try await IOSRecordingCues.current?.beforeInput()
         recordingLoss.startWriter(audioRecorder, format: nativeFormat)
         let run = LiveTapPCMProcessor.Run(
             recorder: audioRecorder,
